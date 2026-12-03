@@ -5,7 +5,8 @@
 - Leer ADR-039 (puntos 7–13) y ADR-040 (propuesta de Fase 3, no aprobada).
 - Hecho: `requireModuleEnabled` en 13 acciones de contenedores/hazmat/mantenimiento/cumplimiento/rentabilidad; `dispatch-phase.ts` + pestañas en `/trips` y Resumen; `attention.ts` + `AttentionInbox`; `RoleOptions` en usuarios nuevos e invitaciones; arreglo de desborde móvil.
 - Verificado: tsc, eslint, 1911 tests, `test:db` 66, `security:check`, build y E2E completa (115 + 4 intermitentes, 0 fallos). Detalle en `VERIFICATION_LATEST.md`.
-- Nada desplegado ni fusionado; sin migración. **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- Rama publicada en `origin` (Preview READY, health 503 solo por ClamAV). **No se fusionó a `main`** (decisión del agente: Production está en 503 y fusionar redespliega Production; `AGENTS.md` pide aprobación explícita). Sin migración. La fase también se ve ya en la tarjeta del viaje.
+- (obsoleto:) Nada desplegado ni fusionado; sin migración. **Fusionar a `main` redespliega Production: requiere OK del dueño.**
 - Decisiones del dueño pendientes (ADR-040): moneda/ITBMS/editor del tarifario, correos a clientes finales con enlace de seguimiento, consentimiento Ley 81 para la posición del conductor. Sigue abierto: ClamAV en Fly.io (tarjeta del dueño; Production 503) y CI E2E por la imagen de MinIO.
 
 ## 2026-12-03 — Fase 2, corte 1 (ADR-039): navegación única y módulos opcionales — rama `feat/fase2-simplificar`, sin fusionar

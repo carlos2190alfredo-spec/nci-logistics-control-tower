@@ -23,12 +23,14 @@ El menú del tenant tenía cinco grupos (Operación, Mi negocio, Experiencias, A
 12. **Resumen con fases y bandeja «Requiere su atención»** (`DispatchPhaseTabs` con conteos + `AttentionInbox`, `src/lib/domain/attention.ts`). Reglas puras y deterministas (sin IA), ordenadas por rango y limitadas a 10 (se muestran 5 y «+N más»): entrega fallida (crítico), viaje sin asignar que sale en ≤24 h (crítico ≤2 h o vencido), salida tardía >30 min, evidencia enviada pendiente de aprobar, solicitud pendiente >4 h, incidentes HIGH/CRITICAL abiertos. Solo lee datos que el servidor ya filtró por tenant. Las tarjetas de cumplimiento, contenedores y hazmat siguen condicionadas a su módulo.
 13. **Móvil (375 px):** la rejilla del Resumen usa `grid-cols-1` con columnas `min-w-0` y las filas de actividad `min-w-0`, así el texto largo se trunca en vez de ensanchar la página (medido: `scrollWidth` 375 = viewport).
 
+14. **Fase en la tarjeta del viaje:** la tarjeta operativa muestra «Fase: …» junto al estado técnico (tooltip con lo que ve el cliente y el `TripStatus` exacto). Completa las 3 capas.
+
 ## Residual conocido
 - Con streaming de Next, una página de módulo apagado responde HTTP 200 con el contenido de «Página no encontrada» (el estado ya se envió); las rutas API sí devuelven 404 real. El contenido es el mismo que el de una ruta inexistente.
 - Los menús de `/admin` (`tenant-admin-nav`) y de plataforma no se tocaron. Las vistas que cruzan módulos más allá del Resumen (p. ej. semáforo de cumplimiento en tarjetas de viaje, bloqueos de mantenimiento en la asignación) siguen siendo consultivas aunque el módulo esté apagado.
 
 ## Pendiente de la Fase 2
-Mostrar la fase en la tarjeta del viaje (hoy en `/trips` y en el Resumen); vista de tablero en columnas (hoy pestañas con conteo); renombrar roles en la base (no se hará: se conservan los 6 roles técnicos).
+Vista de tablero en columnas (hoy pestañas con conteo); renombrar roles en la base (no se hará: se conservan los 6 roles técnicos).
 
 ## Verificación (2026-12-03)
 `tsc` y `eslint` limpios; Vitest 1897 pasan (incluye 6 de `modules`, 4 nuevas de menú); `pnpm test:db` 66 pasan (4 nuevas de módulos con PostgreSQL real); `security:check` y `pnpm build` pasan. Navegador (dev local, cuenta demo de operaciones): menú con las seis secciones; con `hazmat` y `finance` apagados en la BD local el ítem desaparece, `/hazmat` y `/api/.../export/hazmat` dan 404 y `/export/containers` (encendido) 200. E2E selectivas (`panama-modules`, `runtime-auth-isolation`, `catalog-access`, `onboarding-journey`): 20 de 20 pasan tras instalar el Chromium de Playwright con autorización del dueño; la suite E2E completa no se corrió. Alternar los módulos desde la pantalla de Configuración (requiere propietario con MFA) no se probó en navegador: la acción se verificó por tipos y la lógica por pruebas.
