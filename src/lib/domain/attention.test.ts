@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { buildAttentionItems, ATTENTION_LIMITS } from "@/lib/domain/attention";
+
+const NOW = new Date("2026-12-03T15:00:00Z");
+const inHours = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
+
+describe("bandeja «Requiere atención hoy» (ADR-039)", () => {
+  it("sin nada pendiente, la bandeja está vacía", () => {
+    expect(buildAttentionItems({ trips: [{ id: "t1", reference: "TR-1", status: "IN_TRANSIT", scheduledAt: inHours(-3) }] }, NOW)).toEqual([]);
+  });
+
+  it("una entrega fallida es crítica y va primero", () => {
+    const items = buildAttentionItems(
+      { trips: [
+        { id: "a", reference: "TR-A", status: "CONFIRMED", scheduledAt: inHours(20) },
+        { id: "b", reference: "TR-B", status: "DELIVERY_FAILED", scheduledAt: inHours(-5) },
+      ] }, NOW);
+    expect(items[0]).toMatchObject({ kind: "delivery_failed", severity: "critical" });
+    expect(items.map((i) => i.kind)).toContain("unassigned_soon");
+  });
+
+  it("un viaje sin unidad: crítico a ≤2 h o vencido, aviso hasta 24 h, nada después", () => {
+    const sev = (h: number) => buildAttentionItems({ trips: [{ id: "x", reference: "TR-X", status: "CONFIRMED", scheduledAt: inHours(h) }] }, NOW)[0]?.severity;
+    expect(sev(-1)).toBe("critical");
+    expect(sev(1.5)).toBe("critical");
+    expect(sev(10)).toBe("warning");
+    expect(sev(ATTENTION_LIMITS.unassignedSoonHours + 1)).toBeUndefined();
+  });
+
+  it("una unidad asignada que no salió avisa solo pasada la tolerancia", () => {
+    const at = (min: number) => buildAttentionItems({ trips: [{ id: "x", reference: "TR-X", status: "ASSIGNED", scheduledAt: new Date(NOW.getTime() - min * 60_000) }] }, NOW);
+    expect(at(10)).toEqual([]);
+    expect(at(45)[0]).toMatchObject({ kind: "late_departure", severity: "warning" });
+  });
+
+  it("una prueba de entrega enviada espera aprobación", () => {
+    const items = buildAttentionItems({ trips: [{ id: "p", reference: "TR-P", status: "EVIDENCE_SUBMITTED", scheduledAt: inHours(-9), proof: { status: "SUBMITTED" } }] }, NOW);
+    expect(items[0]).toMatchObject({ kind: "proof_to_approve" });
+  });
+
+  it("solicitudes: solo las pendientes con más de 4 h", () => {
+    const req = (status: string, hoursAgo: number) => ({ id: `${status}${hoursAgo}`, reference: "SR-1", status, createdAt: inHours(-hoursAgo) });
+    expect(buildAttentionItems({ trips: [], requests: [req("REQUESTED", 1), req("CONVERTED", 30), req("INFORMATION_REQUIRED", 30)] }, NOW)).toEqual([]);
+    expect(buildAttentionItems({ trips: [], requests: [req("UNDER_REVIEW", 5)] }, NOW)[0]).toMatchObject({ kind: "request_waiting" });
+  });
+
+  it("incidencias: solo abiertas de prioridad alta o crítica", () => {
+    const inc = (priority: "LOW" | "HIGH" | "CRITICAL", status = "OPEN") => ({ id: priority + status, category: "Retraso", priority, status });
+    const items = buildAttentionItems({ trips: [], incidents: [inc("LOW"), inc("HIGH"), inc("CRITICAL"), inc("CRITICAL", "RESOLVED")] }, NOW);
+    expect(items.map((i) => i.severity)).toEqual(["critical", "warning"]);
+  });
+
+  it("el resultado es estable y está acotado", () => {
+    const trips = Array.from({ length: 40 }, (_, i) => ({ id: `t${i}`, reference: `TR-${i}`, status: "CONFIRMED" as const, scheduledAt: inHours(1) }));
+    const first = buildAttentionItems({ trips }, NOW);
+    expect(first).toHaveLength(ATTENTION_LIMITS.maxItems);
+    expect(buildAttentionItems({ trips: [...trips].reverse() }, NOW)).toEqual(first);
+  });
+});

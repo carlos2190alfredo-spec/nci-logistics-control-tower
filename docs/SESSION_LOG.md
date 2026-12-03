@@ -208,3 +208,9 @@
 
 - Diagnóstico: Production degradada por ClamAV (Fly.io trial terminada); no se tocó infraestructura ni costos.
 - Fase 2, corte 1 (ADR-039) en `feat/fase2-simplificar`: navegación en seis secciones, módulos opcionales por `TenantFeature` (sin migración), guardas 404 en páginas/PDF/CSV, interruptor en Configuración. Verificación en `VERIFICATION_LATEST.md`; E2E selectivas 20/20; completa pendiente.
+
+## 2026-12-03 — Fase 2, corte 2
+
+- Se bloquearon las server actions de módulos apagados, se añadieron fases de despacho (`?fase=`), bandeja de atención, perfiles visibles de usuario y se corrigió el desborde móvil del Resumen.
+- Verificación: tsc, eslint, 1911 tests, `test:db` 66, `security:check`, build, E2E completa 115 + 4 intermitentes, 0 fallos.
+- Se redactó ADR-040 (propuesta de Fase 3). Sin despliegue ni fusión.

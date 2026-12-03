@@ -1,5 +1,17 @@
 # VERIFICATION LATEST
 
+## 2026-12-03 — Fase 2, corte 2 (ADR-039: bloqueo de acciones, fases, bandeja de atención, perfiles)
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc --noEmit`, `eslint src tests` | Pasan |
+| `pnpm test` | 1911 pasan en 98 archivos (nuevas: `dispatch-phase` 6, `attention` 8) |
+| `pnpm test:db` (BD local) | 66 pasan en 8 archivos |
+| `pnpm security:check`, `pnpm build` | Pasan |
+| **E2E Playwright completa** (con la bandeja y las pestañas ya en el Resumen) | **115 pasan + 4 intermitentes que pasaron al reintentar (`panama-modules` ×2 por copias ocultas del streaming, preexistente; `FEEDBACK-E2E-001`; `E2E-FLOW-001`), 0 fallos (9,8 min)**. Incluye `phase2-navigation.spec.ts` (MOD-001 interruptor de módulo por el propietario, PHASE-001 filtro por fase). `e2e:cleanup` aplicado |
+| Navegador local, 375 px, Resumen | `scrollWidth` 375 = viewport, sin elementos fuera de pantalla (antes 476→455 por texto largo y filas de actividad) |
+| No verificado | Producción/staging (nada desplegado); alternar módulos en la nube; la bandeja con datos reales de un cliente |
+
 ## 2026-12-03 — Fase 2, corte 1 (ADR-039)
 
 | Verificación | Resultado |

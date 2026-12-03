@@ -2,7 +2,10 @@
 
 Fecha: 2026-11-16
 
-## Fase 2 (corte 1, 2026-12-03, rama `feat/fase2-simplificar`, sin fusionar — ADR-039)
+## Fase 2 (cortes 1 y 2, 2026-12-03, rama `feat/fase2-simplificar`, sin fusionar — ADR-039)
+
+Corte 2: las acciones de servidor de los módulos apagados también quedan bloqueadas; el Resumen muestra las fases de despacho con conteos y la bandeja «Requiere su atención» (reglas puras, sin IA); `/trips?fase=` filtra por fase; al invitar usuarios se ofrecen tres perfiles (Despachador, Conductor, Administrador) con «Avanzado» aparte; Resumen sin desborde en móvil. E2E completa 115 + 4 intermitentes, 0 fallos. ADR-040 (Fase 3) es solo propuesta.
+
 
 Menú único en seis secciones y módulos opcionales por tenant (contenedores, hazmat, mantenimiento, cumplimiento, rentabilidad) con interruptor en Configuración → Módulos. Sin migración. E2E selectivas 20/20; la suite completa está pendiente. Production está degradada por ClamAV (Fly.io sin tarjeta tras la prueba gratuita): subidas en la nube bloqueadas hasta resolverlo.
 

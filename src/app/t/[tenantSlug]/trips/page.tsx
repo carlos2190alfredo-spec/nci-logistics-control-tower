@@ -13,6 +13,8 @@ import {
 } from "@/lib/server/tenant-dashboard-data";
 import { getTripsEligibility } from "@/lib/server/compliance-data";
 import { getBlockedAssets } from "@/lib/server/maintenance-data";
+import { DispatchPhaseTabs } from "@/components/operations/dispatch-phase-tabs";
+import { countByDispatchPhase, filterByDispatchPhase, isDispatchPhaseKey } from "@/lib/domain/dispatch-phase";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 
@@ -26,10 +28,12 @@ export default async function TenantTripsPage({
   searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
-  searchParams: Promise<{ creado?: string | string[] }>;
+  searchParams: Promise<{ creado?: string | string[]; fase?: string | string[] }>;
 }) {
   const { tenantSlug } = await params;
-  const { creado } = await searchParams;
+  const { creado, fase } = await searchParams;
+  const phaseRaw = Array.isArray(fase) ? fase[0] : fase;
+  const phase = isDispatchPhaseKey(phaseRaw) ? phaseRaw : null;
   const createdRaw = Array.isArray(creado) ? creado[0] : creado;
   const createdReference = createdRaw && CREATED_REFERENCE.test(createdRaw) ? createdRaw : null;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.view");
@@ -52,6 +56,8 @@ export default async function TenantTripsPage({
     })),
   );
 
+  const phaseCounts = countByDispatchPhase(trips);
+  const visibleTrips = filterByDispatchPhase(trips, phase);
   const canCreate = hasPermission(membership.role, "tenant.trips.create");
 
   return (
@@ -90,9 +96,13 @@ export default async function TenantTripsPage({
           </Alert>
         ) : null}
 
-        {trips.length ? (
+        {trips.length ? <DispatchPhaseTabs active={phase} basePath={`/t/${tenantSlug}/trips`} counts={phaseCounts} /> : null}
+
+        {trips.length && visibleTrips.length === 0 ? (
+          <EmptyState description="Ningún viaje activo está en esta fase ahora mismo." icon={<Route />} title="Sin viajes en esta fase" />
+        ) : trips.length ? (
           <div className="grid gap-4">
-            {trips.map((trip, i) => (
+            {visibleTrips.map((trip, i) => (
               <TripOperationsCard
                 blockedAssets={blockedAssets}
                 drivers={drivers}
