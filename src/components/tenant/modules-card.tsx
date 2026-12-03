@@ -1,0 +1,48 @@
+import { Puzzle } from "lucide-react";
+import { Badge, Card, CardHeader } from "@/components/ui";
+import { ActionForm } from "@/components/ui/action-form";
+import { OPTIONAL_MODULES, type OptionalModuleKey } from "@/lib/modules";
+import { setTenantModuleAction } from "@/lib/server/module-actions";
+
+/**
+ * Módulos opcionales del tenant (ADR-039): el dueño o administrador enciende solo lo
+ * que su operación usa. Apagar un módulo oculta la sección; los datos se conservan.
+ */
+export function ModulesCard({ tenantSlug, enabled }: { tenantSlug: string; enabled: OptionalModuleKey[] }) {
+  const on = new Set(enabled);
+  const action = setTenantModuleAction.bind(null, tenantSlug);
+  return (
+    <Card id="modulos">
+      <CardHeader
+        description="Active solo lo que su operación usa. Al apagar un módulo se oculta la sección; sus datos se conservan."
+        icon={<Puzzle />}
+        title="Módulos"
+      />
+      <ul className="mt-4 grid gap-3">
+        {OPTIONAL_MODULES.map((module) => {
+          const isOn = on.has(module.key);
+          return (
+            <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3" key={module.key}>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">
+                  {module.label} <Badge tone={isOn ? "success" : "neutral"}>{isOn ? "Activo" : "Apagado"}</Badge>
+                </p>
+                <p className="text-xs text-muted-foreground">{module.description}</p>
+              </div>
+              <ActionForm action={action} className="shrink-0">
+                <input name="module" type="hidden" value={module.key} />
+                <input name="enabled" type="hidden" value={isOn ? "false" : "true"} />
+                <button
+                  className="inline-flex min-h-9 items-center rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+                  type="submit"
+                >
+                  {isOn ? "Apagar" : "Activar"}
+                </button>
+              </ActionForm>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}

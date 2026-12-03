@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireTenantRole } from "@/lib/server/auth";
+import { isModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom } from "@/lib/server/http-security";
@@ -58,6 +59,12 @@ export async function GET(
   // Finanzas es sensible: solo OWNER/ADMIN.
   if (kind === "finance" && !["TENANT_OWNER", "TENANT_ADMIN"].includes(membership.role)) {
     return new NextResponse("No autorizado", { status: 403 });
+  }
+
+  // Modulos opcionales apagados (ADR-039): sus exportaciones tampoco estan disponibles.
+  const moduleForKind = { containers: "containers", hazmat: "hazmat", finance: "finance" } as const;
+  if (kind in moduleForKind && !(await isModuleEnabled(tenant.id, moduleForKind[kind as keyof typeof moduleForKind]))) {
+    return new NextResponse("Modulo desactivado", { status: 404 });
   }
 
   const rate = await enforceRateLimit({

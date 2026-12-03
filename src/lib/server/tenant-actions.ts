@@ -1,5 +1,6 @@
 "use server";
 
+import { newTenantModuleFeatureRows } from "@/lib/modules";
 import { ensureServiceTypeTemplates } from "@/lib/server/service-type-seed";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -85,6 +86,7 @@ export async function createTenantFullAction(formData: FormData) {
             { key: "notifications", enabled: plan.notificationsEnabled },
             { key: "reports", enabled: plan.reportsEnabled },
             { key: "integrations", enabled: plan.integrationsEnabled },
+          ...newTenantModuleFeatureRows(),
           ],
         },
       },

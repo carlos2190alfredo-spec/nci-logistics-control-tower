@@ -8,12 +8,16 @@ import { logoutAction } from "@/lib/server/actions";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/ui/brand";
 import { OfflineQueueBadge } from "@/components/offline/offline-queue-badge";
+import { useEnabledModules } from "@/components/shell/tenant-modules";
+import type { OptionalModuleKey } from "@/lib/modules";
 
 export type ShellNavItem = {
   label: string;
   href: string;
   icon?: ReactNode;
   exact?: boolean;
+  /** Módulo opcional (ADR-039): el ítem se oculta si el tenant lo tiene apagado. */
+  module?: OptionalModuleKey;
 };
 
 export type ShellNavGroup = {
@@ -59,7 +63,7 @@ function isItemActive(pathname: string, item: ShellNavItem) {
 }
 
 function NavLinks({
-  groups,
+  groups: allGroups,
   pathname,
   collapsed,
   onNavigate,
@@ -69,6 +73,12 @@ function NavLinks({
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
+  const enabledModules = useEnabledModules();
+  const groups = enabledModules
+    ? allGroups
+        .map((group) => ({ ...group, items: group.items.filter((item) => !item.module || enabledModules.has(item.module)) }))
+        .filter((group) => group.items.length > 0)
+    : allGroups;
   return (
     <nav aria-label="Navegacion principal" className="grid gap-4">
       {groups.map((group, groupIndex) => (

@@ -16,6 +16,8 @@ import { AppShell } from "@/components/shell/app-shell";
 import type { ShellNavGroup } from "@/components/shell/shell-chrome";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
+import { ModulesCard } from "@/components/tenant/modules-card";
+import { resolveEnabledModules } from "@/lib/modules";
 import { getDb } from "@/lib/server/db";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { cn } from "@/lib/utils";
@@ -165,6 +167,8 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
                 <UsageBar label="Documentos" max={fullTenant.plan.maxDocuments} used={fullTenant._count.documents} />
               </div>
             </Card>
+
+            <ModulesCard enabled={resolveEnabledModules(fullTenant.features)} tenantSlug={tenantSlug} />
 
             <Card>
               <CardHeader description="Modulos habilitados segun el plan contratado." icon={<ToggleRight />} title="Funciones" />

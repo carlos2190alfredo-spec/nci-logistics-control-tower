@@ -19,88 +19,77 @@ import {
   Truck,
   Wrench,
 } from "lucide-react";
+import type { ShellNavGroup, ShellNavItem } from "@/components/shell/shell-chrome";
 import type { TenantRole } from "@/generated/prisma";
 import { hasPermission, type TenantPermission } from "@/lib/server/tenant-permissions";
 
 /**
- * Navegacion del tenant. La visibilidad de cada enlace sale del mismo mapa de
- * permisos que protege las paginas en el servidor (`hasPermission`), de modo que
- * el menu y el acceso real no pueden divergir.
+ * Navegacion unica del tenant (Fase 2, ADR-039): Hoy · Viajes · Clientes · Flota y
+ * conductores · Dinero · Configuracion. La visibilidad de cada enlace sale del mismo
+ * mapa de permisos que protege las paginas en el servidor (`hasPermission`), de modo
+ * que el menu y el acceso real no pueden divergir. Los items con `module` se ocultan
+ * en el cliente cuando el tenant tiene ese modulo opcional apagado (`ShellChrome`).
  */
-export function getTenantNavGroups(tenantSlug: string, role: TenantRole) {
+export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellNavGroup[] {
   const base = `/t/${tenantSlug}`;
   const can = (permission: TenantPermission) => hasPermission(role, permission);
   const canView = can("tenant.view");
-  return [
-    ...(canView
-      ? [
-          {
-            title: "Operacion",
-            items: [
-              { label: "Resumen", href: base, icon: <LayoutDashboard />, exact: true },
-              { label: "Solicitudes", href: `${base}/requests`, icon: <Inbox /> },
-              { label: "Viajes activos", href: `${base}/trips`, icon: <Route />, exact: true },
-              ...(can("tenant.trips.create")
-                ? [{ label: "Nuevo viaje", href: `${base}/trips/new`, icon: <PlusCircle /> }]
-                : []),
-              ...(can("tenant.containers.view")
-                ? [{ label: "Contenedores", href: `${base}/containers`, icon: <Boxes /> }]
-                : []),
-              ...(can("tenant.hazmat.view")
-                ? [{ label: "Combustible / Hazmat", href: `${base}/hazmat`, icon: <Flame /> }]
-                : []),
-              ...(can("tenant.maintenance.view")
-                ? [{ label: "Mantenimiento", href: `${base}/maintenance`, icon: <Wrench /> }]
-                : []),
-              { label: "Incidencias", href: `${base}/incidents`, icon: <TriangleAlert /> },
-              ...(can("tenant.compliance.view")
-                ? [{ label: "Cumplimiento", href: `${base}/compliance`, icon: <ShieldCheck /> }]
-                : []),
-              { label: "Actividad", href: `${base}/activity`, icon: <Activity /> },
-              { label: "Historial", href: `${base}/history`, icon: <History /> },
-            ],
-          },
-        ]
-      : []),
-    ...(can("tenant.catalogs.view")
-      ? [
-          {
-            title: "Mi negocio",
-            items: [
-              { label: "Clientes", href: `${base}/customers`, icon: <Users /> },
-              { label: "Flota", href: `${base}/fleet`, icon: <Truck /> },
-              { label: "Lugares", href: `${base}/locations`, icon: <MapPin /> },
-              { label: "Tipos de servicio", href: `${base}/services`, icon: <ListChecks /> },
-              ...(can("tenant.drivers.manage")
-                ? [{ label: "Conductores", href: `${base}/admin/drivers`, icon: <Truck /> }]
-                : []),
-            ],
-          },
-        ]
-      : []),
+  const when = (condition: boolean, ...items: ShellNavItem[]) => (condition ? items : []);
+
+  const groups: ShellNavGroup[] = [
     {
-      title: "Experiencias",
+      title: "Hoy",
       items: [
-        ...(canView ? [{ label: "Portal cliente", href: `${base}/portal`, icon: <Monitor /> }] : []),
-        ...(["DRIVER", "TENANT_OWNER", "DISPATCHER"].includes(role)
-          ? [{ label: "PWA conductor", href: `${base}/driver`, icon: <Smartphone /> }]
-          : []),
+        ...when(
+          canView,
+          { label: "Resumen", href: base, icon: <LayoutDashboard />, exact: true },
+          { label: "Solicitudes", href: `${base}/requests`, icon: <Inbox /> },
+          { label: "Incidencias", href: `${base}/incidents`, icon: <TriangleAlert /> },
+        ),
       ],
     },
-    ...(can("tenant.finance.view") || can("tenant.settings.edit")
-      ? [
-          {
-            title: "Administracion",
-            items: [
-              ...(can("tenant.finance.view")
-                ? [{ label: "Rentabilidad", href: `${base}/finance`, icon: <DollarSign /> }]
-                : []),
-              ...(can("tenant.settings.edit")
-                ? [{ label: "Configuracion", href: `${base}/settings`, icon: <Settings /> }]
-                : []),
-            ],
-          },
-        ]
-      : []),
+    {
+      title: "Viajes",
+      items: [
+        ...when(
+          canView,
+          { label: "Viajes activos", href: `${base}/trips`, icon: <Route />, exact: true },
+        ),
+        ...when(can("tenant.trips.create"), { label: "Nuevo viaje", href: `${base}/trips/new`, icon: <PlusCircle /> }),
+        ...when(can("tenant.containers.view"), { label: "Contenedores", href: `${base}/containers`, icon: <Boxes />, module: "containers" }),
+        ...when(can("tenant.hazmat.view"), { label: "Combustible / Hazmat", href: `${base}/hazmat`, icon: <Flame />, module: "hazmat" }),
+        ...when(canView, { label: "Historial", href: `${base}/history`, icon: <History /> }),
+      ],
+    },
+    {
+      title: "Clientes",
+      items: [
+        ...when(can("tenant.catalogs.view"), { label: "Clientes", href: `${base}/customers`, icon: <Users /> }),
+        ...when(canView, { label: "Portal cliente", href: `${base}/portal`, icon: <Monitor /> }),
+      ],
+    },
+    {
+      title: "Flota y conductores",
+      items: [
+        ...when(can("tenant.catalogs.view"), { label: "Flota", href: `${base}/fleet`, icon: <Truck /> }),
+        ...when(can("tenant.drivers.manage"), { label: "Conductores", href: `${base}/admin/drivers`, icon: <Truck /> }),
+        ...when(can("tenant.maintenance.view"), { label: "Mantenimiento", href: `${base}/maintenance`, icon: <Wrench />, module: "maintenance" }),
+        ...when(can("tenant.compliance.view"), { label: "Cumplimiento", href: `${base}/compliance`, icon: <ShieldCheck />, module: "compliance" }),
+        ...when(["DRIVER", "TENANT_OWNER", "DISPATCHER"].includes(role), { label: "PWA conductor", href: `${base}/driver`, icon: <Smartphone /> }),
+      ],
+    },
+    {
+      title: "Dinero",
+      items: [...when(can("tenant.finance.view"), { label: "Rentabilidad", href: `${base}/finance`, icon: <DollarSign />, module: "finance" })],
+    },
+    {
+      title: "Configuracion",
+      items: [
+        ...when(can("tenant.catalogs.view"), { label: "Lugares", href: `${base}/locations`, icon: <MapPin /> }, { label: "Tipos de servicio", href: `${base}/services`, icon: <ListChecks /> }),
+        ...when(canView, { label: "Actividad", href: `${base}/activity`, icon: <Activity /> }),
+        ...when(can("tenant.settings.edit"), { label: "Configuracion", href: `${base}/settings`, icon: <Settings /> }),
+      ],
+    },
   ];
+  return groups.filter((group) => group.items.length > 0);
 }

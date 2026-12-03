@@ -20,6 +20,7 @@ import {
   TextArea,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getContainerDetail } from "@/lib/server/container-data";
 import {
   addContainerChargeAction,
@@ -57,6 +58,7 @@ export default async function ContainerDetailPage({
     "DISPATCHER",
     "SAFETY_MANAGER",
   ]);
+  await requireModuleEnabled(tenant.id, "containers");
 
   const container = await getContainerDetail(tenant.id, containerId);
   if (!container) notFound();

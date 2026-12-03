@@ -1,5 +1,18 @@
 # VERIFICATION LATEST
 
+## 2026-12-03 — Fase 2, corte 1 (ADR-039)
+
+| Verificación | Resultado |
+| --- | --- |
+| `pnpm typecheck`, `pnpm lint` | Pasan |
+| `pnpm test` | 1897 pasan en 96 archivos |
+| `pnpm test:db` (BD local) | 66 pasan en 8 archivos (4 nuevas: `modules.db.test.ts`) |
+| `pnpm security:check`, `pnpm build` | Pasan |
+| Navegador local (demo, operaciones) | Menú de seis secciones; con `hazmat`/`finance` apagados desaparecen del menú, `/hazmat` y `/export/hazmat` dan 404, `/export/containers` 200. Filas temporales borradas |
+| E2E Playwright (selectivas, tras instalar Chromium con OK del dueño) | **20 de 20 pasan en 2,7 min** (`panama-modules`, `runtime-auth-isolation`, `catalog-access`, `onboarding-journey`). La suite E2E completa NO se corrió. Aviso preexistente en consola de `useOfflineQueue` (getServerSnapshot sin caché), ajeno a este corte |
+| Production health | 503 UNHEALTHY por `clamav` (Fly.io: «trial has ended») |
+
+
 Fecha: 2026-11-16 (Fase 1 de simplificación — ADR-038)
 
 | Verificación | Resultado |

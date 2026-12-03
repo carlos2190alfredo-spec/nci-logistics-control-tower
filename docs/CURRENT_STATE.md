@@ -2,6 +2,10 @@
 
 Fecha: 2026-11-16
 
+## Fase 2 (corte 1, 2026-12-03, rama `feat/fase2-simplificar`, sin fusionar — ADR-039)
+
+Menú único en seis secciones y módulos opcionales por tenant (contenedores, hazmat, mantenimiento, cumplimiento, rentabilidad) con interruptor en Configuración → Módulos. Sin migración. E2E selectivas 20/20; la suite completa está pendiente. Production está degradada por ClamAV (Fly.io sin tarjeta tras la prueba gratuita): subidas en la nube bloqueadas hasta resolverlo.
+
 ## Fase 1 de simplificación (ADR-038)
 
 > **CI roto desde antes:** el job «Playwright E2E» de GitHub falla en `main` desde el 2026-11-13 (la imagen de MinIO ya no existe en Docker Hub). Lint, typecheck, tests, build y auditoría sí pasan. Detalle en `docs/HANDOFF_LATEST.md`.

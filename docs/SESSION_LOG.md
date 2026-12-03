@@ -203,3 +203,8 @@
 
 - Se abrió el PR #1 hacia `main` (el repo solo ejecuta CI con PR o push a `main`). Lint/typecheck/test/build y la auditoría de dependencias pasan; la E2E de GitHub falla por una causa previa: la imagen `minio/minio` ya no se puede descargar (así falla `main` desde el 2026-11-13). Se corrigió `ci.yml` (el job de auditoría no definía `DATABASE_URL`) y se propuso una tarea aparte para reparar el CI de E2E.
 - Con la aprobación del dueño se fusionó con un merge commit (`f8d5b3d`) pese a la E2E de GitHub en rojo. La E2E completa local de la Fase 1 (114 pasan + 3 intermitentes preexistentes, 0 fallos) es anterior a la corrección de hora y no se repitió.
+
+## 2026-12-03
+
+- Diagnóstico: Production degradada por ClamAV (Fly.io trial terminada); no se tocó infraestructura ni costos.
+- Fase 2, corte 1 (ADR-039) en `feat/fase2-simplificar`: navegación en seis secciones, módulos opcionales por `TenantFeature` (sin migración), guardas 404 en páginas/PDF/CSV, interruptor en Configuración. Verificación en `VERIFICATION_LATEST.md`; E2E selectivas 20/20; completa pendiente.

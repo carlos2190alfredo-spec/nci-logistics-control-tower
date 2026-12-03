@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-03 — Fase 2, corte 1 (ADR-039): navegación única y módulos opcionales — rama `feat/fase2-simplificar`, sin fusionar
+
+- Leer `docs/decisions/ADR-039-phase2-single-navigation-and-optional-modules.md`.
+- Hecho: menú en seis secciones (Hoy · Viajes · Clientes · Flota y conductores · Dinero · Configuración) y cinco módulos opcionales (`containers`, `hazmat`, `maintenance`, `compliance`, `finance`) por `TenantFeature` `module.<key>`; sin migración. Tenants existentes los conservan; los nuevos nacen apagados. Interruptor en Configuración → Módulos.
+- Verificado: tsc, eslint, 1897 tests, `test:db` (66), `security:check`, build y comprobación manual en navegador local. E2E selectivas (`panama-modules`, `runtime-auth-isolation`, `catalog-access`, `onboarding-journey`): 20/20 pasan (Chromium de Playwright instalado el 2026-12-03 con OK del dueño). La E2E completa no se corrió; hacerlo antes de fusionar.
+- Nada desplegado ni fusionado. No requiere migración de BD.
+- **ClamAV/Fly (bloqueante en Production):** la prueba gratuita de Fly terminó (2026-12-03); Production `/api/internal/health` da 503 y las subidas en la nube fallan cerradas. Solo el dueño puede agregar la tarjeta en https://fly.io/trial.
+- Residual y pendientes de la Fase 2 en el ADR-039 (acciones de servidor de módulos apagados, tablero por fases, estados en 3 capas, 4 perfiles).
+
 ## 2026-11-16 — Fase 1 de simplificación (ADR-038): implementada, desplegada a staging y fusionada a `main`
 
 - **Despliegue autorizado por el dueño el 2026-11-16 ("Sí, desplegar") y ejecutado hasta el Preview:** (1) uso frente a plan revisado en Supabase (2 tenants demo, todos por debajo de sus topes); (2) backup cifrado `backups/2026-11-16_19-55-22` (239,7 KB, `backup:verify` OK) y restauración real en una base local descartable (70 tablas, 2 tenants, 15 viajes); (3) `pnpm db:deploy` aplicó `20261115181215_phase1_catalogs_and_optional_equipment` y `--status` quedó sin pendientes; (4) `harden.sql` NO se re-ejecutó (necesita el rol `postgres`; la migración no creó tablas) y se comprobó en solo lectura: RLS en 70/70 tablas, 0 privilegios de `anon`/`authenticated`; (5) push de la rama `feat/fase1-catalogos-nuevo-viaje` → Preview de Vercel `dpl_Ep5Gav41…` en READY, con health `HEALTHY` y `/invitacion/<token inventado>` mostrando «Enlace no válido».

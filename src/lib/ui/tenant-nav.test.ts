@@ -43,4 +43,29 @@ describe("getTenantNavGroups (ADR-038)", () => {
     const trips = getTenantNavGroups("acme", "TENANT_OWNER").flatMap((group) => group.items).find((item) => item.label === "Viajes activos");
     expect(trips && "exact" in trips ? trips.exact : false).toBe(true);
   });
+
+  it("la navegación tiene una sola estructura: Hoy · Viajes · Clientes · Flota y conductores · Dinero · Configuración", () => {
+    const titles = getTenantNavGroups("acme", "TENANT_OWNER").map((group) => group.title);
+    expect(titles).toEqual(["Hoy", "Viajes", "Clientes", "Flota y conductores", "Dinero", "Configuracion"]);
+  });
+
+  it("no queda ningún grupo vacío para el conductor", () => {
+    for (const group of getTenantNavGroups("acme", "DRIVER")) expect(group.items.length).toBeGreaterThan(0);
+  });
+
+  it("los módulos opcionales quedan etiquetados para poder apagarlos", () => {
+    const items = getTenantNavGroups("acme", "TENANT_OWNER").flatMap((group) => group.items);
+    const byLabel = Object.fromEntries(items.map((item) => [item.label, item.module]));
+    expect(byLabel["Contenedores"]).toBe("containers");
+    expect(byLabel["Combustible / Hazmat"]).toBe("hazmat");
+    expect(byLabel["Mantenimiento"]).toBe("maintenance");
+    expect(byLabel["Cumplimiento"]).toBe("compliance");
+    expect(byLabel["Rentabilidad"]).toBe("finance");
+    expect(byLabel["Viajes activos"]).toBeUndefined();
+  });
+
+  it("cada ruta del menú aparece una sola vez", () => {
+    const hrefs = getTenantNavGroups("acme", "TENANT_OWNER").flatMap((group) => group.items.map((item) => item.href));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+  });
 });

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireTenantRole } from "@/lib/server/auth";
+import { isModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom } from "@/lib/server/http-security";
@@ -24,6 +25,7 @@ export async function GET(
     "OPERATIONS_MANAGER",
     "SAFETY_MANAGER",
   ]);
+  if (!(await isModuleEnabled(tenant.id, "compliance"))) return new NextResponse(null, { status: 404 });
 
   const rate = await enforceRateLimit({
     scope: "compliance.pdf",
