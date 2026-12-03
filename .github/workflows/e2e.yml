@@ -31,15 +31,26 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+      # Adobe S3Mock (ADR-041): minio/minio ya no se puede descargar. El nombre de las variables
+      # MINIO_* se conserva; la API queda en localhost:9000.
       minio:
-        image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+        image: adobe/s3mock:5
         env:
-          MINIO_ROOT_USER: nci_minio
-          MINIO_ROOT_PASSWORD: nci_minio_password
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: nci-logistics-ci
         ports:
-          - 9000:9000
-        options: --entrypoint /bin/sh
-        # Note: server command must be started manually below since services don't accept args here.
+          - 9000:9090
+
+      # Antivirus real: la app rechaza las subidas si no puede escanear (falla cerrado).
+      clamav:
+        image: clamav/clamav:1.4
+        ports:
+          - 3310:3310
+        options: >-
+          --health-cmd "echo PING | nc localhost 3310 | grep -q PONG"
+          --health-interval 15s
+          --health-timeout 10s
+          --health-retries 20
+          --health-start-period 120s
 
       mailpit:
         image: axllent/mailpit:v1.27.8
@@ -62,6 +73,8 @@ jobs:
       MAIL_FROM: "NCI CI <no-reply@ci.local>"
       AI_PROVIDER: disabled
       GOOGLE_MAPS_ROUTES_MODE: disabled
+      CLAMAV_HOST: localhost
+      CLAMAV_PORT: "3310"
 
     steps:
       - uses: actions/checkout@v4
@@ -88,8 +101,13 @@ jobs:
           pnpm prisma migrate deploy
           pnpm db:seed
 
-      - name: Initialize storage bucket
-        run: pnpm storage:init
+      - name: Wait for S3 and initialize storage bucket
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:9000/ >/dev/null && break
+            sleep 2
+          done
+          pnpm storage:init
 
       - name: Build
         run: pnpm build

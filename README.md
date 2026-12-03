@@ -46,8 +46,7 @@ Servicios:
 
 - App: `http://localhost:3000`
 - PostgreSQL: `localhost:5433` por defecto en desarrollo local (`POSTGRES_HOST_PORT`) para evitar conflictos con otros Postgres locales.
-- MinIO API: `http://localhost:9000`
-- MinIO Console: `http://localhost:9001`
+- Almacen S3 local (Adobe S3Mock, ADR-041): `http://localhost:9000` (sin consola)
 - Mailpit: `http://localhost:8025`
 
 ## Variables
@@ -80,7 +79,7 @@ Tambien existe `/t/translogistica-demo`.
 ## Scripts
 
 - `pnpm setup:local`: instala, levanta servicios, inicializa storage, migra y siembra.
-- `pnpm local:up`: levanta Postgres, MinIO y Mailpit.
+- `pnpm local:up`: levanta Postgres, el almacen S3 local y Mailpit.
 - `pnpm local:down`: detiene servicios.
 - `pnpm local:logs`: logs.
 - `pnpm local:reset`: elimina volumenes y reinicia servicios.

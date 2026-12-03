@@ -1,5 +1,10 @@
 # HANDOFF LATEST
 
+## 2026-12-03 — CI E2E: MinIO sustituido por Adobe S3Mock (ADR-041)
+
+- `docker-compose.yml` y `.github/workflows/e2e.yml` ya no usan `minio/minio` (imagen no descargable). Local: `docker compose up -d minio` (nombre conservado, puerto 9000, volumen `s3mock_data`, usuario root). CI: servicios `minio` (S3Mock), `clamav` y espera previa al `storage:init`.
+- Verificado en local: sonda S3 y 47 E2E con subidas (0 fallos). **Pendiente:** ver el workflow en verde en GitHub (se prueba abriendo un PR de esta rama a `main`; abrirlo no despliega nada). Si ClamAV tarda demasiado en el runner, subir `--health-retries`.
+
 ## 2026-12-03 — Fase 2, corte 2 (ADR-039): bloqueo de acciones, fases, bandeja de atención, perfiles — rama `feat/fase2-simplificar`, sin fusionar
 
 - Leer ADR-039 (puntos 7–13) y ADR-040 (propuesta de Fase 3, no aprobada).

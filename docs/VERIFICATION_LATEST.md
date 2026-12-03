@@ -1,5 +1,15 @@
 # VERIFICATION LATEST
 
+## 2026-12-03 — Almacén S3 de pruebas (ADR-041)
+
+| Verificación | Resultado |
+| --- | --- |
+| `docker manifest inspect` | `minio/minio:latest` y `quay.io/minio/minio` (incluida la etiqueta fijada) fallan; `adobe/s3mock:5`, SeaweedFS y VersityGW existen |
+| Sonda S3 contra S3Mock | CreateBucket, HeadBucket, Put, Head, Copy, Get, URL prefirmada y Delete correctos |
+| E2E con subidas sobre S3Mock (local) | `service-workflow`, `csv-import`, `panama-modules`, `file-security`, `pwa-photo-sync`, `offline-sync`: 47 pasan, 0 fallos (1 intermitente conocido de `panama-modules`) |
+| Hallazgo | Con volumen nombrado y sin `user: root` S3Mock devuelve 500 (uid 1000 sin permiso de escritura); corregido |
+| No verificado | El workflow E2E en GitHub y ClamAV en el runner |
+
 ## 2026-12-03 — Fase 2, corte 2 (ADR-039: bloqueo de acciones, fases, bandeja de atención, perfiles)
 
 | Verificación | Resultado |

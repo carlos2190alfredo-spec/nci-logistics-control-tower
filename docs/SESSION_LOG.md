@@ -209,6 +209,10 @@
 - Diagnóstico: Production degradada por ClamAV (Fly.io trial terminada); no se tocó infraestructura ni costos.
 - Fase 2, corte 1 (ADR-039) en `feat/fase2-simplificar`: navegación en seis secciones, módulos opcionales por `TenantFeature` (sin migración), guardas 404 en páginas/PDF/CSV, interruptor en Configuración. Verificación en `VERIFICATION_LATEST.md`; E2E selectivas 20/20; completa pendiente.
 
+## 2026-12-03 — Almacén S3 de CI (ADR-041)
+
+- MinIO ya no se puede descargar; se probó y adoptó Adobe S3Mock en compose y en `e2e.yml`, con ClamAV en el workflow. Verificado en local con 47 E2E; falta ver el CI de GitHub.
+
 ## 2026-12-03 — Fase 2, corte 2
 
 - Se bloquearon las server actions de módulos apagados, se añadieron fases de despacho (`?fase=`), bandeja de atención, perfiles visibles de usuario y se corrigió el desborde móvil del Resumen.
