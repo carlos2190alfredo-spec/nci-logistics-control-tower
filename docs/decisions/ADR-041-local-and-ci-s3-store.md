@@ -16,6 +16,9 @@ Fecha: 2026-12-03. Estado: aplicado en la rama `feat/fase2-simplificar`; el CI d
 - Con el contenedor del compose ya sobre S3Mock: E2E `service-workflow`, `csv-import`, `panama-modules` (1 intermitente conocido), `file-security`, `pwa-photo-sync` y `offline-sync`: 47 pasan, 0 fallos.
 - **No verificado:** la ejecución real del workflow en GitHub (se valida abriendo el PR); el arranque de ClamAV en el runner.
 
+## Hallazgo en la primera ejecución en GitHub (2026-12-03)
+Con S3Mock y ClamAV los servicios arrancan y el job llega a «Install Playwright browsers», que falla: `ubuntu-latest` ya es Ubuntu 26.04 y Playwright 1.57.0 no soporta chromium allí. Se fija el job E2E a `ubuntu-24.04`. (`ci.yml` sigue en `ubuntu-latest` y pasa; no usa navegadores.)
+
 ## Residual
 - Los datos del volumen `minio_data` antiguo quedan sin uso (solo demo/E2E); se puede borrar con `docker volume rm`.
 - S3Mock acepta cualquier credencial: las pruebas de autorización de almacenamiento deben seguir siendo de aplicación, no del almacén.

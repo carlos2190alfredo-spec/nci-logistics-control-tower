@@ -13,7 +13,8 @@ concurrency:
 jobs:
   playwright:
     name: Playwright E2E
-    runs-on: ubuntu-latest
+    # Fijo: ubuntu-latest ya es 26.04 y Playwright 1.57 no soporta chromium en esa version (ADR-041).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     services:
