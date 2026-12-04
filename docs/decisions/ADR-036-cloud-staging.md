@@ -162,3 +162,12 @@ cifrado es el respaldo portable; los backups gestionados de Supabase dependen de
   - activar `production` con clientes reales;
   - que el costo de Fly o Supabase cambie;
   - que se adopte la Data API de Supabase.
+
+## Addendum 2026-12-04 — ClamAV en Fly.io descartado por ahora
+
+- El dueño decidió no reactivar Fly.io (prueba gratuita terminada; añadir tarjeta es acción suya y no la quiere). **ClamAV queda apagado en staging** hasta que haya clientes reales.
+- Consecuencia asumida: el sistema falla cerrado, así que las subidas de archivos en la nube (evidencias, documentos) se rechazan mientras no haya antivirus. El resto de la app funciona.
+- `/api/internal/health` seguirá en 503 (`clamav` crítico). No se debilita el chequeo ni se aceptan subidas sin escanear.
+- Cambiar la severidad de `clamav` a «warning» en staging **no** limpiaría el 503: el endpoint público devuelve 503 para todo estado distinto de `HEALTHY` (incluido `DEGRADED`). Hacerlo exigiría cambiar ese contrato (`DEGRADED` → 200), decisión pendiente del dueño; no se implementó.
+- Reabrir cuando haya clientes reales: alojar el gateway (`infra/clamav-gateway`, HTTP genérico, ~1–2 GB de RAM) en el proveedor que se apruebe, o volver a Fly con tarjeta (~US$12,70/mes, ya aprobado).
+
