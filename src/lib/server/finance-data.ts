@@ -74,13 +74,26 @@ function disambiguate(rows: GroupProfitability[], codeByKey: ReadonlyMap<string,
   return rows.map((r) => ((counts.get(r.label) ?? 0) > 1 && codeByKey.get(r.key) ? { ...r, label: `${r.label} (${codeByKey.get(r.key)})` } : r));
 }
 
+/** Intervalo de instantes `[from, toExclusive)`; `null` en un extremo = sin límite de ese lado. */
+export type ProfitabilityRange = { from: Date | null; toExclusive: Date | null };
+
+function instantFilter(range: ProfitabilityRange | undefined) {
+  if (!range || (!range.from && !range.toExclusive)) return undefined;
+  return { ...(range.from ? { gte: range.from } : {}), ...(range.toExclusive ? { lt: range.toExclusive } : {}) };
+}
+
 /**
  * Rentabilidad del tenant: agrega las líneas financieras por viaje y calcula
  * total, por cliente y por ruta, de forma determinista (montos del tenant).
+ *
+ * `period` (ADR-047) acota los viajes por su fecha programada y el mantenimiento por su fecha de finalización;
+ * sin periodo no hay límite. Siempre acotado por `tenantId`.
  */
-export async function getTenantProfitability(tenantId: string): Promise<TenantProfitability> {
+export async function getTenantProfitability(tenantId: string, period?: ProfitabilityRange): Promise<TenantProfitability> {
+  const range = instantFilter(period);
   const entries = await getDb().tripFinancialEntry.findMany({
-    where: { tenantId },
+    where: { tenantId, ...(range ? { trip: { scheduledAt: range } } : {}) },
+    orderBy: { createdAt: "desc" },
     include: {
       trip: {
         select: {
@@ -102,7 +115,7 @@ export async function getTenantProfitability(tenantId: string): Promise<TenantPr
   const [maintenanceSums, fleetVehicles, fleetEquipment] = await Promise.all([
     getDb().maintenanceOrder.groupBy({
       by: ["assetType", "assetCode"],
-      where: { tenantId, status: "COMPLETADO", cost: { not: null } },
+      where: { tenantId, status: "COMPLETADO", cost: { not: null }, ...(range ? { completedAt: range } : {}) },
       _sum: { cost: true },
     }),
     getDb().vehicle.findMany({ where: { tenantId }, select: { code: true } }),

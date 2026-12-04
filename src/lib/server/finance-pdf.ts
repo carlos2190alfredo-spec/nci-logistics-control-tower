@@ -13,6 +13,8 @@ export type FinancePdfInput = {
   byDriver: GroupProfitability[];
   byVehicle: AssetProfitability[];
   byEquipment: AssetProfitability[];
+  /** Texto del periodo del reporte (p. ej. «Este mes (1 dic – 31 dic 2026)»). */
+  periodLabel: string;
   generatedAt: Date;
 };
 
@@ -47,6 +49,7 @@ export async function generateFinancePdf(input: FinancePdfInput): Promise<Buffer
   doc.moveDown(0.5);
   doc.fontSize(16).fillColor("#0f172a").text("Reporte financiero");
   doc.fontSize(9).fillColor("#64748b").text(`Generado: ${input.generatedAt.toISOString().slice(0, 16).replace("T", " ")}`);
+  doc.fontSize(10).fillColor("#0f172a").text(`Periodo: ${input.periodLabel}`);
   doc.moveDown();
 
   // Totales en dos tarjetas.

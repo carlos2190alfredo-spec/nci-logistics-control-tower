@@ -1,5 +1,22 @@
 # VERIFICATION LATEST
 
+## 2026-12-04 — Rentabilidad por periodo (ADR-047) — rama `feat/fase4-rentabilidad-periodo`
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc --noEmit`, `eslint . --max-warnings=0`, `security:check`, `pnpm build` | Pasan (tsc/eslint repetidos tras las correcciones de la revisión) |
+| `pnpm test` | 2010 pasan en 104 archivos (nuevo `period.test.ts`, 14) |
+| `pnpm test:db` (BD local) | 104 pasan en 13 archivos (nuevo `finance-period.db.test.ts`, 4: bordes del día de Panamá, último día inclusivo, mantenimiento por `completedAt`, aislamiento entre tenants). Mutación comprobada: `lt`→`lte` rompe 2 pruebas |
+| E2E `finance-period.spec.ts` (nuevo) | FIN-PERIOD-001: 1 de 1 pasa con `--retries=0` tras las correcciones (presets, enlaces con periodo, rango por formulario, aviso por valores inválidos, URL con basura sin error, CSV y PDF respetan el periodo y devuelven 400 con uno inválido, 375 px sin desborde, despachador sin acceso a pantalla/PDF/CSV). Con `asset-profitability`: 2 de 2 |
+| E2E de regresión (`finance-period`, `asset-profitability`, `panama-modules`, `service-due`, `phase2-navigation`, `onboarding-journey`, `runtime-auth-isolation`; corrida previa a las correcciones de la revisión) | 19 pasan + 3 intermitentes conocidas que pasan al reintentar (cumplimiento, hazmat, conductor; copias ocultas del streaming de Next), 0 fallos finales |
+| Revisión independiente | Sin hallazgos altos; 1 medio (descargas con periodo inválido sin aviso → ahora 400) y bajos corregidos (ver ADR-047). El revisor no ejecutó los E2E |
+| Verificación visual | Capturas de escritorio y móvil (375 px) del selector y del formulario de rango revisadas |
+| Sin migración | No hay cambios de esquema |
+| No verificado | Con datos reales de una flota; en la nube (no desplegado); rendimiento con muchos miles de líneas |
+
+---
+
+
 ## 2026-12-04 — Rentabilidad por activo (ADR-046) — rama `feat/fase4-rentabilidad-equipo-conductor`
 
 | Verificación | Resultado |

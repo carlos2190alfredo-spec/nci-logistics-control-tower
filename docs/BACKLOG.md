@@ -33,7 +33,7 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
   el aviso por km (exige odómetro periódico + migración) y el bloqueo de equipo
   por vencimiento (hoy solo bloquea una orden abierta).
 - Conectar una integración real reemplazando su provider `Disabled*`.
-- ~~Rentabilidad por equipo/conductor~~ (2026-12-04 — ADR-046; queda opcional un filtro por fechas).
+- ~~Rentabilidad por equipo/conductor~~ (2026-12-04 — ADR-046) y ~~filtro por fechas~~ (2026-12-04 — ADR-047).
 
 ## Deuda técnica
 

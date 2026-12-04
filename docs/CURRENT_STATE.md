@@ -2,6 +2,11 @@
 
 Fecha: 2026-12-04
 
+> **En rama `feat/fase4-rentabilidad-periodo` (PR en borrador, sin fusionar, sin migración):** rentabilidad por periodo (ADR-047): selector de periodo (todo, este mes, mes anterior, 30/90 días, este año, rango personalizado) en la pantalla Rentabilidad, con el mismo periodo en el PDF y el CSV; días de Panamá; mantenimiento por fecha de finalización.
+
+---
+
+
 > **Fusionada a `main` (2026-12-04, PR #5, `214f6cc`, sin migración; Production READY):** rentabilidad por activo (ADR-046): conductor agrupado por id, nueva tabla «Por remolque o chasis» y margen neto de vehículo/remolque con el mantenimiento completado descontado; códigos sin activo marcados. El dueño aprobó la fusión; `/login` responde 200 en Production.
 
 > **Fusionada a `main` (2026-12-04, PR #4, `4f6bc56`, sin migración; Production READY):** «Servicios por vencer» (ADR-045): aviso de mantenimiento preventivo por fecha (vencido / por vencer a 30 días) en `/maintenance` y en la bandeja del Resumen, solo con el módulo `maintenance` encendido y rol con acceso. El dueño aprobó la fusión; `/login` responde 200 en Production.

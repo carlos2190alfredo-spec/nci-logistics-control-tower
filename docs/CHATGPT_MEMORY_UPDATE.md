@@ -100,3 +100,14 @@ Hechos verificados:
 - Verificado en local: tsc, eslint, `security:check`, `pnpm build`, 1996 unitarias, 100 de BD, E2E FIN-ASSET-001 (con 375 px y acceso del despachador al PDF) y regresión 17 pasan + 4 intermitentes conocidas.
 - ADR-046 fusionado a `main` con OK del dueño (GitHub 5/5 checks, Production READY, `/login` 200). Pendiente del dueño, opcional: aviso por kilometraje, validar el código de mantenimiento contra la flota, filtro por fechas.
 - Previo no tocado: las líneas financieras se leen con `take: 10000` sin orden.
+
+---
+
+## CHATGPT MEMORY UPDATE — 2026-12-04 (4) (rama `feat/fase4-rentabilidad-periodo`, PR en borrador)
+
+Hechos verificados:
+- PR #5 (ADR-046) fusionado a `main` y en Production con OK del dueño.
+- Construido ADR-047 «Rentabilidad por periodo»: parámetros de URL `periodo` (`todo`, `mes`, `mes_anterior`, `30d`, `90d`, `anio`, `personalizado` con `desde`/`hasta`); días de Panamá (UTC-5), intervalo `[desde, hasta_exclusivo)`; viajes por fecha programada y mantenimiento por fecha de finalización. Pantalla, PDF y CSV usan la misma regla pura (`src/lib/finance/period.ts`). Sin migración, sin IA.
+- Pantalla: un periodo inválido avisa y muestra todo el historial. Descargas: un periodo inválido responde 400 (la revisión independiente halló que entregaba todo el historial sin avisar).
+- Verificado en local: tsc, eslint, `security:check`, `pnpm build`, 2010 unitarias, 104 de BD, E2E FIN-PERIOD-001 y regresión 19 + 3 intermitentes conocidas.
+- Sin fusionar: fusionar a `main` redespliega Production y requiere OK del dueño. Previo no tocado: líneas financieras con `take: 10000`.
