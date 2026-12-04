@@ -1,9 +1,9 @@
 # HANDOFF LATEST
 
-## 2026-12-04 — Rentabilidad por activo (ADR-046): rama `feat/fase4-rentabilidad-equipo-conductor`, sin fusionar
+## 2026-12-04 — Rentabilidad por activo (ADR-046): fusionada a `main` (PR #5, `214f6cc`)
 
 - Leer `docs/decisions/ADR-046-asset-profitability.md`. **Sin migración.** La pantalla Rentabilidad ya tenía «Por conductor» y «Por equipo»; se corrigió el conductor (por id, no por nombre), se añadió «Por remolque o chasis» y el margen de vehículo y remolque descuenta el mantenimiento completado (margen neto). Un código de mantenimiento que no existe en la flota aparece marcado.
-- Verificado en local (ver `VERIFICATION_LATEST.md`). Fusionar a `main` redespliega Production: requiere OK del dueño.
+- Verificado en local (ver `VERIFICATION_LATEST.md`). Fusionada con OK del dueño tras 5/5 checks de GitHub (incluido E2E); Production READY y `/login` 200 (no se probó con datos reales de una flota).
 - Decisiones abiertas del dueño (opcionales): avisar por kilometraje (exige odómetro periódico + migración); validar el código de la orden de mantenimiento contra la flota al crearla; filtro por fechas en la rentabilidad.
 
 ---

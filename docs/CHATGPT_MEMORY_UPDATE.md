@@ -91,12 +91,12 @@ Hechos verificados:
 
 ---
 
-## CHATGPT MEMORY UPDATE — 2026-12-04 (3) (rama `feat/fase4-rentabilidad-equipo-conductor`, sin fusionar)
+## CHATGPT MEMORY UPDATE — 2026-12-04 (3) (fusionada a `main`, PR #5, `214f6cc`)
 
 Hechos verificados:
 - PR #4 (ADR-045 «Servicios por vencer») ya fusionado a `main` y en Production con OK del dueño.
 - Construido ADR-046 «Rentabilidad por activo»: el conductor se agrupa por id (antes por nombre, fusionaba homónimos), nueva tabla «Por remolque o chasis» y el margen de vehículo y remolque descuenta el mantenimiento completado (margen neto). Los totales y las demás tablas NO lo descuentan, a propósito. Sin migración, sin IA.
 - Un código de orden de mantenimiento que no existe en la flota aparece marcado «Código sin activo en la flota»; el mantenimiento se suma en BD (`groupBy`) sin tope de filas.
 - Verificado en local: tsc, eslint, `security:check`, `pnpm build`, 1996 unitarias, 100 de BD, E2E FIN-ASSET-001 (con 375 px y acceso del despachador al PDF) y regresión 17 pasan + 4 intermitentes conocidas.
-- Pendiente del dueño: OK para fusionar ADR-046 (redespliega Production). Opcional: aviso por kilometraje, validar el código de mantenimiento contra la flota, filtro por fechas.
+- ADR-046 fusionado a `main` con OK del dueño (GitHub 5/5 checks, Production READY, `/login` 200). Pendiente del dueño, opcional: aviso por kilometraje, validar el código de mantenimiento contra la flota, filtro por fechas.
 - Previo no tocado: las líneas financieras se leen con `take: 10000` sin orden.

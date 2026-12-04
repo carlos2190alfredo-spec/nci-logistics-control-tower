@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-04
 
-> **Rama `feat/fase4-rentabilidad-equipo-conductor` (2026-12-04, sin fusionar, sin migración):** rentabilidad por activo (ADR-046): conductor agrupado por id, nueva tabla «Por remolque o chasis» y margen neto de vehículo/remolque con el mantenimiento completado descontado; códigos sin activo marcados. Fusionar redespliega Production y requiere OK.
+> **Fusionada a `main` (2026-12-04, PR #5, `214f6cc`, sin migración; Production READY):** rentabilidad por activo (ADR-046): conductor agrupado por id, nueva tabla «Por remolque o chasis» y margen neto de vehículo/remolque con el mantenimiento completado descontado; códigos sin activo marcados. El dueño aprobó la fusión; `/login` responde 200 en Production.
 
 > **Fusionada a `main` (2026-12-04, PR #4, `4f6bc56`, sin migración; Production READY):** «Servicios por vencer» (ADR-045): aviso de mantenimiento preventivo por fecha (vencido / por vencer a 30 días) en `/maintenance` y en la bandeja del Resumen, solo con el módulo `maintenance` encendido y rol con acceso. El dueño aprobó la fusión; `/login` responde 200 en Production.
 
