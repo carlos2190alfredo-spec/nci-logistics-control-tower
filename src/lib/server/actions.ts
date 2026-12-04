@@ -30,6 +30,7 @@ import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib
 import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
 import { hasActiveException } from "@/lib/compliance/exceptions";
 import { audit } from "@/lib/server/audit";
+import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import {
   requireCustomerMembership,
   requirePlatformRole,
@@ -810,6 +811,8 @@ export async function transitionTripAction(
       body: customerExceptionNote[nextStatus] ?? customerVisibleStatus[nextStatus],
     });
   }
+  // Correos de hito del seguimiento al cliente final (ADR-043): nunca lanza ni bloquea el cambio de estado.
+  await notifyTrackingMilestone({ tenantId: tenant.id, tripId: trip.id, toStatus: nextStatus });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   revalidatePath(`/t/${tenantSlug}/portal`);

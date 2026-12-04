@@ -3,8 +3,13 @@ import { Plus, Route } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import { Alert, EmptyState, PageHeader, StatusBadge, buttonStyles } from "@/components/ui";
 import { TripOperationsCard } from "@/components/operations/trip-operations-card";
+import { TrackingPanel } from "@/components/operations/tracking-panel";
+import { DriverPositionPanel } from "@/components/operations/driver-position-panel";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { hasPermission } from "@/lib/server/tenant-permissions";
+import { getEnabledModules } from "@/lib/server/modules";
+import { getTripTrackingLinks } from "@/lib/server/tracking-data";
+import { getTripPositions } from "@/lib/server/driver-position-data";
 import {
   getTenantActiveTrips,
   getTenantDrivers,
@@ -63,6 +68,15 @@ export default async function TenantTripsPage({
       vehicle: t.vehicle ? { code: t.vehicle.code, plate: t.vehicle.plate } : null,
     })),
   );
+
+  // Seguimiento para el cliente final (ADR-043): módulo opcional apagado por defecto.
+  const enabledModules = await getEnabledModules(tenant.id);
+  const trackingEnabled = enabledModules.includes("tracking") && hasPermission(membership.role, "tenant.tracking.manage");
+  const trackingLinks = trackingEnabled ? await getTripTrackingLinks(tenant.id, trips.map((t) => t.id)) : new Map();
+
+  // Posición del conductor al cambiar de estado (ADR-044): módulo apagado por defecto; solo mando operativo.
+  const positionsEnabled = enabledModules.includes("driver_position") && hasPermission(membership.role, "tenant.driverPosition.view");
+  const tripPositions = positionsEnabled ? await getTripPositions(tenant.id, trips.map((t) => t.id)) : new Map();
 
   const phaseCounts = countByDispatchPhase(trips);
   const visibleTrips = filterByDispatchPhase(trips, phase);
@@ -131,19 +145,22 @@ export default async function TenantTripsPage({
         ) : trips.length ? (
           <div className="grid gap-4">
             {visibleTrips.map((trip, i) => (
-              <TripOperationsCard
-                blockedAssets={blockedAssets}
-                drivers={drivers}
-                eligibilityLight={eligibility.get(trip.id)}
-                equipment={equipment}
-                highlighted={createdReference !== null && trip.reference === createdReference}
-                index={i}
-                key={trip.id}
-                role={membership.role}
-                tenantSlug={tenantSlug}
-                trip={trip}
-                vehicles={vehicles}
-              />
+              <div className="grid gap-2" key={trip.id}>
+                <TripOperationsCard
+                  blockedAssets={blockedAssets}
+                  drivers={drivers}
+                  eligibilityLight={eligibility.get(trip.id)}
+                  equipment={equipment}
+                  highlighted={createdReference !== null && trip.reference === createdReference}
+                  index={i}
+                  role={membership.role}
+                  tenantSlug={tenantSlug}
+                  trip={trip}
+                  vehicles={vehicles}
+                />
+                {positionsEnabled ? <DriverPositionPanel positions={tripPositions.get(trip.id) ?? []} /> : null}
+                {trackingEnabled ? <TrackingPanel links={trackingLinks.get(trip.id) ?? []} tenantSlug={tenantSlug} tripId={trip.id} /> : null}
+              </div>
             ))}
           </div>
         ) : (

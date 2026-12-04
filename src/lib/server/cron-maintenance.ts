@@ -6,6 +6,7 @@ import { raiseAlert, resolveAlert, type AlertInput } from "@/lib/observability/a
 import { getDb } from "@/lib/server/db";
 import { FilePipelineError, promoteFile, rejectFile, scanFile } from "@/lib/server/file-pipeline";
 import { logger } from "@/lib/server/logger";
+import { positionRetentionCutoff } from "@/lib/domain/driver-position";
 import { pruneExpiredRateLimits } from "@/lib/server/rate-limit";
 
 /**
@@ -52,6 +53,10 @@ export type PruneSummary = {
   rateLimitBuckets: number | null;
   offlineReceipts: number | null;
   syncReceipts: number | null;
+  /** Posiciones del conductor pasado su plazo de retención (ADR-044). */
+  tripPositions?: number | null;
+  /** Enlaces de seguimiento vencidos o revocados hace más de 30 días (ADR-043). */
+  trackingLinks?: number | null;
 };
 
 export type HealthTaskSummary = {
@@ -283,7 +288,7 @@ async function countOrNull(label: string, fn: () => Promise<number>): Promise<nu
 /** Purga registros con vencimiento propio que ninguna ruta limpiaba (crecen sin limite). */
 export async function pruneExpiredRecords(now: Date = new Date()): Promise<PruneSummary> {
   const db = getDb();
-  const [rateLimitBuckets, offlineReceipts, syncReceipts] = await Promise.all([
+  const [rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks] = await Promise.all([
     countOrNull("rate_limit_buckets", () => pruneExpiredRateLimits()),
     countOrNull(
       "offline_command_receipts",
@@ -293,8 +298,20 @@ export async function pruneExpiredRecords(now: Date = new Date()): Promise<Prune
       "sync_action_receipts",
       async () => (await db.syncActionReceipt.deleteMany({ where: { expiresAt: { lt: now } } })).count,
     ),
+    // Minimización de datos personales (Ley 81): la posición se conserva solo POSITION_RETENTION_DAYS.
+    countOrNull(
+      "trip_status_positions",
+      async () => (await db.tripStatusPosition.deleteMany({ where: { createdAt: { lt: positionRetentionCutoff(now) } } })).count,
+    ),
+    countOrNull(
+      "tracking_links",
+      async () => {
+        const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        return (await db.trackingLink.deleteMany({ where: { OR: [{ expiresAt: { lt: cutoff } }, { revokedAt: { lt: cutoff } }] } })).count;
+      },
+    ),
   ]);
-  return { rateLimitBuckets, offlineReceipts, syncReceipts };
+  return { rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks };
 }
 
 /** Ejecuta los health checks (datos frescos, sin cache) y levanta o resuelve la alerta. */

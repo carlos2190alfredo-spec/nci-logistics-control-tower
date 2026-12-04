@@ -128,3 +128,42 @@ describe("emailVerificationEmail e invitationEmail", () => {
     expect(html).not.toContain('"onmouseover="');
   });
 });
+
+describe("correos de seguimiento (ADR-043)", () => {
+  const base = {
+    tenantName: PAYLOAD,
+    reference: `REF-${PAYLOAD}`,
+    statusLabel: "En ruta",
+    trackingUrl: "https://app.example.com/seguimiento/TOKEN",
+    expiresInDays: 30,
+  };
+
+  it("el correo con enlace escapa los valores que elige la empresa y lleva el enlace", async () => {
+    const { trackingLinkEmail } = await import("./email-templates");
+    const mail = trackingLinkEmail(base);
+    expect(mail.html).not.toContain(PAYLOAD);
+    expect(mail.html).toContain(ESCAPED_PAYLOAD);
+    expect(mail.html).toContain("https://app.example.com/seguimiento/TOKEN");
+    expect(mail.text).toContain("https://app.example.com/seguimiento/TOKEN");
+    expect(mail.subject).not.toMatch(/[\r\n]/);
+  });
+
+  it("descarta un enlace con esquema peligroso", async () => {
+    const { trackingLinkEmail } = await import("./email-templates");
+    const mail = trackingLinkEmail({ ...base, trackingUrl: "javascript:alert(1)" });
+    expect(mail.html).not.toContain("javascript:");
+  });
+
+  it("el asunto no admite saltos de línea (sin inyección de cabeceras)", async () => {
+    const { trackingMilestoneEmail } = await import("./email-templates");
+    const mail = trackingMilestoneEmail({ tenantName: "E", reference: "R\r\nBcc: x@y.com", headline: "Su envío va en ruta", detail: "d" });
+    expect(mail.subject).not.toMatch(/[\r\n]/);
+  });
+
+  it("el correo de hito no incluye ningún enlace ni token (solo existe el hash en la base)", async () => {
+    const { trackingMilestoneEmail } = await import("./email-templates");
+    const mail = trackingMilestoneEmail({ tenantName: "Empresa", reference: "REF-1", headline: "Su envío fue entregado", detail: "ok" });
+    expect(mail.html).not.toMatch(/href=/);
+    expect(mail.text).not.toMatch(/https?:\/\//);
+  });
+});

@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import type { TenantRole, TripStatus } from "@/generated/prisma";
 import { canTransition, customerVisibleStatus, nextStatuses } from "@/lib/domain/state-machine";
 import { audit } from "@/lib/server/audit";
+import { getEnabledModules } from "@/lib/server/modules";
+import { hasActiveConsent, normalizePosition, type NormalizedPosition } from "@/lib/domain/driver-position";
+import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import { getDb } from "@/lib/server/db";
 import { ErrorCodes, type ErrorCode } from "@/lib/server/errors";
 import { logger } from "@/lib/server/logger";
@@ -82,6 +85,23 @@ async function recordConflictReceipt(ctx: SyncContext, command: OfflineCommand, 
   }
 }
 
+async function resolvePositionToStore(ctx: SyncContext, command: OfflineCommand): Promise<NormalizedPosition | null> {
+  if (command.payload.actionType !== "trip.transition") return null;
+  const position = normalizePosition(command.payload.position, { clientQueuedAt: new Date(command.clientQueuedAt) });
+  if (!position) return null;
+  try {
+    if (!(await getEnabledModules(ctx.tenantId)).includes("driver_position")) return null;
+    const consent = await getDb().driverLocationConsent.findUnique({
+      where: { tenantId_userId: { tenantId: ctx.tenantId, userId: ctx.userId } },
+      select: { textVersion: true, revokedAt: true },
+    });
+    return hasActiveConsent(consent) ? position : null;
+  } catch (error) {
+    logger.warn("offline.position.skipped", { service: "offline-sync", tenantId: ctx.tenantId, safeMessage: error instanceof Error ? error.message.slice(0, 120) : "error" });
+    return null;
+  }
+}
+
 async function processTransition(ctx: SyncContext, command: OfflineCommand): Promise<OfflineCommandResult> {
   if (command.payload.actionType !== "trip.transition") throw new Error("wrong action");
   const { tripId, nextStatus, note } = command.payload;
@@ -148,6 +168,10 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
     });
   }
 
+  // Posición del conductor (ADR-044): solo si la lectura es utilizable, el módulo está encendido y ESTE
+  // conductor tiene un consentimiento vigente. Nunca bloquea la transición: si algo falla, se aplica sin posición.
+  const positionToStore = await resolvePositionToStore(ctx, command);
+
   let eventId: string;
   try {
     eventId = await db.$transaction(async (tx) => {
@@ -190,6 +214,30 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
           visibleToCustomer: true,
         },
       });
+      // Se vuelve a comprobar el consentimiento DENTRO de la transaccion y se bloquea su fila (FOR SHARE): si el
+      // conductor lo retira a la vez, la retirada espera a este commit y luego borra lo guardado, o ya estaba
+      // retirado y aqui se omite. Asi nunca queda una posicion posterior a la retirada.
+      const consentRows = positionToStore
+        ? await tx.$queryRaw<{ text_version: string; revoked_at: Date | null }[]>`
+            SELECT text_version, revoked_at FROM driver_location_consents
+            WHERE tenant_id = ${ctx.tenantId}::uuid AND user_id = ${ctx.userId}::uuid FOR SHARE`
+        : [];
+      const consentNow = consentRows[0] ? { textVersion: consentRows[0].text_version, revokedAt: consentRows[0].revoked_at } : null;
+      if (positionToStore && hasActiveConsent(consentNow)) {
+        await tx.tripStatusPosition.create({
+          data: {
+            tenantId: ctx.tenantId,
+            tripId: trip.id,
+            tripEventId: event.id,
+            driverId: ctx.driverId,
+            toStatus: nextStatus,
+            latitude: positionToStore.latitude,
+            longitude: positionToStore.longitude,
+            accuracyM: positionToStore.accuracyM,
+            capturedAt: positionToStore.capturedAt,
+          },
+        });
+      }
       await tx.offlineCommandReceipt.update({
         where: { id: receipt.id },
         data: { resultEntityId: event.id },
@@ -245,6 +293,8 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
     before: { status: trip.status },
     after: { status: nextStatus, idempotencyKey: command.idempotencyKey },
   });
+  // Correos de hito del seguimiento (ADR-043): nunca lanza ni bloquea la sincronización.
+  await notifyTrackingMilestone({ tenantId: ctx.tenantId, tripId: trip.id, toStatus: nextStatus });
 
   return {
     idempotencyKey: command.idempotencyKey,

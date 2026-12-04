@@ -8,40 +8,69 @@
  *
  * Resolución (sin migración de datos):
  * - fila presente → manda `enabled`;
- * - fila ausente  → módulo ENCENDIDO (los tenants existentes conservan lo que ya usaban);
+ * - fila ausente  → el valor por defecto del módulo: ENCENDIDO para los que ya existían (los tenants
+ *   existentes conservan lo que usaban) y APAGADO para los de comunicación saliente o datos personales
+ *   (`defaultEnabled: false`, Fase 3: `tracking`, `driver_position`);
  * - tenants nuevos → se crean con filas `enabled: false` (`newTenantModuleFeatureRows`).
  *
  * Ocultar un módulo simplifica la experiencia; NO sustituye a los permisos por rol,
  * que siguen validándose en el servidor.
  */
 
+type OptionalModuleDefinition = {
+  key: string;
+  label: string;
+  description: string;
+  /** Sin fila en `TenantFeature`: ¿está encendido? Los módulos de la Fase 3 nacen apagados para todos. */
+  defaultEnabled: boolean;
+};
+
 export const OPTIONAL_MODULES = [
   {
     key: "containers",
     label: "Contenedores",
     description: "Seguimiento de contenedores, sellos y devoluciones de naviera.",
+    defaultEnabled: true,
   },
   {
     key: "hazmat",
     label: "Combustible y mercancías peligrosas",
     description: "Cargas reguladas, aprobaciones y documentación de riesgo.",
+    defaultEnabled: true,
   },
   {
     key: "maintenance",
     label: "Mantenimiento de flota",
     description: "Órdenes de mantenimiento y programación preventiva.",
+    defaultEnabled: true,
   },
   {
     key: "compliance",
     label: "Cumplimiento",
     description: "Vencimientos de licencias, permisos y documentos de la flota.",
+    defaultEnabled: true,
   },
   {
     key: "finance",
     label: "Rentabilidad",
     description: "Costos, ingresos y margen por viaje.",
+    defaultEnabled: true,
   },
-] as const;
+  {
+    key: "tracking",
+    label: "Seguimiento para el cliente final",
+    description:
+      "Enlace de seguimiento sin cuenta y correos en hitos (confirmado, en ruta, entregado). Envía correos a terceros solo cuando alguien crea un enlace con un correo.",
+    defaultEnabled: false,
+  },
+  {
+    key: "driver_position",
+    label: "Posición del conductor al cambiar de estado",
+    description:
+      "Una lectura puntual de la ubicación al avanzar un viaje, solo con el consentimiento explícito de cada conductor (Ley 81). Sin seguimiento continuo.",
+    defaultEnabled: false,
+  },
+] as const satisfies readonly OptionalModuleDefinition[];
 
 export type OptionalModuleKey = (typeof OPTIONAL_MODULES)[number]["key"];
 
@@ -60,7 +89,8 @@ export function isOptionalModuleKey(value: string): value is OptionalModuleKey {
 /** Calcula los módulos encendidos a partir de las filas `TenantFeature` del tenant. */
 export function resolveEnabledModules(rows: ReadonlyArray<{ key: string; enabled: boolean }>): OptionalModuleKey[] {
   const byKey = new Map(rows.map((row) => [row.key, row.enabled]));
-  return OPTIONAL_MODULE_KEYS.filter((key) => byKey.get(moduleFeatureKey(key)) ?? true);
+  const defaults = new Map<string, boolean>(OPTIONAL_MODULES.map((module) => [module.key, module.defaultEnabled]));
+  return OPTIONAL_MODULE_KEYS.filter((key) => byKey.get(moduleFeatureKey(key)) ?? defaults.get(key) ?? true);
 }
 
 /** Filas iniciales de un tenant nuevo: todos los módulos opcionales apagados. */

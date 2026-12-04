@@ -313,3 +313,72 @@ export function invitationEmail(opts: {
   ].join("\n");
   return { subject, html, text };
 }
+
+/**
+ * Primer correo del seguimiento (ADR-043): lleva el enlace. El token solo existe en este correo y en la
+ * pantalla de quien creó el enlace; en la base queda únicamente su hash, así que los correos de hito
+ * posteriores NO pueden repetirlo (remiten a este mensaje).
+ */
+export function trackingLinkEmail(opts: {
+  tenantName: string;
+  reference: string;
+  statusLabel: string;
+  trackingUrl: string;
+  expiresInDays: number;
+}): EmailContent {
+  const subject = `Seguimiento de su envío ${toSingleLine(opts.reference)} — ${toSingleLine(opts.tenantName)}`;
+  const html = layout(`
+    <h1 style="margin:0 0 8px;font-size:22px;color:${TEXT_COLOR}">Siga su envío</h1>
+    <p style="margin:0 0 20px;font-size:15px;color:${MUTED_COLOR};line-height:1.6">
+      <strong>${h(opts.tenantName)}</strong> le comparte el seguimiento de su envío. Con el enlace puede ver el estado sin crear una cuenta.
+    </p>
+    ${infoBox([
+      { label: "Envío", value: opts.reference },
+      { label: "Estado actual", value: opts.statusLabel },
+    ])}
+    ${button("Ver el estado de mi envío", opts.trackingUrl)}
+    <hr style="border:none;border-top:1px solid ${BORDER_COLOR};margin:24px 0">
+    <p style="margin:0;font-size:12px;color:${MUTED_COLOR}">
+      Le avisaremos por correo cuando su envío sea confirmado, salga en ruta y sea entregado. El enlace es personal: no lo comparta.
+      Vence en ${Number(opts.expiresInDays)} días. Si no esperaba este mensaje, puede ignorarlo.
+    </p>
+  `);
+  const text = [
+    `${toSingleLine(opts.tenantName)} le comparte el seguimiento de su envío ${toSingleLine(opts.reference)}.`,
+    `Estado actual: ${toSingleLine(opts.statusLabel)}.`,
+    ``,
+    `Ver el estado: ${opts.trackingUrl}`,
+    ``,
+    `Le avisaremos cuando sea confirmado, salga en ruta y sea entregado. El enlace es personal: no lo comparta. Vence en ${Number(opts.expiresInDays)} días.`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
+/** Correo de hito (confirmado, en ruta, entregado). Sin enlace: remite al primer correo (ver `trackingLinkEmail`). */
+export function trackingMilestoneEmail(opts: {
+  tenantName: string;
+  reference: string;
+  headline: string;
+  detail: string;
+}): EmailContent {
+  const subject = `${toSingleLine(opts.headline)} — ${toSingleLine(opts.reference)}`;
+  const html = layout(`
+    <h1 style="margin:0 0 8px;font-size:22px;color:${TEXT_COLOR}">${h(opts.headline)}</h1>
+    <p style="margin:0 0 20px;font-size:15px;color:${MUTED_COLOR};line-height:1.6">${h(opts.detail)}</p>
+    ${infoBox([
+      { label: "Envío", value: opts.reference },
+      { label: "Empresa", value: opts.tenantName },
+    ])}
+    <p style="margin:16px 0 0;font-size:13px;color:${MUTED_COLOR};line-height:1.6">
+      Para ver el detalle, abra el enlace del correo «Seguimiento de su envío ${h(opts.reference)}» que le enviamos antes.
+    </p>
+  `);
+  const text = [
+    toSingleLine(opts.headline),
+    toSingleLine(opts.detail),
+    ``,
+    `Envío: ${toSingleLine(opts.reference)} (${toSingleLine(opts.tenantName)}).`,
+    `Para ver el detalle, abra el enlace del correo «Seguimiento de su envío ${toSingleLine(opts.reference)}» que le enviamos antes.`,
+  ].join("\n");
+  return { subject, html, text };
+}

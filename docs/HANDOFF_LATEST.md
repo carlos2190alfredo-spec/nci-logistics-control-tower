@@ -1,5 +1,17 @@
 # HANDOFF LATEST
 
+## 2026-12-04 — Seguimiento para el cliente final y posición del conductor (ADR-043/044): rama `feat/fase3-seguimiento-posicion`, sin fusionar
+
+- **PR #3 (borrador)** https://github.com/carlos2190alfredo-spec/nci-logistics-control-tower/pull/3, commit `61e6fbe`. No fusionar antes de aplicar la migración en staging (con OK del dueño).
+
+- Decisiones del dueño (2026-12-04): confirmó los supuestos de ADR-042 (USD, ITBMS referencial, propietario/administrador editan tarifas); enlace de seguimiento y correos de hitos **apagados por defecto**; posición del conductor «con consentimiento explícito».
+- Hecho: enlace público `/seguimiento/<token>` (solo hash en BD, 30 días, revocable, máx. 5 por viaje, correo opcional, correos de hitos que no repiten el enlace); posición puntual del conductor al cambiar de estado con consentimiento versionado (5 decimales, 90 días, se borra al retirar, solo cola offline, visible solo para propietario/administrador/gerente de operaciones). Módulos `tracking` y `driver_position` apagados por defecto, incluso en tenants existentes (`defaultEnabled`).
+- **Migración nueva** `20261204131432_phase3_tracking_links_and_driver_position` (4 tablas, CHECKs, RLS activado). **Aplicada en staging el 2026-12-04 con OK del dueño («Sí, aplicar en staging»)**: respaldo cifrado `backups/2026-12-04_15-11-21` (255,1 KB, `backup:verify` OK) + restauración real en Postgres local descartable (72 tablas: users 8, tenants 2, trips 15) → `pnpm db:deploy` (era la única pendiente; `--status` «up to date») → la propia migración activó RLS (no hizo falta `harden.sql`) → comprobado en staging: RLS 76/76 tablas, las 4 nuevas con RLS, 0 privilegios de `anon`/`authenticated`. PR #3: CI verde (Lint/Typecheck/Test/Build, Dependency audit, Playwright E2E, Vercel Preview). **Sigue sin fusionarse** (fusionar a `main` redespliega Production: requiere OK del dueño).
+- **Pendiente legal:** el texto de consentimiento (`LOCATION_CONSENT_PARAGRAPHS`) es un borrador; no activar `driver_position` en una empresa real sin revisión legal. `Permissions-Policy` ahora permite `geolocation=(self)`.
+- Verificado: ver `VERIFICATION_LATEST.md` (tsc, eslint, 1969 unitarias, 90 BD, build, E2E 117 + 4 intermitentes + 1 fallo ajeno que pasa en aislado).
+- Trampa de entorno: el puerto 3000 lo toma a veces un render de Remotion de otro proyecto; no matarlo, esperar y arrancar `pnpm dev` propio antes de Playwright.
+
+
 ## 2026-12-04 — CI de E2E en verde en la rama (ADR-041)
 
 - **Fusionado a `main` el 2026-12-04** (PR #2, squash `09204cf`, tras CI en verde y con el OK del dueño «Hazlo todo tú solo»). Deploy de Production `dpl_DWghwB5o…` en READY: liveness 200, sin errores de runtime; `/api/internal/health` sigue 503 UNHEALTHY (ClamAV/Fly sin tarjeta, causa no confirmada). La migración ADR-042 ya estaba en staging antes de fusionar.

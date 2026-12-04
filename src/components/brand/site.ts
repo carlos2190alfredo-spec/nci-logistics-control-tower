@@ -35,6 +35,7 @@ export const PRIVATE_PATH_PREFIXES = [
   "/verificar-email",
   "/recuperar",
   "/invitacion",
+  "/seguimiento",
   "/offline",
 ] as const;
 

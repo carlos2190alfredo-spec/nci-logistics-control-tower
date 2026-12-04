@@ -16,12 +16,42 @@ import { DRIVER_ALLOWED_TRANSITIONS } from "@/lib/offline/protocol";
  * - Si el sync confirma la transición, refresca datos del servidor para
  *   que el conductor vea la siguiente acción disponible.
  */
+/**
+ * Una sola lectura de posición, solo si el conductor ya consintió (ADR-044). Nunca bloquea ni falla la acción:
+ * sin permiso del navegador, sin señal o tras 6 s, devuelve `undefined` y la acción sigue sin posición.
+ */
+function readPositionOnce(): Promise<{ latitude: number; longitude: number; accuracyM?: number; capturedAt: string } | undefined> {
+  if (typeof navigator === "undefined" || !("geolocation" in navigator)) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(undefined), 7000);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        clearTimeout(timer);
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          ...(Number.isFinite(position.coords.accuracy) ? { accuracyM: position.coords.accuracy } : {}),
+          capturedAt: new Date(position.timestamp).toISOString(),
+        });
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(undefined);
+      },
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 30_000 },
+    );
+  });
+}
+
 export function OfflineTransitionButton({
   tripId,
   options,
+  capturePosition = false,
 }: {
   tripId: string;
   options: TripStatus[];
+  /** El conductor aceptó registrar su posición al cambiar de estado (el servidor lo vuelve a comprobar). */
+  capturePosition?: boolean;
 }) {
   const router = useRouter();
   const { enqueue, sync } = useOfflineContext();
@@ -42,11 +72,13 @@ export function OfflineTransitionButton({
         startTransition(() => {
           void (async () => {
             try {
+              const position = capturePosition ? await readPositionOnce() : undefined;
               await enqueue({
                 actionType: "trip.transition",
                 tripId,
                 nextStatus: nextStatus as TripStatus,
                 note: "Accion registrada por conductor.",
+                ...(position ? { position } : {}),
               });
               const outcome = await sync();
               if (outcome.synced > 0) {

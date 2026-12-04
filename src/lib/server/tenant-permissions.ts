@@ -34,7 +34,9 @@ export type TenantPermission =
   | "tenant.catalogs.view"
   | "tenant.catalogs.manage"
   | "tenant.customers.portal"
-  | "tenant.trips.create";
+  | "tenant.trips.create"
+  | "tenant.tracking.manage"
+  | "tenant.driverPosition.view";
 
 const PERMISSION_MAP: Record<TenantPermission, TenantRole[]> = {
   "tenant.view": ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER"],
@@ -76,6 +78,10 @@ const PERMISSION_MAP: Record<TenantPermission, TenantRole[]> = {
   "tenant.customers.portal": ["TENANT_OWNER", "TENANT_ADMIN"],
   // Crear viajes desde operaciones (pedidos por telefono, WhatsApp o correo): los roles que ya convierten solicitudes.
   "tenant.trips.create": [...REQUEST_OPERATIONS_ROLES],
+  // Seguimiento para el cliente final (ADR-043): crear y revocar enlaces y avisar por correo a un tercero. Roles de despacho.
+  "tenant.tracking.manage": ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER"],
+  // Posición del conductor al cambiar de estado (ADR-044): dato personal; solo mando operativo, nunca clientes ni conductores ajenos.
+  "tenant.driverPosition.view": ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"],
 };
 
 export function hasPermission(role: TenantRole, permission: TenantPermission): boolean {
