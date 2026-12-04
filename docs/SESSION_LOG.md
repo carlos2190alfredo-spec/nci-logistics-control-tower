@@ -231,3 +231,4 @@
 
 - Con el OK del dueño: respaldo cifrado `2026-12-04_01-51-54` (verificado y restaurado en Postgres local descartable), `pnpm db:deploy` (1 migración), RLS activado en `rate_cards` y `trip_billing_marks` (72/72 tablas; 0 privilegios `anon`/`authenticated`).
 - Preview READY (liveness 200, lectura de BD OK); health 503 sin causa confirmada. Nada fusionado ni desplegado a Production.
+- PR #2 fusionado a `main` (`09204cf`) con CI en verde; Production READY (liveness 200; health 503 como antes).

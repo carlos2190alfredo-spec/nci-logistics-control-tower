@@ -2,6 +2,7 @@
 
 ## 2026-12-04 — CI de E2E en verde en la rama (ADR-041)
 
+- **Fusionado a `main` el 2026-12-04** (PR #2, squash `09204cf`, tras CI en verde y con el OK del dueño «Hazlo todo tú solo»). Deploy de Production `dpl_DWghwB5o…` en READY: liveness 200, sin errores de runtime; `/api/internal/health` sigue 503 UNHEALTHY (ClamAV/Fly sin tarjeta, causa no confirmada). La migración ADR-042 ya estaba en staging antes de fusionar.
 - El job «Playwright E2E» pasó en GitHub en `7807c9a` y `3c6c8cf` (PR #2, borrador). Hacía falta, además de sustituir MinIO, fijar `ubuntu-24.04` (Playwright 1.57 no soporta ubuntu 26.04). El PR #2 sigue en borrador; **no se fusionó** (Production en 503 por ClamAV de Fly). La migración de ADR-042 ya está aplicada en staging (2026-12-04), así que el Preview de la rama tiene las tablas nuevas; Production y Preview comparten la misma base y la migración es aditiva.
 
 ## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042): en la rama `feat/fase2-simplificar`, sin desplegar
