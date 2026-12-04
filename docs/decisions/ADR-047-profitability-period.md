@@ -1,6 +1,6 @@
 # ADR-047 — Rentabilidad por periodo (filtro por fechas)
 
-Fecha: 2026-12-04 · Estado: **implementado en la rama `feat/fase4-rentabilidad-periodo`** (sin fusionar; sin migración) · Contexto: pendiente declarado en ADR-046 («el margen neto sale del historial completo; no hay filtro por fechas»).
+Fecha: 2026-12-04 · Estado: **fusionado a `main` (PR #6, `b5f1efe`; sin migración)** · Contexto: pendiente declarado en ADR-046 («el margen neto sale del historial completo; no hay filtro por fechas»).
 
 ## Problema
 La pantalla Rentabilidad, su PDF y su CSV siempre sumaban todo el historial del tenant. Un propietario no podía ver «¿cómo me fue este mes?» ni comparar contra el mes anterior, y el margen neto de cada activo mezclaba años de viajes con años de mantenimiento.

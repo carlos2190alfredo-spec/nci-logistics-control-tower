@@ -1,9 +1,9 @@
 # HANDOFF LATEST
 
-## 2026-12-04 — Rentabilidad por periodo (ADR-047): rama `feat/fase4-rentabilidad-periodo`, PR en borrador, sin fusionar
+## 2026-12-04 — Rentabilidad por periodo (ADR-047): fusionada a `main` (PR #6, `b5f1efe`)
 
 - Leer `docs/decisions/ADR-047-profitability-period.md`. **Sin migración.** La pantalla Rentabilidad y sus descargas (PDF y CSV) aceptan `?periodo=` (`todo`, `mes`, `mes_anterior`, `30d`, `90d`, `anio`, `personalizado` + `desde`/`hasta`). Días de Panamá; viajes por fecha programada, mantenimiento por fecha de finalización. En pantalla un valor inválido avisa y muestra todo el historial; en descargas responde 400.
-- Verificado en local (ver `VERIFICATION_LATEST.md`). **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- Verificado en local (ver `VERIFICATION_LATEST.md`). Fusionada con OK del dueño tras CI 4/4 verde (incluido E2E); Production `dpl_FwkYHN1n…` READY, `/login` y liveness 200 (no se probó con sesión ni datos reales de una flota).
 - Decisiones abiertas del dueño (opcionales): avisar por kilometraje (odómetro periódico + migración); validar el código de la orden de mantenimiento contra la flota al crearla.
 
 ---

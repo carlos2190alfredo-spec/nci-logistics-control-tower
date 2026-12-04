@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-04
 
-> **En rama `feat/fase4-rentabilidad-periodo` (PR en borrador, sin fusionar, sin migración):** rentabilidad por periodo (ADR-047): selector de periodo (todo, este mes, mes anterior, 30/90 días, este año, rango personalizado) en la pantalla Rentabilidad, con el mismo periodo en el PDF y el CSV; días de Panamá; mantenimiento por fecha de finalización.
+> **Fusionada a `main` (2026-12-04, PR #6, `b5f1efe`, sin migración; Production READY, `/login` 200):** rentabilidad por periodo (ADR-047): selector de periodo (todo, este mes, mes anterior, 30/90 días, este año, rango personalizado) en la pantalla Rentabilidad, con el mismo periodo en el PDF y el CSV; días de Panamá; mantenimiento por fecha de finalización.
 
 ---
 

@@ -103,11 +103,11 @@ Hechos verificados:
 
 ---
 
-## CHATGPT MEMORY UPDATE — 2026-12-04 (4) (rama `feat/fase4-rentabilidad-periodo`, PR en borrador)
+## CHATGPT MEMORY UPDATE — 2026-12-04 (4) (fusionada a `main`, PR #6, `b5f1efe`)
 
 Hechos verificados:
 - PR #5 (ADR-046) fusionado a `main` y en Production con OK del dueño.
 - Construido ADR-047 «Rentabilidad por periodo»: parámetros de URL `periodo` (`todo`, `mes`, `mes_anterior`, `30d`, `90d`, `anio`, `personalizado` con `desde`/`hasta`); días de Panamá (UTC-5), intervalo `[desde, hasta_exclusivo)`; viajes por fecha programada y mantenimiento por fecha de finalización. Pantalla, PDF y CSV usan la misma regla pura (`src/lib/finance/period.ts`). Sin migración, sin IA.
 - Pantalla: un periodo inválido avisa y muestra todo el historial. Descargas: un periodo inválido responde 400 (la revisión independiente halló que entregaba todo el historial sin avisar).
 - Verificado en local: tsc, eslint, `security:check`, `pnpm build`, 2010 unitarias, 104 de BD, E2E FIN-PERIOD-001 y regresión 19 + 3 intermitentes conocidas.
-- Sin fusionar: fusionar a `main` redespliega Production y requiere OK del dueño. Previo no tocado: líneas financieras con `take: 10000`.
+- Fusionada con OK del dueño (CI 4/4 verde, Production READY, `/login` y liveness 200). Previo no tocado: líneas financieras con `take: 10000`.
