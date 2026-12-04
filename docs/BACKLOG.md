@@ -29,10 +29,11 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 - Cargar reglas regulatorias reales (`ComplianceRule`) con fuente y vigencia
   (**tarea de datos, no de código** — modelo, semáforo y aviso de validación
   humana ya cargados desde el spec).
-- Mantenimiento preventivo de flota (frecuencia por km/fecha, bloqueo de
-  equipo) — hoy hay bloqueo por orden abierta.
+- Mantenimiento preventivo de flota: aviso por fecha hecho (ADR-045). Pendiente
+  el aviso por km (exige odómetro periódico + migración) y el bloqueo de equipo
+  por vencimiento (hoy solo bloquea una orden abierta).
 - Conectar una integración real reemplazando su provider `Disabled*`.
-- Rentabilidad por equipo/conductor (ya está por viaje/cliente/ruta).
+- ~~Rentabilidad por equipo/conductor~~ (2026-12-04 — ADR-046; queda opcional un filtro por fechas).
 
 ## Deuda técnica
 

@@ -39,7 +39,7 @@ export async function GET(
   }
 
   const db = getDb();
-  const [{ total, trips, byClient, byRoute, byDriver, byVehicle }, tenantWithBranding] = await Promise.all([
+  const [{ total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment }, tenantWithBranding] = await Promise.all([
     getTenantProfitability(tenant.id),
     db.tenant.findUniqueOrThrow({ where: { id: tenant.id }, include: { branding: true } }),
   ]);
@@ -52,6 +52,7 @@ export async function GET(
     byRoute,
     byDriver,
     byVehicle,
+    byEquipment,
     generatedAt: new Date(),
   });
 

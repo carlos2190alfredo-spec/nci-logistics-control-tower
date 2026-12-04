@@ -1,5 +1,13 @@
 # HANDOFF LATEST
 
+## 2026-12-04 — Rentabilidad por activo (ADR-046): rama `feat/fase4-rentabilidad-equipo-conductor`, sin fusionar
+
+- Leer `docs/decisions/ADR-046-asset-profitability.md`. **Sin migración.** La pantalla Rentabilidad ya tenía «Por conductor» y «Por equipo»; se corrigió el conductor (por id, no por nombre), se añadió «Por remolque o chasis» y el margen de vehículo y remolque descuenta el mantenimiento completado (margen neto). Un código de mantenimiento que no existe en la flota aparece marcado.
+- Verificado en local (ver `VERIFICATION_LATEST.md`). Fusionar a `main` redespliega Production: requiere OK del dueño.
+- Decisiones abiertas del dueño (opcionales): avisar por kilometraje (exige odómetro periódico + migración); validar el código de la orden de mantenimiento contra la flota al crearla; filtro por fechas en la rentabilidad.
+
+---
+
 ## 2026-12-04 — «Servicios por vencer» (ADR-045): fusionada a `main` (PR #4, `4f6bc56`)
 
 - Leer `docs/decisions/ADR-045-services-due.md`. **Sin migración.** Aviso por fecha (vencido / por vencer a 30 días) a partir de la última orden completada con «próximo servicio»; se ve en `/maintenance` y en la bandeja del Resumen (solo con el módulo `maintenance` encendido y rol con `tenant.maintenance.view`). El km solo se muestra como dato: no hay odómetro en vivo.
