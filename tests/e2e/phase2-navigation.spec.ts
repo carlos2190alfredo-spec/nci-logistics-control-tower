@@ -80,3 +80,27 @@ test("PHASE-001 el tablero de despacho filtra los viajes activos por fase", asyn
   await page.goto("/t/panatruck-demo/trips?fase=%3Cscript%3E", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("navigation", { name: "Fases de despacho" }).first().getByRole("link", { name: /Todos/ })).toHaveAttribute("aria-current", "page", { timeout: 60_000 });
 });
+
+test("PHASE-002 el tablero muestra seis columnas y cada tarjeta lleva a su tarjeta operativa", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, "operaciones@panatruck.local", "Operaciones2026!");
+  await page.goto("/t/panatruck-demo/trips?vista=tablero", { waitUntil: "domcontentloaded" });
+  // Next (dev) puede dejar una copia oculta del streaming: solo cuenta la visible.
+  const board = page.locator('[data-testid="dispatch-board"]:visible');
+  await expect(board).toBeVisible({ timeout: 60_000 });
+  for (const key of ["por_asignar", "asignado", "en_ruta", "en_entrega", "por_cerrar", "requiere_atencion"]) {
+    await expect(page.locator(`[data-testid="board-col-${key}"]:visible`)).toHaveCount(1);
+  }
+  // El tablero reemplaza a la lista de tarjetas (no se duplican acciones).
+  await expect(page.locator('[data-testid^="trip-card-"]:visible')).toHaveCount(0);
+  // Cada tarjeta enlaza a la lista filtrada por su fase, anclada en la tarjeta operativa.
+  const href = await board.getByRole("link").first().getAttribute("href");
+  expect(href).toMatch(/\/trips\?fase=[a-z_]+#trip-[0-9a-f-]+$/);
+  await page.goto(href!, { waitUntil: "domcontentloaded" });
+  await expect(page).toHaveURL(/trips\?fase=[a-z_]+#trip-/);
+  await expect(page.locator('[data-testid^="trip-card-"]:visible').first()).toBeVisible({ timeout: 60_000 });
+  // Una vista inventada cae en la lista.
+  await page.goto("/t/panatruck-demo/trips?vista=%3Cscript%3E", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("navigation", { name: "Vista de viajes" }).getByRole("link", { name: "Lista" })).toHaveAttribute("aria-current", "page", { timeout: 60_000 });
+  await expect(page.locator('[data-testid="dispatch-board"]:visible')).toHaveCount(0);
+});

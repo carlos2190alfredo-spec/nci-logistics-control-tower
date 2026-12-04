@@ -1,5 +1,15 @@
 # VERIFICATION LATEST
 
+## 2026-12-03 — Tablero de despacho en columnas (ADR-039, punto 15)
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc`, `eslint src tests` | Pasan |
+| `pnpm test` | 1913 pasan en 98 archivos (2 nuevas: `groupByDispatchPhase`, `parseTripsView`) |
+| E2E `phase2-navigation` (MOD-001, PHASE-001, PHASE-002 nueva) | 3 de 3 pasan. Un login transitorio de MOD-001 falló una vez y pasó al repetir; PHASE-002 usa `:visible` por la copia oculta del streaming de Next en desarrollo |
+| Navegador local (operaciones) | Tablero con seis columnas y conteos; el clic en una tarjeta lleva a `?fase=…#trip-…` con las tarjetas operativas |
+| No verificado | La E2E completa tras este cambio; el CI de GitHub |
+
 ## 2026-12-03 — Almacén S3 de pruebas (ADR-041)
 
 | Verificación | Resultado |

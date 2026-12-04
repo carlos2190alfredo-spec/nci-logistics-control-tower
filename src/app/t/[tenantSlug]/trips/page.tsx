@@ -13,8 +13,15 @@ import {
 } from "@/lib/server/tenant-dashboard-data";
 import { getTripsEligibility } from "@/lib/server/compliance-data";
 import { getBlockedAssets } from "@/lib/server/maintenance-data";
+import { DispatchBoard } from "@/components/operations/dispatch-board";
 import { DispatchPhaseTabs } from "@/components/operations/dispatch-phase-tabs";
-import { countByDispatchPhase, filterByDispatchPhase, isDispatchPhaseKey } from "@/lib/domain/dispatch-phase";
+import {
+  countByDispatchPhase,
+  filterByDispatchPhase,
+  groupByDispatchPhase,
+  isDispatchPhaseKey,
+  parseTripsView,
+} from "@/lib/domain/dispatch-phase";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 
@@ -28,10 +35,11 @@ export default async function TenantTripsPage({
   searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
-  searchParams: Promise<{ creado?: string | string[]; fase?: string | string[] }>;
+  searchParams: Promise<{ creado?: string | string[]; fase?: string | string[]; vista?: string | string[] }>;
 }) {
   const { tenantSlug } = await params;
-  const { creado, fase } = await searchParams;
+  const { creado, fase, vista } = await searchParams;
+  const view = parseTripsView(Array.isArray(vista) ? vista[0] : vista);
   const phaseRaw = Array.isArray(fase) ? fase[0] : fase;
   const phase = isDispatchPhaseKey(phaseRaw) ? phaseRaw : null;
   const createdRaw = Array.isArray(creado) ? creado[0] : creado;
@@ -58,6 +66,7 @@ export default async function TenantTripsPage({
 
   const phaseCounts = countByDispatchPhase(trips);
   const visibleTrips = filterByDispatchPhase(trips, phase);
+  const phaseGroups = groupByDispatchPhase(trips);
   const canCreate = hasPermission(membership.role, "tenant.trips.create");
 
   return (
@@ -96,9 +105,28 @@ export default async function TenantTripsPage({
           </Alert>
         ) : null}
 
-        {trips.length ? <DispatchPhaseTabs active={phase} basePath={`/t/${tenantSlug}/trips`} counts={phaseCounts} /> : null}
+        {trips.length ? (
+          <nav aria-label="Vista de viajes" className="flex items-center gap-1 text-sm">
+            {(["lista", "tablero"] as const).map((option) => (
+              <Link
+                aria-current={view === option ? "page" : undefined}
+                className={`rounded-lg border px-3 py-1.5 font-semibold transition-colors ${
+                  view === option ? "border-primary bg-primary/5 text-foreground" : "border-border bg-surface text-muted-foreground hover:bg-muted"
+                }`}
+                href={option === "tablero" ? `/t/${tenantSlug}/trips?vista=tablero` : `/t/${tenantSlug}/trips`}
+                key={option}
+              >
+                {option === "lista" ? "Lista" : "Tablero"}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
 
-        {trips.length && visibleTrips.length === 0 ? (
+        {trips.length && view === "lista" ? <DispatchPhaseTabs active={phase} basePath={`/t/${tenantSlug}/trips`} counts={phaseCounts} /> : null}
+
+        {trips.length && view === "tablero" ? (
+          <DispatchBoard basePath={`/t/${tenantSlug}/trips`} groups={phaseGroups} />
+        ) : trips.length && visibleTrips.length === 0 ? (
           <EmptyState description="Ningún viaje activo está en esta fase ahora mismo." icon={<Route />} title="Sin viajes en esta fase" />
         ) : trips.length ? (
           <div className="grid gap-4">

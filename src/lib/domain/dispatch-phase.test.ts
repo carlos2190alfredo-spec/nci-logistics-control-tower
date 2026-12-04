@@ -5,6 +5,8 @@ import {
   countByDispatchPhase,
   dispatchPhaseOf,
   filterByDispatchPhase,
+  groupByDispatchPhase,
+  parseTripsView,
   isDispatchPhaseKey,
   tripStateLayers,
 } from "@/lib/domain/dispatch-phase";
@@ -48,5 +50,24 @@ describe("fases de despacho (ADR-039)", () => {
     expect(tripStateLayers("DRIVER_CONFIRMED")).toEqual({ customer: "Unidad asignada", phase: "Asignado", technical: "DRIVER_CONFIRMED" });
     expect(tripStateLayers("CLOSED").phase).toBe("Cerrado");
     expect(tripStateLayers("CANCELLED").phase).toBe("Cancelado");
+  });
+
+  it("agrupa por fase conservando el orden, con todas las columnas y sin terminales", () => {
+    const trips = [
+      { id: "a", status: "IN_TRANSIT" as const },
+      { id: "b", status: "CONFIRMED" as const },
+      { id: "c", status: "CLOSED" as const },
+      { id: "d", status: "SCHEDULED" as const },
+    ];
+    const groups = groupByDispatchPhase(trips);
+    expect(Object.keys(groups)).toEqual(DISPATCH_PHASES.map((p) => p.key));
+    expect(groups.por_asignar.map((t) => t.id)).toEqual(["b", "d"]);
+    expect(groups.en_ruta.map((t) => t.id)).toEqual(["a"]);
+    expect(Object.values(groups).flat()).toHaveLength(3);
+  });
+
+  it("la vista solo acepta «tablero»; cualquier otro valor cae en la lista", () => {
+    expect(parseTripsView("tablero")).toBe("tablero");
+    for (const bad of [undefined, "", "lista", "TABLERO", "<script>", ["tablero"], 1]) expect(parseTripsView(bad)).toBe("lista");
   });
 });
