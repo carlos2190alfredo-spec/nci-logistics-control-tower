@@ -1,6 +1,7 @@
 import { DollarSign, TrendingUp, TrendingDown, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
+  Alert,
   Card,
   CardHeader,
   Collapsible,
@@ -8,6 +9,7 @@ import {
   EmptyState,
   Field,
   PageHeader,
+  SegmentedLinks,
   SelectField,
   StatusBadge,
   SubmitButton,
@@ -23,6 +25,7 @@ import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { getTenantProfitability } from "@/lib/server/finance-data";
+import { PERIOD_LABELS, periodInputFrom, periodSearchParams, resolvePeriod, type PeriodKey } from "@/lib/finance/period";
 import { addFinancialEntryAction } from "@/lib/server/finance-actions";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
@@ -33,16 +36,24 @@ export const dynamic = "force-dynamic";
 
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("es-PA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+const PRESET_PERIODS: readonly PeriodKey[] = ["todo", "mes", "mes_anterior", "30d", "90d", "anio"];
+
 export default async function FinancePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
   await requireModuleEnabled(tenant.id, "finance");
 
-  const { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment } = await getTenantProfitability(tenant.id);
+  // El periodo viene de la URL pero solo acota fechas: el tenant sale de la ruta y la sesión, nunca del navegador.
+  const period = resolvePeriod(periodInputFrom(await searchParams));
+  const periodQuery = new URLSearchParams(periodSearchParams(period)).toString();
+  const withPeriod = (path: string) => (periodQuery ? `${path}?${periodQuery}` : path);
+  const { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment } = await getTenantProfitability(tenant.id, period);
   const canManage = hasPermission(membership.role, "tenant.finance.manage");
   const recentTrips = await getDb().trip.findMany({
     where: { tenantId: tenant.id },
@@ -67,6 +78,28 @@ export default async function FinancePage({
           description="Ingresos, costos y margen por servicio."
           title="Rentabilidad"
         />
+
+        <section aria-label="Periodo" className="grid gap-3" data-testid="profit-period">
+          <SegmentedLinks
+            items={PRESET_PERIODS.map((key) => ({
+              label: PERIOD_LABELS[key],
+              href: key === "todo" ? `/t/${tenantSlug}/finance` : `/t/${tenantSlug}/finance?periodo=${key}`,
+              active: period.key === key,
+            }))}
+            label="Periodo de la rentabilidad"
+          />
+          <form action={`/t/${tenantSlug}/finance`} className="flex flex-wrap items-end gap-3" method="get">
+            <input name="periodo" type="hidden" value="personalizado" />
+            <Field defaultValue={period.fromDay ?? ""} label="Desde" name="desde" required type="date" />
+            <Field defaultValue={period.toDay ?? ""} label="Hasta" name="hasta" required type="date" />
+            <SubmitButton variant="secondary">Aplicar rango</SubmitButton>
+          </form>
+          <p className="text-sm text-muted-foreground" data-testid="profit-period-label">
+            Mostrando: <strong className="text-foreground">{period.label}</strong>. Los viajes se cuentan por su fecha programada y el
+            mantenimiento por la fecha en que se completó.
+          </p>
+          {period.error ? <Alert tone="warning">{period.error}</Alert> : null}
+        </section>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Card>
@@ -161,7 +194,11 @@ export default async function FinancePage({
               </DataTable>
             ) : (
               <EmptyState
-                description="Registre ingresos y costos por viaje para ver la rentabilidad."
+                description={
+                  period.key === "todo"
+                    ? "Registre ingresos y costos por viaje para ver la rentabilidad."
+                    : "Ningún viaje programado en este periodo tiene líneas financieras. Pruebe con otro periodo."
+                }
                 icon={<DollarSign />}
                 title="Sin datos financieros"
               />
@@ -260,12 +297,12 @@ export default async function FinancePage({
           <a
             className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
             download
-            href={`/api/t/${tenantSlug}/finance/report.pdf`}
+            href={withPeriod(`/api/t/${tenantSlug}/finance/report.pdf`)}
           >
             <DollarSign aria-hidden className="size-4" />
             Reporte PDF
           </a>
-          <ExportCsvButton href={`/api/t/${tenantSlug}/export/finance`} label="Exportar finanzas" />
+          <ExportCsvButton href={withPeriod(`/api/t/${tenantSlug}/export/finance`)} label="Exportar finanzas" />
         </div>
       </div>
     </AppShell>

@@ -8,6 +8,7 @@ import { ErrorCodes, errorMessages } from "@/lib/server/errors";
 import { audit } from "@/lib/server/audit";
 import { getTenantProfitability } from "@/lib/server/finance-data";
 import { generateFinancePdf } from "@/lib/server/finance-pdf";
+import { resolvePeriod, type PeriodInput } from "@/lib/finance/period";
 
 /**
  * PDF financiero: totales + rentabilidad por viaje/cliente/ruta/conductor/
@@ -38,9 +39,16 @@ export async function GET(
     );
   }
 
+  // El periodo solo acota fechas; el tenant sale de la ruta y la sesión. Un valor inválido cae a todo el historial.
+  const query = new URL(request.url).searchParams;
+  const periodInput: PeriodInput = { periodo: query.get("periodo"), desde: query.get("desde"), hasta: query.get("hasta") };
+  const period = resolvePeriod(periodInput);
+  // En una descarga no hay dónde mostrar el aviso: un periodo inválido se rechaza en lugar de entregar todo el historial.
+  if (period.error) return new NextResponse(period.error.replace("; se muestra todo el historial.", "."), { status: 400 });
+
   const db = getDb();
   const [{ total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment }, tenantWithBranding] = await Promise.all([
-    getTenantProfitability(tenant.id),
+    getTenantProfitability(tenant.id, period),
     db.tenant.findUniqueOrThrow({ where: { id: tenant.id }, include: { branding: true } }),
   ]);
 
@@ -53,6 +61,7 @@ export async function GET(
     byDriver,
     byVehicle,
     byEquipment,
+    periodLabel: period.label,
     generatedAt: new Date(),
   });
 
@@ -63,7 +72,7 @@ export async function GET(
     action: "finance.report.pdf",
     entity: "Tenant",
     entityId: tenant.id,
-    after: { revenue: total.revenue, cost: total.cost, margin: total.margin, trips: trips.length },
+    after: { revenue: total.revenue, cost: total.cost, margin: total.margin, trips: trips.length, period: period.label },
   });
 
   return new NextResponse(new Uint8Array(pdf), {

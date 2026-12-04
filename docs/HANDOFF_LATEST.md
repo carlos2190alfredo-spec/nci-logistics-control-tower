@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-04 — Rentabilidad por periodo (ADR-047): rama `feat/fase4-rentabilidad-periodo`, PR en borrador, sin fusionar
+
+- Leer `docs/decisions/ADR-047-profitability-period.md`. **Sin migración.** La pantalla Rentabilidad y sus descargas (PDF y CSV) aceptan `?periodo=` (`todo`, `mes`, `mes_anterior`, `30d`, `90d`, `anio`, `personalizado` + `desde`/`hasta`). Días de Panamá; viajes por fecha programada, mantenimiento por fecha de finalización. En pantalla un valor inválido avisa y muestra todo el historial; en descargas responde 400.
+- Verificado en local (ver `VERIFICATION_LATEST.md`). **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- Decisiones abiertas del dueño (opcionales): avisar por kilometraje (odómetro periódico + migración); validar el código de la orden de mantenimiento contra la flota al crearla.
+
+---
+
+
 ## 2026-12-04 — Rentabilidad por activo (ADR-046): fusionada a `main` (PR #5, `214f6cc`)
 
 - Leer `docs/decisions/ADR-046-asset-profitability.md`. **Sin migración.** La pantalla Rentabilidad ya tenía «Por conductor» y «Por equipo»; se corrigió el conductor (por id, no por nombre), se añadió «Por remolque o chasis» y el margen de vehículo y remolque descuenta el mantenimiento completado (margen neto). Un código de mantenimiento que no existe en la flota aparece marcado.
