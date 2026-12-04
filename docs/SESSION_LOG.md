@@ -226,3 +226,8 @@
 - Se bloquearon las server actions de módulos apagados, se añadieron fases de despacho (`?fase=`), bandeja de atención, perfiles visibles de usuario y se corrigió el desborde móvil del Resumen.
 - Verificación: tsc, eslint, 1911 tests, `test:db` 66, `security:check`, build, E2E completa 115 + 4 intermitentes, 0 fallos.
 - Se redactó ADR-040 (propuesta de Fase 3). Sin despliegue ni fusión.
+
+## 2026-12-04 — Migración ADR-042 aplicada en staging
+
+- Con el OK del dueño: respaldo cifrado `2026-12-04_01-51-54` (verificado y restaurado en Postgres local descartable), `pnpm db:deploy` (1 migración), RLS activado en `rate_cards` y `trip_billing_marks` (72/72 tablas; 0 privilegios `anon`/`authenticated`).
+- Preview READY (liveness 200, lectura de BD OK); health 503 sin causa confirmada. Nada fusionado ni desplegado a Production.

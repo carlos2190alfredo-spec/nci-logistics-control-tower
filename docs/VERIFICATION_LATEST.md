@@ -11,7 +11,9 @@
 | **E2E Playwright completa** | **120 pasan + 1 intermitente conocido (`panama-modules` mantenimiento, copias ocultas del streaming) + 1 omitida condicional preexistente (no identificada), 0 fallos (19,3 min)**; `e2e:cleanup` aplicado |
 | Navegador / móvil | Capturas con datos en un tenant descartable (1440 px y 375 px): sin desborde horizontal (375 = 375) |
 | Defecto hallado y corregido | El aviso de éxito de «Marcar facturado» se perdía al desaparecer la fila; ahora redirige con `?aviso=` |
-| No verificado | Migración en staging, CI de GitHub con este cambio, uso real del CSV por un contador |
+| Staging (2026-12-04, OK del dueño) | Respaldo cifrado `2026-12-04_01-51-54` verificado y restaurado en Postgres local (70 tablas; users 8, tenants 2, trips 15); `db:deploy` aplicó `20261204011333` (`--status`: up to date); RLS 72/72 tablas, `rate_cards`/`trip_billing_marks` con RLS, 0 privilegios `anon`/`authenticated` |
+| Preview (commit 8698030, READY) | liveness 200; `/invitacion/<token inventado>` lee de la BD («Enlace no válido»); sin errores en logs de runtime; `health` 503 UNHEALTHY (causa no confirmada; esperado por ClamAV/Fly) |
+| No verificado | `/finance/billing` con sesión en la nube, uso real del CSV por un contador, causa exacta del 503 de health |
 
 
 ## 2026-12-03 — Tablero de despacho en columnas (ADR-039, punto 15)

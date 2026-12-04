@@ -25,7 +25,8 @@ Un transportista pequeño cierra viajes pero no sabe cuáles ya puede cobrar ni 
 - Unitarias: `billing.test.ts` (8) + menú (11). `pnpm test`: 1922 pasan.
 - BD real: `billing.db.test.ts` (7): unicidad, `CHECK`, aislamiento entre tenants, clasificación listos/sin tarifa/facturados, marca única y cascada. `pnpm test:db`: 73 pasan.
 - E2E `billing.spec.ts`: BILL-001 (monto mal escrito rechazado; tarifa 1250.50; ITBMS 87.54; CSV; marca con n.º de factura y auditoría) y BILL-002 (un despachador no ve el menú, la página ni el CSV). Móvil 375 px sin desborde.
-- **No verificado:** el despliegue a staging ni la migración allí; un contador real usando el CSV.
+- **Staging (2026-12-04, OK del dueño):** migración aplicada tras respaldo cifrado con restauración probada; RLS activado en las dos tablas nuevas (72/72 en total) y 0 privilegios para `anon`/`authenticated`. Preview READY.
+- **No verificado:** la pantalla con sesión en la nube; un contador real usando el CSV.
 
 ## Despliegue (requiere OK del dueño)
 Migración aditiva: respaldo → `pnpm db:deploy` **antes** de fusionar el código (cada push a `main` despliega solo) → re-ejecutar `infra/supabase/harden.sql` con el rol `postgres` (activa RLS en las dos tablas nuevas; sin eso quedarían con la RLS por defecto del esquema) → comprobar RLS y 0 privilegios de `anon`/`authenticated`.

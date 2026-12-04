@@ -6,7 +6,7 @@ Fecha: 2026-11-16
 
 ## Fase 3, punto 2 (2026-12-03, rama `feat/fase2-simplificar`, sin desplegar — ADR-042)
 
-Tarifario por cliente × servicio, lista «Listo para facturar» (viajes CLOSED con tarifa), marca de facturado con monto congelado y CSV, dentro del módulo `finance`. No emite facturas ni toca la DGI. Migración aditiva solo aplicada en local.
+Tarifario por cliente × servicio, lista «Listo para facturar» (viajes CLOSED con tarifa), marca de facturado con monto congelado y CSV, dentro del módulo `finance`. No emite facturas ni toca la DGI. Migración aditiva aplicada en local y en staging (2026-12-04); código solo en la rama/Preview, sin fusionar.
 
 ## Fase 2 (cortes 1 y 2, 2026-12-03, rama `feat/fase2-simplificar`, sin fusionar — ADR-039)
 
