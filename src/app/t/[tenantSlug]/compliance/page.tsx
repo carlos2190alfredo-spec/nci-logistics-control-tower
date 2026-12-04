@@ -19,6 +19,7 @@ import {
   TextArea,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getComplianceOverview } from "@/lib/server/compliance-data";
 import { createComplianceDocumentAction } from "@/lib/server/compliance-actions";
 import {
@@ -57,6 +58,7 @@ export default async function CompliancePage({
     "OPERATIONS_MANAGER",
     "SAFETY_MANAGER",
   ]);
+  await requireModuleEnabled(tenant.id, "compliance");
 
   const canManage = hasPermission(membership.role, "tenant.compliance.manage");
   const canApproveExceptions = hasPermission(membership.role, "tenant.exceptions.approve");

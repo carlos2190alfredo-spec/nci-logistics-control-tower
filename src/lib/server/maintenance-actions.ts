@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 
@@ -39,6 +40,7 @@ const createSchema = z.object({
 
 export async function createMaintenanceOrderAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "maintenance");
   if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
     redirect(`/t/${tenantSlug}/maintenance`);
   }
@@ -98,6 +100,7 @@ const STATUS_MAP = { start: "EN_PROGRESO", complete: "COMPLETADO", cancel: "CANC
 
 export async function transitionMaintenanceOrderAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "maintenance");
   if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
     redirect(`/t/${tenantSlug}/maintenance`);
   }

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { getTenantProfitability } from "@/lib/server/finance-data";
 import { addFinancialEntryAction } from "@/lib/server/finance-actions";
@@ -39,6 +40,7 @@ export default async function FinancePage({
 }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  await requireModuleEnabled(tenant.id, "finance");
 
   const { total, trips, byClient, byRoute, byDriver, byVehicle } = await getTenantProfitability(tenant.id);
   const canManage = hasPermission(membership.role, "tenant.finance.manage");

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireTenantRole } from "@/lib/server/auth";
+import { isModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom } from "@/lib/server/http-security";
@@ -23,8 +24,10 @@ import {
   hazmatStatusLabel,
 } from "@/lib/ui/hazmat";
 import { getTenantProfitability } from "@/lib/server/finance-data";
+import { getBillingBoard } from "@/lib/server/billing-data";
+import { itbmsMinor, minorToPlain } from "@/lib/finance/billing";
 
-const EXPORTABLE = ["trips", "incidents", "containers", "hazmat", "finance"] as const;
+const EXPORTABLE = ["trips", "incidents", "containers", "hazmat", "finance", "billing"] as const;
 type ExportKind = (typeof EXPORTABLE)[number];
 
 function isExportKind(v: string): v is ExportKind {
@@ -56,8 +59,14 @@ export async function GET(
   ]);
 
   // Finanzas es sensible: solo OWNER/ADMIN.
-  if (kind === "finance" && !["TENANT_OWNER", "TENANT_ADMIN"].includes(membership.role)) {
+  if ((kind === "finance" || kind === "billing") && !["TENANT_OWNER", "TENANT_ADMIN"].includes(membership.role)) {
     return new NextResponse("No autorizado", { status: 403 });
+  }
+
+  // Modulos opcionales apagados (ADR-039): sus exportaciones tampoco estan disponibles.
+  const moduleForKind = { containers: "containers", hazmat: "hazmat", finance: "finance", billing: "finance" } as const;
+  if (kind in moduleForKind && !(await isModuleEnabled(tenant.id, moduleForKind[kind as keyof typeof moduleForKind]))) {
+    return new NextResponse("Modulo desactivado", { status: 404 });
   }
 
   const rate = await enforceRateLimit({
@@ -157,6 +166,23 @@ export async function GET(
     ];
     csv = toCsv(trips, columns);
     filename = `${tenant.slug}-rentabilidad.csv`;
+  } else if (kind === "billing") {
+    // Viajes cerrados con tarifa y sin marca de facturado (ADR-042). Referencial: no es una factura.
+    const { ready } = await getBillingBoard(tenant.id);
+    const columns: CsvColumn<(typeof ready)[number]>[] = [
+      { header: "Referencia", value: (t) => t.reference },
+      { header: "Cierre", value: (t) => t.closedAt },
+      { header: "Cliente", value: (t) => t.customerName },
+      { header: "Servicio", value: (t) => t.serviceName },
+      { header: "Origen", value: (t) => t.origin },
+      { header: "Destino", value: (t) => t.destination },
+      { header: "Moneda", value: (t) => t.currency },
+      { header: "Monto", value: (t) => minorToPlain(t.amountMinor) },
+      { header: "ITBMS 7% (referencial)", value: (t) => minorToPlain(itbmsMinor(t.amountMinor)) },
+      { header: "Total referencial", value: (t) => minorToPlain(t.totalMinor) },
+    ];
+    csv = toCsv(ready, columns);
+    filename = `${tenant.slug}-listo-para-facturar.csv`;
   } else {
     const incidents = await db.incident.findMany({
       where: { tenantId: tenant.id },

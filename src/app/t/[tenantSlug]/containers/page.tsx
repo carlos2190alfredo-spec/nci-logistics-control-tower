@@ -21,6 +21,7 @@ import {
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getContainers, summarizeContainers } from "@/lib/server/container-data";
 import { createContainerAction } from "@/lib/server/container-actions";
 import { hasPermission } from "@/lib/server/tenant-permissions";
@@ -52,6 +53,7 @@ export default async function ContainersPage({
     "DISPATCHER",
     "SAFETY_MANAGER",
   ]);
+  await requireModuleEnabled(tenant.id, "containers");
 
   const containers = await getContainers(tenant.id);
   const counts = summarizeContainers(containers);

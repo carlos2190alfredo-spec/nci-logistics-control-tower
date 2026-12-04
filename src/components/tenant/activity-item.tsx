@@ -12,7 +12,7 @@ const channelIcon = {
 export function ActivityItem({ notification }: { notification: NotificationDelivery }) {
   const ChannelIcon = channelIcon[notification.channel];
   return (
-    <div className="flex items-start gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-muted/60">
+    <div className="flex min-w-0 items-start gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-muted/60">
       <span
         aria-hidden
         className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"

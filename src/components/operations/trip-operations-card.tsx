@@ -2,6 +2,7 @@ import Link from "next/link";
 import { summarizeCargo } from "@/lib/domain/cargo-summary";
 import { ArrowRight, Ban, Brain, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Route, TriangleAlert, Truck, User } from "lucide-react";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
+import { dispatchPhaseOf, tripStateLayers } from "@/lib/domain/dispatch-phase";
 import { ASSIGNABLE_TRIP_STATUSES, exceptionStatuses, nextStatuses } from "@/lib/domain/state-machine";
 import {
   approveProofAction,
@@ -107,6 +108,15 @@ export function TripOperationsCard({
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-mono text-sm font-bold tracking-tight text-foreground">{trip.reference}</h3>
           <StatusBadge label={tripStatusLabel[trip.status]} tone={tripStatusTone[trip.status]} />
+          {dispatchPhaseOf(trip.status) ? (
+            <span
+              className="text-xs font-medium text-muted-foreground"
+              data-testid={`trip-phase-${trip.id}`}
+              title={`Cliente ve: ${tripStateLayers(trip.status).customer} · Estado técnico: ${trip.status}`}
+            >
+              Fase: {tripStateLayers(trip.status).phase}
+            </span>
+          ) : null}
           {eligibilityLight && eligibilityLight !== "VERDE" ? (
             <Link
               className="inline-flex"

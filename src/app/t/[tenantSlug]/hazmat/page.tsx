@@ -21,6 +21,7 @@ import {
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getHazmatShipments, summarizeHazmat } from "@/lib/server/hazmat-data";
 import { createHazmatShipmentAction } from "@/lib/server/hazmat-actions";
 import { hasPermission } from "@/lib/server/tenant-permissions";
@@ -49,6 +50,7 @@ export default async function HazmatPage({
     "DISPATCHER",
     "SAFETY_MANAGER",
   ]);
+  await requireModuleEnabled(tenant.id, "hazmat");
 
   const shipments = await getHazmatShipments(tenant.id);
   const counts = summarizeHazmat(shipments);

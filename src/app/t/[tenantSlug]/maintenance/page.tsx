@@ -19,6 +19,7 @@ import {
   TextArea,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getMaintenanceOrders, summarizeMaintenance } from "@/lib/server/maintenance-data";
 import {
   createMaintenanceOrderAction,
@@ -49,6 +50,7 @@ export default async function MaintenancePage({
     "OPERATIONS_MANAGER",
     "SAFETY_MANAGER",
   ]);
+  await requireModuleEnabled(tenant.id, "maintenance");
 
   const orders = await getMaintenanceOrders(tenant.id);
   const counts = summarizeMaintenance(orders);

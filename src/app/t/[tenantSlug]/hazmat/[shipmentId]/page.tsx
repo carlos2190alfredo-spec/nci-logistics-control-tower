@@ -10,6 +10,7 @@ import {
   SubmitButton,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getHazmatShipment, computeHazmatReadiness } from "@/lib/server/hazmat-data";
 import {
   approveHazmatDispatchAction,
@@ -45,6 +46,7 @@ export default async function HazmatDetailPage({
     "DISPATCHER",
     "SAFETY_MANAGER",
   ]);
+  await requireModuleEnabled(tenant.id, "hazmat");
 
   const shipment = await getHazmatShipment(tenant.id, shipmentId);
   if (!shipment) notFound();

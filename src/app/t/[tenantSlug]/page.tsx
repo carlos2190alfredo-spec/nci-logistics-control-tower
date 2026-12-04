@@ -35,6 +35,11 @@ import { getTenantOverview } from "@/lib/server/tenant-dashboard-data";
 import { getComplianceOverview } from "@/lib/server/compliance-data";
 import { getContainers, summarizeContainers } from "@/lib/server/container-data";
 import { getHazmatShipments, summarizeHazmat } from "@/lib/server/hazmat-data";
+import { AttentionInbox } from "@/components/tenant/attention-inbox";
+import { DispatchPhaseTabs } from "@/components/operations/dispatch-phase-tabs";
+import { buildAttentionItems } from "@/lib/domain/attention";
+import { countByDispatchPhase } from "@/lib/domain/dispatch-phase";
+import { getEnabledModules } from "@/lib/server/modules";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import {
   tenantRoleLabel,
@@ -66,14 +71,19 @@ export default async function TenantControlTowerPage({
     pendingProofs,
   } = await getTenantOverview({ tenantId: tenant.id, role: membership.role });
 
-  // Señales cross-módulo de la capa logística Panamá (cumplimiento/contenedores/hazmat).
+  // Señales de los módulos opcionales (ADR-039): solo se consultan los que el tenant tiene encendidos.
+  const enabledModules = await getEnabledModules(tenant.id);
+  const hasCompliance = enabledModules.includes("compliance");
+  const hasContainers = enabledModules.includes("containers");
+  const hasHazmat = enabledModules.includes("hazmat");
   const [compliance, containers, hazmat] = await Promise.all([
-    getComplianceOverview(tenant.id),
-    getContainers(tenant.id).then(summarizeContainers),
-    getHazmatShipments(tenant.id).then(summarizeHazmat),
+    hasCompliance ? getComplianceOverview(tenant.id) : null,
+    hasContainers ? getContainers(tenant.id).then(summarizeContainers) : null,
+    hasHazmat ? getHazmatShipments(tenant.id).then(summarizeHazmat) : null,
   ]);
-  const complianceAtRisk = compliance.counts.VENCIDO + compliance.counts.PROXIMO_A_VENCER;
+  const complianceAtRisk = compliance ? compliance.counts.VENCIDO + compliance.counts.PROXIMO_A_VENCER : 0;
 
+  const attentionItems = buildAttentionItems({ trips: activeTrips, requests, incidents });
   const selectedTrip = activeTrips[0];
   const base = `/t/${tenantSlug}`;
   const canCreateTrips = hasPermission(membership.role, "tenant.trips.create");
@@ -113,6 +123,13 @@ export default async function TenantControlTowerPage({
         />
 
         {hasPendingSteps(startupSteps) ? <StartupChecklist steps={startupSteps} /> : null}
+
+        {activeTrips.length > 0 || attentionItems.length > 0 ? (
+          <div className="grid gap-4">
+            {activeTrips.length > 0 ? <DispatchPhaseTabs active={null} basePath={`${base}/trips`} counts={countByDispatchPhase(activeTrips)} /> : null}
+            <AttentionInbox base={base} items={attentionItems} />
+          </div>
+        ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <MetricCard
@@ -156,43 +173,57 @@ export default async function TenantControlTowerPage({
         </div>
 
         {/* Capa logística Panamá: cumplimiento, contenedores, hazmat */}
+        {hasCompliance || hasContainers || hasHazmat ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard
-            hint={`Semaforo: ${complianceLightLabel[compliance.light]}`}
-            href={`${base}/compliance`}
-            icon={<ShieldCheck />}
-            label="Documentos por vencer/vencidos"
-            tone={complianceLightTone[compliance.light] === "danger" ? "danger" : complianceAtRisk > 0 ? "warning" : "success"}
-            value={complianceAtRisk}
-          />
-          <MetricCard
-            hint={compliance.blockingCount > 0 ? "Bloquean despacho" : "Sin bloqueos"}
-            href={`${base}/compliance`}
-            icon={<TriangleAlert />}
-            label="Documentos que bloquean"
-            tone={compliance.blockingCount > 0 ? "danger" : "success"}
-            value={compliance.blockingCount}
-          />
-          <MetricCard
-            hint={containers.accruing > 0 ? "Cargo acumulandose" : `${containers.atRisk} en riesgo`}
-            href={`${base}/containers`}
-            icon={<Boxes />}
-            label="Contenedores en riesgo/cargo"
-            tone={containers.accruing > 0 ? "danger" : containers.atRisk > 0 ? "warning" : "default"}
-            value={containers.atRisk + containers.accruing}
-          />
-          <MetricCard
-            hint={hazmat.blocked > 0 ? "No cumplen requisitos" : "Sin bloqueos"}
-            href={`${base}/hazmat`}
-            icon={<Flame />}
-            label="Hazmat no conforme"
-            tone={hazmat.blocked > 0 ? "danger" : "success"}
-            value={hazmat.blocked}
-          />
+          {compliance ? (
+            <>
+              <MetricCard
+                hint={`Semaforo: ${complianceLightLabel[compliance.light]}`}
+                href={`${base}/compliance`}
+                icon={<ShieldCheck />}
+                label="Documentos por vencer/vencidos"
+                tone={complianceLightTone[compliance.light] === "danger" ? "danger" : complianceAtRisk > 0 ? "warning" : "success"}
+                value={complianceAtRisk}
+              />
+              <MetricCard
+                hint={compliance.blockingCount > 0 ? "Bloquean despacho" : "Sin bloqueos"}
+                href={`${base}/compliance`}
+                icon={<TriangleAlert />}
+                label="Documentos que bloquean"
+                tone={compliance.blockingCount > 0 ? "danger" : "success"}
+                value={compliance.blockingCount}
+              />
+            </>
+          ) : null}
+          {containers ? (
+            <>
+              <MetricCard
+                hint={containers.accruing > 0 ? "Cargo acumulandose" : `${containers.atRisk} en riesgo`}
+                href={`${base}/containers`}
+                icon={<Boxes />}
+                label="Contenedores en riesgo/cargo"
+                tone={containers.accruing > 0 ? "danger" : containers.atRisk > 0 ? "warning" : "default"}
+                value={containers.atRisk + containers.accruing}
+              />
+            </>
+          ) : null}
+          {hazmat ? (
+            <>
+              <MetricCard
+                hint={hazmat.blocked > 0 ? "No cumplen requisitos" : "Sin bloqueos"}
+                href={`${base}/hazmat`}
+                icon={<Flame />}
+                label="Hazmat no conforme"
+                tone={hazmat.blocked > 0 ? "danger" : "success"}
+                value={hazmat.blocked}
+              />
+            </>
+          ) : null}
         </div>
+        ) : null}
 
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="grid min-w-0 gap-6">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid min-w-0 grid-cols-1 gap-6">
             <Card>
               <CardHeader
                 description={selectedTrip ? `Siguiendo ${selectedTrip.reference}` : "Sin servicios en curso"}
@@ -267,7 +298,7 @@ export default async function TenantControlTowerPage({
             </Card>
           </div>
 
-          <div className="grid min-w-0 content-start gap-6">
+          <div className="grid min-w-0 grid-cols-1 content-start gap-6">
             <Card>
               <div className="flex items-start justify-between gap-4">
                 <CardHeader description="Ultimas solicitudes por convertir" icon={<Inbox />} title="Solicitudes" />

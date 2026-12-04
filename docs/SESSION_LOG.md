@@ -203,3 +203,31 @@
 
 - Se abrió el PR #1 hacia `main` (el repo solo ejecuta CI con PR o push a `main`). Lint/typecheck/test/build y la auditoría de dependencias pasan; la E2E de GitHub falla por una causa previa: la imagen `minio/minio` ya no se puede descargar (así falla `main` desde el 2026-11-13). Se corrigió `ci.yml` (el job de auditoría no definía `DATABASE_URL`) y se propuso una tarea aparte para reparar el CI de E2E.
 - Con la aprobación del dueño se fusionó con un merge commit (`f8d5b3d`) pese a la E2E de GitHub en rojo. La E2E completa local de la Fase 1 (114 pasan + 3 intermitentes preexistentes, 0 fallos) es anterior a la corrección de hora y no se repitió.
+
+## 2026-12-03
+
+- Diagnóstico: Production degradada por ClamAV (Fly.io trial terminada); no se tocó infraestructura ni costos.
+- Fase 2, corte 1 (ADR-039) en `feat/fase2-simplificar`: navegación en seis secciones, módulos opcionales por `TenantFeature` (sin migración), guardas 404 en páginas/PDF/CSV, interruptor en Configuración. Verificación en `VERIFICATION_LATEST.md`; E2E selectivas 20/20; completa pendiente.
+
+## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042)
+
+- Dominio puro de dinero en centavos, 2 tablas aditivas con CHECK, acciones de servidor autorizadas y auditadas, página, CSV y menú. 7 pruebas con BD real y 2 E2E nuevas. E2E completa 120 + 1 intermitente + 1 omitida, 0 fallos. Sin despliegue.
+
+## 2026-12-03 — Tablero de despacho en columnas
+
+- `/trips?vista=tablero` (ADR-039 punto 15), con helper puro, componente y E2E PHASE-002. Sin base de datos nueva.
+
+## 2026-12-03 — Almacén S3 de CI (ADR-041)
+
+- MinIO ya no se puede descargar; se probó y adoptó Adobe S3Mock en compose y en `e2e.yml`, con ClamAV en el workflow. Verificado en local con 47 E2E; falta ver el CI de GitHub.
+
+## 2026-12-03 — Fase 2, corte 2
+
+- Se bloquearon las server actions de módulos apagados, se añadieron fases de despacho (`?fase=`), bandeja de atención, perfiles visibles de usuario y se corrigió el desborde móvil del Resumen.
+- Verificación: tsc, eslint, 1911 tests, `test:db` 66, `security:check`, build, E2E completa 115 + 4 intermitentes, 0 fallos.
+- Se redactó ADR-040 (propuesta de Fase 3). Sin despliegue ni fusión.
+
+## 2026-12-04 — Migración ADR-042 aplicada en staging
+
+- Con el OK del dueño: respaldo cifrado `2026-12-04_01-51-54` (verificado y restaurado en Postgres local descartable), `pnpm db:deploy` (1 migración), RLS activado en `rate_cards` y `trip_billing_marks` (72/72 tablas; 0 privilegios `anon`/`authenticated`).
+- Preview READY (liveness 200, lectura de BD OK); health 503 sin causa confirmada. Nada fusionado ni desplegado a Production.

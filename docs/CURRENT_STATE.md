@@ -2,6 +2,19 @@
 
 Fecha: 2026-11-16
 
+> **CI de E2E arreglado (ADR-041):** el job «Playwright E2E» de GitHub vuelve a pasar en la rama (S3Mock + ClamAV + `ubuntu-24.04`). Seguirá rojo en `main` hasta fusionar el PR #2.
+
+## Fase 3, punto 2 (2026-12-03, rama `feat/fase2-simplificar`, sin desplegar — ADR-042)
+
+Tarifario por cliente × servicio, lista «Listo para facturar» (viajes CLOSED con tarifa), marca de facturado con monto congelado y CSV, dentro del módulo `finance`. No emite facturas ni toca la DGI. Migración aditiva aplicada en local y en staging (2026-12-04); código solo en la rama/Preview, sin fusionar.
+
+## Fase 2 (cortes 1 y 2, 2026-12-03, rama `feat/fase2-simplificar`, sin fusionar — ADR-039)
+
+Corte 2: las acciones de servidor de los módulos apagados también quedan bloqueadas; el Resumen muestra las fases de despacho con conteos y la bandeja «Requiere su atención» (reglas puras, sin IA); `/trips?fase=` filtra por fase; al invitar usuarios se ofrecen tres perfiles (Despachador, Conductor, Administrador) con «Avanzado» aparte; Resumen sin desborde en móvil. E2E completa 115 + 4 intermitentes, 0 fallos. ADR-040 (Fase 3) es solo propuesta.
+
+
+Menú único en seis secciones y módulos opcionales por tenant (contenedores, hazmat, mantenimiento, cumplimiento, rentabilidad) con interruptor en Configuración → Módulos. Sin migración. E2E selectivas 20/20; la suite completa está pendiente. Production está degradada por ClamAV (Fly.io sin tarjeta tras la prueba gratuita): subidas en la nube bloqueadas hasta resolverlo.
+
 ## Fase 1 de simplificación (ADR-038)
 
 > **CI roto desde antes:** el job «Playwright E2E» de GitHub falla en `main` desde el 2026-11-13 (la imagen de MinIO ya no existe en Docker Hub). Lint, typecheck, tests, build y auditoría sí pasan. Detalle en `docs/HANDOFF_LATEST.md`.

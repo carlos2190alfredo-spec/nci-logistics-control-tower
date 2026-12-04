@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 
@@ -42,6 +43,7 @@ const ALLOWED_VERIFY = ["TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER"] as con
 
 export async function createComplianceDocumentAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...ALLOWED_MANAGE]);
+  await requireModuleEnabled(tenant.id, "compliance");
   if (!hasPermission(membership.role, "tenant.compliance.manage")) {
     redirect(`/t/${tenantSlug}/compliance`);
   }
@@ -102,6 +104,7 @@ const verifySchema = z.object({
 
 export async function verifyComplianceDocumentAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...ALLOWED_VERIFY]);
+  await requireModuleEnabled(tenant.id, "compliance");
   if (!hasPermission(membership.role, "tenant.compliance.verify")) {
     redirect(`/t/${tenantSlug}/compliance`);
   }

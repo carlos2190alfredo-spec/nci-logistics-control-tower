@@ -1,5 +1,68 @@
 # VERIFICATION LATEST
 
+## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042)
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc`, `eslint src tests`, `security:check`, `pnpm build` | Pasan (la ruta `/t/[tenantSlug]/finance/billing` compila) |
+| `pnpm test` | 1922 pasan en 99 archivos (nuevas: `billing` 8, menú +1) |
+| `pnpm test:db` (BD local) | 73 pasan en 9 archivos (nuevo `billing.db.test.ts`, 7: unicidad, CHECK de monto y moneda, aislamiento entre tenants, listos/sin tarifa/facturados, marca única, cascada) |
+| E2E `billing.spec.ts` (nuevo) | BILL-001 (monto mal escrito rechazado, tarifa 1250.50, ITBMS 87.54, CSV, marca con n.º de factura y auditoría) y BILL-002 (despachador sin menú, página ni CSV): 2 de 2 pasan |
+| **E2E Playwright completa** | **120 pasan + 1 intermitente conocido (`panama-modules` mantenimiento, copias ocultas del streaming) + 1 omitida condicional preexistente (no identificada), 0 fallos (19,3 min)**; `e2e:cleanup` aplicado |
+| Navegador / móvil | Capturas con datos en un tenant descartable (1440 px y 375 px): sin desborde horizontal (375 = 375) |
+| Defecto hallado y corregido | El aviso de éxito de «Marcar facturado» se perdía al desaparecer la fila; ahora redirige con `?aviso=` |
+| Staging (2026-12-04, OK del dueño) | Respaldo cifrado `2026-12-04_01-51-54` verificado y restaurado en Postgres local (70 tablas; users 8, tenants 2, trips 15); `db:deploy` aplicó `20261204011333` (`--status`: up to date); RLS 72/72 tablas, `rate_cards`/`trip_billing_marks` con RLS, 0 privilegios `anon`/`authenticated` |
+| Preview (commit 8698030, READY) | liveness 200; `/invitacion/<token inventado>` lee de la BD («Enlace no válido»); sin errores en logs de runtime; `health` 503 UNHEALTHY (causa no confirmada; esperado por ClamAV/Fly) |
+| No verificado | `/finance/billing` con sesión en la nube, uso real del CSV por un contador, causa exacta del 503 de health |
+
+
+## 2026-12-03 — Tablero de despacho en columnas (ADR-039, punto 15)
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc`, `eslint src tests` | Pasan |
+| `pnpm test` | 1913 pasan en 98 archivos (2 nuevas: `groupByDispatchPhase`, `parseTripsView`) |
+| E2E `phase2-navigation` (MOD-001, PHASE-001, PHASE-002 nueva) | 3 de 3 pasan. Un login transitorio de MOD-001 falló una vez y pasó al repetir; PHASE-002 usa `:visible` por la copia oculta del streaming de Next en desarrollo |
+| Navegador local (operaciones) | Tablero con seis columnas y conteos; el clic en una tarjeta lleva a `?fase=…#trip-…` con las tarjetas operativas |
+| No verificado | La E2E completa tras este cambio; el CI de GitHub |
+
+## 2026-12-03 — Almacén S3 de pruebas (ADR-041)
+
+| Verificación | Resultado |
+| --- | --- |
+| `docker manifest inspect` | `minio/minio:latest` y `quay.io/minio/minio` (incluida la etiqueta fijada) fallan; `adobe/s3mock:5`, SeaweedFS y VersityGW existen |
+| Sonda S3 contra S3Mock | CreateBucket, HeadBucket, Put, Head, Copy, Get, URL prefirmada y Delete correctos |
+| E2E con subidas sobre S3Mock (local) | `service-workflow`, `csv-import`, `panama-modules`, `file-security`, `pwa-photo-sync`, `offline-sync`: 47 pasan, 0 fallos (1 intermitente conocido de `panama-modules`) |
+| Hallazgo | Con volumen nombrado y sin `user: root` S3Mock devuelve 500 (uid 1000 sin permiso de escritura); corregido |
+| No verificado | El workflow E2E en GitHub y ClamAV en el runner |
+
+## 2026-12-03 — Fase 2, corte 2 (ADR-039: bloqueo de acciones, fases, bandeja de atención, perfiles)
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc --noEmit`, `eslint src tests` | Pasan |
+| `pnpm test` | 1911 pasan en 98 archivos (nuevas: `dispatch-phase` 6, `attention` 8) |
+| `pnpm test:db` (BD local) | 66 pasan en 8 archivos |
+| `pnpm security:check`, `pnpm build` | Pasan |
+| **E2E Playwright completa** (con la bandeja y las pestañas ya en el Resumen) | **115 pasan + 4 intermitentes que pasaron al reintentar (`panama-modules` ×2 por copias ocultas del streaming, preexistente; `FEEDBACK-E2E-001`; `E2E-FLOW-001`), 0 fallos (9,8 min)**. Incluye `phase2-navigation.spec.ts` (MOD-001 interruptor de módulo por el propietario, PHASE-001 filtro por fase). `e2e:cleanup` aplicado |
+| Navegador local, 375 px, Resumen | `scrollWidth` 375 = viewport, sin elementos fuera de pantalla (antes 476→455 por texto largo y filas de actividad) |
+| Fase en la tarjeta del viaje (commit posterior) | tsc y eslint limpios; E2E `service-workflow`, `trip-exceptions` y `phase2-navigation`: 12 de 12 pasan (3,2 min). La suite completa no se repitió tras este cambio menor |
+| Preview de Vercel (rama publicada en `origin`, `dpl_Dq69YJK…`) | Build en READY; `/api/internal/health` 503 por `clamav` (misma causa que Production: Fly.io sin tarjeta). Sin sesión ni flujos probados en la nube |
+| No verificado | Producción/staging (nada desplegado); alternar módulos en la nube; la bandeja con datos reales de un cliente |
+
+## 2026-12-03 — Fase 2, corte 1 (ADR-039)
+
+| Verificación | Resultado |
+| --- | --- |
+| `pnpm typecheck`, `pnpm lint` | Pasan |
+| `pnpm test` | 1897 pasan en 96 archivos |
+| `pnpm test:db` (BD local) | 66 pasan en 8 archivos (4 nuevas: `modules.db.test.ts`) |
+| `pnpm security:check`, `pnpm build` | Pasan |
+| Navegador local (demo, operaciones) | Menú de seis secciones; con `hazmat`/`finance` apagados desaparecen del menú, `/hazmat` y `/export/hazmat` dan 404, `/export/containers` 200. Filas temporales borradas |
+| E2E Playwright (selectivas, tras instalar Chromium con OK del dueño) | **20 de 20 pasan en 2,7 min** (`panama-modules`, `runtime-auth-isolation`, `catalog-access`, `onboarding-journey`). La suite E2E completa NO se corrió. Aviso preexistente en consola de `useOfflineQueue` (getServerSnapshot sin caché), ajeno a este corte |
+| Production health | 503 UNHEALTHY por `clamav` (Fly.io: «trial has ended») |
+
+
 Fecha: 2026-11-16 (Fase 1 de simplificación — ADR-038)
 
 | Verificación | Resultado |

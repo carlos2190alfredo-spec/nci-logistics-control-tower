@@ -1,3 +1,4 @@
+import { RoleOptions, ROLE_HELP } from "@/components/tenant/role-options";
 import { redirect } from "next/navigation";
 import { Mail } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -130,12 +131,8 @@ export default async function TenantInvitationsPage({
             <CardHeader description="Envia una invitacion a un nuevo usuario." icon={<Mail />} title="Nueva invitacion" />
             <form action={handleInvite} className="mt-4 grid gap-3.5">
               <Field label="Correo electronico" name="email" placeholder="usuario@ejemplo.com" type="email" />
-              <SelectField label="Rol" name="role">
-                <option value="TENANT_ADMIN">Administrador</option>
-                <option value="OPERATIONS_MANAGER">Gerente de operaciones</option>
-                <option value="DISPATCHER">Despachador</option>
-                <option value="SAFETY_MANAGER">Gerente de seguridad</option>
-                <option value="DRIVER">Conductor</option>
+              <SelectField help={ROLE_HELP} label="Rol" name="role">
+                <RoleOptions />
               </SelectField>
               <SubmitButton>Enviar invitacion</SubmitButton>
             </form>

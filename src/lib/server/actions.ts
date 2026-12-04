@@ -1,5 +1,6 @@
 "use server";
 
+import { newTenantModuleFeatureRows } from "@/lib/modules";
 import { safeNextPath } from "@/lib/server/next-path";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -175,6 +176,7 @@ export async function createTenantAction(formData: FormData) {
           { key: "notifications", enabled: plan.notificationsEnabled },
           { key: "reports", enabled: plan.reportsEnabled },
           { key: "integrations", enabled: plan.integrationsEnabled },
+          ...newTenantModuleFeatureRows(),
         ],
       },
     },

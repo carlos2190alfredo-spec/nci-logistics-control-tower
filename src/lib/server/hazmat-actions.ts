@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { computeHazmatReadiness } from "@/lib/server/hazmat-data";
@@ -49,6 +50,7 @@ function num(v?: string): number | null {
 
 export async function createHazmatShipmentAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.manage")) {
     redirect(`/t/${tenantSlug}/hazmat`);
   }
@@ -121,6 +123,7 @@ const idSchema = z.object({ shipmentId: z.string().uuid() });
 
 export async function refreshHazmatComplianceAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.manage")) {
     redirect(`/t/${tenantSlug}/hazmat`);
   }
@@ -157,6 +160,7 @@ export async function approveHazmatDispatchAction(tenantSlug: string, formData: 
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER",
   ]);
+  await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.approve")) {
     redirect(`/t/${tenantSlug}/hazmat`);
   }
@@ -219,6 +223,7 @@ const transitionSchema = z.object({
 
 export async function transitionHazmatAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.manage")) {
     redirect(`/t/${tenantSlug}/hazmat`);
   }

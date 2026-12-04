@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { canTransitionContainer, dateStampForStatus } from "@/lib/containers/lifecycle";
@@ -48,6 +49,7 @@ const createSchema = z.object({
 
 export async function createContainerAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     redirect(`/t/${tenantSlug}/containers`);
   }
@@ -107,6 +109,7 @@ const transitionSchema = z.object({
 
 export async function transitionContainerAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     redirect(`/t/${tenantSlug}/containers`);
   }
@@ -165,6 +168,7 @@ const releaseSchema = z.object({
  */
 export async function setContainerReleaseAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     redirect(`/t/${tenantSlug}/containers`);
   }
@@ -213,6 +217,7 @@ const chargeSchema = z.object({
 
 export async function addContainerChargeAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     redirect(`/t/${tenantSlug}/containers`);
   }

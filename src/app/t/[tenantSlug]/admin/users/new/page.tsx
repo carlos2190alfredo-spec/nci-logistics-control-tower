@@ -1,3 +1,4 @@
+import { RoleOptions, ROLE_HELP } from "@/components/tenant/role-options";
 import { UserPlus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
@@ -58,12 +59,8 @@ export default async function NewTenantUserPage({
               name="password"
               type="password"
             />
-            <SelectField label="Rol" name="role">
-              <option value="TENANT_ADMIN">Administrador</option>
-              <option value="OPERATIONS_MANAGER">Gerente de operaciones</option>
-              <option value="DISPATCHER">Despachador</option>
-              <option value="SAFETY_MANAGER">Gerente de seguridad</option>
-              <option value="DRIVER">Conductor</option>
+            <SelectField help={ROLE_HELP} label="Rol" name="role">
+              <RoleOptions />
             </SelectField>
             <SubmitButton>Crear usuario</SubmitButton>
           </form>

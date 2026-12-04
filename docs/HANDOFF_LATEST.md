@@ -1,5 +1,39 @@
 # HANDOFF LATEST
 
+## 2026-12-04 — CI de E2E en verde en la rama (ADR-041)
+
+- El job «Playwright E2E» pasó en GitHub en `7807c9a` y `3c6c8cf` (PR #2, borrador). Hacía falta, además de sustituir MinIO, fijar `ubuntu-24.04` (Playwright 1.57 no soporta ubuntu 26.04). El PR #2 sigue en borrador; **no se fusionó** (Production en 503 por ClamAV de Fly). La migración de ADR-042 ya está aplicada en staging (2026-12-04), así que el Preview de la rama tiene las tablas nuevas; Production y Preview comparten la misma base y la migración es aditiva.
+
+## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042): en la rama `feat/fase2-simplificar`, sin desplegar
+
+- Leer `docs/decisions/ADR-042-rate-card-and-ready-to-bill.md` (supuestos reversibles: USD, ITBMS solo referencial, edición por propietario/administrador).
+- **Migración nueva** `20261204011333_phase3_rate_cards_and_billing_marks` (aditiva, 2 tablas con CHECK de dinero). **Aplicada en staging el 2026-12-04 con OK del dueño («Si»)**: respaldo cifrado `backups/2026-12-04_01-51-54` (248,5 KB, `backup:verify` OK) + restauración real en Postgres local descartable (70 tablas, 2 tenants, 15 viajes) → `pnpm db:deploy` (era la única pendiente; `--status` ahora «up to date») → RLS activado con `ALTER TABLE … ENABLE ROW LEVEL SECURITY` sobre `rate_cards` y `trip_billing_marks` como `nci_app` (dueño de las tablas; `harden.sql` completo no se corrió por necesitar el rol `postgres`) → comprobado: RLS 72/72 tablas, 0 privilegios de `anon`/`authenticated`. El Preview `dpl_9vFeFDcn…` (commit 8698030) está READY, `/api/internal/liveness` 200 y una página con lectura de BD responde; `/api/internal/health` da 503 UNHEALTHY (consistente con ClamAV/Fly sin tarjeta, pero el endpoint público no detalla qué chequeo falla: no confirmado). **Sigue sin fusionarse a `main`** (redespliega Production; requiere OK). La pantalla `/finance/billing` con sesión no se recorrió en la nube.
+- Verificado: tsc, eslint, 1922 tests, `test:db` 73, build, E2E completa 120 + 1 intermitente + 1 omitida, 0 fallos. Detalle en `VERIFICATION_LATEST.md`.
+- Sigue bloqueado por el dueño (ADR-040): correos a clientes finales y posición del conductor (Ley 81). ClamAV/Fly y el CI de GitHub, como antes.
+
+## 2026-12-03 — CI E2E: MinIO sustituido por Adobe S3Mock (ADR-041)
+
+- `docker-compose.yml` y `.github/workflows/e2e.yml` ya no usan `minio/minio` (imagen no descargable). Local: `docker compose up -d minio` (nombre conservado, puerto 9000, volumen `s3mock_data`, usuario root). CI: servicios `minio` (S3Mock), `clamav` y espera previa al `storage:init`.
+- Verificado en local: sonda S3 y 47 E2E con subidas (0 fallos). **Pendiente:** ver el workflow en verde en GitHub (se prueba abriendo un PR de esta rama a `main`; abrirlo no despliega nada). Si ClamAV tarda demasiado en el runner, subir `--health-retries`.
+
+## 2026-12-03 — Fase 2, corte 2 (ADR-039): bloqueo de acciones, fases, bandeja de atención, perfiles — rama `feat/fase2-simplificar`, sin fusionar
+
+- Leer ADR-039 (puntos 7–13) y ADR-040 (propuesta de Fase 3, no aprobada).
+- Hecho: `requireModuleEnabled` en 13 acciones de contenedores/hazmat/mantenimiento/cumplimiento/rentabilidad; `dispatch-phase.ts` + pestañas en `/trips` y Resumen; `attention.ts` + `AttentionInbox`; `RoleOptions` en usuarios nuevos e invitaciones; arreglo de desborde móvil.
+- Verificado: tsc, eslint, 1911 tests, `test:db` 66, `security:check`, build y E2E completa (115 + 4 intermitentes, 0 fallos). Detalle en `VERIFICATION_LATEST.md`.
+- Rama publicada en `origin` (Preview READY, health 503 solo por ClamAV). **No se fusionó a `main`** (decisión del agente: Production está en 503 y fusionar redespliega Production; `AGENTS.md` pide aprobación explícita). Sin migración. La fase también se ve ya en la tarjeta del viaje.
+- (obsoleto:) Nada desplegado ni fusionado; sin migración. **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- Decisiones del dueño pendientes (ADR-040): moneda/ITBMS/editor del tarifario, correos a clientes finales con enlace de seguimiento, consentimiento Ley 81 para la posición del conductor. Sigue abierto: ClamAV en Fly.io (tarjeta del dueño; Production 503) y CI E2E por la imagen de MinIO.
+
+## 2026-12-03 — Fase 2, corte 1 (ADR-039): navegación única y módulos opcionales — rama `feat/fase2-simplificar`, sin fusionar
+
+- Leer `docs/decisions/ADR-039-phase2-single-navigation-and-optional-modules.md`.
+- Hecho: menú en seis secciones (Hoy · Viajes · Clientes · Flota y conductores · Dinero · Configuración) y cinco módulos opcionales (`containers`, `hazmat`, `maintenance`, `compliance`, `finance`) por `TenantFeature` `module.<key>`; sin migración. Tenants existentes los conservan; los nuevos nacen apagados. Interruptor en Configuración → Módulos.
+- Verificado: tsc, eslint, 1897 tests, `test:db` (66), `security:check`, build y comprobación manual en navegador local. E2E selectivas (`panama-modules`, `runtime-auth-isolation`, `catalog-access`, `onboarding-journey`): 20/20 pasan (Chromium de Playwright instalado el 2026-12-03 con OK del dueño). La E2E completa no se corrió; hacerlo antes de fusionar.
+- Nada desplegado ni fusionado. No requiere migración de BD.
+- **ClamAV/Fly (bloqueante en Production):** la prueba gratuita de Fly terminó (2026-12-03); Production `/api/internal/health` da 503 y las subidas en la nube fallan cerradas. Solo el dueño puede agregar la tarjeta en https://fly.io/trial.
+- Residual y pendientes de la Fase 2 en el ADR-039 (acciones de servidor de módulos apagados, tablero por fases, estados en 3 capas, 4 perfiles).
+
 ## 2026-11-16 — Fase 1 de simplificación (ADR-038): implementada, desplegada a staging y fusionada a `main`
 
 - **Despliegue autorizado por el dueño el 2026-11-16 ("Sí, desplegar") y ejecutado hasta el Preview:** (1) uso frente a plan revisado en Supabase (2 tenants demo, todos por debajo de sus topes); (2) backup cifrado `backups/2026-11-16_19-55-22` (239,7 KB, `backup:verify` OK) y restauración real en una base local descartable (70 tablas, 2 tenants, 15 viajes); (3) `pnpm db:deploy` aplicó `20261115181215_phase1_catalogs_and_optional_equipment` y `--status` quedó sin pendientes; (4) `harden.sql` NO se re-ejecutó (necesita el rol `postgres`; la migración no creó tablas) y se comprobó en solo lectura: RLS en 70/70 tablas, 0 privilegios de `anon`/`authenticated`; (5) push de la rama `feat/fase1-catalogos-nuevo-viaje` → Preview de Vercel `dpl_Ep5Gav41…` en READY, con health `HEALTHY` y `/invitacion/<token inventado>` mostrando «Enlace no válido».
