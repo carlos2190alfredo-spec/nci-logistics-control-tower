@@ -141,3 +141,23 @@ describe("catalog and trip creation permissions (ADR-038)", () => {
     }
   });
 });
+
+describe("seguimiento y posición del conductor (ADR-043, ADR-044)", () => {
+  it("crear enlaces de seguimiento y avisar a un tercero es de los roles de despacho, nunca del conductor ni de seguridad", () => {
+    expect([...getRolesForPermission("tenant.tracking.manage")].sort()).toEqual(
+      ["DISPATCHER", "OPERATIONS_MANAGER", "TENANT_ADMIN", "TENANT_OWNER"].sort(),
+    );
+    for (const role of ["SAFETY_MANAGER", "DRIVER"] as const) {
+      expect(hasPermission(role, "tenant.tracking.manage"), role).toBe(false);
+    }
+  });
+
+  it("la posición del conductor (dato personal) solo la ve el mando: ni despachadores, ni seguridad, ni conductores", () => {
+    expect([...getRolesForPermission("tenant.driverPosition.view")].sort()).toEqual(
+      ["OPERATIONS_MANAGER", "TENANT_ADMIN", "TENANT_OWNER"].sort(),
+    );
+    for (const role of ["DISPATCHER", "SAFETY_MANAGER", "DRIVER"] as const) {
+      expect(hasPermission(role, "tenant.driverPosition.view"), role).toBe(false);
+    }
+  });
+});

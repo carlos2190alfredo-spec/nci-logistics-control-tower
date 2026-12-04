@@ -87,4 +87,41 @@ describe("offline protocol", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  describe("posición opcional en una transición (ADR-044)", () => {
+    const command = (position: unknown) => ({
+      schemaVersion: OFFLINE_SCHEMA_VERSION,
+      idempotencyKey: "00000000-0000-4000-8000-000000000000",
+      clientQueuedAt: "2026-12-04T12:00:00Z",
+      localSequence: 1,
+      payload: {
+        actionType: "trip.transition",
+        tripId: "00000000-0000-4000-8000-000000000001",
+        nextStatus: "IN_TRANSIT",
+        ...(position === undefined ? {} : { position }),
+      },
+    });
+    const parse = (position: unknown) =>
+      offlineSyncRequestSchema.parse({ schemaVersion: OFFLINE_SCHEMA_VERSION, commands: [command(position)] }).commands[0].payload;
+
+    it("las acciones sin posición (las ya encoladas) siguen siendo válidas", () => {
+      expect(parse(undefined)).toMatchObject({ nextStatus: "IN_TRANSIT" });
+    });
+
+    it("conserva una lectura bien formada", () => {
+      const payload = parse({ latitude: 8.98, longitude: -79.5, accuracyM: 10, capturedAt: "2026-12-04T11:59:55Z" });
+      expect(payload).toMatchObject({ position: { latitude: 8.98, longitude: -79.5, accuracyM: 10 } });
+    });
+
+    it.each([
+      ["coordenadas fuera de rango", { latitude: 120, longitude: 0, capturedAt: "2026-12-04T11:59:55Z" }],
+      ["tipos erróneos", { latitude: "8.9", longitude: -79.5, capturedAt: "2026-12-04T11:59:55Z" }],
+      ["sin hora", { latitude: 8.9, longitude: -79.5 }],
+      ["basura", "hola"],
+    ])("una lectura mal formada (%s) se descarta sin rechazar la acción", (_name, position) => {
+      const payload = parse(position) as { position?: unknown; nextStatus: string };
+      expect(payload.nextStatus).toBe("IN_TRANSIT");
+      expect(payload.position).toBeUndefined();
+    });
+  });
 });

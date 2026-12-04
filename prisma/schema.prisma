@@ -151,6 +151,7 @@ model User {
   feedbackSubmitted   TenantFeedback[]
   feedbackComments    FeedbackComment[]
   invitationsSent     UserInvitation[] @relation("InvitationsSent")
+  locationConsents          DriverLocationConsent[]
 
   @@map("users")
 }
@@ -275,6 +276,9 @@ model Tenant {
   financialEntries    TripFinancialEntry[]
   rateCards           RateCard[]
   tripBillingMarks    TripBillingMark[]
+  trackingLinks                TrackingLink[]
+  driverLocationConsents       DriverLocationConsent[]
+  tripStatusPositions          TripStatusPosition[]
   maintenanceOrders   MaintenanceOrder[]
   complianceExceptions ComplianceException[]
 
@@ -559,6 +563,8 @@ model Trip {
   driverRecommendations DriverAssignmentRecommendation[]
   financialEntries      TripFinancialEntry[]
   billingMark           TripBillingMark?
+  trackingLinks         TrackingLink[]
+  statusPositions       TripStatusPosition[]
 
   @@unique([tenantId, reference])
   @@index([tenantId, customerAccountId, status])
@@ -604,6 +610,7 @@ model TripEvent {
   visibleToCustomer Boolean     @default(false) @map("visible_to_customer")
   createdAt         DateTime    @default(now()) @map("created_at")
   trip              Trip        @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  statusPosition    TripStatusPosition?
 
   @@index([tenantId, tripId, createdAt])
   @@map("trip_events")
@@ -1309,6 +1316,87 @@ model TripBillingMark {
 
   @@index([tenantId, markedAt])
   @@map("trip_billing_marks")
+}
+
+// ===========================================================================
+// Fase 3 (ADR-043, ADR-044): seguimiento para el cliente final y posición del
+// conductor al cambiar de estado. Ambos son módulos opcionales APAGADOS por
+// defecto (`tracking`, `driver_position`).
+// ===========================================================================
+
+/// Enlace de seguimiento sin cuenta para el cliente final (ADR-043). El token opaco solo se
+/// muestra una vez al crearlo; aquí se guarda únicamente su hash SHA-256.
+model TrackingLink {
+  id             String                 @id @default(uuid()) @db.Uuid
+  tenantId       String                 @map("tenant_id") @db.Uuid
+  tripId         String                 @map("trip_id") @db.Uuid
+  tokenHash      String                 @unique @map("token_hash")
+  recipientEmail String?                @map("recipient_email") @db.VarChar(254)
+  createdById    String                 @map("created_by_id") @db.Uuid
+  expiresAt      DateTime               @map("expires_at")
+  revokedAt      DateTime?              @map("revoked_at")
+  lastViewedAt   DateTime?              @map("last_viewed_at")
+  createdAt      DateTime               @default(now()) @map("created_at")
+  tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  trip           Trip                   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  notifications  TrackingNotification[]
+
+  @@index([tenantId, tripId])
+  @@index([expiresAt])
+  @@map("tracking_links")
+}
+
+/// Correo de hito ya enviado (o reservado) para un enlace. La unicidad (enlace, estado) impide
+/// duplicados aunque la cola offline reintente la misma transición.
+model TrackingNotification {
+  id       String       @id @default(uuid()) @db.Uuid
+  linkId   String       @map("link_id") @db.Uuid
+  toStatus TripStatus   @map("to_status")
+  sentAt   DateTime     @default(now()) @map("sent_at")
+  link     TrackingLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@unique([linkId, toStatus])
+  @@map("tracking_notifications")
+}
+
+/// Consentimiento explícito del conductor para registrar su posición al cambiar un viaje de estado
+/// (ADR-044, Ley 81 de 2019). Una fila por conductor y empresa; `revokedAt` lo retira.
+model DriverLocationConsent {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  textVersion String    @map("text_version") @db.VarChar(40)
+  acceptedAt  DateTime  @default(now()) @map("accepted_at")
+  revokedAt   DateTime? @map("revoked_at")
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@map("driver_location_consents")
+}
+
+/// Una lectura puntual de posición asociada a UN cambio de estado (no hay seguimiento continuo).
+/// Se purga pasado el plazo de retención (`POSITION_RETENTION_DAYS`).
+model TripStatusPosition {
+  id          String     @id @default(uuid()) @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  tripId      String     @map("trip_id") @db.Uuid
+  tripEventId String     @unique @map("trip_event_id") @db.Uuid
+  driverId    String     @map("driver_id") @db.Uuid
+  toStatus    TripStatus @map("to_status")
+  latitude    Float
+  longitude   Float
+  accuracyM   Float?     @map("accuracy_m")
+  capturedAt  DateTime   @map("captured_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  trip        Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  tripEvent   TripEvent  @relation(fields: [tripEventId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, tripId, createdAt])
+  @@index([tenantId, driverId])
+  @@index([createdAt])
+  @@map("trip_status_positions")
 }
 
 // ===========================================================================

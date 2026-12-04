@@ -15,7 +15,7 @@ Un transportista pequeño cierra viajes pero no sabe cuáles ya puede cobrar ni 
 7. **CSV** `GET /api/t/<slug>/export/billing` (mismas reglas que `finance`: propietario/administrador, módulo encendido, límite de uso, auditoría, anti-inyección de fórmulas). Monto sin separador de miles.
 8. Tras marcar, la acción redirige con `?aviso=` (la fila desaparece; patrón de acciones de fila, códigos cerrados).
 
-## Supuestos que NO eran decisión mía (reversibles; el dueño los confirma o cambia)
+## Supuestos que NO eran decisión mía (reversibles; **confirmados por el dueño el 2026-12-04**: USD, ITBMS referencial, propietario/administrador editan tarifas)
 - **Moneda:** USD (el balboa está a la par y circula como dólar). Se guarda por fila, así que añadir PAB no requiere migración.
 - **ITBMS:** solo se muestra aparte y referencial; no se suma a nada oficial.
 - **Quién edita tarifas:** propietario y administrador (no despachadores).

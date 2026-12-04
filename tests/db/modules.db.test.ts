@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { OPTIONAL_MODULE_KEYS, moduleFeatureKey, newTenantModuleFeatureRows, resolveEnabledModules } from "@/lib/modules";
+import { moduleFeatureKey, newTenantModuleFeatureRows, resolveEnabledModules } from "@/lib/modules";
 import { connectTestDb } from "./helpers/db";
 import { createTestTenant, destroyTestTenant, sweepStaleTestTenants, type TestTenant } from "./helpers/tenants";
 
@@ -22,10 +22,10 @@ afterAll(async () => {
 });
 
 describe("módulos opcionales (BD real)", () => {
-  it("un tenant sin filas conserva todos los módulos (tenants existentes)", async () => {
+  it("un tenant sin filas conserva los módulos que ya usaba; los de la Fase 3 nacen apagados", async () => {
     const tenant = await createTestTenant(db, { planCode: "PROFESSIONAL" });
     tenants.push(tenant);
-    expect(await enabledFor(tenant.id)).toEqual([...OPTIONAL_MODULE_KEYS]);
+    expect(await enabledFor(tenant.id)).toEqual(["containers", "hazmat", "maintenance", "compliance", "finance"]);
   });
 
   it("apagar y volver a encender es idempotente y respeta la unicidad (tenant, clave)", async () => {
@@ -47,13 +47,13 @@ describe("módulos opcionales (BD real)", () => {
     tenants.push(fresh, other);
     await db.tenantFeature.createMany({ data: newTenantModuleFeatureRows().map((row) => ({ ...row, tenantId: fresh.id })) });
     expect(await enabledFor(fresh.id)).toEqual([]);
-    expect(await enabledFor(other.id)).toEqual([...OPTIONAL_MODULE_KEYS]);
+    expect(await enabledFor(other.id)).toEqual(["containers", "hazmat", "maintenance", "compliance", "finance"]);
   });
 
   it("los módulos no se mezclan con las funciones del plan (portal, driver_app…)", async () => {
     const tenant = await createTestTenant(db, { planCode: "PROFESSIONAL" });
     tenants.push(tenant);
     await db.tenantFeature.create({ data: { tenantId: tenant.id, key: "portal", enabled: false } });
-    expect(await enabledFor(tenant.id)).toEqual([...OPTIONAL_MODULE_KEYS]);
+    expect(await enabledFor(tenant.id)).toEqual(["containers", "hazmat", "maintenance", "compliance", "finance"]);
   });
 });

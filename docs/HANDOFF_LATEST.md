@@ -1,5 +1,15 @@
 # HANDOFF LATEST
 
+## 2026-12-04 — Seguimiento para el cliente final y posición del conductor (ADR-043/044): rama `feat/fase3-seguimiento-posicion`, sin fusionar
+
+- Decisiones del dueño (2026-12-04): confirmó los supuestos de ADR-042 (USD, ITBMS referencial, propietario/administrador editan tarifas); enlace de seguimiento y correos de hitos **apagados por defecto**; posición del conductor «con consentimiento explícito».
+- Hecho: enlace público `/seguimiento/<token>` (solo hash en BD, 30 días, revocable, máx. 5 por viaje, correo opcional, correos de hitos que no repiten el enlace); posición puntual del conductor al cambiar de estado con consentimiento versionado (5 decimales, 90 días, se borra al retirar, solo cola offline, visible solo para propietario/administrador/gerente de operaciones). Módulos `tracking` y `driver_position` apagados por defecto, incluso en tenants existentes (`defaultEnabled`).
+- **Migración nueva** `20261204131432_phase3_tracking_links_and_driver_position` (4 tablas, CHECKs, RLS activado): **solo en local**. Para staging se necesita OK del dueño y el orden habitual: respaldo cifrado + `backup:verify` → `pnpm db:deploy` antes de fusionar → harden/RLS → verificar 0 privilegios → fusionar (despliega Production).
+- **Pendiente legal:** el texto de consentimiento (`LOCATION_CONSENT_PARAGRAPHS`) es un borrador; no activar `driver_position` en una empresa real sin revisión legal. `Permissions-Policy` ahora permite `geolocation=(self)`.
+- Verificado: ver `VERIFICATION_LATEST.md` (tsc, eslint, 1969 unitarias, 90 BD, build, E2E 117 + 4 intermitentes + 1 fallo ajeno que pasa en aislado).
+- Trampa de entorno: el puerto 3000 lo toma a veces un render de Remotion de otro proyecto; no matarlo, esperar y arrancar `pnpm dev` propio antes de Playwright.
+
+
 ## 2026-12-04 — CI de E2E en verde en la rama (ADR-041)
 
 - **Fusionado a `main` el 2026-12-04** (PR #2, squash `09204cf`, tras CI en verde y con el OK del dueño «Hazlo todo tú solo»). Deploy de Production `dpl_DWghwB5o…` en READY: liveness 200, sin errores de runtime; `/api/internal/health` sigue 503 UNHEALTHY (ClamAV/Fly sin tarjeta, causa no confirmada). La migración ADR-042 ya estaba en staging antes de fusionar.

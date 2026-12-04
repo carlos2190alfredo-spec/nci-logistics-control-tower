@@ -8,8 +8,21 @@ import {
 } from "@/lib/modules";
 
 describe("módulos opcionales (ADR-039)", () => {
-  it("sin filas, un tenant existente conserva todos los módulos", () => {
-    expect(resolveEnabledModules([])).toEqual([...OPTIONAL_MODULE_KEYS]);
+  const LEGACY_MODULES = ["containers", "hazmat", "maintenance", "compliance", "finance"];
+  const PHASE3_MODULES = ["tracking", "driver_position"];
+
+  it("sin filas, un tenant existente conserva los módulos que ya usaba", () => {
+    expect(resolveEnabledModules([])).toEqual(LEGACY_MODULES);
+  });
+
+  it("los módulos de la Fase 3 (comunicación saliente y datos personales) nacen apagados también para tenants existentes", () => {
+    const enabled = resolveEnabledModules([]);
+    for (const key of PHASE3_MODULES) expect(enabled).not.toContain(key);
+    expect([...OPTIONAL_MODULE_KEYS]).toEqual(expect.arrayContaining(PHASE3_MODULES));
+  });
+
+  it("un propietario puede encender un módulo de la Fase 3 con una fila explícita", () => {
+    expect(resolveEnabledModules([{ key: moduleFeatureKey("tracking"), enabled: true }])).toContain("tracking");
   });
 
   it("una fila apagada oculta solo ese módulo", () => {
@@ -29,7 +42,7 @@ describe("módulos opcionales (ADR-039)", () => {
   });
 
   it("ignora claves de funciones que no son módulos (portal, driver_app…)", () => {
-    expect(resolveEnabledModules([{ key: "portal", enabled: false }])).toEqual([...OPTIONAL_MODULE_KEYS]);
+    expect(resolveEnabledModules([{ key: "portal", enabled: false }])).toEqual(LEGACY_MODULES);
   });
 
   it("solo acepta claves conocidas", () => {

@@ -7,6 +7,9 @@ import { SyncStatus } from "@/components/offline/sync-status";
 import { PendingActionsPanel } from "@/components/offline/pending-actions-panel";
 import { OfflineTransitionButton } from "@/components/offline/offline-transition-button";
 import { LogoutGuard } from "@/components/offline/logout-guard";
+import { LocationConsentCard } from "@/components/offline/location-consent-card";
+import { hasActiveConsent } from "@/lib/domain/driver-position";
+import { getEnabledModules } from "@/lib/server/modules";
 import {
   Alert,
   Card,
@@ -47,6 +50,16 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
     orderBy: { scheduledAt: "asc" },
   });
 
+  // Posición al cambiar de estado (ADR-044): módulo apagado por defecto y consentimiento propio del conductor.
+  const positionModuleOn = membership.role === "DRIVER" && (await getEnabledModules(tenant.id)).includes("driver_position");
+  const positionConsent = positionModuleOn
+    ? await db.driverLocationConsent.findUnique({
+        where: { tenantId_userId: { tenantId: tenant.id, userId: user.id } },
+        select: { textVersion: true, revokedAt: true },
+      })
+    : null;
+  const consentAccepted = hasActiveConsent(positionConsent);
+
   const owner = { userId: user.id, tenantId: tenant.id, tenantSlug, driverId: driver?.id ?? null };
   const ownerKey = `${user.id}::${tenant.id}::${driver?.id ?? "no-driver"}`;
 
@@ -72,6 +85,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
         <div className="anim-page grid gap-4">
           <SyncStatus />
           <PendingActionsPanel />
+          {positionModuleOn ? <LocationConsentCard accepted={consentAccepted} tenantSlug={tenantSlug} /> : null}
           {trips.length ? (
             trips.map((trip, index) => {
               const next = nextStatuses(trip.status, membership.role);
@@ -115,7 +129,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
 
                   {next.length ? (
                     <div className="mt-4">
-                      <OfflineTransitionButton options={next} tripId={trip.id} />
+                      <OfflineTransitionButton capturePosition={consentAccepted} options={next} tripId={trip.id} />
                     </div>
                   ) : null}
 

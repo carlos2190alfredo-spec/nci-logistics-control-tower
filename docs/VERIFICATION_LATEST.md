@@ -1,5 +1,23 @@
 # VERIFICATION LATEST
 
+## 2026-12-04 — Enlace de seguimiento y posición del conductor (ADR-043, ADR-044) — rama `feat/fase3-seguimiento-posicion`
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc --noEmit`, `eslint .` | Pasan (exit 0) |
+| `pnpm test` | 1971 pasan en 101 archivos (nuevas: `tracking`, `driver-position`, plantillas, protocolo, permisos, módulos; +2 tras la revisión independiente) |
+| `pnpm test:db` (BD local) | 91 pasan en 10 archivos (nuevo `tracking-position.db.test.ts`, 18: aislamiento, hash único, vencido/revocado, módulo apagado, notificación única, posición ligada al evento, `CHECK`, purga, cascada) |
+| `pnpm security:check` | Pasa (incluye tipos) |
+| `pnpm build` | Pasa (ruta `/seguimiento/[token]` incluida), repetido tras los arreglos de la revisión |
+| Revisión de seguridad independiente (agente de solo lectura) | Sin hallazgos altos ni medios. Corregidos con prueba de regresión: carrera de retirada de consentimiento (comprobación `FOR SHARE` dentro de la transacción; la prueba **falla sin el arreglo**, verificado por mutación) y `capturedAt` acotado a 24 h contra el reloj del servidor. Residuales bajos documentados en ADR-043/044. Tras los arreglos: tsc, eslint, `security:check`, E2E `tracking-position` + `offline-sync` + `pwa-photo-sync` + `driver-setup` = 25 de 25 con `--retries=0` |
+| Higiene del diff | `prisma/schema.prisma` había quedado reformateado por `prisma format` (1318 líneas); se restauró el formato original y quedan 88 líneas reales; `prisma migrate diff` confirma que el esquema es idéntico (sin diferencias) |
+| E2E `tracking-position.spec.ts` (nuevo) | TRK-001 y TRK-002: 2 de 2 pasan con `--retries=0` (correo real en Mailpit, geolocalización simulada por Playwright) |
+| **E2E Playwright completa** | **117 pasan + 4 intermitentes (pasan al reintentar: `invitations` INV-001, `panama-modules` cumplimiento y hazmat, `runtime-auth-isolation` conductor) + 1 fallo (`security-auth` SEC-AUTH-002, «Solicitud recibida» no apareció dos veces) con SEC-AUTH-003/004 sin ejecutar por depender de él (11,5 min)**. Al repetir `security-auth.spec.ts` solo, **4 de 4 pasan** (`--retries=0`): el fallo es de estado acumulado en la corrida larga (límite de uso del formulario de recuperación), no de este cambio (esos archivos no se tocaron). No reproducido el límite de uso como causa exacta |
+| Defectos hallados y corregidos al probar | Revocar: el aviso se desmonta con la fila (se comprueba el estado en BD); campo `type="email"` nativo impedía ver el error del servidor (el test usa un correo válido para el navegador pero inválido para el servidor); localizador de TRK-002 apuntaba a otra tarjeta de viaje (ahora por el contador «(1)») |
+| Entorno | El puerto 3000 es fijo en config y specs y otro proyecto del usuario (renders de Remotion) lo ocupaba: la primera ejecución fue contra un servidor ajeno (404 en `/login`); se esperó a que quedara libre y se usó el `pnpm dev` propio |
+| No verificado | Migración en staging (no aplicada); geolocalización en teléfono real; envío con el proveedor de correo real; texto de consentimiento (borrador sin revisión legal)|
+
+
 ## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042)
 
 | Verificación | Resultado |

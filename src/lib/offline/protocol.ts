@@ -28,11 +28,28 @@ export const DRIVER_ALLOWED_TRANSITIONS: readonly TripStatus[] = [
 const uuid = z.string().uuid();
 const isoDate = z.string().datetime({ offset: true });
 
+/**
+ * Lectura puntual de posición tomada al cambiar de estado (ADR-044). Campo ADITIVO y tolerante: si viene mal
+ * formado se descarta (`.catch`) en vez de rechazar la acción, porque la posición nunca debe bloquear la
+ * operación. El servidor además exige módulo encendido y consentimiento vigente antes de guardarla.
+ * No incrementa OFFLINE_SCHEMA_VERSION: las acciones ya encoladas siguen siendo válidas.
+ */
+const positionPayload = z
+  .object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    accuracyM: z.number().min(0).max(100_000).optional(),
+    capturedAt: isoDate,
+  })
+  .optional()
+  .catch(undefined);
+
 const transitionPayload = z.object({
   actionType: z.literal("trip.transition"),
   tripId: uuid,
   nextStatus: z.enum(DRIVER_ALLOWED_TRANSITIONS as unknown as [TripStatus, ...TripStatus[]]),
   note: z.string().min(1).max(240).optional(),
+  position: positionPayload,
 });
 
 const incidentPayload = z.object({
