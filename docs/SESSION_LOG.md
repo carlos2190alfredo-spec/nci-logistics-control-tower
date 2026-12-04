@@ -233,3 +233,8 @@
 - Preview READY (liveness 200, lectura de BD OK); health 503 sin causa confirmada. Nada fusionado ni desplegado a Production.
 - PR #2 fusionado a `main` (`09204cf`) con CI en verde; Production READY (liveness 200; health 503 como antes).
 - Decisión del dueño: no usar Fly.io; ClamAV queda apagado en staging (opción 1). Registrado como addendum en ADR-036; sin cambios de código.
+
+## 2026-12-04 — Verificación de `main` y refresco de docs
+
+- Sobre `main` (`01db40a`): `tsc --noEmit` y `eslint . --max-warnings=0` sin salida de error; Vitest 1922 pasan en 99 archivos.
+- `docs/CURRENT_STATE.md` actualizado (PR #2 fusionado, CI E2E ya arreglado, subidas en cuarentena sin antivirus). Sin cambios de código.

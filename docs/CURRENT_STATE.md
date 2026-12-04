@@ -1,23 +1,23 @@
 # CURRENT STATE
 
-Fecha: 2026-11-16
+Fecha: 2026-12-04
 
-> **CI de E2E arreglado (ADR-041):** el job «Playwright E2E» de GitHub vuelve a pasar en la rama (S3Mock + ClamAV + `ubuntu-24.04`). Seguirá rojo en `main` hasta fusionar el PR #2.
+> **Fusionado a `main` el 2026-12-04 (PR #2, `09204cf`):** Fase 2 (menú y módulos opcionales), Fase 3 punto 2 (tarifario y «Listo para facturar») y CI de E2E arreglado (ADR-041). Production desplegada (liveness 200). El health público responde 503 a propósito: el antivirus está apagado en staging (ADR-036, addendum 2026-12-04); las subidas se aceptan en cuarentena como «Esperando escaneo».
 
-## Fase 3, punto 2 (2026-12-03, rama `feat/fase2-simplificar`, sin desplegar — ADR-042)
+## Fase 3, punto 2 (2026-12-03, fusionada a `main` el 2026-12-04 — ADR-042)
 
-Tarifario por cliente × servicio, lista «Listo para facturar» (viajes CLOSED con tarifa), marca de facturado con monto congelado y CSV, dentro del módulo `finance`. No emite facturas ni toca la DGI. Migración aditiva aplicada en local y en staging (2026-12-04); código solo en la rama/Preview, sin fusionar.
+Tarifario por cliente × servicio, lista «Listo para facturar» (viajes CLOSED con tarifa), marca de facturado con monto congelado y CSV, dentro del módulo `finance`. No emite facturas ni toca la DGI. Migración aditiva aplicada en local y en staging (2026-12-04); código fusionado a `main` y desplegado; no verificado en la nube con sesión (`/finance/billing`).
 
-## Fase 2 (cortes 1 y 2, 2026-12-03, rama `feat/fase2-simplificar`, sin fusionar — ADR-039)
+## Fase 2 (cortes 1 y 2, 2026-12-03, fusionada a `main` el 2026-12-04 — ADR-039)
 
 Corte 2: las acciones de servidor de los módulos apagados también quedan bloqueadas; el Resumen muestra las fases de despacho con conteos y la bandeja «Requiere su atención» (reglas puras, sin IA); `/trips?fase=` filtra por fase; al invitar usuarios se ofrecen tres perfiles (Despachador, Conductor, Administrador) con «Avanzado» aparte; Resumen sin desborde en móvil. E2E completa 115 + 4 intermitentes, 0 fallos. ADR-040 (Fase 3) es solo propuesta.
 
 
-Menú único en seis secciones y módulos opcionales por tenant (contenedores, hazmat, mantenimiento, cumplimiento, rentabilidad) con interruptor en Configuración → Módulos. Sin migración. E2E selectivas 20/20; la suite completa está pendiente. Production está degradada por ClamAV (Fly.io sin tarjeta tras la prueba gratuita): subidas en la nube bloqueadas hasta resolverlo.
+Menú único en seis secciones y módulos opcionales por tenant (contenedores, hazmat, mantenimiento, cumplimiento, rentabilidad) con interruptor en Configuración → Módulos. Sin migración. E2E completa local 120 + 1 intermitente, 0 fallos. Sin antivirus en la nube las subidas quedan en cuarentena («Esperando escaneo») hasta que haya uno (ADR-036).
 
 ## Fase 1 de simplificación (ADR-038)
 
-> **CI roto desde antes:** el job «Playwright E2E» de GitHub falla en `main` desde el 2026-11-13 (la imagen de MinIO ya no existe en Docker Hub). Lint, typecheck, tests, build y auditoría sí pasan. Detalle en `docs/HANDOFF_LATEST.md`.
+> **CI de E2E:** estuvo roto del 2026-11-13 al 2026-12-04 (imagen de MinIO retirada); arreglado en ADR-041.
 
 Un tenant nuevo ya puede llegar solo a su primer viaje asignado: catálogos en autoservicio (clientes, flota, lugares, tipos de servicio con plantillas), "Nuevo viaje" creado por operaciones, equipo opcional según el tipo de servicio y la lista "Primeros pasos" en el Resumen. Migración aditiva `20261115181215_…` (aplicada a la BD local y, el 2026-11-16, a Supabase staging; fusionada a `main` el 2026-11-16 mediante el PR #1, con Preview verificado). Incluye importación CSV, acceso de clientes al portal y vínculo conductor↔cuenta. Cubierto además por `pnpm test:db` (47 pruebas con PostgreSQL local real: referencias, concurrencia, límites de plan, importación CSV, consultas y esquema). Las invitaciones al equipo ya funcionan de punta a punta (`/invitacion/[token]`). Cubierto por E2E de roles, aislamiento entre empresas y límites de plan, y el día/hora de la empresa (Panamá) ya no depende de la zona del servidor. Pendiente: confirmar cifras de plan y desplegar a staging. Detalle y riesgos en ADR-038 y `HANDOFF_LATEST.md`.
 
