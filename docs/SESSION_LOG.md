@@ -244,4 +244,5 @@
 - Con las respuestas del dueño se construyó en `feat/fase3-seguimiento-posicion`: enlace público de seguimiento, correos de hitos, consentimiento y posición puntual del conductor, módulos apagados por defecto y migración local. ADR-043 y ADR-044 escritos; ADR-042 marcado como confirmado.
 - Verificación: tsc, eslint, 1969 unitarias, 90 de BD, security:check, build, E2E nuevo 2/2 y E2E completa 117 + 4 intermitentes + 1 fallo (SEC-AUTH-002) que pasa 4/4 en aislado.
 - Incidente de entorno: Docker apagado y puerto 3000 ocupado por un render de Remotion de otro proyecto; se resolvió esperando y arrancando el servidor propio (sin matar procesos ajenos).
-- Nada fusionado ni desplegado; migración no aplicada en staging.
+- Nada fusionado ni desplegado a Production.
+- Con el OK del dueño se aplicó la migración en staging: respaldo cifrado `2026-12-04_15-11-21` (verificado y restaurado), `db:deploy`, RLS 76/76 y 0 privilegios `anon`/`authenticated`. CI del PR #3 en verde (incluida la E2E de GitHub).

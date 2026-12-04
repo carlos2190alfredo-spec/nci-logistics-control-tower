@@ -15,7 +15,9 @@
 | **E2E Playwright completa** | **117 pasan + 4 intermitentes (pasan al reintentar: `invitations` INV-001, `panama-modules` cumplimiento y hazmat, `runtime-auth-isolation` conductor) + 1 fallo (`security-auth` SEC-AUTH-002, «Solicitud recibida» no apareció dos veces) con SEC-AUTH-003/004 sin ejecutar por depender de él (11,5 min)**. Al repetir `security-auth.spec.ts` solo, **4 de 4 pasan** (`--retries=0`): el fallo es de estado acumulado en la corrida larga (límite de uso del formulario de recuperación), no de este cambio (esos archivos no se tocaron). No reproducido el límite de uso como causa exacta |
 | Defectos hallados y corregidos al probar | Revocar: el aviso se desmonta con la fila (se comprueba el estado en BD); campo `type="email"` nativo impedía ver el error del servidor (el test usa un correo válido para el navegador pero inválido para el servidor); localizador de TRK-002 apuntaba a otra tarjeta de viaje (ahora por el contador «(1)») |
 | Entorno | El puerto 3000 es fijo en config y specs y otro proyecto del usuario (renders de Remotion) lo ocupaba: la primera ejecución fue contra un servidor ajeno (404 en `/login`); se esperó a que quedara libre y se usó el `pnpm dev` propio |
-| No verificado | Migración en staging (no aplicada); geolocalización en teléfono real; envío con el proveedor de correo real; texto de consentimiento (borrador sin revisión legal)|
+| Staging (2026-12-04, OK del dueño) | Respaldo cifrado `2026-12-04_15-11-21` verificado y restaurado en Postgres local (72 tablas; users 8, tenants 2, trips 15); `db:deploy` aplicó `20261204131432` (`--status`: up to date); RLS 76/76 tablas, las 4 nuevas con RLS, 0 privilegios `anon`/`authenticated` |
+| CI del PR #3 (GitHub) | Lint/Typecheck/Test/Build, Dependency audit y **Playwright E2E** pasan; Vercel Preview READY |
+| No verificado | Pantallas nuevas con sesión en la nube; geolocalización en teléfono real; envío con el proveedor de correo real; texto de consentimiento (borrador sin revisión legal)|
 
 
 ## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042)
