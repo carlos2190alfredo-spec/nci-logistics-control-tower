@@ -76,6 +76,31 @@ describe("computeServicesDue", () => {
     expect(computeServicesDue([order(), { ...planned, createdAt: new Date("2026-05-01T00:00:00Z") }], NOW)).toHaveLength(1);
   });
 
+  it("completar la orden que cubría el servicio cierra el aviso, aunque no declare un nuevo próximo servicio", () => {
+    const done = order({
+      type: "PREVENTIVO", status: "COMPLETADO", createdAt: new Date("2026-11-25T00:00:00Z"), completedAt: new Date("2026-12-03T00:00:00Z"),
+      nextServiceAt: null, nextServiceKm: null, odometerKm: 108_000,
+    });
+    expect(computeServicesDue([order(), done], NOW)).toEqual([]);
+    expect(computeServicesDue([order(), { ...done, type: "INSPECCION" }], NOW)).toEqual([]);
+    // Una correctiva completada después NO cierra el preventivo pendiente.
+    expect(computeServicesDue([order(), { ...done, type: "CORRECTIVO" }], NOW)).toHaveLength(1);
+    // Y si la nueva orden sí declara próximo servicio, pasa a ser la ancla con su fecha.
+    const [next] = computeServicesDue([order(), { ...done, nextServiceAt: new Date("2026-12-10T00:00:00Z") }], NOW);
+    expect(next).toMatchObject({ state: "due_soon", daysLeft: 6, lastKm: 108_000 });
+  });
+
+  it("una preventiva planificada mientras la orden ancla seguía en progreso también cubre el servicio", () => {
+    const anchorInProgressLater = order({ createdAt: new Date("2026-11-20T00:00:00Z"), completedAt: new Date("2026-12-02T00:00:00Z") });
+    const planned = order({ status: "PROGRAMADO", completedAt: null, createdAt: new Date("2026-11-28T00:00:00Z"), nextServiceAt: null, nextServiceKm: null });
+    expect(computeServicesDue([anchorInProgressLater, planned], NOW)).toEqual([]);
+  });
+
+  it("el código del activo no distingue mayúsculas ni espacios en los extremos", () => {
+    const planned = order({ assetCode: " vh-1 ", status: "PROGRAMADO", completedAt: null, createdAt: new Date("2026-11-25T00:00:00Z"), nextServiceAt: null, nextServiceKm: null });
+    expect(computeServicesDue([order(), planned], NOW)).toEqual([]);
+  });
+
   it("separa vehículos de equipos con el mismo código y ordena por urgencia", () => {
     const list = computeServicesDue(
       [

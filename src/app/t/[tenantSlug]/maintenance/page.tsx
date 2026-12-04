@@ -20,7 +20,7 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
-import { getMaintenanceOrders, summarizeMaintenance } from "@/lib/server/maintenance-data";
+import { getMaintenanceOrders, getServicesDue, summarizeMaintenance } from "@/lib/server/maintenance-data";
 import {
   createMaintenanceOrderAction,
   transitionMaintenanceOrderAction,
@@ -34,7 +34,7 @@ import {
   maintenanceStatusTone,
   maintenanceTypeLabel,
 } from "@/lib/ui/maintenance";
-import { computeServicesDue, serviceDueSummary } from "@/lib/fleet/service-due";
+import { serviceDueSummary } from "@/lib/fleet/service-due";
 import { formatCalendarDate, formatDateShort } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -53,9 +53,8 @@ export default async function MaintenancePage({
   ]);
   await requireModuleEnabled(tenant.id, "maintenance");
 
-  const orders = await getMaintenanceOrders(tenant.id);
+  const [orders, servicesDue] = await Promise.all([getMaintenanceOrders(tenant.id), getServicesDue(tenant.id)]);
   const counts = summarizeMaintenance(orders);
-  const servicesDue = computeServicesDue(orders);
   const canManage = hasPermission(membership.role, "tenant.maintenance.manage");
 
   return (

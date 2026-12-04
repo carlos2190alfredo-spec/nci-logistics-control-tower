@@ -252,5 +252,6 @@
 
 - Tras fusionar el PR #3, se eligió el pendiente de mantenimiento preventivo del backlog: aviso de servicio vencido o por vencer (30 días) usando los campos `nextServiceAt`/`nextServiceKm` que ya existían. Sin migración, sin IA, sin correos.
 - Hecho en `feat/fase4-servicios-por-vencer`: regla pura `computeServicesDue`, `getServicesDue(tenantId)`, tarjeta en `/maintenance`, aviso en la bandeja del Resumen (módulo encendido + permiso) y arreglo del desborde móvil de `/maintenance`.
-- Verificación: tsc, eslint, `security:check`, 1982 unitarias, 94 de BD, E2E nuevo MNT-DUE-001 y regresión 17 + 3 intermitentes conocidas. Nada fusionado ni desplegado.
+- Una revisión independiente halló un defecto alto (completar la orden que cubría el servicio hacía reaparecer el aviso) y cuatro menores; se corrigieron todos con pruebas de regresión y el E2E ahora completa la orden.
+- Verificación: tsc, eslint, `security:check`, `pnpm build`, 1986 unitarias, 95 de BD, E2E MNT-DUE-001 (con ciclo completo) y regresión 19 + 1 intermitente conocida. Nada fusionado ni desplegado.
 - Observación: SEC-AUTH-002 falló en la corrida completa local (pasa 4/4 en aislado y el E2E de GitHub pasó); atribuido a carga del entorno (renders de Remotion en la misma máquina), no reproducido como causa.

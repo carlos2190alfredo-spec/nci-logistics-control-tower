@@ -95,4 +95,17 @@ test("MNT-DUE-001 el propietario ve el servicio vencido, el despachador no, y al
   await page.goto(`${base}/maintenance`, { waitUntil: "domcontentloaded" });
   await expect(page.locator('[data-testid="services-due"]:visible')).toContainText("Ningún servicio vence", { timeout: 60_000 });
   await expect(page.locator('[data-testid="service-due-row"]:visible')).toHaveCount(0);
+
+  // Ciclo completo: al iniciar y completar la orden programada el aviso NO reaparece como vencido.
+  const open = await db.maintenanceOrder.findFirstOrThrow({ where: { tenantId: tenant.id, assetCode: ASSET, status: "PROGRAMADO" } });
+  const transition = (action: "start" | "complete") =>
+    page.locator(`form:visible:has(input[name="orderId"][value="${open.id}"]):has(input[name="action"][value="${action}"])`).first().getByRole("button").click();
+  await transition("start");
+  await expect.poll(() => db.maintenanceOrder.findUniqueOrThrow({ where: { id: open.id } }).then((o) => o.status), { timeout: 30_000 }).toBe("EN_PROGRESO");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await transition("complete");
+  await expect.poll(() => db.maintenanceOrder.findUniqueOrThrow({ where: { id: open.id } }).then((o) => o.status), { timeout: 30_000 }).toBe("COMPLETADO");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator('[data-testid="services-due"]:visible')).toContainText("Ningún servicio vence", { timeout: 60_000 });
+  await expect(page.locator('[data-testid="service-due-row"]:visible')).toHaveCount(0);
 });

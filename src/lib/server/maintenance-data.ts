@@ -50,7 +50,14 @@ export async function getBlockedAssets(tenantId: string): Promise<Set<string>> {
  */
 export async function getServicesDue(tenantId: string, now: Date = new Date()): Promise<ServiceDue[]> {
   const orders = await getDb().maintenanceOrder.findMany({
-    where: { tenantId, status: { in: ["COMPLETADO", "PROGRAMADO", "EN_PROGRESO"] } },
+    // Lo que la regla necesita: el historial completado (ancla, cierres y lecturas de km) y las órdenes abiertas
+    // que podrían cubrir el servicio (solo preventivas/inspecciones). Lo más reciente primero: si un tenant supera
+    // el tope, lo que se descarta es historial antiguo, nunca la orden vigente.
+    where: {
+      tenantId,
+      OR: [{ status: "COMPLETADO" }, { status: { in: ["PROGRAMADO", "EN_PROGRESO"] }, type: { in: ["PREVENTIVO", "INSPECCION"] } }],
+    },
+    orderBy: { createdAt: "desc" },
     select: {
       assetType: true,
       assetCode: true,

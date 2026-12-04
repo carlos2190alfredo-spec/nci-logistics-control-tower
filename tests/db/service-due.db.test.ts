@@ -74,6 +74,19 @@ describe("servicios por vencer (BD real)", () => {
     expect(await getServicesDue(b.id, NOW)).toEqual([]);
   });
 
+  it("una preventiva completada después cierra el aviso y la consulta ignora correctivas abiertas y canceladas", async () => {
+    const t = await createTestTenant(db, { planCode: "PROFESSIONAL" });
+    tenants.push(t);
+    await order(t.id, { assetCode: "VH-HECHO", nextServiceAt: new Date("2026-11-01T00:00:00Z") });
+    await order(t.id, { assetCode: "VH-HECHO", createdAt: new Date("2026-11-20T00:00:00Z"), completedAt: new Date("2026-12-02T00:00:00Z"), odometerKm: 110_000 });
+    await order(t.id, { assetCode: "VH-CORRECTIVA", nextServiceAt: new Date("2026-11-01T00:00:00Z") });
+    await order(t.id, { assetCode: "VH-CORRECTIVA", type: "CORRECTIVO", status: "EN_PROGRESO", completedAt: null, createdAt: new Date("2026-11-25T00:00:00Z") });
+    await order(t.id, { assetCode: "VH-CANCELADA", nextServiceAt: new Date("2026-11-01T00:00:00Z") });
+    await order(t.id, { assetCode: "VH-CANCELADA", status: "CANCELADO", completedAt: null, createdAt: new Date("2026-11-25T00:00:00Z") });
+
+    expect((await getServicesDue(t.id, NOW)).map((d) => d.assetCode)).toEqual(["VH-CANCELADA", "VH-CORRECTIVA"]);
+  });
+
   it("un tenant sin órdenes devuelve una lista vacía", async () => {
     const t = await createTestTenant(db, { planCode: "STARTER" });
     tenants.push(t);

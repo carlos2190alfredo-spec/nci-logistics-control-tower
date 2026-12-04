@@ -57,6 +57,8 @@ export const ATTENTION_LIMITS = {
   /** Una solicitud sin atender por más de esto aparece en la bandeja. */
   requestWaitingHours: 4,
   maxItems: 10,
+  /** Los servicios de flota no deben desplazar lo operativo del día: se muestran pocos y el resto se resume. */
+  maxServiceItems: 3,
 } as const;
 
 const HOUR = 3_600_000;
@@ -123,11 +125,19 @@ export function buildAttentionItems(
     }
   }
 
-  for (const service of input.servicesDue ?? []) {
+  // Servicios de flota: van DESPUÉS de lo operativo del día (rangos ≥ 42), los más atrasados primero, y a lo sumo
+  // `maxServiceItems`; si hay más, una sola fila los resume.
+  const services = [...(input.servicesDue ?? [])].sort((a, b) => a.daysLeft - b.daysLeft || a.assetCode.localeCompare(b.assetCode));
+  services.slice(0, ATTENTION_LIMITS.maxServiceItems).forEach((service, index) => {
     const overdue = service.state === "overdue";
-    items.push({ id: `service:${service.assetType}:${service.assetCode}`, kind: "service_due", severity: "warning", rank: overdue ? 24 : 45, path: "/maintenance",
+    items.push({ id: `service:${service.assetType}:${service.assetCode}`, kind: "service_due", severity: "warning", rank: (overdue ? 42 : 50) + index / 100, path: "/maintenance",
       title: `${overdue ? "Servicio vencido" : "Servicio por vencer"} · ${service.assetCode}`,
       detail: `${serviceDueSummary(service)}. Programe la orden de mantenimiento.` });
+  });
+  if (services.length > ATTENTION_LIMITS.maxServiceItems) {
+    const rest = services.length - ATTENTION_LIMITS.maxServiceItems;
+    items.push({ id: "service:more", kind: "service_due", severity: "warning", rank: 55, path: "/maintenance",
+      title: `${rest} servicio${rest === 1 ? "" : "s"} de flota más por vencer`, detail: "Vea la lista completa en Mantenimiento." });
   }
 
   return items.sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id)).slice(0, ATTENTION_LIMITS.maxItems);
