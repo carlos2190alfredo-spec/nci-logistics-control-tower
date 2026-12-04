@@ -31,7 +31,7 @@ import { financialCategoryLabel, COST_CATEGORIES, REVENUE_CATEGORIES } from "@/l
 
 export const dynamic = "force-dynamic";
 
-const money = (n: number) => `$${n.toLocaleString("es-PA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("es-PA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default async function FinancePage({
   params,
@@ -42,7 +42,7 @@ export default async function FinancePage({
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
   await requireModuleEnabled(tenant.id, "finance");
 
-  const { total, trips, byClient, byRoute, byDriver, byVehicle } = await getTenantProfitability(tenant.id);
+  const { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment } = await getTenantProfitability(tenant.id);
   const canManage = hasPermission(membership.role, "tenant.finance.manage");
   const recentTrips = await getDb().trip.findMany({
     where: { tenantId: tenant.id },
@@ -58,7 +58,7 @@ export default async function FinancePage({
       navGroups={getTenantNavGroups(tenantSlug, membership.role)}
       user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
     >
-      <div className="anim-page grid gap-6">
+      <div className="anim-page grid min-w-0 gap-6 [&>*]:min-w-0">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
@@ -169,12 +169,11 @@ export default async function FinancePage({
           </div>
         </Card>
 
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
           {[
             { title: "Por cliente", rows: byClient, head: "Cliente" },
             { title: "Por ruta", rows: byRoute, head: "Ruta" },
             { title: "Por conductor", rows: byDriver, head: "Conductor" },
-            { title: "Por equipo", rows: byVehicle, head: "Equipo" },
           ].map((group) => (
             <Card key={group.title}>
               <CardHeader description="Margen agregado." icon={<DollarSign />} title={group.title} />
@@ -198,6 +197,53 @@ export default async function FinancePage({
                             <StatusBadge label={money(g.summary.margin)} tone={g.summary.margin >= 0 ? "success" : "danger"} />
                           </TableCell>
                           <TableCell numeric>{g.summary.marginPct}%</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </DataTable>
+                ) : (
+                  <EmptyState compact icon={<DollarSign />} title="Sin datos" />
+                )}
+              </div>
+            </Card>
+          ))}
+          {[
+            { title: "Por equipo", rows: byVehicle, head: "Vehículo", testId: "profit-vehicle" },
+            { title: "Por remolque o chasis", rows: byEquipment, head: "Equipo", testId: "profit-equipment" },
+          ].map((group) => (
+            <Card className="xl:col-span-2" key={group.title}>
+              <CardHeader description="Margen de los viajes menos el mantenimiento completado. Los totales de arriba y las demás tablas no lo descuentan." icon={<DollarSign />} title={group.title} />
+              <div className="mt-4 overflow-x-auto" data-testid={group.testId}>
+                {group.rows.length ? (
+                  <DataTable caption={group.title}>
+                    <TableHead>
+                      <tr>
+                        <TableHeaderCell>{group.head}</TableHeaderCell>
+                        <TableHeaderCell>Servicios</TableHeaderCell>
+                        <TableHeaderCell>Margen viajes</TableHeaderCell>
+                        <TableHeaderCell>Mantenimiento</TableHeaderCell>
+                        <TableHeaderCell>Margen neto</TableHeaderCell>
+                        <TableHeaderCell>Neto %</TableHeaderCell>
+                      </tr>
+                    </TableHead>
+                    <TableBody>
+                      {group.rows.map((g) => (
+                        <TableRow data-testid="profit-asset-row" key={g.key}>
+                          <TableCell>
+                            {g.label}
+                            {g.unmatched ? (
+                              <span className="ml-2 inline-block align-middle" data-testid="profit-unmatched">
+                                <StatusBadge label="Código sin activo en la flota" tone="warning" />
+                              </span>
+                            ) : null}
+                          </TableCell>
+                          <TableCell numeric>{g.count}</TableCell>
+                          <TableCell numeric>{money(g.summary.margin)}</TableCell>
+                          <TableCell numeric>{g.maintenanceCost ? money(g.maintenanceCost) : "—"}</TableCell>
+                          <TableCell numeric>
+                            <StatusBadge label={money(g.netMargin)} tone={g.netMargin >= 0 ? "success" : "danger"} />
+                          </TableCell>
+                          <TableCell numeric>{g.netMarginPct}%</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

@@ -255,3 +255,10 @@
 - Una revisión independiente halló un defecto alto (completar la orden que cubría el servicio hacía reaparecer el aviso) y cuatro menores; se corrigieron todos con pruebas de regresión y el E2E ahora completa la orden.
 - Verificación: tsc, eslint, `security:check`, `pnpm build`, 1986 unitarias, 95 de BD, E2E MNT-DUE-001 (con ciclo completo) y regresión 19 + 1 intermitente conocida. El dueño aprobó y el PR #4 se fusionó (squash, `4f6bc56`): CI de GitHub 5/5 (incluido E2E) y Production READY; sin migración.
 - Observación: SEC-AUTH-002 falló en la corrida completa local (pasa 4/4 en aislado y el E2E de GitHub pasó); atribuido a carga del entorno (renders de Remotion en la misma máquina), no reproducido como causa.
+
+## 2026-12-04 — Rentabilidad por activo (ADR-046)
+
+- Tras fusionar el PR #4, se tomó el pendiente «rentabilidad por equipo/conductor» del backlog. Al revisarlo, la pantalla ya cubría conductor y vehículo, así que se atacaron los huecos reales: conductor agrupado por nombre (fusionaba homónimos), ausencia del remolque/chasis y mantenimiento sin descontar.
+- Hecho en `feat/fase4-rentabilidad-equipo-conductor`: módulo puro `asset-profitability`, consulta con `groupBy` de mantenimiento en BD, tablas en pantalla y PDF, aviso de código sin activo, arreglo de desborde móvil.
+- Una revisión independiente no halló nada alto; se corrigieron 2 medios (mantenimiento truncado por tope de filas; código libre sin atribuir) y los bajos relevantes. Un falso positivo propio: el PDF parecía accesible al despachador, pero era la redirección que Playwright seguía; con `maxRedirects: 0` queda confirmado que no.
+- Verificación: tsc, eslint, `security:check`, `pnpm build`, 1996 unitarias, 100 de BD, E2E FIN-ASSET-001 y regresión 17 + 4 intermitentes conocidas. Nada fusionado ni desplegado.

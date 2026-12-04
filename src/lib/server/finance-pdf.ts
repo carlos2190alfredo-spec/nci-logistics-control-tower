@@ -2,6 +2,7 @@ import PDFDocument from "pdfkit/js/pdfkit.standalone";
 import type { Tenant, TenantBranding } from "@/generated/prisma";
 import type { GroupProfitability, TripProfitability } from "@/lib/server/finance-data";
 import type { ProfitabilitySummary } from "@/lib/finance/profitability";
+import type { AssetProfitability } from "@/lib/finance/asset-profitability";
 
 export type FinancePdfInput = {
   tenant: Tenant & { branding: TenantBranding | null };
@@ -10,7 +11,8 @@ export type FinancePdfInput = {
   byClient: GroupProfitability[];
   byRoute: GroupProfitability[];
   byDriver: GroupProfitability[];
-  byVehicle: GroupProfitability[];
+  byVehicle: AssetProfitability[];
+  byEquipment: AssetProfitability[];
   generatedAt: Date;
 };
 
@@ -24,7 +26,7 @@ function collectPdf(doc: PDFKit.PDFDocument) {
 }
 
 function money(n: number): string {
-  return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /**
@@ -111,10 +113,51 @@ export async function generateFinancePdf(input: FinancePdfInput): Promise<Buffer
     doc.moveDown();
   }
 
+  // Activos: margen de los viajes menos el mantenimiento completado (ADR-046).
+  function drawAssetTable(title: string, headLabel: string, rows: AssetProfitability[], limit = 15) {
+    doc.fontSize(12).fillColor(primary).text(title);
+    doc.moveDown(0.2);
+    if (rows.length === 0) {
+      doc.fontSize(9).fillColor("#64748b").text("Sin datos.");
+      doc.moveDown();
+      return;
+    }
+    const cols = [
+      { title: headLabel, x: 48, w: 150 },
+      { title: "Servicios", x: 200, w: 55 },
+      { title: "Margen viajes", x: 260, w: 90 },
+      { title: "Mantenimiento", x: 355, w: 90 },
+      { title: "Neto", x: 450, w: 105 },
+    ];
+    const headerY = doc.y;
+    doc.rect(48, headerY - 2, 510, 14).fill("#f1f5f9");
+    doc.fillColor("#0f172a").fontSize(9);
+    for (const c of cols) doc.text(c.title, c.x, headerY, { width: c.w });
+    doc.moveDown();
+    doc.fontSize(9).fillColor("#334155");
+    for (const r of rows.slice(0, limit)) {
+      const rowY = doc.y;
+      doc.text(r.unmatched ? `${r.label} (sin activo)` : r.label, cols[0].x, rowY, { width: cols[0].w, ellipsis: true });
+      doc.text(String(r.count), cols[1].x, rowY, { width: cols[1].w });
+      doc.text(money(r.summary.margin), cols[2].x, rowY, { width: cols[2].w });
+      doc.text(r.maintenanceCost ? money(r.maintenanceCost) : "—", cols[3].x, rowY, { width: cols[3].w });
+      doc.fillColor(r.netMargin >= 0 ? "#065f46" : "#7f1d1d").text(`${money(r.netMargin)} (${r.netMarginPct}%)`, cols[4].x, rowY, { width: cols[4].w });
+      doc.fillColor("#334155");
+      doc.moveDown(0.4);
+      if (doc.y > 720) doc.addPage();
+    }
+    if (rows.length > limit) {
+      doc.moveDown(0.2);
+      doc.fontSize(9).fillColor("#64748b").text(`… y ${rows.length - limit} más. Vea la pantalla de Rentabilidad para el detalle completo.`);
+    }
+    doc.moveDown();
+  }
+
   drawGroupTable("Por cliente", "Cliente", input.byClient);
   drawGroupTable("Por ruta", "Ruta", input.byRoute);
   drawGroupTable("Por conductor", "Conductor", input.byDriver);
-  drawGroupTable("Por equipo", "Equipo", input.byVehicle);
+  drawAssetTable("Por equipo (margen neto de mantenimiento)", "Vehículo", input.byVehicle);
+  drawAssetTable("Por remolque o chasis (margen neto de mantenimiento)", "Equipo", input.byEquipment);
 
   // Top viajes por margen.
   doc.addPage();

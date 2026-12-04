@@ -1,5 +1,11 @@
 import { getDb } from "@/lib/server/db";
 import {
+  maintenanceCostByAsset,
+  normalizeAssetCode,
+  withMaintenanceCost,
+  type AssetProfitability,
+} from "@/lib/finance/asset-profitability";
+import {
   aggregateProfitability,
   summarizeProfitability,
   type ProfitabilitySummary,
@@ -10,8 +16,11 @@ export type TripProfitability = {
   reference: string;
   customerName: string;
   route: string;
+  driverId: string;
   driverName: string;
+  driverCode: string;
   vehicleCode: string;
+  equipmentCode: string;
   summary: ProfitabilitySummary;
 };
 
@@ -28,7 +37,10 @@ export type TenantProfitability = {
   byClient: GroupProfitability[];
   byRoute: GroupProfitability[];
   byDriver: GroupProfitability[];
-  byVehicle: GroupProfitability[];
+  /** Por vehículo, con el mantenimiento completado descontado (ADR-046). */
+  byVehicle: AssetProfitability[];
+  /** Por equipo (remolque, chasis, tanque), con el mantenimiento completado descontado (ADR-046). */
+  byEquipment: AssetProfitability[];
 };
 
 function groupBy(
@@ -55,6 +67,13 @@ function groupBy(
   return out;
 }
 
+/** Si dos filas comparten etiqueta, añade el código para distinguirlas. */
+function disambiguate(rows: GroupProfitability[], codeByKey: ReadonlyMap<string, string>): GroupProfitability[] {
+  const counts = new Map<string, number>();
+  for (const r of rows) counts.set(r.label, (counts.get(r.label) ?? 0) + 1);
+  return rows.map((r) => ((counts.get(r.label) ?? 0) > 1 && codeByKey.get(r.key) ? { ...r, label: `${r.label} (${codeByKey.get(r.key)})` } : r));
+}
+
 /**
  * Rentabilidad del tenant: agrega las líneas financieras por viaje y calcula
  * total, por cliente y por ruta, de forma determinista (montos del tenant).
@@ -69,13 +88,34 @@ export async function getTenantProfitability(tenantId: string): Promise<TenantPr
           origin: true,
           destination: true,
           customerAccount: { select: { name: true } },
-          driver: { select: { name: true } },
+          driverId: true,
+          driver: { select: { name: true, code: true } },
           vehicle: { select: { code: true } },
+          equipment: { select: { code: true } },
         },
       },
     },
     take: 10000,
   });
+  // Mantenimiento completado con costo, sumado en la base de datos por activo (sin tope de filas: no se trunca) y
+  // siempre acotado al tenant. Los códigos de la flota sirven para marcar costos cuyo código no existe en ella.
+  const [maintenanceSums, fleetVehicles, fleetEquipment] = await Promise.all([
+    getDb().maintenanceOrder.groupBy({
+      by: ["assetType", "assetCode"],
+      where: { tenantId, status: "COMPLETADO", cost: { not: null } },
+      _sum: { cost: true },
+    }),
+    getDb().vehicle.findMany({ where: { tenantId }, select: { code: true } }),
+    getDb().equipment.findMany({ where: { tenantId }, select: { code: true } }),
+  ]);
+  const maintenanceLite = maintenanceSums.map((m) => ({
+    assetType: m.assetType,
+    assetCode: m.assetCode,
+    status: "COMPLETADO" as const,
+    cost: m._sum.cost === null ? null : Number(m._sum.cost),
+  }));
+  const vehicleCodes = new Set(fleetVehicles.map((v) => normalizeAssetCode(v.code)));
+  const equipmentCodes = new Set(fleetEquipment.map((e) => normalizeAssetCode(e.code)));
 
   const byTrip = new Map<
     string,
@@ -83,8 +123,11 @@ export async function getTenantProfitability(tenantId: string): Promise<TenantPr
       reference: string;
       customerName: string;
       route: string;
+      driverId: string;
       driverName: string;
+      driverCode: string;
       vehicleCode: string;
+      equipmentCode: string;
       lines: typeof entries;
     }
   >();
@@ -93,8 +136,11 @@ export async function getTenantProfitability(tenantId: string): Promise<TenantPr
       reference: e.trip.reference,
       customerName: e.trip.customerAccount?.name ?? "",
       route: `${e.trip.origin} → ${e.trip.destination}`,
+      driverId: e.trip.driverId ?? "",
       driverName: e.trip.driver?.name ?? "",
+      driverCode: e.trip.driver?.code ?? "",
       vehicleCode: e.trip.vehicle?.code ?? "",
+      equipmentCode: e.trip.equipment?.code ?? "",
       lines: [] as typeof entries,
     };
     cur.lines.push(e);
@@ -116,8 +162,11 @@ export async function getTenantProfitability(tenantId: string): Promise<TenantPr
       reference: data.reference,
       customerName: data.customerName,
       route: data.route,
+      driverId: data.driverId,
       driverName: data.driverName,
+      driverCode: data.driverCode,
       vehicleCode: data.vehicleCode,
+      equipmentCode: data.equipmentCode,
       summary,
     });
   }
@@ -126,8 +175,23 @@ export async function getTenantProfitability(tenantId: string): Promise<TenantPr
   const total = aggregateProfitability(trips.map((t) => t.summary));
   const byClient = groupBy(trips, (t) => ({ key: t.customerName || "—", label: t.customerName || "Sin cliente" }));
   const byRoute = groupBy(trips, (t) => ({ key: t.route, label: t.route }));
-  const byDriver = groupBy(trips, (t) => ({ key: t.driverName || "—", label: t.driverName || "Sin conductor" }));
-  const byVehicle = groupBy(trips, (t) => ({ key: t.vehicleCode || "—", label: t.vehicleCode || "Sin vehículo" }));
+  // Por conductor se agrupa por id (dos conductores pueden llamarse igual); si dos filas comparten nombre se añade el código.
+  const byDriver = disambiguate(
+    groupBy(trips, (t) => ({ key: t.driverId || "—", label: t.driverName || "Sin conductor" })),
+    new Map(trips.filter((t) => t.driverId).map((t) => [t.driverId, t.driverCode])),
+  );
+  // Vehículo y equipo: los códigos son únicos por empresa; se descuenta el mantenimiento completado de cada activo.
+  // Los viajes sin remolque no forman fila en «equipo» (la mayoría no lleva).
+  const byVehicle = withMaintenanceCost(
+    groupBy(trips, (t) => ({ key: t.vehicleCode || "—", label: t.vehicleCode || "Sin vehículo" })),
+    maintenanceCostByAsset(maintenanceLite, "VEHICULO"),
+    vehicleCodes,
+  );
+  const byEquipment = withMaintenanceCost(
+    groupBy(trips.filter((t) => t.equipmentCode), (t) => ({ key: t.equipmentCode, label: t.equipmentCode })),
+    maintenanceCostByAsset(maintenanceLite, "EQUIPO"),
+    equipmentCodes,
+  );
 
-  return { total, trips, byClient, byRoute, byDriver, byVehicle };
+  return { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment };
 }

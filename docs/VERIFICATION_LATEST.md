@@ -1,5 +1,21 @@
 # VERIFICATION LATEST
 
+## 2026-12-04 — Rentabilidad por activo (ADR-046) — rama `feat/fase4-rentabilidad-equipo-conductor`
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc --noEmit`, `eslint . --max-warnings=0`, `security:check`, `pnpm build` | Pasan |
+| `pnpm test` | 1996 pasan en 103 archivos (nuevo `asset-profitability.test.ts`, 11) |
+| `pnpm test:db` (BD local) | 100 pasan en 12 archivos (nuevo `asset-profitability.db.test.ts`, 5: homónimos, mantenimiento por tipo/tenant/código, costo puro y código inexistente, 250 órdenes sin truncar, aislamiento entre tenants). Mutación comprobada: agrupar el conductor por nombre rompe la prueba |
+| E2E `asset-profitability.spec.ts` (nuevo) | FIN-ASSET-001: 1 de 1 pasa con `--retries=0` (margen neto de vehículo y remolque, fila sin activo marcada con negativo `-$80.00`, 375 px sin desborde, PDF válido, despachador sin acceso a la página ni al PDF) |
+| E2E de regresión (`panama-modules`, `phase2-navigation`, `onboarding-journey`, `runtime-auth-isolation`, `service-due`, `asset-profitability`) | 17 pasan + 4 intermitentes conocidas que pasan al reintentar (copias ocultas del streaming de Next: cumplimiento, hazmat, mantenimiento, conductor), 0 fallos finales; las de Finanzas pasan |
+| Revisión independiente | Sin hallazgos altos; 2 medios y varios bajos corregidos con pruebas (ver ADR-046) |
+| Defectos hallados y corregidos de paso | `/finance` ensanchaba el viewport a 676 px en móvil (falta de `min-w-0`); la tabla de seis columnas recortaba «Margen neto» en dos columnas (ahora ancho completo) |
+| Sin migración | No hay cambios de esquema |
+| No verificado | Con datos reales de una flota; en la nube (no desplegado); el contenido de las tablas nuevas dentro del PDF (solo se comprueba que se genera un PDF válido) |
+
+---
+
 ## 2026-12-04 — «Servicios por vencer» (ADR-045) — rama `feat/fase4-servicios-por-vencer`
 
 | Verificación | Resultado |
