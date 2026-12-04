@@ -76,3 +76,15 @@ Hechos verificados:
 - Decisiones del dueño: supuestos de ADR-042 confirmados (USD, ITBMS referencial, propietario/administrador editan tarifas).
 - Pendiente: revisión legal del texto de consentimiento antes de activar `driver_position` en una empresa real; ClamAV sin alojamiento (subidas en cuarentena, health 503 a propósito); prueba en teléfono real y con proveedor de correo real.
 - Trampa de entorno: el puerto 3000 lo ocupa a veces un render de Remotion de otro proyecto del usuario; no matarlo, esperar y arrancar el servidor propio antes de Playwright.
+
+---
+
+## CHATGPT MEMORY UPDATE — 2026-12-04 (2) (rama `feat/fase4-servicios-por-vencer`, sin fusionar)
+
+Hechos verificados:
+- Construido ADR-045 «Servicios por vencer»: regla pura por fecha (vencido / por vencer a 30 días) sobre la última orden de mantenimiento completada con «próximo servicio»; tarjeta en `/maintenance` y aviso en la bandeja del Resumen (módulo `maintenance` encendido + `tenant.maintenance.view`). Sin migración, sin IA, sin correos. El km se muestra solo como dato (no hay odómetro en vivo).
+- Revisión independiente: defecto alto corregido (el aviso reaparecía al completar la orden que lo cubría) + 4 menores (código de activo sin distinguir mayúsculas, cobertura durante la orden ancla, consulta consistente, bandeja acotada a 3 + resumen). Cada uno con prueba de regresión.
+- Verificado en local: tsc, eslint, `security:check`, `pnpm build`, 1986 unitarias, 95 de BD, E2E MNT-DUE-001 (1/1, con ciclo completo) y regresión 19 pasan + 1 intermitente conocida. Arreglado de paso el desborde móvil de `/maintenance`.
+- PR #3 (seguimiento + posición) ya fusionado y en Production; módulos apagados por defecto; texto de consentimiento pendiente de revisión legal.
+- Pendiente del dueño: OK para fusionar ADR-045 (redespliega Production); opcional: decidir si se quiere aviso por kilometraje (exige registrar odómetro periódicamente + migración).
+

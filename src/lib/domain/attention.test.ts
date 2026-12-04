@@ -50,6 +50,35 @@ describe("bandeja «Requiere atención hoy» (ADR-039)", () => {
     expect(items.map((i) => i.severity)).toEqual(["critical", "warning"]);
   });
 
+  it("servicios de flota: vencido primero que por vencer, ambos como aviso y enlazados a mantenimiento", () => {
+    const items = buildAttentionItems(
+      {
+        trips: [],
+        servicesDue: [
+          { assetType: "VEHICULO", assetCode: "VH-2", state: "due_soon", daysLeft: 9 },
+          { assetType: "EQUIPO", assetCode: "EQ-1", state: "overdue", daysLeft: -4 },
+        ],
+      },
+      NOW,
+    );
+    expect(items.map((i) => i.title)).toEqual(["Servicio vencido · EQ-1", "Servicio por vencer · VH-2"]);
+    expect(items.every((i) => i.kind === "service_due" && i.severity === "warning" && i.path === "/maintenance")).toBe(true);
+    expect(items[0].detail).toContain("Venció hace 4 días");
+    expect(buildAttentionItems({ trips: [] }, NOW)).toEqual([]);
+  });
+
+  it("los servicios de flota van detrás de lo operativo, son pocos y el resto se resume", () => {
+    const services = Array.from({ length: 12 }, (_, i) => ({ assetType: "VEHICULO" as const, assetCode: `VH-${String(i).padStart(2, "0")}`, state: "overdue" as const, daysLeft: -(i + 1) }));
+    const trip = { id: "t1", reference: "TR-1", status: "DELIVERY_FAILED" as const, scheduledAt: inHours(-3) };
+    const request = { id: "r1", reference: "SOL-1", status: "REQUESTED", createdAt: inHours(-6) };
+    const items = buildAttentionItems({ trips: [trip], requests: [request], servicesDue: services }, NOW);
+    // Lo operativo primero; luego a lo sumo 3 servicios (los más atrasados) y una fila-resumen.
+    expect(items.map((i) => i.kind)).toEqual(["delivery_failed", "request_waiting", "service_due", "service_due", "service_due", "service_due"]);
+    expect(items.slice(2, 5).map((i) => i.title)).toEqual(["Servicio vencido · VH-11", "Servicio vencido · VH-10", "Servicio vencido · VH-09"]);
+    expect(items[5].title).toBe("9 servicios de flota más por vencer");
+    expect(buildAttentionItems({ trips: [], servicesDue: services }, NOW)).toHaveLength(4);
+  });
+
   it("el resultado es estable y está acotado", () => {
     const trips = Array.from({ length: 40 }, (_, i) => ({ id: `t${i}`, reference: `TR-${i}`, status: "CONFIRMED" as const, scheduledAt: inHours(1) }));
     const first = buildAttentionItems({ trips }, NOW);

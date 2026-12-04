@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-04
 
+> **Rama `feat/fase4-servicios-por-vencer` (2026-12-04, sin fusionar, sin migración):** «Servicios por vencer» (ADR-045): aviso de mantenimiento preventivo por fecha (vencido / por vencer a 30 días) en `/maintenance` y en la bandeja del Resumen, solo con el módulo `maintenance` encendido y rol con acceso. Fusionar redespliega Production y requiere OK.
+
 > **Fusionado a `main` el 2026-12-04 (PR #3, `9b96382`) y desplegado en Production (READY; liveness 200; sin errores de runtime):** enlace de seguimiento público para el cliente final con correos de hitos (ADR-043) y posición del conductor al cambiar de estado con consentimiento (ADR-044). Ambos módulos apagados por defecto. Migración `20261204131432_…` aplicada en local y en staging (2026-12-04, con OK del dueño; RLS 76/76, 0 privilegios anon/authenticated). Los módulos `tracking` y `driver_position` siguen apagados por defecto: ninguna empresa los verá hasta que se enciendan en Configuración → Módulos. `driver_position` no debe activarse en una empresa real sin revisión legal del texto de consentimiento. El texto de consentimiento es borrador pendiente de revisión legal. ADR-042: supuestos confirmados por el dueño.
 
 > **Fusionado a `main` el 2026-12-04 (PR #2, `09204cf`):** Fase 2 (menú y módulos opcionales), Fase 3 punto 2 (tarifario y «Listo para facturar») y CI de E2E arreglado (ADR-041). Production desplegada (liveness 200). El health público responde 503 a propósito: el antivirus está apagado en staging (ADR-036, addendum 2026-12-04); las subidas se aceptan en cuarentena como «Esperando escaneo».

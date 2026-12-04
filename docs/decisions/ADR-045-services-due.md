@@ -1,0 +1,29 @@
+# ADR-045 — «Servicios por vencer» (mantenimiento preventivo, primer corte)
+
+Fecha: 2026-12-04 · Estado: **implementado en la rama `feat/fase4-servicios-por-vencer`** (sin fusionar; sin migración) · Contexto: pendiente de `docs/BACKLOG.md` («mantenimiento preventivo de flota por km/fecha; hoy hay bloqueo por orden abierta»). Las órdenes ya guardaban `nextServiceAt` y `nextServiceKm`, pero nada los usaba: nadie recibía aviso de un servicio próximo.
+
+## Decisiones
+1. **Regla pura y determinista** (`src/lib/fleet/service-due.ts`, `computeServicesDue`), sin IA, sin escritura y **sin migración**. Reutiliza los campos existentes.
+2. **Qué marca el servicio pendiente:** la última orden `COMPLETADO` de cada activo (vehículo o equipo, separados aunque compartan código; el código se compara sin distinguir mayúsculas ni espacios en los extremos) que declaró «próximo servicio». Una orden completada más reciente con próximo servicio reemplaza a la anterior; una correctiva completada después **no** borra el preventivo pendiente.
+3. **Ya planificado o ya hecho = no se avisa:** (a) si existe una orden abierta (`PROGRAMADO`/`EN_PROGRESO`) de tipo preventivo o inspección **creada después de abrirse** la orden ancla (puede haberse planificado mientras la ancla seguía en progreso), el servicio ya está en marcha; (b) si una preventiva o inspección se **completó después** de la ancla, el servicio se hizo y el aviso se cierra, declare o no un nuevo «próximo servicio» (si lo declara, esa orden pasa a ser la nueva ancla). Una correctiva, abierta o completada, no cubre ni cierra nada. Sin la regla (b) el aviso reaparecía como «vencido» al completar la orden que lo cubría (hallazgo de la revisión independiente).
+4. **Solo la fecha dispara el aviso.** Vencido si la fecha ya pasó; «por vencer» dentro de 30 días (`SERVICE_DUE_WINDOW_DAYS`). **El km no dispara nada**: no hay odómetro en vivo (solo el km anotado en cada orden), así que «próximo servicio (km)» y «último km anotado» se muestran como dato informativo. Un aviso por km exigiría capturar el odómetro de forma regular (decisión de producto pendiente, ver abajo).
+5. **Fecha de calendario en hora de Panamá:** la fecha (`<input type="date">`, guardada a medianoche UTC) se compara por días contra «hoy» en UTC-5 (sin horario de verano): el día de la fecha cuenta como «vence hoy», no como vencido; y se muestra en UTC (`formatCalendarDate`) para no retroceder un día.
+6. **Dónde se ve:** (a) tarjeta «Servicios por vencer» en `/maintenance`; (b) bandeja «Requiere atención hoy» del Resumen (tipo `service_due`, aviso «warning»: vencido rango 42, por vencer rango 50, siempre **detrás** de lo operativo; como mucho 3 filas y, si hay más, una fila-resumen «N servicios de flota más por vencer» con rango 55, para que una flota con muchos vencimientos no tape un viaje fallido o una solicitud esperando). El Resumen solo consulta y muestra el aviso si el módulo `maintenance` está encendido **y** el rol tiene `tenant.maintenance.view` (la fila enlaza a una página que otros roles no pueden abrir). Los permisos y el aislamiento por tenant no cambian: `getServicesDue(tenantId)` filtra siempre por el tenant ya autorizado.
+7. **No bloquea la asignación** (eso lo siguen haciendo solo las órdenes abiertas con `blocksAsset`). Es un aviso, no una barrera.
+8. Arreglo de paso: la página de mantenimiento ensanchaba el viewport en móvil (la tabla de órdenes empujaba la rejilla a 760 px); ahora los hijos de la rejilla llevan `min-w-0`.
+
+## Alternativas descartadas
+- *Tabla nueva de planes de mantenimiento por activo (frecuencia en km/días):* más potente, pero exige migración, pantallas de configuración y capturar odómetro; se pospone hasta que haya evidencia de uso.
+- *Bloquear la asignación al vencer:* demasiado duro para una empresa pequeña; se deja como aviso.
+- *Enviar correos de aviso:* comunicación saliente nueva; fuera de alcance.
+
+## Pendiente / riesgos
+- **Decisión del dueño (opcional):** ¿se quiere avisar por kilometraje? Requiere que el conductor u operaciones registren el odómetro de forma periódica (campo nuevo y migración). Hoy no se inventa un km que no existe.
+- Un activo cuya orden completada no declaró «próximo servicio» no aparece: el aviso depende de que se capture ese dato al programar la orden.
+- No se verificó con datos reales de una flota.
+
+## Verificación (local, 2026-12-04)
+Unitarias: `service-due.test.ts` (13) y bandeja (+2: servicios detrás de lo operativo, tope de 3 y fila-resumen); `pnpm test`: 1986 pasan en 102 archivos. BD real: `service-due.db.test.ts` (4: vencidos/por vencer/lejanos/cubiertos, aislamiento entre tenants con el mismo código, preventiva completada que cierra el aviso con correctiva y cancelada que no, tenant vacío); `pnpm test:db`: 95 pasan. E2E `MNT-DUE-001` (propietario ve la tarjeta y el aviso del Resumen con km informativo; el equipo lejano no aparece; 375 px sin desborde; un despachador no ve el aviso; programar la orden preventiva lo hace desaparecer; **iniciarla y completarla no hace reaparecer el aviso**).
+
+## Revisión independiente (2026-12-04)
+Un revisor que no implementó la regla halló un defecto **alto** (completar la orden que cubría el servicio, sin declarar nuevo próximo servicio, hacía reaparecer el aviso como vencido; el E2E nunca completaba la orden) y cuatro menores: el código de activo era sensible a mayúsculas/espacios, la preventiva planificada mientras la ancla seguía en progreso no contaba como cobertura, la página de mantenimiento y el Resumen usaban consultas con filtros distintos, y la bandeja podía llenarse de servicios. Todos corregidos, cada uno con prueba de regresión (unitaria, BD y el E2E ahora completa la orden). La consulta de BD trae solo órdenes completadas y preventivas/inspecciones abiertas (tope 5 000, más recientes primero). tsc, eslint, `security:check` pasan. Detalle en `docs/VERIFICATION_LATEST.md`.
