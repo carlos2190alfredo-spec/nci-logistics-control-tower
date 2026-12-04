@@ -1,0 +1,194 @@
+import { Download, Receipt } from "lucide-react";
+import { AppShell } from "@/components/shell/app-shell";
+import { MarkBilledForm, RateCardForm } from "@/components/finance/billing-forms";
+import {
+  Alert, Card, CardHeader, ConfirmSubmit, DataTable, EmptyState, PageHeader, PageNotice, StatusBadge,
+  TableBody, TableCell, TableHead, TableHeaderCell, TableRow, buttonStyles,
+} from "@/components/ui";
+import { BILLING_CURRENCY, ITBMS_BASIS_POINTS, formatMinor } from "@/lib/finance/billing";
+import { markTripBilledAction, saveRateCardAction, setRateCardActiveAction } from "@/lib/server/billing-actions";
+import { getBillingBoard, getRateCards } from "@/lib/server/billing-data";
+import { requireTenantPermission } from "@/lib/server/auth";
+import { getDb } from "@/lib/server/db";
+import { requireModuleEnabled } from "@/lib/server/modules";
+import { hasPermission } from "@/lib/server/tenant-permissions";
+import { billingNotices } from "@/lib/ui/billing-notices";
+import { tenantRoleLabel } from "@/lib/ui/status";
+import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
+import { formatDateShort } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Tarifas y facturación" };
+
+/**
+ * Tarifario simple y «Listo para facturar» (Fase 3, ADR-042). Pertenece al módulo `finance`.
+ * Lista viajes cerrados con tarifa para que el contador los facture en SU sistema: aquí no se
+ * emite ninguna factura ni hay conexión con la DGI. El ITBMS (7 %) se muestra aparte y es referencial.
+ */
+export default async function BillingPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { tenantSlug } = await params;
+  const sp = await searchParams;
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.finance.view");
+  await requireModuleEnabled(tenant.id, "finance");
+  const canManage = hasPermission(membership.role, "tenant.finance.manage");
+  const db = getDb();
+  const [board, rates, customers, services] = await Promise.all([
+    getBillingBoard(tenant.id),
+    getRateCards(tenant.id),
+    db.customerAccount.findMany({ where: { tenantId: tenant.id, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.serviceType.findMany({ where: { tenantId: tenant.id, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+  const readyTotal = board.ready.reduce((sum, trip) => sum + trip.amountMinor, 0);
+  const base = `/t/${tenantSlug}`;
+
+  return (
+    <AppShell
+      brandContext="Centro de control"
+      brandName={tenant.name}
+      navGroups={getTenantNavGroups(tenantSlug, membership.role)}
+      user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
+    >
+      <div className="anim-page grid gap-6 [&>*]:min-w-0">
+        <PageHeader
+          actions={
+            board.ready.length > 0 ? (
+              <a className={buttonStyles({ size: "md", variant: "outline" })} data-testid="billing-csv" href={`/api/t/${tenantSlug}/export/billing`}>
+                <Download aria-hidden className="size-4" />
+                Descargar CSV
+              </a>
+            ) : null
+          }
+          breadcrumbs={[{ label: tenant.name, href: base }, { label: "Dinero" }, { label: "Tarifas y facturación" }]}
+          description="Viajes cerrados con tarifa, listos para que su contador los facture. Aquí no se emite ninguna factura."
+          title="Tarifas y facturación"
+        />
+
+        <PageNotice code={sp.aviso} messages={billingNotices} />
+
+        <Alert tone="info">
+          Los montos son en {BILLING_CURRENCY}. El ITBMS ({ITBMS_BASIS_POINTS / 100} %) se muestra aparte y es solo referencial: confirme con su contador si aplica a cada servicio.
+        </Alert>
+
+        <Card>
+          <CardHeader
+            description={`${board.ready.length} viaje(s) · ${formatMinor(readyTotal)} ${BILLING_CURRENCY} sin ITBMS${board.billedCount ? ` · ${board.billedCount} ya facturado(s)` : ""}`}
+            icon={<Receipt />}
+            title="Listos para facturar"
+          />
+          {board.ready.length === 0 ? (
+            <EmptyState description="Aparecen cuando un viaje se cierra y su cliente tiene tarifa para ese servicio." title="Nada pendiente de facturar" />
+          ) : (
+            <div className="mt-3">
+            <DataTable caption="Viajes listos para facturar">
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Viaje</TableHeaderCell>
+                  <TableHeaderCell>Cliente · servicio</TableHeaderCell>
+                  <TableHeaderCell>Cierre</TableHeaderCell>
+                  <TableHeaderCell align="right">Monto</TableHeaderCell>
+                  <TableHeaderCell align="right">ITBMS ref.</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Acción</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {board.ready.map((trip) => (
+                  <TableRow data-testid={`billing-ready-${trip.reference}`} key={trip.id}>
+                    <TableCell className="font-mono text-xs font-semibold">{trip.reference}</TableCell>
+                    <TableCell>
+                      <span className="block font-medium">{trip.customerName}</span>
+                      <span className="block text-xs text-muted-foreground">{trip.serviceName}</span>
+                    </TableCell>
+                    <TableCell>{formatDateShort(trip.closedAt)}</TableCell>
+                    <TableCell align="right" className="tabular-nums">{formatMinor(trip.amountMinor)}</TableCell>
+                    <TableCell align="right" className="tabular-nums text-muted-foreground">{formatMinor(trip.itbmsMinor)}</TableCell>
+                    {canManage ? (
+                      <TableCell>
+                        <MarkBilledForm action={markTripBilledAction.bind(null, tenantSlug, trip.id)} reference={trip.reference} />
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </DataTable>
+            </div>
+          )}
+          {board.truncated ? <p className="mt-2 text-xs text-muted-foreground">Se evalúan los 500 viajes cerrados más recientes.</p> : null}
+        </Card>
+
+        {board.missingRate.length > 0 ? (
+          <Card>
+            <CardHeader description="Defina la tarifa de su cliente para el servicio y pasarán a «Listos para facturar»." title="Cerrados sin tarifa" />
+            <ul className="mt-3 grid gap-1.5 text-sm" data-testid="billing-missing">
+              {board.missingRate.map((trip) => (
+                <li className="flex flex-wrap items-center gap-2" key={trip.id}>
+                  <span className="font-mono text-xs font-semibold">{trip.reference}</span>
+                  <span className="text-muted-foreground">{trip.customerName} · {trip.serviceName}</span>
+                  <StatusBadge label="Sin tarifa" tone="warning" />
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+
+        <Card>
+          <CardHeader description="Una tarifa por cliente y tipo de servicio. Guardar de nuevo la misma pareja cambia el monto." title="Tarifario" />
+          {canManage ? (
+            <div className="mt-3">
+              <RateCardForm
+                action={saveRateCardAction.bind(null, tenantSlug)}
+                customers={customers.map((c) => ({ value: c.id, label: c.name }))}
+                services={services.map((s) => ({ value: s.id, label: s.name }))}
+              />
+            </div>
+          ) : null}
+          {rates.length === 0 ? (
+            <EmptyState description="Cree la primera tarifa con el formulario de arriba." title="Aún no hay tarifas" />
+          ) : (
+            <div className="mt-3">
+            <DataTable caption="Tarifario por cliente y servicio">
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Cliente</TableHeaderCell>
+                  <TableHeaderCell>Servicio</TableHeaderCell>
+                  <TableHeaderCell align="right">Tarifa</TableHeaderCell>
+                  <TableHeaderCell>Estado</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Acción</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rates.map((rate) => (
+                  <TableRow data-testid={`rate-row-${rate.id}`} key={rate.id}>
+                    <TableCell>{rate.customerAccount.name}</TableCell>
+                    <TableCell>{rate.serviceType.name}</TableCell>
+                    <TableCell align="right" className="tabular-nums">{formatMinor(rate.amountMinor)} {rate.currency}</TableCell>
+                    <TableCell><StatusBadge label={rate.active ? "Activa" : "Inactiva"} tone={rate.active ? "success" : "neutral"} /></TableCell>
+                    {canManage ? (
+                      <TableCell>
+                        <form action={setRateCardActiveAction.bind(null, tenantSlug, rate.id, !rate.active)}>
+                          <ConfirmSubmit
+                            confirmLabel={rate.active ? "Sí, desactivar" : "Sí, activar"}
+                            label={rate.active ? "Desactivar" : "Activar"}
+                            message={rate.active ? "Los viajes de este cliente y servicio quedarán «sin tarifa» hasta reactivarla." : "La tarifa volverá a aplicarse a los viajes cerrados."}
+                            size="sm"
+                            variant="outline"
+                          />
+                        </form>
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </DataTable>
+            </div>
+          )}
+        </Card>
+      </div>
+    </AppShell>
+  );
+}

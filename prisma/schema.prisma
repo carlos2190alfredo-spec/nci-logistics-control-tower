@@ -273,6 +273,8 @@ model Tenant {
   containerCharges    ContainerCharge[]
   hazmatShipments     HazmatShipment[]
   financialEntries    TripFinancialEntry[]
+  rateCards           RateCard[]
+  tripBillingMarks    TripBillingMark[]
   maintenanceOrders   MaintenanceOrder[]
   complianceExceptions ComplianceException[]
 
@@ -355,6 +357,7 @@ model CustomerAccount {
   trips       Trip[]
   incidents   Incident[]
   documents   Document[]
+  rateCards   RateCard[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -473,6 +476,7 @@ model ServiceType {
   tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   requests       ServiceRequest[]
   trips          Trip[]
+  rateCards      RateCard[]
 
   @@unique([tenantId, code])
   @@map("service_types")
@@ -554,6 +558,7 @@ model Trip {
   stopEstimates         TripStopEstimate[]
   driverRecommendations DriverAssignmentRecommendation[]
   financialEntries      TripFinancialEntry[]
+  billingMark           TripBillingMark?
 
   @@unique([tenantId, reference])
   @@index([tenantId, customerAccountId, status])
@@ -1263,6 +1268,47 @@ model TripFinancialEntry {
   @@index([tenantId, tripId])
   @@index([tenantId, kind, category])
   @@map("trip_financial_entries")
+}
+
+/// Tarifario simple (ADR-042): una tarifa por cliente x tipo de servicio, en centavos enteros.
+/// Fija una persona autorizada; ningun modelo de lenguaje decide montos.
+model RateCard {
+  id                String          @id @default(uuid()) @db.Uuid
+  tenantId          String          @map("tenant_id") @db.Uuid
+  customerAccountId String          @map("customer_account_id") @db.Uuid
+  serviceTypeId     String          @map("service_type_id") @db.Uuid
+  /// Unidades minimas (centavos). 1..100.000.000 (validado tambien con CHECK en la migracion).
+  amountMinor       Int             @map("amount_minor")
+  currency          String          @default("USD") @db.VarChar(3)
+  active            Boolean         @default(true)
+  createdById       String?         @map("created_by_id") @db.Uuid
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+  tenant            Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Cascade)
+  serviceType       ServiceType     @relation(fields: [serviceTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, customerAccountId, serviceTypeId])
+  @@index([tenantId, active])
+  @@map("rate_cards")
+}
+
+/// Marca «facturado» (ADR-042): congela el monto vigente al marcar y guarda la referencia que el
+/// contador usa en SU sistema. No emite factura ni se conecta a la DGI. Una marca por viaje.
+model TripBillingMark {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  tripId      String   @unique @map("trip_id") @db.Uuid
+  amountMinor Int      @map("amount_minor")
+  currency    String   @default("USD") @db.VarChar(3)
+  invoiceRef  String?  @map("invoice_ref") @db.VarChar(40)
+  markedById  String?  @map("marked_by_id") @db.Uuid
+  markedAt    DateTime @default(now()) @map("marked_at")
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  trip        Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, markedAt])
+  @@map("trip_billing_marks")
 }
 
 // ===========================================================================

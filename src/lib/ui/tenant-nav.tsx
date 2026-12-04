@@ -9,6 +9,7 @@ import {
   ListChecks,
   MapPin,
   PlusCircle,
+  Receipt,
   Users,
   Monitor,
   Route,
@@ -80,7 +81,13 @@ export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellN
     },
     {
       title: "Dinero",
-      items: [...when(can("tenant.finance.view"), { label: "Rentabilidad", href: `${base}/finance`, icon: <DollarSign />, module: "finance" })],
+      items: [
+        ...when(
+          can("tenant.finance.view"),
+          { label: "Rentabilidad", href: `${base}/finance`, icon: <DollarSign />, module: "finance", exact: true },
+          { label: "Tarifas y facturación", href: `${base}/finance/billing`, icon: <Receipt />, module: "finance" },
+        ),
+      ],
     },
     {
       title: "Configuracion",

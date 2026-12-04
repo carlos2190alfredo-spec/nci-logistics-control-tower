@@ -4,7 +4,7 @@ Fecha: 2026-12-03 · Estado: **propuesta, no implementada** (salvo la bandeja «
 
 ## Alcance propuesto (orden de menor a mayor riesgo)
 1. **Bandeja «Requiere atención hoy»** (hecha en la Fase 2, `src/lib/domain/attention.ts`): reglas deterministas, sin IA, sin migración.
-2. **Tarifario simple + «Listo para facturar» + CSV.** Tabla nueva `rate_cards` (cliente × tipo de servicio → monto en unidades mínimas + moneda); un viaje CLOSED con evidencia aprobada pasa a «Listo para facturar»; exportación CSV para el contador. **No emite factura ni se conecta a la DGI** (requiere revisión profesional y un PAC o el Facturador Gratuito). Migración aditiva. Dinero en enteros; ningún LLM decide un monto.
+2. **(Hecho en la rama, ADR-042, con supuestos reversibles)** **Tarifario simple + «Listo para facturar» + CSV.** Tabla nueva `rate_cards` (cliente × tipo de servicio → monto en unidades mínimas + moneda); un viaje CLOSED con evidencia aprobada pasa a «Listo para facturar»; exportación CSV para el contador. **No emite factura ni se conecta a la DGI** (requiere revisión profesional y un PAC o el Facturador Gratuito). Migración aditiva. Dinero en enteros; ningún LLM decide un monto.
 3. **Enlace de seguimiento firmado** para el cliente final (sin cuenta) y **correos en hitos** (confirmado, en ruta, entregado). Tabla nueva de tokens con caducidad y revocación; URL sin datos personales; el correo sale por Resend, ya contratado.
 4. **Posición del conductor en los cambios de estado** (no seguimiento continuo): una lectura puntual al avanzar de estado, con consentimiento explícito.
 

@@ -61,11 +61,18 @@ describe("getTenantNavGroups (ADR-038)", () => {
     expect(byLabel["Mantenimiento"]).toBe("maintenance");
     expect(byLabel["Cumplimiento"]).toBe("compliance");
     expect(byLabel["Rentabilidad"]).toBe("finance");
+    expect(byLabel["Tarifas y facturación"]).toBe("finance");
     expect(byLabel["Viajes activos"]).toBeUndefined();
   });
 
   it("cada ruta del menú aparece una sola vez", () => {
     const hrefs = getTenantNavGroups("acme", "TENANT_OWNER").flatMap((group) => group.items.map((item) => item.href));
     expect(new Set(hrefs).size).toBe(hrefs.length);
+  });
+
+  it("«Tarifas y facturación» solo lo ven quienes tienen permiso de finanzas (ADR-042)", () => {
+    const labels = (role: Parameters<typeof getTenantNavGroups>[1]) => getTenantNavGroups("acme", role).flatMap((g) => g.items.map((i) => i.label));
+    for (const role of ["TENANT_OWNER", "TENANT_ADMIN"] as const) expect(labels(role)).toContain("Tarifas y facturación");
+    for (const role of ["DISPATCHER", "DRIVER", "OPERATIONS_MANAGER", "SAFETY_MANAGER"] as const) expect(labels(role)).not.toContain("Tarifas y facturación");
   });
 });

@@ -1,5 +1,19 @@
 # VERIFICATION LATEST
 
+## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042)
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc`, `eslint src tests`, `security:check`, `pnpm build` | Pasan (la ruta `/t/[tenantSlug]/finance/billing` compila) |
+| `pnpm test` | 1922 pasan en 99 archivos (nuevas: `billing` 8, menú +1) |
+| `pnpm test:db` (BD local) | 73 pasan en 9 archivos (nuevo `billing.db.test.ts`, 7: unicidad, CHECK de monto y moneda, aislamiento entre tenants, listos/sin tarifa/facturados, marca única, cascada) |
+| E2E `billing.spec.ts` (nuevo) | BILL-001 (monto mal escrito rechazado, tarifa 1250.50, ITBMS 87.54, CSV, marca con n.º de factura y auditoría) y BILL-002 (despachador sin menú, página ni CSV): 2 de 2 pasan |
+| **E2E Playwright completa** | **120 pasan + 1 intermitente conocido (`panama-modules` mantenimiento, copias ocultas del streaming) + 1 omitida condicional preexistente (no identificada), 0 fallos (19,3 min)**; `e2e:cleanup` aplicado |
+| Navegador / móvil | Capturas con datos en un tenant descartable (1440 px y 375 px): sin desborde horizontal (375 = 375) |
+| Defecto hallado y corregido | El aviso de éxito de «Marcar facturado» se perdía al desaparecer la fila; ahora redirige con `?aviso=` |
+| No verificado | Migración en staging, CI de GitHub con este cambio, uso real del CSV por un contador |
+
+
 ## 2026-12-03 — Tablero de despacho en columnas (ADR-039, punto 15)
 
 | Verificación | Resultado |

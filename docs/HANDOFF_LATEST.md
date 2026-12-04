@@ -1,5 +1,12 @@
 # HANDOFF LATEST
 
+## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042): en la rama `feat/fase2-simplificar`, sin desplegar
+
+- Leer `docs/decisions/ADR-042-rate-card-and-ready-to-bill.md` (supuestos reversibles: USD, ITBMS solo referencial, edición por propietario/administrador).
+- **Migración nueva** `20261204011333_phase3_rate_cards_and_billing_marks` (aditiva, 2 tablas con CHECK de dinero). Aplicada solo a la BD local. **Antes de fusionar a `main`:** respaldo → `pnpm db:deploy` en staging → re-ejecutar `infra/supabase/harden.sql` (rol `postgres`) → comprobar RLS. Requiere OK del dueño; hoy no se ha tocado Supabase.
+- Verificado: tsc, eslint, 1922 tests, `test:db` 73, build, E2E completa 120 + 1 intermitente + 1 omitida, 0 fallos. Detalle en `VERIFICATION_LATEST.md`.
+- Sigue bloqueado por el dueño (ADR-040): correos a clientes finales y posición del conductor (Ley 81). ClamAV/Fly y el CI de GitHub, como antes.
+
 ## 2026-12-03 — CI E2E: MinIO sustituido por Adobe S3Mock (ADR-041)
 
 - `docker-compose.yml` y `.github/workflows/e2e.yml` ya no usan `minio/minio` (imagen no descargable). Local: `docker compose up -d minio` (nombre conservado, puerto 9000, volumen `s3mock_data`, usuario root). CI: servicios `minio` (S3Mock), `clamav` y espera previa al `storage:init`.

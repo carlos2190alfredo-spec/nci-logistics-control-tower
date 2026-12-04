@@ -209,6 +209,10 @@
 - Diagnóstico: Production degradada por ClamAV (Fly.io trial terminada); no se tocó infraestructura ni costos.
 - Fase 2, corte 1 (ADR-039) en `feat/fase2-simplificar`: navegación en seis secciones, módulos opcionales por `TenantFeature` (sin migración), guardas 404 en páginas/PDF/CSV, interruptor en Configuración. Verificación en `VERIFICATION_LATEST.md`; E2E selectivas 20/20; completa pendiente.
 
+## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042)
+
+- Dominio puro de dinero en centavos, 2 tablas aditivas con CHECK, acciones de servidor autorizadas y auditadas, página, CSV y menú. 7 pruebas con BD real y 2 E2E nuevas. E2E completa 120 + 1 intermitente + 1 omitida, 0 fallos. Sin despliegue.
+
 ## 2026-12-03 — Tablero de despacho en columnas
 
 - `/trips?vista=tablero` (ADR-039 punto 15), con helper puro, componente y E2E PHASE-002. Sin base de datos nueva.
