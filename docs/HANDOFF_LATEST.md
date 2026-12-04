@@ -1,5 +1,9 @@
 # HANDOFF LATEST
 
+## 2026-12-04 — CI de E2E en verde en la rama (ADR-041)
+
+- El job «Playwright E2E» pasó en GitHub en `7807c9a` y `3c6c8cf` (PR #2, borrador). Hacía falta, además de sustituir MinIO, fijar `ubuntu-24.04` (Playwright 1.57 no soporta ubuntu 26.04). El PR #2 sigue en borrador; **no se fusionó** (Production en 503 por ClamAV de Fly y la migración de ADR-042 sin aplicar en staging). Nota: el Preview de Vercel de la rama no tiene las tablas nuevas hasta migrar staging, así que «Tarifas y facturación» daría error allí.
+
 ## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042): en la rama `feat/fase2-simplificar`, sin desplegar
 
 - Leer `docs/decisions/ADR-042-rate-card-and-ready-to-bill.md` (supuestos reversibles: USD, ITBMS solo referencial, edición por propietario/administrador).

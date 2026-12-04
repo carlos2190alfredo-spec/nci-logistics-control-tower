@@ -14,7 +14,7 @@ Fecha: 2026-12-03. Estado: aplicado en la rama `feat/fase2-simplificar`; el CI d
 ## Verificación (local, 2026-12-03)
 - Sonda con las operaciones que usa la app (CreateBucket, HeadBucket, Put, Head, Copy, Get, URL prefirmada, Delete): todas correctas.
 - Con el contenedor del compose ya sobre S3Mock: E2E `service-workflow`, `csv-import`, `panama-modules` (1 intermitente conocido), `file-security`, `pwa-photo-sync` y `offline-sync`: 47 pasan, 0 fallos.
-- **No verificado:** la ejecución real del workflow en GitHub (se valida abriendo el PR); el arranque de ClamAV en el runner.
+- **GitHub (2026-12-04):** con el runner fijado a `ubuntu-24.04`, el job «Playwright E2E» pasó en verde en los commits `7807c9a` y `3c6c8cf` (S3Mock y ClamAV arrancan en el runner). Queda resuelto el CI de E2E roto desde el 2026-11-13.
 
 ## Hallazgo en la primera ejecución en GitHub (2026-12-03)
 Con S3Mock y ClamAV los servicios arrancan y el job llega a «Install Playwright browsers», que falla: `ubuntu-latest` ya es Ubuntu 26.04 y Playwright 1.57.0 no soporta chromium allí. Se fija el job E2E a `ubuntu-24.04`. (`ci.yml` sigue en `ubuntu-latest` y pasa; no usa navegadores.)
