@@ -34,6 +34,7 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { getTenantOverview } from "@/lib/server/tenant-dashboard-data";
 import { getComplianceOverview } from "@/lib/server/compliance-data";
 import { getContainers, summarizeContainers } from "@/lib/server/container-data";
+import { getServicesDue } from "@/lib/server/maintenance-data";
 import { getHazmatShipments, summarizeHazmat } from "@/lib/server/hazmat-data";
 import { AttentionInbox } from "@/components/tenant/attention-inbox";
 import { DispatchPhaseTabs } from "@/components/operations/dispatch-phase-tabs";
@@ -76,14 +77,17 @@ export default async function TenantControlTowerPage({
   const hasCompliance = enabledModules.includes("compliance");
   const hasContainers = enabledModules.includes("containers");
   const hasHazmat = enabledModules.includes("hazmat");
-  const [compliance, containers, hazmat] = await Promise.all([
+  // Servicios de flota por vencer: solo si el módulo está encendido y el rol puede abrir /maintenance (la fila enlaza allí).
+  const hasServiceAlerts = enabledModules.includes("maintenance") && hasPermission(membership.role, "tenant.maintenance.view");
+  const [compliance, containers, hazmat, servicesDue] = await Promise.all([
     hasCompliance ? getComplianceOverview(tenant.id) : null,
     hasContainers ? getContainers(tenant.id).then(summarizeContainers) : null,
     hasHazmat ? getHazmatShipments(tenant.id).then(summarizeHazmat) : null,
+    hasServiceAlerts ? getServicesDue(tenant.id) : null,
   ]);
   const complianceAtRisk = compliance ? compliance.counts.VENCIDO + compliance.counts.PROXIMO_A_VENCER : 0;
 
-  const attentionItems = buildAttentionItems({ trips: activeTrips, requests, incidents });
+  const attentionItems = buildAttentionItems({ trips: activeTrips, requests, incidents, servicesDue: servicesDue ?? [] });
   const selectedTrip = activeTrips[0];
   const base = `/t/${tenantSlug}`;
   const canCreateTrips = hasPermission(membership.role, "tenant.trips.create");

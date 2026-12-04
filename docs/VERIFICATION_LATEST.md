@@ -1,5 +1,19 @@
 # VERIFICATION LATEST
 
+## 2026-12-04 — «Servicios por vencer» (ADR-045) — rama `feat/fase4-servicios-por-vencer`
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc --noEmit`, `eslint . --max-warnings=0`, `security:check` | Pasan |
+| `pnpm test` | 1982 pasan en 102 archivos (nuevas: `service-due` 10, regla de la bandeja +1) |
+| `pnpm test:db` (BD local) | 94 pasan en 11 archivos (nuevo `service-due.db.test.ts`, 3: reglas con datos reales, aislamiento entre tenants con el mismo código, tenant vacío) |
+| E2E `service-due.spec.ts` (nuevo) | MNT-DUE-001: 1 de 1 pasa con `--retries=0` (tarjeta y aviso en el Resumen, km informativo, equipo lejano ausente, 375 px sin desborde, despachador sin aviso, programar la orden lo hace desaparecer) |
+| E2E de regresión (`panama-modules`, `phase2-navigation`, `onboarding-journey`, `runtime-auth-isolation`, `service-due`) | 17 pasan + 3 intermitentes conocidas que pasan al reintentar (copias ocultas del streaming de Next: hazmat, mantenimiento, conductor), 0 fallos |
+| Defecto hallado y corregido | `/maintenance` ensanchaba el viewport a 760 px en móvil (tabla de órdenes dentro de la rejilla sin `min-w-0`); corregido y cubierto por el E2E |
+| Sin migración | No hay cambios de esquema |
+| No verificado | Con datos reales de una flota; en la nube (no desplegado); aviso por km (no existe odómetro en vivo, ver ADR-045) |
+
+
 ## 2026-12-04 — Enlace de seguimiento y posición del conductor (ADR-043, ADR-044) — rama `feat/fase3-seguimiento-posicion`
 
 | Verificación | Resultado |

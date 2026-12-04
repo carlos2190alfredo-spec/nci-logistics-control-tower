@@ -1,4 +1,4 @@
-import { Wrench, Ban, ClipboardList, Plus } from "lucide-react";
+import { Wrench, Ban, ClipboardList, Plus, CalendarClock } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
   Card,
@@ -34,7 +34,8 @@ import {
   maintenanceStatusTone,
   maintenanceTypeLabel,
 } from "@/lib/ui/maintenance";
-import { formatDateShort } from "@/lib/utils";
+import { computeServicesDue, serviceDueSummary } from "@/lib/fleet/service-due";
+import { formatCalendarDate, formatDateShort } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,7 @@ export default async function MaintenancePage({
 
   const orders = await getMaintenanceOrders(tenant.id);
   const counts = summarizeMaintenance(orders);
+  const servicesDue = computeServicesDue(orders);
   const canManage = hasPermission(membership.role, "tenant.maintenance.manage");
 
   return (
@@ -63,7 +65,7 @@ export default async function MaintenancePage({
       navGroups={getTenantNavGroups(tenantSlug, membership.role)}
       user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
     >
-      <div className="anim-page grid gap-6">
+      <div className="anim-page grid min-w-0 gap-6 [&>*]:min-w-0">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
@@ -87,6 +89,39 @@ export default async function MaintenancePage({
             <p className="mt-2 text-3xl font-bold text-foreground">{counts.blockedAssets}</p>
           </Card>
         </div>
+
+        <Card data-testid="services-due">
+          <CardHeader
+            description="Próximo servicio de cada activo según su última orden completada. Se avisa 30 días antes de la fecha."
+            icon={<CalendarClock />}
+            title="Servicios por vencer"
+          />
+          {servicesDue.length ? (
+            <ul className="mt-4 grid gap-2">
+              {servicesDue.map((due) => (
+                <li
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-3 text-sm"
+                  data-testid="service-due-row"
+                  key={`${due.assetType}:${due.assetCode}`}
+                >
+                  <span className="min-w-0">
+                    <span className="font-medium text-foreground">{maintenanceAssetLabel[due.assetType]} {due.assetCode}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      Fecha prevista: {formatCalendarDate(due.dueAt)}
+                      {due.dueKm !== null ? ` · Próximo servicio a los ${due.dueKm.toLocaleString("es-PA")} km` : ""}
+                      {due.lastKm !== null ? ` (último km anotado: ${due.lastKm.toLocaleString("es-PA")})` : ""}
+                    </span>
+                  </span>
+                  <StatusBadge label={serviceDueSummary(due)} tone={due.state === "overdue" ? "danger" : "warning"} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Ningún servicio vence en los próximos 30 días. Al completar una orden con «Próximo servicio (fecha)», el activo aparece aquí cuando se acerque.
+            </p>
+          )}
+        </Card>
 
         {canManage ? (
           <Collapsible icon={<Plus />} summary="Registrar orden de mantenimiento" tone="default">

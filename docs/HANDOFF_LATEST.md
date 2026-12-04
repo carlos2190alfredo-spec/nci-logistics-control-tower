@@ -1,5 +1,11 @@
 # HANDOFF LATEST
 
+## 2026-12-04 — «Servicios por vencer» (ADR-045): rama `feat/fase4-servicios-por-vencer`, sin fusionar
+
+- Leer `docs/decisions/ADR-045-services-due.md`. **Sin migración.** Aviso por fecha (vencido / por vencer a 30 días) a partir de la última orden completada con «próximo servicio»; se ve en `/maintenance` y en la bandeja del Resumen (solo con el módulo `maintenance` encendido y rol con `tenant.maintenance.view`). El km solo se muestra como dato: no hay odómetro en vivo.
+- Verificado en local (ver `VERIFICATION_LATEST.md`). Fusionar a `main` redespliega Production: requiere OK del dueño. Decisión opcional del dueño: avisar por kilometraje exigiría registrar el odómetro de forma periódica (campo nuevo + migración).
+
+
 ## 2026-12-04 — Seguimiento para el cliente final y posición del conductor (ADR-043/044): rama `feat/fase3-seguimiento-posicion`, sin fusionar
 
 - **Fusionado a `main` el 2026-12-04 con el OK del dueño («Sí, fusionar»):** PR #3, squash `9b96382`. Production `dpl_FTAX6cXx…` READY; `/api/internal/liveness` 200; `/seguimiento/<token inventado>` responde «Enlace no válido o vencido» con `Permissions-Policy geolocation=(self)`, `Referrer-Policy no-referrer` y `X-Robots-Tag noindex`; sin errores/avisos de runtime. No verificado en la nube: crear un enlace real con sesión, correo real, teléfono real.

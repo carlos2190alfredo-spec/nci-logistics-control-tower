@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/server/db";
 import { summarizeAssetMaintenance } from "@/lib/fleet/maintenance";
+import { computeServicesDue, type ServiceDue } from "@/lib/fleet/service-due";
 import type { MaintenanceOrder } from "@/generated/prisma";
 
 export async function getMaintenanceOrders(tenantId: string): Promise<MaintenanceOrder[]> {
@@ -41,4 +42,27 @@ export async function getBlockedAssets(tenantId: string): Promise<Set<string>> {
     select: { assetType: true, assetCode: true },
   });
   return new Set(orders.map((o) => `${o.assetType}:${o.assetCode}`));
+}
+
+/**
+ * Servicios por vencer del tenant (ADR-045). Solo lee las columnas necesarias y NUNCA otras empresas:
+ * `tenantId` viene de la ruta/sesión verificada por quien llama.
+ */
+export async function getServicesDue(tenantId: string, now: Date = new Date()): Promise<ServiceDue[]> {
+  const orders = await getDb().maintenanceOrder.findMany({
+    where: { tenantId, status: { in: ["COMPLETADO", "PROGRAMADO", "EN_PROGRESO"] } },
+    select: {
+      assetType: true,
+      assetCode: true,
+      type: true,
+      status: true,
+      createdAt: true,
+      completedAt: true,
+      odometerKm: true,
+      nextServiceAt: true,
+      nextServiceKm: true,
+    },
+    take: 5000,
+  });
+  return computeServicesDue(orders, now);
 }

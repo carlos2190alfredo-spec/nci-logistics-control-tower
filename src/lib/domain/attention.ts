@@ -1,5 +1,6 @@
 import type { IncidentPriority, ProofStatus, TripStatus } from "@/generated/prisma";
 import { dispatchPhaseOf } from "@/lib/domain/dispatch-phase";
+import { serviceDueSummary, type ServiceDue } from "@/lib/fleet/service-due";
 
 /**
  * Bandeja «Requiere atención hoy» (Fase 2, ADR-039). PURO y determinista: recibe lo que el
@@ -16,7 +17,8 @@ export type AttentionKind =
   | "late_departure"
   | "proof_to_approve"
   | "request_waiting"
-  | "incident_open";
+  | "incident_open"
+  | "service_due";
 
 export type AttentionItem = {
   id: string;
@@ -65,6 +67,8 @@ export function buildAttentionItems(
     trips: readonly AttentionTrip[];
     requests?: readonly AttentionRequest[];
     incidents?: readonly AttentionIncident[];
+    /** Servicios de flota vencidos o por vencer (solo si el tenant tiene el módulo de mantenimiento y el rol lo ve). */
+    servicesDue?: readonly Pick<ServiceDue, "assetType" | "assetCode" | "state" | "daysLeft">[];
   },
   now: Date = new Date(),
 ): AttentionItem[] {
@@ -117,6 +121,13 @@ export function buildAttentionItems(
         title: `Incidencia ${incident.priority === "CRITICAL" ? "crítica" : "alta"} · ${incident.trip?.reference ?? incident.category}`,
         detail: "Requiere seguimiento." });
     }
+  }
+
+  for (const service of input.servicesDue ?? []) {
+    const overdue = service.state === "overdue";
+    items.push({ id: `service:${service.assetType}:${service.assetCode}`, kind: "service_due", severity: "warning", rank: overdue ? 24 : 45, path: "/maintenance",
+      title: `${overdue ? "Servicio vencido" : "Servicio por vencer"} · ${service.assetCode}`,
+      detail: `${serviceDueSummary(service)}. Programe la orden de mantenimiento.` });
   }
 
   return items.sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id)).slice(0, ATTENTION_LIMITS.maxItems);

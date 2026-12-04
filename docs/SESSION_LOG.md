@@ -247,3 +247,10 @@
 - Nada fusionado ni desplegado a Production.
 - Con el OK del dueño («Sí, fusionar») se fusionó el PR #3 a `main` (`9b96382`); Production READY, liveness 200, sin errores de runtime.
 - Con el OK del dueño se aplicó la migración en staging: respaldo cifrado `2026-12-04_15-11-21` (verificado y restaurado), `db:deploy`, RLS 76/76 y 0 privilegios `anon`/`authenticated`. CI del PR #3 en verde (incluida la E2E de GitHub).
+
+## 2026-12-04 — «Servicios por vencer» (ADR-045)
+
+- Tras fusionar el PR #3, se eligió el pendiente de mantenimiento preventivo del backlog: aviso de servicio vencido o por vencer (30 días) usando los campos `nextServiceAt`/`nextServiceKm` que ya existían. Sin migración, sin IA, sin correos.
+- Hecho en `feat/fase4-servicios-por-vencer`: regla pura `computeServicesDue`, `getServicesDue(tenantId)`, tarjeta en `/maintenance`, aviso en la bandeja del Resumen (módulo encendido + permiso) y arreglo del desborde móvil de `/maintenance`.
+- Verificación: tsc, eslint, `security:check`, 1982 unitarias, 94 de BD, E2E nuevo MNT-DUE-001 y regresión 17 + 3 intermitentes conocidas. Nada fusionado ni desplegado.
+- Observación: SEC-AUTH-002 falló en la corrida completa local (pasa 4/4 en aislado y el E2E de GitHub pasó); atribuido a carga del entorno (renders de Remotion en la misma máquina), no reproducido como causa.
