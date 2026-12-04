@@ -2,7 +2,8 @@
 
 ## 2026-12-04 — Seguimiento para el cliente final y posición del conductor (ADR-043/044): rama `feat/fase3-seguimiento-posicion`, sin fusionar
 
-- **PR #3 (borrador)** https://github.com/carlos2190alfredo-spec/nci-logistics-control-tower/pull/3, commit `61e6fbe`. No fusionar antes de aplicar la migración en staging (con OK del dueño).
+- **Fusionado a `main` el 2026-12-04 con el OK del dueño («Sí, fusionar»):** PR #3, squash `9b96382`. Production `dpl_FTAX6cXx…` READY; `/api/internal/liveness` 200; `/seguimiento/<token inventado>` responde «Enlace no válido o vencido» con `Permissions-Policy geolocation=(self)`, `Referrer-Policy no-referrer` y `X-Robots-Tag noindex`; sin errores/avisos de runtime. No verificado en la nube: crear un enlace real con sesión, correo real, teléfono real.
+- (Histórico) **PR #3 (borrador)** https://github.com/carlos2190alfredo-spec/nci-logistics-control-tower/pull/3, commit `61e6fbe`. No fusionar antes de aplicar la migración en staging (con OK del dueño).
 
 - Decisiones del dueño (2026-12-04): confirmó los supuestos de ADR-042 (USD, ITBMS referencial, propietario/administrador editan tarifas); enlace de seguimiento y correos de hitos **apagados por defecto**; posición del conductor «con consentimiento explícito».
 - Hecho: enlace público `/seguimiento/<token>` (solo hash en BD, 30 días, revocable, máx. 5 por viaje, correo opcional, correos de hitos que no repiten el enlace); posición puntual del conductor al cambiar de estado con consentimiento versionado (5 decimales, 90 días, se borra al retirar, solo cola offline, visible solo para propietario/administrador/gerente de operaciones). Módulos `tracking` y `driver_position` apagados por defecto, incluso en tenants existentes (`defaultEnabled`).

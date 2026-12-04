@@ -17,6 +17,7 @@
 | Entorno | El puerto 3000 es fijo en config y specs y otro proyecto del usuario (renders de Remotion) lo ocupaba: la primera ejecución fue contra un servidor ajeno (404 en `/login`); se esperó a que quedara libre y se usó el `pnpm dev` propio |
 | Staging (2026-12-04, OK del dueño) | Respaldo cifrado `2026-12-04_15-11-21` verificado y restaurado en Postgres local (72 tablas; users 8, tenants 2, trips 15); `db:deploy` aplicó `20261204131432` (`--status`: up to date); RLS 76/76 tablas, las 4 nuevas con RLS, 0 privilegios `anon`/`authenticated` |
 | CI del PR #3 (GitHub) | Lint/Typecheck/Test/Build, Dependency audit y **Playwright E2E** pasan; Vercel Preview READY |
+| Production tras fusionar (`9b96382`, 2026-12-04) | `dpl_FTAX6cXx…` READY; liveness 200; `/seguimiento/<token inventado>` 200 con «Enlace no válido o vencido» y cabeceras `no-referrer`, `noindex`, `no-store`; sin errores/avisos en los logs de runtime |
 | No verificado | Pantallas nuevas con sesión en la nube; geolocalización en teléfono real; envío con el proveedor de correo real; texto de consentimiento (borrador sin revisión legal)|
 
 
