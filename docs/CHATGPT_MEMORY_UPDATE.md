@@ -86,5 +86,5 @@ Hechos verificados:
 - Revisión independiente: defecto alto corregido (el aviso reaparecía al completar la orden que lo cubría) + 4 menores (código de activo sin distinguir mayúsculas, cobertura durante la orden ancla, consulta consistente, bandeja acotada a 3 + resumen). Cada uno con prueba de regresión.
 - Verificado en local: tsc, eslint, `security:check`, `pnpm build`, 1986 unitarias, 95 de BD, E2E MNT-DUE-001 (1/1, con ciclo completo) y regresión 19 pasan + 1 intermitente conocida. Arreglado de paso el desborde móvil de `/maintenance`.
 - PR #3 (seguimiento + posición) ya fusionado y en Production; módulos apagados por defecto; texto de consentimiento pendiente de revisión legal.
-- Pendiente del dueño: OK para fusionar ADR-045 (redespliega Production); opcional: decidir si se quiere aviso por kilometraje (exige registrar odómetro periódicamente + migración).
+- ADR-045 fusionado a `main` el 2026-12-04 con OK del dueño (PR #4, `4f6bc56`); GitHub 5/5 checks y Production READY, `/login` 200. Pendiente del dueño, opcional: decidir si se quiere aviso por kilometraje (exige registrar odómetro periódicamente + migración).
 

@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-04
 
-> **Rama `feat/fase4-servicios-por-vencer` (2026-12-04, sin fusionar, sin migración):** «Servicios por vencer» (ADR-045): aviso de mantenimiento preventivo por fecha (vencido / por vencer a 30 días) en `/maintenance` y en la bandeja del Resumen, solo con el módulo `maintenance` encendido y rol con acceso. Fusionar redespliega Production y requiere OK.
+> **Fusionada a `main` (2026-12-04, PR #4, `4f6bc56`, sin migración; Production READY):** «Servicios por vencer» (ADR-045): aviso de mantenimiento preventivo por fecha (vencido / por vencer a 30 días) en `/maintenance` y en la bandeja del Resumen, solo con el módulo `maintenance` encendido y rol con acceso. El dueño aprobó la fusión; `/login` responde 200 en Production.
 
 > **Fusionado a `main` el 2026-12-04 (PR #3, `9b96382`) y desplegado en Production (READY; liveness 200; sin errores de runtime):** enlace de seguimiento público para el cliente final con correos de hitos (ADR-043) y posición del conductor al cambiar de estado con consentimiento (ADR-044). Ambos módulos apagados por defecto. Migración `20261204131432_…` aplicada en local y en staging (2026-12-04, con OK del dueño; RLS 76/76, 0 privilegios anon/authenticated). Los módulos `tracking` y `driver_position` siguen apagados por defecto: ninguna empresa los verá hasta que se enciendan en Configuración → Módulos. `driver_position` no debe activarse en una empresa real sin revisión legal del texto de consentimiento. El texto de consentimiento es borrador pendiente de revisión legal. ADR-042: supuestos confirmados por el dueño.
 
