@@ -2,6 +2,8 @@
 
 ## 2026-12-04 — Seguimiento para el cliente final y posición del conductor (ADR-043/044): rama `feat/fase3-seguimiento-posicion`, sin fusionar
 
+- **PR #3 (borrador)** https://github.com/carlos2190alfredo-spec/nci-logistics-control-tower/pull/3, commit `61e6fbe`. No fusionar antes de aplicar la migración en staging (con OK del dueño).
+
 - Decisiones del dueño (2026-12-04): confirmó los supuestos de ADR-042 (USD, ITBMS referencial, propietario/administrador editan tarifas); enlace de seguimiento y correos de hitos **apagados por defecto**; posición del conductor «con consentimiento explícito».
 - Hecho: enlace público `/seguimiento/<token>` (solo hash en BD, 30 días, revocable, máx. 5 por viaje, correo opcional, correos de hitos que no repiten el enlace); posición puntual del conductor al cambiar de estado con consentimiento versionado (5 decimales, 90 días, se borra al retirar, solo cola offline, visible solo para propietario/administrador/gerente de operaciones). Módulos `tracking` y `driver_position` apagados por defecto, incluso en tenants existentes (`defaultEnabled`).
 - **Migración nueva** `20261204131432_phase3_tracking_links_and_driver_position` (4 tablas, CHECKs, RLS activado): **solo en local**. Para staging se necesita OK del dueño y el orden habitual: respaldo cifrado + `backup:verify` → `pnpm db:deploy` antes de fusionar → harden/RLS → verificar 0 privilegios → fusionar (despliega Production).
