@@ -1,9 +1,9 @@
 # HANDOFF LATEST
 
-## 2026-12-05 — Índice de viajes por fecha (ADR-051): en rama `fase4/trip-scheduled-index`
+## 2026-12-05 — Índice de viajes por fecha (ADR-051): fusionada a `main` (PR #10, `45de7a2`) y migrada en staging
 
 - Leer `docs/decisions/ADR-051-trip-scheduled-index.md`. Migración **aditiva** (un `CREATE INDEX` en `trips(tenant_id, scheduled_at)`), aplicada solo en la base local.
-- **Para aplicarla en staging (base compartida con Production) se necesita OK del dueño:** respaldo cifrado + `backup:verify` → `pnpm db:deploy` → `harden.sql` → comprobar RLS y 0 privilegios `anon`/`authenticated` → `db:deploy --status`. El código no depende del índice: fusionar antes o después no rompe nada.
+- Migración aplicada en staging con OK del dueño (respaldo cifrado verificado → `db:deploy` → RLS 76/76 y 0 privilegios comprobados → fusión). Production `dpl_3G12rcHd…` READY, `/login` y liveness 200. El efecto en rendimiento no se midió con datos grandes.
 
 ---
 

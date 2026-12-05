@@ -1,13 +1,14 @@
 # VERIFICATION LATEST
 
-## 2026-12-05 — Índice de viajes por fecha programada (ADR-051) — rama `fase4/trip-scheduled-index`
+## 2026-12-05 — Índice de viajes por fecha programada (ADR-051) — fusionada (PR #10, `45de7a2`)
 
 | Verificación | Resultado |
 | --- | --- |
-| Migración `20261205112301_trip_scheduled_at_index` | Solo un `CREATE INDEX`; aplicada en la **base local** (`migrate status`: al día). **No aplicada en staging ni Production** |
+| Migración `20261205112301_trip_scheduled_at_index` | Solo un `CREATE INDEX`; aplicada en la base local y **en staging** (2026-12-05, tras respaldo cifrado con suma de control verificada; `db:deploy --status` al día; RLS 76/76 y 0 privilegios `anon`/`authenticated`, solo lectura) |
 | `pnpm test:db` (BD local) | 128 pasan en 17 archivos (nuevo `trip-index.db.test.ts`) |
 | Efecto en rendimiento | **No medido** (la base local tiene pocos viajes) |
-| No verificado | Aplicación en staging (requiere respaldo verificado y OK del dueño); efecto con datos grandes |
+| CI de GitHub | 5/5 verde en el PR #10; Production READY, `/login` y liveness 200 |
+| No verificado | Efecto del índice con datos grandes; restauración de prueba del respaldo de hoy |
 
 ---
 

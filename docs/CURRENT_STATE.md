@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-05
 
-> **En rama `fase4/trip-scheduled-index` (2026-12-05, migración aditiva solo en local, pendiente de aprobación para staging):** índice `(tenantId, scheduledAt)` en viajes para la rentabilidad por periodo (ADR-051).
+> **Fusionada a `main` (2026-12-05, PR #10, `45de7a2`; Production READY, `/login` 200):** índice `(tenantId, scheduledAt)` en viajes (ADR-051). Migración `20261205112301_trip_scheduled_at_index` aplicada en la base local **y en staging** (con OK del dueño; RLS 76/76, 0 privilegios `anon`/`authenticated`).
 
 > **Fusionada a `main` (2026-12-05, PR #9, `f656010`, sin migración; Production READY, `/login` 200):** la rentabilidad lee las líneas por páginas y avisa (pantalla) o rechaza con 422 (PDF/CSV) cuando las cifras serían parciales (ADR-050).
 
