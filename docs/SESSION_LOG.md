@@ -289,3 +289,8 @@
 - Hecho en `fase4/finance-line-cap`: lectura por páginas con llave por `id`, tope 50 000 (pantalla) / 20 000 (descargas), `truncated`, aviso en pantalla y 422 en PDF/CSV, desempate estable de márgenes iguales. Medido: 30 000 líneas ~2,6 s.
 - Revisión independiente: sin hallazgos altos; corregidos cursor frágil, tope de descargas, opciones ≤ 0, desempate y una prueba débil. El índice de `Trip` queda pendiente (requiere migración y OK del dueño).
 - Verificación: tsc, eslint, build, security:check, 2023 unitarias, 127 de BD, E2E finance 2/2.
+
+## 2026-12-05 — Índice de viajes por fecha programada (ADR-051)
+
+- El dueño pidió continuar con el resto del proyecto. Los pendientes restantes exigen migración o decisión del dueño; se preparó el más pequeño y de bajo riesgo: índice `(tenantId, scheduledAt)` en `Trip` (pendiente declarado en ADR-047/050).
+- Hecho en `fase4/trip-scheduled-index`: migración aditiva generada y aplicada solo en la base local, prueba de BD que verifica el índice, ADR-051. No se tocó staging.
