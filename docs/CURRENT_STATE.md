@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-05
 
-> **En rama `fase4/finance-line-cap` (2026-12-05, sin migración, pendiente de fusión):** la rentabilidad lee las líneas por páginas y avisa (pantalla) o rechaza con 422 (PDF/CSV) cuando las cifras serían parciales (ADR-050).
+> **Fusionada a `main` (2026-12-05, PR #9, `f656010`, sin migración; Production READY, `/login` 200):** la rentabilidad lee las líneas por páginas y avisa (pantalla) o rechaza con 422 (PDF/CSV) cuando las cifras serían parciales (ADR-050).
 
 > **Fusionada a `main` (2026-12-05, PR #8, `8b4fd3c`, sin migración; Production READY, `/login` 200):** la guarda de asignación encuentra órdenes antiguas con otras mayúsculas o espacios y `/maintenance` lista y permite corregir las órdenes con activo desconocido (ADR-049).
 

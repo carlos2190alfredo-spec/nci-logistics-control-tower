@@ -1,6 +1,6 @@
 # ADR-050 — Rentabilidad: lectura por páginas y aviso cuando las cifras serían parciales
 
-Fecha: 2026-12-05 · Estado: **propuesto (rama `fase4/finance-line-cap`, sin migración)** · Contexto: riesgo declarado en ADR-046/047 («las líneas financieras se leen con `take: 10000`; con más, el margen es parcial sin avisar»).
+Fecha: 2026-12-05 · Estado: **fusionado a `main` (PR #9, `f656010`; sin migración)** · Contexto: riesgo declarado en ADR-046/047 («las líneas financieras se leen con `take: 10000`; con más, el margen es parcial sin avisar»).
 
 ## Problema
 `getTenantProfitability` leía como máximo 10 000 líneas financieras ordenadas por fecha de creación. Una empresa con más líneas en el periodo veía márgenes, rankings y PDF/CSV **parciales presentados como completos**, y un viaje podía perder solo algunas de sus líneas (por lo que su margen era falso).
