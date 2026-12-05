@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveFleetAssetCode } from "./asset-code";
+import { isOrphanAssetCode, normalizeFleetCode, resolveFleetAssetCode } from "./asset-code";
 
 const vehicles = [
   { code: "VH-1", plate: "AB-1234" },
@@ -61,5 +61,25 @@ describe("resolveFleetAssetCode (ADR-048)", () => {
       { code: "B", plate: "AB-1" },
     ];
     expect(resolveFleetAssetCode("VEHICULO", "ab-1", dup)).toMatchObject({ ok: false, reason: "ambiguous" });
+  });
+});
+
+describe("isOrphanAssetCode y normalizeFleetCode (ADR-049)", () => {
+  it("normaliza espacios y mayúsculas", () => {
+    expect(normalizeFleetCode("  vh   -1 ")).toBe("VH -1");
+    expect(normalizeFleetCode("vh-1")).toBe("VH-1");
+  });
+
+  it("un código que existe, aunque con otras mayúsculas o espacios, no es huérfano", () => {
+    expect(isOrphanAssetCode("VEHICULO", "VH-1", vehicles)).toBe(false);
+    expect(isOrphanAssetCode("VEHICULO", " vh-1 ", vehicles)).toBe(false);
+    expect(isOrphanAssetCode("EQUIPO", "eq-2", equipment)).toBe(false);
+  });
+
+  it("un código inexistente o escrito como placa es huérfano", () => {
+    expect(isOrphanAssetCode("VEHICULO", "VH-99", vehicles)).toBe(true);
+    expect(isOrphanAssetCode("VEHICULO", "AB-1234", vehicles)).toBe(true);
+    expect(isOrphanAssetCode("EQUIPO", "VH-1", equipment)).toBe(true);
+    expect(isOrphanAssetCode("VEHICULO", "VH-1", [])).toBe(true);
   });
 });

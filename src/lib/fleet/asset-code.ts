@@ -24,7 +24,8 @@ export type ResolvedAssetCode =
 
 const ASSET_LABEL: Record<MaintenanceAssetType, string> = { VEHICULO: "vehículo", EQUIPO: "equipo" };
 
-function normalize(value: string): string {
+/** Forma comparable de un código: sin espacios en los extremos ni dobles, en mayúsculas. */
+export function normalizeFleetCode(value: string): string {
   return value.trim().replace(/\s+/g, " ").toUpperCase();
 }
 
@@ -33,11 +34,11 @@ export function resolveFleetAssetCode(
   input: string,
   fleet: readonly FleetAssetRef[],
 ): ResolvedAssetCode {
-  const wanted = normalize(input);
+  const wanted = normalizeFleetCode(input);
   const label = ASSET_LABEL[assetType];
   if (!wanted) return { ok: false, reason: "empty", message: `Escriba el código del ${label}.` };
 
-  const byCode = fleet.filter((asset) => normalize(asset.code) === wanted);
+  const byCode = fleet.filter((asset) => normalizeFleetCode(asset.code) === wanted);
   if (byCode.length === 1) return { ok: true, code: byCode[0].code, viaPlate: false };
   if (byCode.length > 1) {
     // Los códigos son únicos por empresa, pero distinguen mayúsculas: «vh-1» y «VH-1» pueden coexistir.
@@ -47,7 +48,7 @@ export function resolveFleetAssetCode(
   }
 
   if (assetType === "VEHICULO") {
-    const byPlate = fleet.filter((asset) => asset.plate && normalize(asset.plate) === wanted);
+    const byPlate = fleet.filter((asset) => asset.plate && normalizeFleetCode(asset.plate) === wanted);
     if (byPlate.length === 1) return { ok: true, code: byPlate[0].code, viaPlate: true };
     if (byPlate.length > 1) {
       return { ok: false, reason: "ambiguous", message: `Hay más de un ${label} con la placa «${input.trim()}». Escriba el código exacto.` };
@@ -61,4 +62,14 @@ export function resolveFleetAssetCode(
       `No hay ningún ${label} con el código «${input.trim()}» en su flota. ` +
       `Regístrelo primero en Flota o use el código exacto; si no, la orden no bloquearía la asignación ni contaría en la rentabilidad.`,
   };
+}
+
+/**
+ * ¿La orden apunta a un código que la guarda de asignación no encontraría por código de flota? (ADR-049)
+ * Es huérfana si no existe en la flota o si solo coincide por placa. Mayúsculas y espacios no la hacen huérfana:
+ * la guarda y la lista de la pantalla de viajes comparan sin distinguirlos.
+ */
+export function isOrphanAssetCode(assetType: MaintenanceAssetType, code: string, fleet: readonly FleetAssetRef[]): boolean {
+  const resolved = resolveFleetAssetCode(assetType, code, fleet);
+  return !resolved.ok || resolved.viaPlate;
 }

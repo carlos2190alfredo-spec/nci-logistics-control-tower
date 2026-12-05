@@ -2,6 +2,7 @@ import { getDb } from "@/lib/server/db";
 import { summarizeAssetMaintenance } from "@/lib/fleet/maintenance";
 import { computeServicesDue, type ServiceDue } from "@/lib/fleet/service-due";
 import type { MaintenanceOrder } from "@/generated/prisma";
+import { isOrphanAssetCode, normalizeFleetCode, resolveFleetAssetCode } from "@/lib/fleet/asset-code";
 
 export async function getMaintenanceOrders(tenantId: string): Promise<MaintenanceOrder[]> {
   return getDb().maintenanceOrder.findMany({
@@ -23,7 +24,7 @@ export function summarizeMaintenance(orders: MaintenanceOrder[]): MaintenanceCou
   let open = 0;
   for (const o of orders) {
     if (o.status === "PROGRAMADO" || o.status === "EN_PROGRESO") open += 1;
-    const key = `${o.assetType}:${o.assetCode}`;
+    const key = `${o.assetType}:${normalizeFleetCode(o.assetCode)}`;
     const arr = byAsset.get(key) ?? [];
     arr.push(o);
     byAsset.set(key, arr);
@@ -35,13 +36,16 @@ export function summarizeMaintenance(orders: MaintenanceOrder[]): MaintenanceCou
   return { total: orders.length, open, blockedAssets };
 }
 
-/** Mapa assetType:assetCode → bloqueado, para usar en asignaciones/elegibilidad. */
+/**
+ * Conjunto `assetType:CÓDIGO_NORMALIZADO` de activos bloqueados por una orden abierta bloqueante (ADR-049: sin
+ * distinguir mayúsculas ni espacios). Quien consulte debe normalizar con `normalizeFleetCode`.
+ */
 export async function getBlockedAssets(tenantId: string): Promise<Set<string>> {
   const orders = await getDb().maintenanceOrder.findMany({
     where: { tenantId, status: { in: ["PROGRAMADO", "EN_PROGRESO"] }, blocksAsset: true },
     select: { assetType: true, assetCode: true },
   });
-  return new Set(orders.map((o) => `${o.assetType}:${o.assetCode}`));
+  return new Set(orders.map((o) => `${o.assetType}:${normalizeFleetCode(o.assetCode)}`));
 }
 
 /**
@@ -108,4 +112,82 @@ export async function findFleetAssetCandidates(
     select: { code: true },
     take: 10,
   });
+}
+
+/**
+ * Códigos con orden abierta bloqueante para el vehículo (y equipo) que se quiere asignar. Compara sin distinguir
+ * mayúsculas ni espacios (ADR-049): las órdenes antiguas guardaron texto libre. Siempre acotado por `tenantId`;
+ * las órdenes abiertas bloqueantes de una empresa son pocas, por eso se filtra en memoria y SIN tope (un tope haría fallar hacia «permitir»).
+ */
+export async function findBlockingOrderCodes(
+  tenantId: string,
+  vehicleCode: string,
+  equipmentCode?: string | null,
+): Promise<string[]> {
+  const orders = await getDb().maintenanceOrder.findMany({
+    where: { tenantId, status: { in: ["PROGRAMADO", "EN_PROGRESO"] }, blocksAsset: true },
+    select: { assetType: true, assetCode: true },
+  });
+  const vehicleKey = normalizeFleetCode(vehicleCode);
+  const equipmentKey = equipmentCode ? normalizeFleetCode(equipmentCode) : null;
+  const hits = orders.filter((o) => {
+    const key = normalizeFleetCode(o.assetCode);
+    return (o.assetType === "VEHICULO" && key === vehicleKey) || (o.assetType === "EQUIPO" && equipmentKey !== null && key === equipmentKey);
+  });
+  return [...new Set(hits.map((o) => o.assetCode))];
+}
+
+export type OrphanOrder = { id: string; assetType: "VEHICULO" | "EQUIPO"; assetCode: string; status: string; description: string };
+
+/** Órdenes del tenant cuyo código no corresponde a un activo de la flota (ADR-049), las más recientes primero. */
+export async function getOrphanOrders(tenantId: string, limit = 20): Promise<{ total: number; rows: OrphanOrder[] }> {
+  const db = getDb();
+  const [orders, vehicles, equipment] = await Promise.all([
+    db.maintenanceOrder.findMany({
+      where: { tenantId },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, assetType: true, assetCode: true, status: true, description: true },
+      take: 5000,
+    }),
+    db.vehicle.findMany({ where: { tenantId }, select: { code: true, plate: true } }),
+    db.equipment.findMany({ where: { tenantId }, select: { code: true } }),
+  ]);
+  const orphans = orders.filter((o) => isOrphanAssetCode(o.assetType, o.assetCode, o.assetType === "VEHICULO" ? vehicles : equipment));
+  return { total: orphans.length, rows: orphans.slice(0, limit) };
+}
+
+export type FixOrderCodeResult =
+  | { ok: true; before: string; code: string }
+  | { ok: false; reason: "not_found" | "not_orphan" | "invalid" | "changed"; message: string; field?: boolean };
+
+/**
+ * Corrige el código de una orden ANTIGUA que no corresponde a la flota (ADR-049). Solo `tenantId` de la sesión:
+ * la orden se busca con `{ id, tenantId }`; solo se corrigen órdenes huérfanas (nunca se reasigna el historial o el
+ * bloqueo de una orden correcta a otro activo); el tipo de activo no cambia; y la escritura exige que el código siga
+ * siendo el leído, de modo que dos correcciones concurrentes no se pisan.
+ */
+export async function fixOrderCode(tenantId: string, orderId: string, wanted: string): Promise<FixOrderCodeResult> {
+  const db = getDb();
+  const order = await db.maintenanceOrder.findFirst({
+    where: { id: orderId, tenantId },
+    select: { id: true, assetType: true, assetCode: true },
+  });
+  if (!order) return { ok: false, reason: "not_found", message: "No se encontró la orden." };
+
+  const [current, target] = await Promise.all([
+    findFleetAssetCandidates(tenantId, order.assetType, order.assetCode.trim().replace(/\s+/g, " ")),
+    findFleetAssetCandidates(tenantId, order.assetType, wanted),
+  ]);
+  if (!isOrphanAssetCode(order.assetType, order.assetCode, current)) {
+    return { ok: false, reason: "not_orphan", message: "Esta orden ya apunta a un activo de la flota; no necesita corrección." };
+  }
+  const resolved = resolveFleetAssetCode(order.assetType, wanted, target);
+  if (!resolved.ok) return { ok: false, reason: "invalid", message: resolved.message, field: true };
+
+  const updated = await db.maintenanceOrder.updateMany({
+    where: { id: order.id, tenantId, assetCode: order.assetCode },
+    data: { assetCode: resolved.code },
+  });
+  if (updated.count !== 1) return { ok: false, reason: "changed", message: "La orden cambió mientras la corregía. Recargue e intente de nuevo." };
+  return { ok: true, before: order.assetCode, code: resolved.code };
 }

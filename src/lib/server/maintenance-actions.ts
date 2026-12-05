@@ -11,7 +11,7 @@ import { hasPermission } from "@/lib/server/tenant-permissions";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { resolveFleetAssetCode } from "@/lib/fleet/asset-code";
-import { findFleetAssetCandidates } from "@/lib/server/maintenance-data";
+import { findFleetAssetCandidates, fixOrderCode } from "@/lib/server/maintenance-data";
 
 const ASSET_TYPES = ["VEHICULO", "EQUIPO"] as const;
 const TYPES = ["PREVENTIVO", "CORRECTIVO", "INSPECCION"] as const;
@@ -163,4 +163,47 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, formD
 
   revalidatePath(`/t/${tenantSlug}/maintenance`);
   redirect(`/t/${tenantSlug}/maintenance`);
+}
+
+const fixCodeSchema = z.object({
+  orderId: z.string().uuid("Orden no válida."),
+  assetCode: z.string().min(1, "Escriba el código del activo.").max(40),
+});
+
+/**
+ * Corrige el código de una orden antigua que no corresponde a la flota (ADR-049). Misma resolución que al crear;
+ * la orden se busca con `{ id, tenantId }` y el tipo de activo no se cambia.
+ */
+export async function fixMaintenanceOrderCodeAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "maintenance");
+  if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
+    return actionError("Su rol no puede corregir órdenes de mantenimiento.");
+  }
+  const parsed = parseForm(fixCodeSchema, formData);
+  if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
+
+  const wanted = parsed.data.assetCode.trim().replace(/\s+/g, " ");
+  const fixed = await fixOrderCode(tenant.id, parsed.data.orderId, wanted);
+  if (!fixed.ok) {
+    return fixed.field ? actionError("Revise el activo.", { fieldErrors: { assetCode: fixed.message } }) : actionError(fixed.message);
+  }
+  await audit({
+    tenantId: tenant.id,
+    actorId: user.id,
+    actorRole: membership.role,
+    action: "maintenance.fix_code",
+    entity: "MaintenanceOrder",
+    entityId: parsed.data.orderId,
+    before: { assetCode: fixed.before },
+    after: { assetCode: fixed.code },
+  });
+  revalidatePath(`/t/${tenantSlug}/maintenance`);
+  revalidatePath(`/t/${tenantSlug}/trips`);
+  revalidatePath(`/t/${tenantSlug}/finance`);
+  return actionOk(`Orden corregida: ahora apunta a ${fixed.code}.`);
 }

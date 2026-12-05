@@ -1,5 +1,20 @@
 # VERIFICATION LATEST
 
+## 2026-12-05 — Órdenes antiguas con código libre (ADR-049) — rama `fase4/maintenance-legacy-codes`
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc --noEmit`, `eslint`, `security:check`, `pnpm build` | Pasan |
+| `pnpm test` | 2023 pasan en 105 archivos (+3 en `asset-code.test.ts`) |
+| `pnpm test:db` (BD local) | 120 pasan en 15 archivos (nuevo `maintenance-legacy-codes.db.test.ts`, 11). Mutación comprobada: comparar el código sin normalizar rompe 3 pruebas |
+| E2E `maintenance-orphan-orders.spec.ts` (nuevo), `maintenance-asset-code`, `service-due`, `asset-profitability`, `panama-modules` (mantenimiento) | 6 pasan con `--retries=0`; `panama-modules` «owner ve equipos bloqueados» falló una vez con la intermitencia conocida (copia oculta del streaming de Next: `getByText` encuentra 2 elementos) y pasa al repetir |
+| Revisión independiente | Sin hallazgos altos; 3 medios y varios bajos corregidos o documentados (ver ADR-049). El revisor no ejecutó pruebas |
+| Sin migración | No hay cambios de esquema; ninguna orden se reescribe sola |
+| No verificado | Con datos reales de una flota; en la nube (no desplegado); la guarda de asignación de punta a punta con una orden antigua en E2E (solo en BD) |
+
+---
+
+
 ## 2026-12-04 — Código de activo validado contra la flota (ADR-048) — fusionada (PR #7, `12bdb8e`)
 
 | Verificación | Resultado |

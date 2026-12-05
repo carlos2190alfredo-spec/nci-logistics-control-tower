@@ -34,7 +34,7 @@ test("MAINT-ASSET-001 el código del activo se valida contra la flota y se guard
   await login(page, tenant.owner.email, tenant.owner.password);
   await page.goto(`/t/${tenant.slug}/maintenance`, { waitUntil: "domcontentloaded" });
   await page.locator("summary", { hasText: "Registrar orden de mantenimiento" }).locator("visible=true").first().click();
-  const form = page.locator('form:visible:has(input[name="assetCode"])').first();
+  const form = page.locator('[data-testid="maintenance-form"]:visible').first();
   const count = (assetCode: string) => db.maintenanceOrder.count({ where: { tenantId: tenant.id, assetCode } });
   const total = () => db.maintenanceOrder.count({ where: { tenantId: tenant.id } });
 
