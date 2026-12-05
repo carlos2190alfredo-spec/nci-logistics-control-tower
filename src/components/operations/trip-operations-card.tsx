@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { normalizeFleetCode } from "@/lib/fleet/asset-code";
 import { summarizeCargo } from "@/lib/domain/cargo-summary";
 import { ArrowRight, Ban, Brain, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Route, TriangleAlert, Truck, User } from "lucide-react";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
@@ -200,7 +201,7 @@ export function TripOperationsCard({
             <div className="grid gap-2.5 sm:grid-cols-3">
               <SelectField defaultValue={trip.vehicleId ?? ""} label="Vehiculo" name="vehicleId">
                 {vehicles.map((vehicle) => {
-                  const isBlocked = blockedAssets?.has(`VEHICULO:${vehicle.code}`) ?? false;
+                  const isBlocked = blockedAssets?.has(`VEHICULO:${normalizeFleetCode(vehicle.code)}`) ?? false;
                   return (
                     <option disabled={isBlocked} key={vehicle.id} value={vehicle.id}>
                       {vehicle.code}
@@ -212,7 +213,7 @@ export function TripOperationsCard({
               <SelectField defaultValue={trip.equipmentId ?? ""} label="Equipo" name="equipmentId">
                 {requiresEquipment ? null : <option value="">Sin equipo</option>}
                 {equipment.map((item) => {
-                  const isBlocked = blockedAssets?.has(`EQUIPO:${item.code}`) ?? false;
+                  const isBlocked = blockedAssets?.has(`EQUIPO:${normalizeFleetCode(item.code)}`) ?? false;
                   return (
                     <option disabled={isBlocked} key={item.id} value={item.id}>
                       {item.code}

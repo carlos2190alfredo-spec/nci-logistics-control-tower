@@ -1,4 +1,5 @@
 import type { MaintenanceAssetType, MaintenanceStatus } from "@/generated/prisma";
+import { normalizeFleetCode } from "@/lib/fleet/asset-code";
 import { summarizeProfitability, type ProfitabilitySummary } from "@/lib/finance/profitability";
 
 /**
@@ -44,8 +45,9 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/** Misma normalización que la guarda de asignación y las órdenes nuevas (ADR-049). */
 export function normalizeAssetCode(code: string): string {
-  return code.trim().toUpperCase();
+  return normalizeFleetCode(code);
 }
 
 /** Suma el costo de mantenimiento completado de un tipo de activo, por código normalizado. */

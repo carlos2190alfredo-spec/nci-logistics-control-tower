@@ -1,3 +1,4 @@
+import { normalizeFleetCode } from "@/lib/fleet/asset-code";
 import type { MaintenanceAssetType, MaintenanceStatus, MaintenanceType } from "@/generated/prisma";
 
 /**
@@ -59,7 +60,7 @@ function panamaTodayNumber(now: Date): number {
 }
 
 function assetKey(order: Pick<ServiceOrderLite, "assetType" | "assetCode">): string {
-  return `${order.assetType}:${order.assetCode.trim().toUpperCase()}`;
+  return `${order.assetType}:${normalizeFleetCode(order.assetCode)}`;
 }
 
 const SERVICE_TYPES: ReadonlySet<MaintenanceType> = new Set(["PREVENTIVO", "INSPECCION"]);

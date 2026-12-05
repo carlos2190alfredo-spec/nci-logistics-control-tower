@@ -275,3 +275,10 @@
 - Tras fusionar el PR #6 el dueño pidió seguir con la recomendación: validar el código de la orden de mantenimiento contra la flota al crearla. Motivo de fondo hallado: la guarda de asignación compara `assetCode` de forma exacta, así que una orden con «vh-1» o un código inexistente no bloqueaba nada.
 - Hecho en `fase4/maintenance-asset-validation`: módulo puro `asset-code.ts`, consulta acotada por tenant, acción con `ActionResult` + `ServerForm` (el texto escrito no se pierde), `<datalist>` con la flota, auditoría con `typedAs`. Corregida de paso la casilla «Bloquea el equipo» desmarcada, que se ignoraba.
 - Verificación: tsc, eslint, 2020 unitarias, 109 de BD, E2E MAINT-ASSET-001 y `service-due` (actualizado para crear el vehículo en la flota).
+
+## 2026-12-05 — Órdenes antiguas con código libre (ADR-049)
+
+- Tras fusionar el PR #7 el dueño pidió continuar; se tomó el pendiente que dejó ADR-048: las órdenes antiguas con código mal escrito seguían sin bloquear.
+- Hecho en `fase4/maintenance-legacy-codes`: guarda de asignación y set de bloqueados sin distinguir mayúsculas/espacios, aviso «Órdenes con activo desconocido» con corrección en sitio (solo huérfanas, auditada, escritura condicionada), una sola normalización de códigos en todo el módulo.
+- Revisión independiente: sin hallazgos altos; 3 medios corregidos (corrección sin comprobar huérfana en servidor, normalizaciones distintas, tope en la guarda).
+- Verificación: tsc, eslint, build, security:check, 2023 unitarias, 120 de BD, E2E de mantenimiento 6 de 6 (+1 intermitente conocida que pasa al repetir).

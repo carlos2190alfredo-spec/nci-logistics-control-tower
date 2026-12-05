@@ -21,9 +21,10 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
-import { getFleetAssetCodes, getMaintenanceOrders, getServicesDue, summarizeMaintenance } from "@/lib/server/maintenance-data";
+import { getFleetAssetCodes, getMaintenanceOrders, getOrphanOrders, getServicesDue, summarizeMaintenance } from "@/lib/server/maintenance-data";
 import {
   createMaintenanceOrderAction,
+  fixMaintenanceOrderCodeAction,
   transitionMaintenanceOrderAction,
 } from "@/lib/server/maintenance-actions";
 import { hasPermission } from "@/lib/server/tenant-permissions";
@@ -54,10 +55,11 @@ export default async function MaintenancePage({
   ]);
   await requireModuleEnabled(tenant.id, "maintenance");
 
-  const [orders, servicesDue, fleetCodes] = await Promise.all([
+  const [orders, servicesDue, fleetCodes, orphans] = await Promise.all([
     getMaintenanceOrders(tenant.id),
     getServicesDue(tenant.id),
     getFleetAssetCodes(tenant.id),
+    getOrphanOrders(tenant.id),
   ]);
   const counts = summarizeMaintenance(orders);
   const canManage = hasPermission(membership.role, "tenant.maintenance.manage");
@@ -126,6 +128,36 @@ export default async function MaintenancePage({
             </p>
           )}
         </Card>
+
+        {orphans.total > 0 ? (
+          <Card data-testid="orphan-orders">
+            <CardHeader
+              description="Estas órdenes apuntan a un código que no existe en su flota (o a una placa). Mientras no se corrijan, no bloquean la asignación ni cuentan en la rentabilidad del activo."
+              icon={<Ban />}
+              title={`Órdenes con activo desconocido (${orphans.total})`}
+            />
+            <ul className="mt-4 grid gap-2">
+              {orphans.rows.map((order) => (
+                <li className="grid gap-2 rounded-lg border border-border bg-surface p-3 text-sm" data-testid="orphan-order-row" key={order.id}>
+                  <span className="min-w-0">
+                    <span className="font-medium text-foreground">{maintenanceAssetLabel[order.assetType]} «{order.assetCode}»</span>
+                    <span className="block text-xs text-muted-foreground">{maintenanceStatusLabel[order.status as keyof typeof maintenanceStatusLabel] ?? order.status} · {order.description}</span>
+                  </span>
+                  {canManage ? (
+                    <ServerForm action={fixMaintenanceOrderCodeAction.bind(null, tenantSlug)} className="flex flex-wrap items-end gap-2" resetOnSuccess={false}>
+                      <input name="orderId" type="hidden" value={order.id} />
+                      <Field label="Código correcto" list="maintenance-fleet-codes" name="assetCode" placeholder="VH-1" />
+                      <SubmitButton>Corregir código</SubmitButton>
+                    </ServerForm>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            {orphans.total > orphans.rows.length ? (
+              <p className="mt-3 text-xs text-muted-foreground">Se muestran las {orphans.rows.length} más recientes; al corregirlas aparecen las siguientes.</p>
+            ) : null}
+          </Card>
+        ) : null}
 
         {canManage ? (
           <Collapsible icon={<Plus />} summary="Registrar orden de mantenimiento" tone="default">

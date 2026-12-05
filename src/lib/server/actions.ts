@@ -57,6 +57,7 @@ import {
   validateUploadedFile,
 } from "@/lib/server/storage";
 import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
+import { findBlockingOrderCodes } from "@/lib/server/maintenance-data";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -512,20 +513,9 @@ export async function assignTripAction(
 
   // Guarda determinista: un activo con orden abierta bloqueante no puede asignarse.
   if (!maintenanceExempt) {
-    const blockingOrders = await db.maintenanceOrder.findMany({
-      where: {
-        tenantId: tenant.id,
-        status: { in: ["PROGRAMADO", "EN_PROGRESO"] },
-        blocksAsset: true,
-        OR: [
-          { assetType: "VEHICULO", assetCode: vehicle.code },
-          ...(equipment ? [{ assetType: "EQUIPO" as const, assetCode: equipment.code }] : []),
-        ],
-      },
-      select: { assetCode: true },
-    });
-    if (blockingOrders.length > 0) {
-      const codes = [...new Set(blockingOrders.map((order) => order.assetCode))].join(", ");
+    const blockingCodes = await findBlockingOrderCodes(tenant.id, vehicle.code, equipment?.code);
+    if (blockingCodes.length > 0) {
+      const codes = blockingCodes.join(", ");
       return actionError(
         `Mantenimiento bloqueante abierto para ${codes}. Cierre la orden o registre una excepcion aprobada.`,
       );

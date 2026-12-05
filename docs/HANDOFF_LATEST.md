@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-05 — Órdenes antiguas con código libre (ADR-049): en rama `fase4/maintenance-legacy-codes`
+
+- Leer `docs/decisions/ADR-049-maintenance-legacy-codes.md`. **Sin migración.** La guarda de asignación y la lista de la pantalla de viajes ahora encuentran órdenes escritas con otras mayúsculas o espacios; `/maintenance` muestra «Órdenes con activo desconocido» con un formulario para corregirlas (solo huérfanas, auditado). Una sola normalización de códigos en guarda, rentabilidad y servicios por vencer.
+- Verificado en local (ver `VERIFICATION_LATEST.md`). **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- Pendiente opcional: clave foránea orden→activo (migración); prueba E2E de punta a punta de la guarda con una orden antigua.
+
+---
+
+
 ## 2026-12-04 — Código de activo validado contra la flota (ADR-048): fusionada a `main` (PR #7, `12bdb8e`)
 
 - Leer `docs/decisions/ADR-048-maintenance-asset-validation.md`. **Sin migración.** Registrar una orden de mantenimiento exige que el código exista en la flota del tenant (vehículo o equipo; en vehículos sirve también la placa) y se guarda el código canónico, de modo que la guarda de asignación (comparación exacta) y la rentabilidad siempre encuentren la orden. Antes una orden con «vh-1» o un código inexistente no bloqueaba nada. Además la casilla «Bloquea el equipo» desmarcada ahora sí funciona.

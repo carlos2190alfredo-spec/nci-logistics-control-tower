@@ -88,7 +88,7 @@ test("MNT-DUE-001 el propietario ve el servicio vencido, el despachador no, y al
   // Programar la orden preventiva cubre el servicio: el aviso desaparece.
   await page.goto(`${base}/maintenance`, { waitUntil: "domcontentloaded" });
   await page.locator("summary", { hasText: "Registrar orden de mantenimiento" }).locator("visible=true").first().click();
-  const form = page.locator('form:visible:has(input[name="assetCode"])').first();
+  const form = page.locator('[data-testid="maintenance-form"]:visible').first();
   await form.locator('input[name="assetCode"]').fill(ASSET);
   await form.locator('textarea[name="description"]').fill("Servicio preventivo programado");
   await form.getByRole("button", { name: "Registrar orden" }).click();
