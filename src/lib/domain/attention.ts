@@ -1,6 +1,6 @@
 import type { IncidentPriority, ProofStatus, TripStatus } from "@/generated/prisma";
 import { dispatchPhaseOf } from "@/lib/domain/dispatch-phase";
-import { serviceDueSummary, type ServiceDue } from "@/lib/fleet/service-due";
+import { compareServicesDue, serviceDueSummary, type ServiceDue } from "@/lib/fleet/service-due";
 
 /**
  * Bandeja «Requiere atención hoy» (Fase 2, ADR-039). PURO y determinista: recibe lo que el
@@ -70,7 +70,7 @@ export function buildAttentionItems(
     requests?: readonly AttentionRequest[];
     incidents?: readonly AttentionIncident[];
     /** Servicios de flota vencidos o por vencer (solo si el tenant tiene el módulo de mantenimiento y el rol lo ve). */
-    servicesDue?: readonly Pick<ServiceDue, "assetType" | "assetCode" | "state" | "daysLeft">[];
+    servicesDue?: readonly (Pick<ServiceDue, "assetType" | "assetCode" | "state" | "daysLeft"> & Partial<Pick<ServiceDue, "kmLeft">>)[];
   },
   now: Date = new Date(),
 ): AttentionItem[] {
@@ -127,7 +127,7 @@ export function buildAttentionItems(
 
   // Servicios de flota: van DESPUÉS de lo operativo del día (rangos ≥ 42), los más atrasados primero, y a lo sumo
   // `maxServiceItems`; si hay más, una sola fila los resume.
-  const services = [...(input.servicesDue ?? [])].sort((a, b) => a.daysLeft - b.daysLeft || a.assetCode.localeCompare(b.assetCode));
+  const services = [...(input.servicesDue ?? [])].sort(compareServicesDue);
   services.slice(0, ATTENTION_LIMITS.maxServiceItems).forEach((service, index) => {
     const overdue = service.state === "overdue";
     items.push({ id: `service:${service.assetType}:${service.assetCode}`, kind: "service_due", severity: "warning", rank: (overdue ? 42 : 50) + index / 100, path: "/maintenance",

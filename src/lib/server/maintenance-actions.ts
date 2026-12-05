@@ -10,7 +10,8 @@ import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
-import { resolveFleetAssetCode } from "@/lib/fleet/asset-code";
+import { normalizeFleetCode, resolveFleetAssetCode } from "@/lib/fleet/asset-code";
+import { KM_MESSAGE, parseKm } from "@/lib/fleet/odometer";
 import { findFleetAssetCandidates, fixOrderCode } from "@/lib/server/maintenance-data";
 
 const ASSET_TYPES = ["VEHICULO", "EQUIPO"] as const;
@@ -73,6 +74,14 @@ export async function createMaintenanceOrderAction(
     return actionError("Revise el activo.", { fieldErrors: { assetCode: resolved.message } });
   }
 
+  // Los km van a columnas enteras: un decimal, un negativo o un número enorme reventaría el guardado (o falsearía el
+  // aviso por km), así que se rechazan junto al campo en lugar de fallar con un error genérico.
+  const kmErrors: Record<string, string> = {};
+  for (const field of ["odometerKm", "nextServiceKm"] as const) {
+    if (input[field] && parseKm(input[field]) === null) kmErrors[field] = KM_MESSAGE;
+  }
+  if (Object.keys(kmErrors).length) return actionError("Revise los kilómetros.", { fieldErrors: kmErrors });
+
   const created = await db.maintenanceOrder.create({
     data: {
       tenantId: tenant.id,
@@ -83,8 +92,8 @@ export async function createMaintenanceOrderAction(
       provider: input.provider ?? null,
       cost: num(input.cost),
       scheduledAt: parseDate(input.scheduledAt),
-      odometerKm: num(input.odometerKm),
-      nextServiceKm: num(input.nextServiceKm),
+      odometerKm: parseKm(input.odometerKm),
+      nextServiceKm: parseKm(input.nextServiceKm),
       nextServiceAt: parseDate(input.nextServiceAt),
       blocksAsset,
       status: "PROGRAMADO",
@@ -122,6 +131,11 @@ const transitionSchema = z.object({
 });
 
 const STATUS_MAP = { start: "EN_PROGRESO", complete: "COMPLETADO", cancel: "CANCELADO" } as const;
+const ALLOWED_FROM = {
+  start: ["PROGRAMADO"],
+  complete: ["PROGRAMADO", "EN_PROGRESO"],
+  cancel: ["PROGRAMADO", "EN_PROGRESO"],
+} as const satisfies Record<"start" | "complete" | "cancel", readonly string[]>;
 
 export async function transitionMaintenanceOrderAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
@@ -134,35 +148,152 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, formD
     action: formData.get("action"),
   });
 
-  const order = await getDb().maintenanceOrder.findFirst({
+  const db = getDb();
+  const order = await db.maintenanceOrder.findFirst({
     where: { id: parsed.orderId, tenantId: tenant.id },
-    select: { id: true, status: true },
+    select: { id: true, status: true, assetType: true, assetCode: true, odometerKm: true, createdAt: true },
   });
   if (!order) redirect(`/t/${tenantSlug}/maintenance`);
 
   const nextStatus = STATUS_MAP[parsed.action];
-  await getDb().maintenanceOrder.update({
-    where: { id: parsed.orderId },
-    data: {
-      status: nextStatus,
-      ...(parsed.action === "start" ? { startedAt: new Date() } : {}),
-      ...(parsed.action === "complete" ? { completedAt: new Date() } : {}),
-    },
+  // Solo se avanza desde un estado válido (no se «completa» una orden ya completada o cancelada) y la escritura va
+  // condicionada al estado leído: repetir el envío o dos pestañas no reescriben `completedAt` ni la lectura del vehículo.
+  const allowedFrom = ALLOWED_FROM[parsed.action];
+  if (!(allowedFrom as readonly string[]).includes(order!.status)) {
+    revalidatePath(`/t/${tenantSlug}/maintenance`);
+    redirect(`/t/${tenantSlug}/maintenance`);
+  }
+
+  // La orden y la lectura del odómetro cambian juntas o ninguna. Al completar una orden de un vehículo con odómetro,
+  // esa lectura pasa a ser la última del vehículo si es MAYOR que la guardada (nunca baja una más alta: para corregir
+  // hacia abajo se usa el registro manual con «corrección»). La lectura se fecha con la creación de la orden, que es
+  // cuando se tomó, no con «hoy»: así «lectura vieja» sigue siendo visible.
+  const outcome = await db.$transaction(async (tx) => {
+    const moved = await tx.maintenanceOrder.updateMany({
+      where: { id: order!.id, tenantId: tenant.id, status: order!.status },
+      data: {
+        status: nextStatus,
+        ...(parsed.action === "start" ? { startedAt: new Date() } : {}),
+        ...(parsed.action === "complete" ? { completedAt: new Date() } : {}),
+      },
+    });
+    if (moved.count === 0) return { moved: false as const };
+    let bumped: { vehicleId: string; before: number | null; after: number } | null = null;
+    if (parsed.action === "complete" && order!.assetType === "VEHICULO" && order!.odometerKm !== null) {
+      const vehicle = await findVehicleByCode(tenant.id, order!.assetCode, tx);
+      if (vehicle) {
+        const result = await tx.vehicle.updateMany({
+          where: { id: vehicle.id, tenantId: tenant.id, OR: [{ odometerKm: null }, { odometerKm: { lt: order!.odometerKm } }] },
+          data: { odometerKm: order!.odometerKm, odometerAt: order!.createdAt },
+        });
+        if (result.count > 0) bumped = { vehicleId: vehicle.id, before: vehicle.odometerKm, after: order!.odometerKm };
+      }
+    }
+    return { moved: true as const, bumped };
   });
+
+  if (outcome.moved) {
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "maintenance.transition",
+      entity: "MaintenanceOrder",
+      entityId: order!.id,
+      before: { status: order!.status },
+      after: { status: nextStatus },
+    });
+    if (outcome.bumped) {
+      await audit({
+        tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+        action: "vehicle.odometer", entity: "Vehicle", entityId: outcome.bumped.vehicleId,
+        before: { odometerKm: outcome.bumped.before }, after: { odometerKm: outcome.bumped.after, source: "maintenance_order", orderId: order!.id },
+      });
+    }
+  }
+
+  revalidatePath(`/t/${tenantSlug}`, "layout");
+  redirect(`/t/${tenantSlug}/maintenance`);
+}
+
+/** Vehículo del tenant por código (sin distinguir mayúsculas ni espacios). Nunca de otra empresa. */
+async function findVehicleByCode(tenantId: string, code: string, client: Pick<ReturnType<typeof getDb>, "vehicle"> = getDb()) {
+  const wanted = code.trim().replace(/\s+/g, " ");
+  const candidates = await client.vehicle.findMany({
+    where: { tenantId, code: { equals: wanted, mode: "insensitive" } },
+    select: { id: true, code: true, odometerKm: true },
+    take: 5,
+  });
+  const exact = candidates.filter((v) => normalizeFleetCode(v.code) === normalizeFleetCode(wanted));
+  return exact.length === 1 ? exact[0] : null;
+}
+
+const odometerSchema = z.object({
+  assetCode: z.string().min(1, "Escriba el código o la placa del vehículo.").max(40),
+  km: z.string().min(1, KM_MESSAGE),
+  correction: z.boolean(),
+});
+
+/**
+ * Registra la lectura actual del odómetro de un vehículo (ADR-053). El vehículo se resuelve contra la flota DEL
+ * TENANT (código o placa). Una lectura menor que la guardada solo se acepta marcada como corrección, porque un
+ * odómetro no retrocede y casi siempre es un error de digitación; la escritura va condicionada a la lectura vista
+ * para que dos personas registrando a la vez no se pisen. Cada cambio queda auditado.
+ */
+export async function recordOdometerAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "maintenance");
+  if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
+    return actionError("Su rol no puede registrar el odómetro.");
+  }
+  const parsed = parseForm(odometerSchema, formData);
+  if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
+  const km = parseKm(parsed.data.km);
+  if (km === null) return actionError("Revise el odómetro.", { fieldErrors: { km: KM_MESSAGE } });
+
+  const wanted = parsed.data.assetCode.trim().replace(/\s+/g, " ");
+  const candidates = await findFleetAssetCandidates(tenant.id, "VEHICULO", wanted);
+  const resolved = resolveFleetAssetCode("VEHICULO", wanted, candidates);
+  if (!resolved.ok) return actionError("Revise el vehículo.", { fieldErrors: { assetCode: resolved.message } });
+
+  const db = getDb();
+  const vehicle = await db.vehicle.findFirst({
+    where: { tenantId: tenant.id, code: resolved.code },
+    select: { id: true, code: true, odometerKm: true },
+  });
+  if (!vehicle) return actionError("El vehículo no existe en su empresa.");
+
+  const correction = parsed.data.correction;
+  if (vehicle.odometerKm !== null && km < vehicle.odometerKm && !correction) {
+    return actionError("El odómetro no puede bajar.", {
+      fieldErrors: {
+        km: `La última lectura de ${vehicle.code} es ${vehicle.odometerKm.toLocaleString("es-PA")} km. Si ${km.toLocaleString("es-PA")} km corrige un error, marque «Es una corrección».`,
+      },
+    });
+  }
+
+  // Escritura condicionada a la lectura que vimos (y, sin corrección, a que no baje): si otra persona registró en
+  // medio, no se pisa en silencio.
+  const written = await db.vehicle.updateMany({
+    where: {
+      id: vehicle.id,
+      tenantId: tenant.id,
+      ...(vehicle.odometerKm === null ? { odometerKm: null } : correction ? { odometerKm: vehicle.odometerKm } : { odometerKm: { gte: vehicle.odometerKm, lte: km } }),
+    },
+    data: { odometerKm: km, odometerAt: new Date() },
+  });
+  if (written.count === 0) {
+    return actionError("Otra persona actualizó el odómetro de este vehículo mientras tanto. Recargue la página y vuelva a intentarlo.");
+  }
 
   await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "maintenance.transition",
-    entity: "MaintenanceOrder",
-    entityId: parsed.orderId,
-    before: { status: order!.status },
-    after: { status: nextStatus },
+    tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+    action: "vehicle.odometer", entity: "Vehicle", entityId: vehicle.id,
+    before: { odometerKm: vehicle.odometerKm },
+    after: { odometerKm: km, source: "manual", ...(correction && vehicle.odometerKm !== null && km < vehicle.odometerKm ? { correction: true } : {}) },
   });
-
-  revalidatePath(`/t/${tenantSlug}/maintenance`);
-  redirect(`/t/${tenantSlug}/maintenance`);
+  revalidatePath(`/t/${tenantSlug}`, "layout");
+  return actionOk(`Odómetro de ${vehicle.code} registrado: ${km.toLocaleString("es-PA")} km.`);
 }
 
 const fixCodeSchema = z.object({

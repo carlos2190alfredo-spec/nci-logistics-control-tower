@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-05 — Aviso por kilometraje (ADR-053) y FK diferida (ADR-052): rama `fase4/service-due-km`, sin fusionar
+
+- Leer `docs/decisions/ADR-053-service-due-by-km.md` y `ADR-052-maintenance-asset-fk-deferred.md`.
+- **Migración aditiva** (2 columnas nulas en `vehicles`) aplicada solo en la base local. **No tocar staging sin OK del dueño**: respaldo cifrado verificado → `pnpm db:deploy` → comprobar RLS y 0 privilegios `anon`/`authenticated` → fusionar (Production comparte la base). Antes de fusionar, el código nuevo ya espera las columnas: si Production se despliega antes de la migración, `/maintenance`, el Resumen y la asignación fallan.
+- Revisión independiente hecha: 2 hallazgos medios y 3 bajos corregidos con prueba de regresión (detalle en el ADR).
+- Pendiente: que alguien registre odómetros (sin lecturas no hay aviso por km); reporte del odómetro por el conductor; umbral de 1 000 km fijo; carrera del registro manual sin prueba automática.
+
+---
+
 ## 2026-12-05 — Índice de viajes por fecha (ADR-051): fusionada a `main` (PR #10, `45de7a2`) y migrada en staging
 
 - Leer `docs/decisions/ADR-051-trip-scheduled-index.md`. Migración **aditiva** (un `CREATE INDEX` en `trips(tenant_id, scheduled_at)`), aplicada solo en la base local.
