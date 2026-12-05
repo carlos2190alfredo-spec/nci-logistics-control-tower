@@ -404,7 +404,7 @@ Fecha: 2026-11-13 (Staging en la nube — ADR-036 — y rediseño "Manifiesto de
 | ADRs | 35 |
 
 
-## 2026-12-05 — E2E de la guarda con orden antigua y estabilización de `panama-modules` (rama `fase4/guard-legacy-e2e`, sin código de producción)
+## 2026-12-05 — E2E de la guarda con orden antigua y estabilización de `panama-modules` (PR #11 fusionado, `68f270e`, sin código de producción)
 
 | Comprobación | Resultado |
 |---|---|
@@ -412,4 +412,4 @@ Fecha: 2026-11-13 (Staging en la nube — ADR-036 — y rediseño "Manifiesto de
 | Mutación: quitar la normalización en `findBlockingOrderCodes` (`maintenance-data.ts`) | La prueba FALLA (esperaba «Mantenimiento bloqueante abierto»); código restaurado |
 | `panama-modules` endurecida: aserciones con `locator("visible=true").first()` por la copia oculta del streaming de Next | 28/28 PASS con `--repeat-each=2 --retries=0` (panama-modules, legacy-guard, orphan-orders, asset-code) |
 | `tsc --noEmit`, eslint de los dos specs | Sin errores |
-| No verificado | Suite E2E completa en esta rama; CI de GitHub hasta abrir el PR |
+| CI de GitHub del PR #11 | 5/5 verde (incluye Playwright E2E completo, 10 min); Production `dpl_AaJbRhgC…` READY, `/login` y liveness 200 |

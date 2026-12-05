@@ -299,4 +299,4 @@
 
 - Nuevo `tests/e2e/maintenance-legacy-guard.spec.ts`; comprobada con una mutación que la hace fallar.
 - `panama-modules.spec.ts`: aserciones endurecidas contra la copia oculta del streaming (ya no intermitente en 2 pasadas sin reintentos).
-- Sin cambios de producción, sin migraciones. Pendiente de OK del dueño: fusionar a `main` (redespliega Production).
+- Sin cambios de producción, sin migraciones. Fusionado con OK del dueño (PR #11, `68f270e`); CI 5/5; Production READY, `/login` y liveness 200.
