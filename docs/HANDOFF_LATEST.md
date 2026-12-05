@@ -1,9 +1,9 @@
 # HANDOFF LATEST
 
-## 2026-12-04 — Código de activo validado contra la flota (ADR-048): en rama `fase4/maintenance-asset-validation`
+## 2026-12-04 — Código de activo validado contra la flota (ADR-048): fusionada a `main` (PR #7, `12bdb8e`)
 
 - Leer `docs/decisions/ADR-048-maintenance-asset-validation.md`. **Sin migración.** Registrar una orden de mantenimiento exige que el código exista en la flota del tenant (vehículo o equipo; en vehículos sirve también la placa) y se guarda el código canónico, de modo que la guarda de asignación (comparación exacta) y la rentabilidad siempre encuentren la orden. Antes una orden con «vh-1» o un código inexistente no bloqueaba nada. Además la casilla «Bloquea el equipo» desmarcada ahora sí funciona.
-- Verificado en local (ver `VERIFICATION_LATEST.md`). **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- Verificado en local (ver `VERIFICATION_LATEST.md`). Fusionada con OK del dueño tras CI 5/5 verde; Production `dpl_EoQS374a…` READY, `/login` y liveness 200 (sin sesión ni datos reales de una flota).
 - Pendiente opcional: reporte de órdenes antiguas con código fuera de la flota; clave foránea orden→activo (exige migración).
 
 ---
@@ -68,7 +68,7 @@
 - Hecho: `requireModuleEnabled` en 13 acciones de contenedores/hazmat/mantenimiento/cumplimiento/rentabilidad; `dispatch-phase.ts` + pestañas en `/trips` y Resumen; `attention.ts` + `AttentionInbox`; `RoleOptions` en usuarios nuevos e invitaciones; arreglo de desborde móvil.
 - Verificado: tsc, eslint, 1911 tests, `test:db` 66, `security:check`, build y E2E completa (115 + 4 intermitentes, 0 fallos). Detalle en `VERIFICATION_LATEST.md`.
 - Rama publicada en `origin` (Preview READY, health 503 solo por ClamAV). **No se fusionó a `main`** (decisión del agente: Production está en 503 y fusionar redespliega Production; `AGENTS.md` pide aprobación explícita). Sin migración. La fase también se ve ya en la tarjeta del viaje.
-- (obsoleto:) Nada desplegado ni fusionado; sin migración. **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- (obsoleto:) Nada desplegado ni fusionado; sin migración. Fusionada con OK del dueño tras CI 5/5 verde; Production `dpl_EoQS374a…` READY, `/login` y liveness 200 (sin sesión ni datos reales de una flota).
 - Decisiones del dueño pendientes (ADR-040): moneda/ITBMS/editor del tarifario, correos a clientes finales con enlace de seguimiento, consentimiento Ley 81 para la posición del conductor. Sigue abierto: ClamAV en Fly.io (tarjeta del dueño; Production 503) y CI E2E por la imagen de MinIO.
 
 ## 2026-12-03 — Fase 2, corte 1 (ADR-039): navegación única y módulos opcionales — rama `feat/fase2-simplificar`, sin fusionar

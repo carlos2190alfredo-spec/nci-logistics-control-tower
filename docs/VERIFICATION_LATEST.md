@@ -1,6 +1,6 @@
 # VERIFICATION LATEST
 
-## 2026-12-04 — Código de activo validado contra la flota (ADR-048) — rama `fase4/maintenance-asset-validation`
+## 2026-12-04 — Código de activo validado contra la flota (ADR-048) — fusionada (PR #7, `12bdb8e`)
 
 | Verificación | Resultado |
 | --- | --- |

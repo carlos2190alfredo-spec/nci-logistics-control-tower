@@ -1,6 +1,6 @@
 # ADR-048 — El código del activo de una orden de mantenimiento debe existir en la flota
 
-Fecha: 2026-12-04 · Estado: **propuesto (rama `fase4/maintenance-asset-validation`, sin migración)** · Contexto: pendiente declarado en ADR-046 («el código de la orden es texto libre; un código sin activo se marca pero no se evita»).
+Fecha: 2026-12-04 · Estado: **fusionado a `main` (PR #7, `12bdb8e`; sin migración)** · Contexto: pendiente declarado en ADR-046 («el código de la orden es texto libre; un código sin activo se marca pero no se evita»).
 
 ## Problema
 El formulario «Registrar orden de mantenimiento» aceptaba cualquier texto como código del activo. Eso tenía dos consecuencias de seguridad operativa, no solo estéticas:

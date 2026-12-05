@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-04
 
-> **En rama `fase4/maintenance-asset-validation` (2026-12-04, sin migración, pendiente de fusión):** el código del activo de una orden de mantenimiento debe existir en la flota del tenant (ADR-048); se guarda el código canónico y la casilla «Bloquea el equipo» desmarcada ahora funciona.
+> **Fusionada a `main` (2026-12-04, PR #7, `12bdb8e`, sin migración; Production READY, `/login` 200):** el código del activo de una orden de mantenimiento debe existir en la flota del tenant (ADR-048); se guarda el código canónico y la casilla «Bloquea el equipo» desmarcada ahora funciona.
 
 > **Fusionada a `main` (2026-12-04, PR #6, `b5f1efe`, sin migración; Production READY, `/login` 200):** rentabilidad por periodo (ADR-047): selector de periodo (todo, este mes, mes anterior, 30/90 días, este año, rango personalizado) en la pantalla Rentabilidad, con el mismo periodo en el PDF y el CSV; días de Panamá; mantenimiento por fecha de finalización.
 
