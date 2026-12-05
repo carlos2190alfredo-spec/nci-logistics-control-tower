@@ -31,12 +31,12 @@ test.describe("Panamá — cumplimiento", () => {
   test("owner ve el semáforo y la lista de documentos", async ({ page }) => {
     await login(page, ...users.panatruckOwner);
     await page.goto("/t/panatruck-demo/compliance");
-    await expect(page.getByRole("heading", { name: /Cumplimiento y documentos/ })).toBeVisible();
-    await expect(page.getByText(/Semáforo:/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Cumplimiento y documentos/ }).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByText(/Semáforo:/).locator("visible=true").first()).toBeVisible();
     // El seed inyecta un seguro VENCIDO bloqueante → aparece "Vencido" en la tabla.
-    await expect(page.getByRole("cell", { name: /Vencido/i }).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: /Vencido/i }).locator("visible=true").first()).toBeVisible();
     // Aviso obligatorio de validación humana visible.
-    await expect(page.getByText(/no sustituye a las autoridades/i)).toBeVisible();
+    await expect(page.getByText(/no sustituye a las autoridades/i).locator("visible=true").first()).toBeVisible();
   });
 
   test("el enlace al reporte PDF apunta a la ruta correcta", async ({ page }) => {
@@ -53,10 +53,10 @@ test.describe("Panamá — contenedores", () => {
   test("owner ve el listado con badges de riesgo de detention", async ({ page }) => {
     await login(page, ...users.panatruckOwner);
     await page.goto("/t/panatruck-demo/containers");
-    await expect(page.getByRole("heading", { name: /Contenedores/ }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Contenedores/ }).locator("visible=true").first()).toBeVisible();
     // El seed inyecta CT-0001 con detention acumulándose.
-    await expect(page.getByText(/PANATRUCK-DEMO-CT-0001/)).toBeVisible();
-    await expect(page.getByText(/Cargo acumul/).first()).toBeVisible();
+    await expect(page.getByText(/PANATRUCK-DEMO-CT-0001/).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByText(/Cargo acumul/).locator("visible=true").first()).toBeVisible();
   });
 });
 
@@ -64,12 +64,12 @@ test.describe("Panamá — hazmat", () => {
   test("owner ve órdenes con estado de cumplimiento", async ({ page }) => {
     await login(page, ...users.panatruckOwner);
     await page.goto("/t/panatruck-demo/hazmat");
-    await expect(page.getByRole("heading", { name: /Combustible y mercancías peligrosas/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Combustible y mercancías peligrosas/ }).locator("visible=true").first()).toBeVisible();
     // El seed inyecta HZ-0001 Jet-A (CUMPLE) y HZ-0002 Diesel (NO CUMPLE).
-    await expect(page.getByText(/PANATRUCK-DEMO-HZ-0001/)).toBeVisible();
-    await expect(page.getByText(/PANATRUCK-DEMO-HZ-0002/)).toBeVisible();
+    await expect(page.getByText(/PANATRUCK-DEMO-HZ-0001/).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByText(/PANATRUCK-DEMO-HZ-0002/).locator("visible=true").first()).toBeVisible();
     // Disclaimer visible: la IA no autoriza despachos.
-    await expect(page.getByText(/la IA no autoriza despachos/)).toBeVisible();
+    await expect(page.getByText(/la IA no autoriza despachos/).locator("visible=true").first()).toBeVisible();
   });
 });
 
@@ -77,11 +77,12 @@ test.describe("Panamá — mantenimiento", () => {
   test("owner ve equipos bloqueados y órdenes en progreso", async ({ page }) => {
     await login(page, ...users.panatruckOwner);
     await page.goto("/t/panatruck-demo/maintenance");
-    await expect(page.getByRole("heading", { name: /Mantenimiento de flota/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Mantenimiento de flota/ }).locator("visible=true").first()).toBeVisible();
     // El seed inyecta VH-2 con orden EN_PROGRESO bloqueante.
-    await expect(page.getByText(/Reparacion de frenos/)).toBeVisible();
-    await expect(page.getByText(/En progreso/).first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Equipos bloqueados/ })).toBeVisible();
+    // `:visible` + `.first()`: Next deja una copia oculta del contenido en streaming y el modo estricto veía 2 elementos.
+    await expect(page.getByText(/Reparacion de frenos/).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByText(/En progreso/).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Equipos bloqueados/ }).locator("visible=true").first()).toBeVisible();
   });
 
   test("los selects de asignación deshabilitan el vehículo en mantenimiento", async ({ page }) => {
@@ -105,12 +106,12 @@ test.describe("Panamá — finanzas (OWNER only)", () => {
   test("owner ve totales y desgloses por dimensión", async ({ page }) => {
     await login(page, ...users.panatruckOwner);
     await page.goto("/t/panatruck-demo/finance");
-    await expect(page.getByRole("heading", { name: /Rentabilidad/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Ingresos/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Por cliente/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Por ruta/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Por conductor/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Por equipo/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Rentabilidad/ }).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Ingresos/ }).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Por cliente/ }).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Por ruta/ }).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Por conductor/ }).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Por equipo/ }).locator("visible=true").first()).toBeVisible();
   });
 
   test("owner ve el enlace al PDF financiero apuntando a la ruta correcta", async ({ page }) => {
