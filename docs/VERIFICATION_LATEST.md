@@ -39,7 +39,7 @@
 | E2E `maintenance-orphan-orders.spec.ts` (nuevo), `maintenance-asset-code`, `service-due`, `asset-profitability`, `panama-modules` (mantenimiento) | 6 pasan con `--retries=0`; `panama-modules` «owner ve equipos bloqueados» falló una vez con la intermitencia conocida (copia oculta del streaming de Next: `getByText` encuentra 2 elementos) y pasa al repetir |
 | Revisión independiente | Sin hallazgos altos; 3 medios y varios bajos corregidos o documentados (ver ADR-049). El revisor no ejecutó pruebas |
 | Sin migración | No hay cambios de esquema; ninguna orden se reescribe sola |
-| No verificado | Con datos reales de una flota; en la nube (no desplegado); la guarda de asignación de punta a punta con una orden antigua en E2E (solo en BD) |
+| No verificado | Con datos reales de una flota; en la nube (no desplegado) |
 
 ---
 
@@ -402,3 +402,14 @@ Fecha: 2026-11-13 (Staging en la nube — ADR-036 — y rediseño "Manifiesto de
 | Security checks | 77 |
 | Prisma migrations | 23 |
 | ADRs | 35 |
+
+
+## 2026-12-05 — E2E de la guarda con orden antigua y estabilización de `panama-modules` (rama `fase4/guard-legacy-e2e`, sin código de producción)
+
+| Comprobación | Resultado |
+|---|---|
+| `maintenance-legacy-guard.spec.ts` (MAINT-LEGACY-001): orden antigua `"  v-<código> "` EN_PROGRESO → la opción sale deshabilitada, el servidor rechaza aunque se fuerce la opción, y tras completar la orden la asignación procede | PASS |
+| Mutación: quitar la normalización en `findBlockingOrderCodes` (`maintenance-data.ts`) | La prueba FALLA (esperaba «Mantenimiento bloqueante abierto»); código restaurado |
+| `panama-modules` endurecida: aserciones con `locator("visible=true").first()` por la copia oculta del streaming de Next | 28/28 PASS con `--repeat-each=2 --retries=0` (panama-modules, legacy-guard, orphan-orders, asset-code) |
+| `tsc --noEmit`, eslint de los dos specs | Sin errores |
+| No verificado | Suite E2E completa en esta rama; CI de GitHub hasta abrir el PR |

@@ -294,3 +294,9 @@
 
 - El dueño pidió continuar con el resto del proyecto. Los pendientes restantes exigen migración o decisión del dueño; se preparó el más pequeño y de bajo riesgo: índice `(tenantId, scheduledAt)` en `Trip` (pendiente declarado en ADR-047/050).
 - Hecho en `fase4/trip-scheduled-index`: migración aditiva generada y aplicada solo en la base local, prueba de BD que verifica el índice, ADR-051. No se tocó staging.
+
+## 2026-12-05 (continuación) — E2E de la guarda con orden antigua
+
+- Nuevo `tests/e2e/maintenance-legacy-guard.spec.ts`; comprobada con una mutación que la hace fallar.
+- `panama-modules.spec.ts`: aserciones endurecidas contra la copia oculta del streaming (ya no intermitente en 2 pasadas sin reintentos).
+- Sin cambios de producción, sin migraciones. Pendiente de OK del dueño: fusionar a `main` (redespliega Production).
