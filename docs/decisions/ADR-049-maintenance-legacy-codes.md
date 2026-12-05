@@ -1,6 +1,6 @@
 # ADR-049 — Órdenes de mantenimiento antiguas con código libre: la guarda las encuentra y se pueden corregir
 
-Fecha: 2026-12-05 · Estado: **propuesto (rama `fase4/maintenance-legacy-codes`, sin migración)** · Contexto: pendiente declarado en ADR-048 («las órdenes antiguas con código fuera de la flota siguen sin bloquear»).
+Fecha: 2026-12-05 · Estado: **fusionado a `main` (PR #8, `8b4fd3c`; sin migración)** · Contexto: pendiente declarado en ADR-048 («las órdenes antiguas con código fuera de la flota siguen sin bloquear»).
 
 ## Problema
 ADR-048 evita que se creen órdenes con un código que no existe en la flota, pero las órdenes ya guardadas (y las creadas por scripts, importaciones o seeds) conservan texto libre. Dos sitios comparaban ese texto de forma **exacta** con `vehicle.code` / `equipment.code`:

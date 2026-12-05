@@ -1,9 +1,9 @@
 # HANDOFF LATEST
 
-## 2026-12-05 — Órdenes antiguas con código libre (ADR-049): en rama `fase4/maintenance-legacy-codes`
+## 2026-12-05 — Órdenes antiguas con código libre (ADR-049): fusionada a `main` (PR #8, `8b4fd3c`)
 
 - Leer `docs/decisions/ADR-049-maintenance-legacy-codes.md`. **Sin migración.** La guarda de asignación y la lista de la pantalla de viajes ahora encuentran órdenes escritas con otras mayúsculas o espacios; `/maintenance` muestra «Órdenes con activo desconocido» con un formulario para corregirlas (solo huérfanas, auditado). Una sola normalización de códigos en guarda, rentabilidad y servicios por vencer.
-- Verificado en local (ver `VERIFICATION_LATEST.md`). **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- Verificado en local (ver `VERIFICATION_LATEST.md`). Fusionada con OK del dueño tras CI 5/5 verde; Production `dpl_J2gvLwJT…` READY, `/login` y liveness 200 (sin sesión ni datos reales de una flota).
 - Pendiente opcional: clave foránea orden→activo (migración); prueba E2E de punta a punta de la guarda con una orden antigua.
 
 ---

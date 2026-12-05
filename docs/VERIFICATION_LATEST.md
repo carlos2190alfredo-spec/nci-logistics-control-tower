@@ -1,6 +1,6 @@
 # VERIFICATION LATEST
 
-## 2026-12-05 — Órdenes antiguas con código libre (ADR-049) — rama `fase4/maintenance-legacy-codes`
+## 2026-12-05 — Órdenes antiguas con código libre (ADR-049) — fusionada (PR #8, `8b4fd3c`)
 
 | Verificación | Resultado |
 | --- | --- |
