@@ -282,3 +282,10 @@
 - Hecho en `fase4/maintenance-legacy-codes`: guarda de asignación y set de bloqueados sin distinguir mayúsculas/espacios, aviso «Órdenes con activo desconocido» con corrección en sitio (solo huérfanas, auditada, escritura condicionada), una sola normalización de códigos en todo el módulo.
 - Revisión independiente: sin hallazgos altos; 3 medios corregidos (corrección sin comprobar huérfana en servidor, normalizaciones distintas, tope en la guarda).
 - Verificación: tsc, eslint, build, security:check, 2023 unitarias, 120 de BD, E2E de mantenimiento 6 de 6 (+1 intermitente conocida que pasa al repetir).
+
+## 2026-12-05 — Rentabilidad sin cifras parciales silenciosas (ADR-050)
+
+- Tras fusionar el PR #8 el dueño pidió continuar; se tomó el riesgo declarado en ADR-046/047: el tope de 10 000 líneas cortaba la rentabilidad sin avisar.
+- Hecho en `fase4/finance-line-cap`: lectura por páginas con llave por `id`, tope 50 000 (pantalla) / 20 000 (descargas), `truncated`, aviso en pantalla y 422 en PDF/CSV, desempate estable de márgenes iguales. Medido: 30 000 líneas ~2,6 s.
+- Revisión independiente: sin hallazgos altos; corregidos cursor frágil, tope de descargas, opciones ≤ 0, desempate y una prueba débil. El índice de `Trip` queda pendiente (requiere migración y OK del dueño).
+- Verificación: tsc, eslint, build, security:check, 2023 unitarias, 127 de BD, E2E finance 2/2.

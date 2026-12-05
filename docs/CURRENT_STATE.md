@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-05
 
+> **En rama `fase4/finance-line-cap` (2026-12-05, sin migración, pendiente de fusión):** la rentabilidad lee las líneas por páginas y avisa (pantalla) o rechaza con 422 (PDF/CSV) cuando las cifras serían parciales (ADR-050).
+
 > **Fusionada a `main` (2026-12-05, PR #8, `8b4fd3c`, sin migración; Production READY, `/login` 200):** la guarda de asignación encuentra órdenes antiguas con otras mayúsculas o espacios y `/maintenance` lista y permite corregir las órdenes con activo desconocido (ADR-049).
 
 > **Fusionada a `main` (2026-12-04, PR #7, `12bdb8e`, sin migración; Production READY, `/login` 200):** el código del activo de una orden de mantenimiento debe existir en la flota del tenant (ADR-048); se guarda el código canónico y la casilla «Bloquea el equipo» desmarcada ahora funciona.

@@ -41,7 +41,20 @@ export type TenantProfitability = {
   byVehicle: AssetProfitability[];
   /** Por equipo (remolque, chasis, tanque), con el mantenimiento completado descontado (ADR-046). */
   byEquipment: AssetProfitability[];
+  /**
+   * Había más líneas financieras que el tope de lectura (ADR-050): los totales serían parciales. Quien muestre o
+   * descargue cifras debe avisar o rechazar, nunca presentarlas como completas.
+   */
+  truncated: boolean;
 };
+
+/** Tope de líneas financieras que se leen por consulta y tamaño de página (ADR-050). */
+export const MAX_PROFITABILITY_LINES = 50_000;
+/** Tope menor para PDF y CSV: se arma todo en memoria y el PDF no se midió con volúmenes grandes (ADR-050). */
+export const MAX_DOWNLOAD_LINES = 20_000;
+const PROFITABILITY_PAGE_SIZE = 5_000;
+
+export type ProfitabilityOptions = { maxLines?: number; pageSize?: number };
 
 function groupBy(
   trips: TripProfitability[],
@@ -63,7 +76,7 @@ function groupBy(
       summary: aggregateProfitability(g.items.map((i) => i.summary)),
     });
   }
-  out.sort((a, b) => b.summary.margin - a.summary.margin);
+  out.sort((a, b) => b.summary.margin - a.summary.margin || a.label.localeCompare(b.label));
   return out;
 }
 
@@ -89,27 +102,54 @@ function instantFilter(range: ProfitabilityRange | undefined) {
  * `period` (ADR-047) acota los viajes por su fecha programada y el mantenimiento por su fecha de finalización;
  * sin periodo no hay límite. Siempre acotado por `tenantId`.
  */
-export async function getTenantProfitability(tenantId: string, period?: ProfitabilityRange): Promise<TenantProfitability> {
+export async function getTenantProfitability(
+  tenantId: string,
+  period?: ProfitabilityRange,
+  options: ProfitabilityOptions = {},
+): Promise<TenantProfitability> {
   const range = instantFilter(period);
-  const entries = await getDb().tripFinancialEntry.findMany({
-    where: { tenantId, ...(range ? { trip: { scheduledAt: range } } : {}) },
-    orderBy: { createdAt: "desc" },
-    include: {
-      trip: {
-        select: {
-          reference: true,
-          origin: true,
-          destination: true,
-          customerAccount: { select: { name: true } },
-          driverId: true,
-          driver: { select: { name: true, code: true } },
-          vehicle: { select: { code: true } },
-          equipment: { select: { code: true } },
-        },
+  const maxLines = Math.max(1, Math.floor(options.maxLines ?? MAX_PROFITABILITY_LINES));
+  const pageSize = Math.max(1, Math.floor(options.pageSize ?? PROFITABILITY_PAGE_SIZE));
+  const lineInclude = {
+    trip: {
+      select: {
+        reference: true,
+        origin: true,
+        destination: true,
+        customerAccount: { select: { name: true } },
+        driverId: true,
+        driver: { select: { name: true, code: true } },
+        vehicle: { select: { code: true } },
+        equipment: { select: { code: true } },
       },
     },
-    take: 10000,
-  });
+  } as const;
+  // Lectura por páginas «id mayor que el último» (no un cursor: sobrevive a que la fila desaparezca) hasta `maxLines`;
+  // se pide una línea de más para saber si hubo recorte sin adivinar. Sin instantánea entre páginas: líneas que se
+  // inserten durante la lectura pueden quedar fuera de esa consulta. Siempre acotado por `tenantId`.
+  const entries: Awaited<ReturnType<typeof readPage>> = [];
+  async function readPage(take: number, afterId: string | null) {
+    return getDb().tripFinancialEntry.findMany({
+      where: { tenantId, ...(range ? { trip: { scheduledAt: range } } : {}), ...(afterId ? { id: { gt: afterId } } : {}) },
+      orderBy: { id: "asc" },
+      take,
+      include: lineInclude,
+    });
+  }
+  let truncated = false;
+  let cursorId: string | null = null;
+  for (;;) {
+    const take = Math.min(pageSize, maxLines + 1 - entries.length);
+    const page = await readPage(take, cursorId);
+    entries.push(...page);
+    if (entries.length > maxLines) {
+      entries.length = maxLines;
+      truncated = true;
+      break;
+    }
+    if (page.length < take) break;
+    cursorId = page[page.length - 1].id;
+  }
   // Mantenimiento completado con costo, sumado en la base de datos por activo (sin tope de filas: no se trunca) y
   // siempre acotado al tenant. Los códigos de la flota sirven para marcar costos cuyo código no existe en ella.
   const [maintenanceSums, fleetVehicles, fleetEquipment] = await Promise.all([
@@ -184,7 +224,8 @@ export async function getTenantProfitability(tenantId: string, period?: Profitab
     });
   }
 
-  trips.sort((a, b) => b.summary.margin - a.summary.margin);
+  // Desempate por referencia: el orden de los viajes con el mismo margen no depende del orden de lectura.
+  trips.sort((a, b) => b.summary.margin - a.summary.margin || a.reference.localeCompare(b.reference));
   const total = aggregateProfitability(trips.map((t) => t.summary));
   const byClient = groupBy(trips, (t) => ({ key: t.customerName || "—", label: t.customerName || "Sin cliente" }));
   const byRoute = groupBy(trips, (t) => ({ key: t.route, label: t.route }));
@@ -206,5 +247,5 @@ export async function getTenantProfitability(tenantId: string, period?: Profitab
     equipmentCodes,
   );
 
-  return { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment };
+  return { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment, truncated };
 }

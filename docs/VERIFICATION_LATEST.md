@@ -1,5 +1,21 @@
 # VERIFICATION LATEST
 
+## 2026-12-05 — Rentabilidad: páginas y aviso de cifras parciales (ADR-050) — rama `fase4/finance-line-cap`
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc --noEmit`, `eslint`, `security:check`, `pnpm build` | Pasan |
+| `pnpm test` | 2023 pasan en 105 archivos |
+| `pnpm test:db` (BD local) | 127 pasan en 16 archivos (nuevo `finance-lines-cap.db.test.ts`, 7). Mutación comprobada: `>`→`>=` en el borde del tope rompe 2 pruebas |
+| E2E `finance-period`, `asset-profitability` | 2 de 2 pasan con `--retries=0` |
+| Rendimiento (medido, prueba temporal no incluida) | 30 000 líneas: ~2,6 s y ~90 MB (BD local) |
+| Revisión independiente | Sin hallazgos altos; 2 medios y varios bajos corregidos (ver ADR-050) |
+| Sin migración | El índice `(tenantId, scheduledAt)` en `Trip` sigue pendiente de aprobación |
+| No verificado | El aviso y el 422 en E2E/navegador (exige >20 000 líneas); PDF con volúmenes grandes; Vercel con 50 000 líneas; datos reales |
+
+---
+
+
 ## 2026-12-05 — Órdenes antiguas con código libre (ADR-049) — fusionada (PR #8, `8b4fd3c`)
 
 | Verificación | Resultado |
