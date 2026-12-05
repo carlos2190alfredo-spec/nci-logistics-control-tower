@@ -569,6 +569,8 @@ model Trip {
   @@unique([tenantId, reference])
   @@index([tenantId, customerAccountId, status])
   @@index([tenantId, driverId])
+  /// Rentabilidad por periodo y listados por fecha programada (ADR-051).
+  @@index([tenantId, scheduledAt])
   @@map("trips")
 }
 
