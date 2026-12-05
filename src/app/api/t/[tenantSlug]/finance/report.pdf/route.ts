@@ -6,7 +6,7 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom } from "@/lib/server/http-security";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
 import { audit } from "@/lib/server/audit";
-import { getTenantProfitability } from "@/lib/server/finance-data";
+import { getTenantProfitability, MAX_DOWNLOAD_LINES } from "@/lib/server/finance-data";
 import { generateFinancePdf } from "@/lib/server/finance-pdf";
 import { resolvePeriod, type PeriodInput } from "@/lib/finance/period";
 
@@ -47,10 +47,13 @@ export async function GET(
   if (period.error) return new NextResponse(period.error.replace("; se muestra todo el historial.", "."), { status: 400 });
 
   const db = getDb();
-  const [{ total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment }, tenantWithBranding] = await Promise.all([
-    getTenantProfitability(tenant.id, period),
+  const [{ total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment, truncated }, tenantWithBranding] = await Promise.all([
+    getTenantProfitability(tenant.id, period, { maxLines: MAX_DOWNLOAD_LINES }),
     db.tenant.findUniqueOrThrow({ where: { id: tenant.id }, include: { branding: true } }),
   ]);
+
+  // Cifras parciales no se entregan como completas: un PDF no tiene dónde avisar (ADR-050).
+  if (truncated) return new NextResponse("El periodo tiene demasiadas líneas financieras para entregar cifras completas. Acote el periodo (por ejemplo, un mes) e intente de nuevo.", { status: 422 });
 
   const pdf = await generateFinancePdf({
     tenant: tenantWithBranding,

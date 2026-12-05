@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-05 — Rentabilidad sin cifras parciales silenciosas (ADR-050): en rama `fase4/finance-line-cap`
+
+- Leer `docs/decisions/ADR-050-profitability-line-cap.md`. **Sin migración.** Las líneas financieras se leen por páginas hasta 50 000 (pantalla) o 20 000 (PDF/CSV). Si hay más: la pantalla avisa que las cifras son parciales y el PDF/CSV responden 422 pidiendo acotar el periodo. Antes se cortaba en 10 000 sin avisar.
+- Verificado en local (ver `VERIFICATION_LATEST.md`). **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- Pendiente (necesita aprobación del dueño): índice `(tenantId, scheduledAt)` en `Trip` (migración sobre la base compartida); agregación en SQL para quitar el tope.
+
+---
+
+
 ## 2026-12-05 — Órdenes antiguas con código libre (ADR-049): fusionada a `main` (PR #8, `8b4fd3c`)
 
 - Leer `docs/decisions/ADR-049-maintenance-legacy-codes.md`. **Sin migración.** La guarda de asignación y la lista de la pantalla de viajes ahora encuentran órdenes escritas con otras mayúsculas o espacios; `/maintenance` muestra «Órdenes con activo desconocido» con un formulario para corregirlas (solo huérfanas, auditado). Una sola normalización de códigos en guarda, rentabilidad y servicios por vencer.

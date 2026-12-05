@@ -23,7 +23,7 @@ import {
   hazmatComplianceLabel,
   hazmatStatusLabel,
 } from "@/lib/ui/hazmat";
-import { getTenantProfitability } from "@/lib/server/finance-data";
+import { getTenantProfitability, MAX_DOWNLOAD_LINES } from "@/lib/server/finance-data";
 import { resolvePeriod } from "@/lib/finance/period";
 import { getBillingBoard } from "@/lib/server/billing-data";
 import { itbmsMinor, minorToPlain } from "@/lib/finance/billing";
@@ -160,7 +160,9 @@ export async function GET(
     const period = resolvePeriod({ periodo: query.get("periodo"), desde: query.get("desde"), hasta: query.get("hasta") });
     // En una descarga no hay dónde mostrar el aviso: un periodo inválido se rechaza en lugar de entregar todo el historial.
     if (period.error) return new NextResponse(period.error.replace("; se muestra todo el historial.", "."), { status: 400 });
-    const { trips } = await getTenantProfitability(tenant.id, period);
+    const { trips, truncated } = await getTenantProfitability(tenant.id, period, { maxLines: MAX_DOWNLOAD_LINES });
+    // Cifras parciales no se entregan como completas: un CSV no tiene dónde avisar (ADR-050).
+    if (truncated) return new NextResponse("El periodo tiene demasiadas líneas financieras para entregar cifras completas. Acote el periodo (por ejemplo, un mes) e intente de nuevo.", { status: 422 });
     const columns: CsvColumn<(typeof trips)[number]>[] = [
       { header: "Viaje", value: (t) => t.reference },
       { header: "Cliente", value: (t) => t.customerName },

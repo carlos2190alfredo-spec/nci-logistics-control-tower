@@ -24,7 +24,7 @@ import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
-import { getTenantProfitability } from "@/lib/server/finance-data";
+import { getTenantProfitability, MAX_PROFITABILITY_LINES } from "@/lib/server/finance-data";
 import { PERIOD_LABELS, periodInputFrom, periodSearchParams, resolvePeriod, type PeriodKey } from "@/lib/finance/period";
 import { addFinancialEntryAction } from "@/lib/server/finance-actions";
 import { hasPermission } from "@/lib/server/tenant-permissions";
@@ -53,7 +53,7 @@ export default async function FinancePage({
   const period = resolvePeriod(periodInputFrom(await searchParams));
   const periodQuery = new URLSearchParams(periodSearchParams(period)).toString();
   const withPeriod = (path: string) => (periodQuery ? `${path}?${periodQuery}` : path);
-  const { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment } = await getTenantProfitability(tenant.id, period);
+  const { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment, truncated } = await getTenantProfitability(tenant.id, period);
   const canManage = hasPermission(membership.role, "tenant.finance.manage");
   const recentTrips = await getDb().trip.findMany({
     where: { tenantId: tenant.id },
@@ -99,6 +99,13 @@ export default async function FinancePage({
             mantenimiento por la fecha en que se completó.
           </p>
           {period.error ? <Alert tone="warning">{period.error}</Alert> : null}
+          {truncated ? (
+            <div data-testid="profit-truncated">
+              <Alert tone="warning">
+                Este periodo tiene más de {MAX_PROFITABILITY_LINES.toLocaleString("es-PA")} líneas financieras: las cifras de abajo son parciales y no deben usarse para decidir. Acote el periodo (por ejemplo, un mes) para ver cifras completas.
+              </Alert>
+            </div>
+          ) : null}
         </section>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
