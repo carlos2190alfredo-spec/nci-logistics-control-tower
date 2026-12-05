@@ -1,5 +1,13 @@
 # HANDOFF LATEST
 
+## 2026-12-05 — Índice de viajes por fecha (ADR-051): en rama `fase4/trip-scheduled-index`
+
+- Leer `docs/decisions/ADR-051-trip-scheduled-index.md`. Migración **aditiva** (un `CREATE INDEX` en `trips(tenant_id, scheduled_at)`), aplicada solo en la base local.
+- **Para aplicarla en staging (base compartida con Production) se necesita OK del dueño:** respaldo cifrado + `backup:verify` → `pnpm db:deploy` → `harden.sql` → comprobar RLS y 0 privilegios `anon`/`authenticated` → `db:deploy --status`. El código no depende del índice: fusionar antes o después no rompe nada.
+
+---
+
+
 ## 2026-12-05 — Rentabilidad sin cifras parciales silenciosas (ADR-050): fusionada a `main` (PR #9, `f656010`)
 
 - Leer `docs/decisions/ADR-050-profitability-line-cap.md`. **Sin migración.** Las líneas financieras se leen por páginas hasta 50 000 (pantalla) o 20 000 (PDF/CSV). Si hay más: la pantalla avisa que las cifras son parciales y el PDF/CSV responden 422 pidiendo acotar el periodo. Antes se cortaba en 10 000 sin avisar.
