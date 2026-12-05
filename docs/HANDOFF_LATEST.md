@@ -1,9 +1,9 @@
 # HANDOFF LATEST
 
-## 2026-12-05 — Rentabilidad sin cifras parciales silenciosas (ADR-050): en rama `fase4/finance-line-cap`
+## 2026-12-05 — Rentabilidad sin cifras parciales silenciosas (ADR-050): fusionada a `main` (PR #9, `f656010`)
 
 - Leer `docs/decisions/ADR-050-profitability-line-cap.md`. **Sin migración.** Las líneas financieras se leen por páginas hasta 50 000 (pantalla) o 20 000 (PDF/CSV). Si hay más: la pantalla avisa que las cifras son parciales y el PDF/CSV responden 422 pidiendo acotar el periodo. Antes se cortaba en 10 000 sin avisar.
-- Verificado en local (ver `VERIFICATION_LATEST.md`). **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- Verificado en local (ver `VERIFICATION_LATEST.md`). Fusionada con OK del dueño tras CI 5/5 verde; Production `dpl_FwGkLBPd…` READY, `/login` y liveness 200 (sin sesión ni datos reales).
 - Pendiente (necesita aprobación del dueño): índice `(tenantId, scheduledAt)` en `Trip` (migración sobre la base compartida); agregación en SQL para quitar el tope.
 
 ---

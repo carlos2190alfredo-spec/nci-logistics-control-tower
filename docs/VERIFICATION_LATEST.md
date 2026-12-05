@@ -1,6 +1,6 @@
 # VERIFICATION LATEST
 
-## 2026-12-05 — Rentabilidad: páginas y aviso de cifras parciales (ADR-050) — rama `fase4/finance-line-cap`
+## 2026-12-05 — Rentabilidad: páginas y aviso de cifras parciales (ADR-050) — fusionada (PR #9, `f656010`)
 
 | Verificación | Resultado |
 | --- | --- |
