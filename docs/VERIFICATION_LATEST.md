@@ -1,5 +1,23 @@
 # VERIFICATION LATEST
 
+## 2026-12-04 — Código de activo validado contra la flota (ADR-048) — rama `fase4/maintenance-asset-validation`
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc --noEmit`, `eslint` | Pasan |
+| `pnpm test` | 2020 pasan en 105 archivos (nuevo `asset-code.test.ts`, 10) |
+| `pnpm test:db` (BD local) | 109 pasan en 14 archivos (nuevo `maintenance-asset-code.db.test.ts`, 5: mayúsculas, placa, vehículo/equipo separados, inexistente, nunca cruza tenants) |
+| `pnpm build`, `security:check` | Pasan |
+| E2E `maintenance-asset-code.spec.ts` (nuevo) | MAINT-ASSET-001: 1 de 1 pasa con `--retries=0` (incluye que sin el marcador de la casilla la orden bloquea; código inexistente rechazado conservando lo escrito y sin crear orden; mayúsculas/espacios y placa guardan el código canónico; vehículo no sirve como equipo; casilla desmarcada guarda `blocksAsset=false`; auditoría con `typedAs`) |
+| E2E `service-due.spec.ts` (actualizado: ahora crea el vehículo en la flota) | 1 de 1 pasa |
+| Defecto hallado y corregido de paso | La casilla «Bloquea el equipo» desmarcada se ignoraba (siempre quedaba en «sí») |
+| Revisión independiente | Sin hallazgos altos; 2 medios (casilla sin marcador → corregido; órdenes antiguas sin bloquear → documentado) |
+| Sin migración | No hay cambios de esquema; las órdenes existentes no se tocan |
+| No verificado | Con datos reales de una flota; en la nube (no desplegado) |
+
+---
+
+
 ## 2026-12-04 — Rentabilidad por periodo (ADR-047) — rama `feat/fase4-rentabilidad-periodo`
 
 | Verificación | Resultado |

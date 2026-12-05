@@ -8,6 +8,10 @@ import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
+import { parseForm } from "@/lib/catalog/form";
+import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
+import { resolveFleetAssetCode } from "@/lib/fleet/asset-code";
+import { findFleetAssetCandidates } from "@/lib/server/maintenance-data";
 
 const ASSET_TYPES = ["VEHICULO", "EQUIPO"] as const;
 const TYPES = ["PREVENTIVO", "CORRECTIVO", "INSPECCION"] as const;
@@ -26,52 +30,63 @@ function num(v?: string | null): number | null {
 
 const createSchema = z.object({
   assetType: z.enum(ASSET_TYPES),
-  assetCode: z.string().min(1).max(40),
+  assetCode: z.string().min(1, "Escriba el código del activo.").max(40),
   type: z.enum(TYPES),
-  description: z.string().min(2).max(500),
+  description: z.string().min(2, "Describa el trabajo (mínimo 2 caracteres).").max(500),
   provider: z.string().max(120).optional(),
   cost: z.string().optional(),
   scheduledAt: z.string().optional(),
   odometerKm: z.string().optional(),
   nextServiceKm: z.string().optional(),
   nextServiceAt: z.string().optional(),
-  blocksAsset: z.boolean().default(true),
+  blocksAsset: z.boolean(),
 });
 
-export async function createMaintenanceOrderAction(tenantSlug: string, formData: FormData) {
+/**
+ * Registra una orden de mantenimiento (ADR-048). El código del activo debe existir en la flota DEL TENANT: se
+ * resuelve contra los vehículos o equipos del tenant (la placa sirve para vehículos) y se guarda el código canónico,
+ * de modo que la guarda de asignación y la rentabilidad por activo siempre encuentren la orden.
+ */
+export async function createMaintenanceOrderAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
   await requireModuleEnabled(tenant.id, "maintenance");
   if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
-    redirect(`/t/${tenantSlug}/maintenance`);
+    return actionError("Su rol no puede registrar órdenes de mantenimiento.");
   }
-  const parsed = createSchema.parse({
-    assetType: formData.get("assetType"),
-    assetCode: formData.get("assetCode"),
-    type: formData.get("type"),
-    description: formData.get("description"),
-    provider: formData.get("provider")?.toString()?.trim() || undefined,
-    cost: formData.get("cost")?.toString() || undefined,
-    scheduledAt: formData.get("scheduledAt")?.toString() || undefined,
-    odometerKm: formData.get("odometerKm")?.toString() || undefined,
-    nextServiceKm: formData.get("nextServiceKm")?.toString() || undefined,
-    nextServiceAt: formData.get("nextServiceAt")?.toString() || undefined,
-    blocksAsset: formData.get("blocksAsset") !== "off",
-  });
+  const parsed = parseForm(createSchema, formData);
+  if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
+  const input = parsed.data;
+  // Una casilla desmarcada no envía nada; el formulario manda un marcador para distinguirla de un envío sin el campo
+  // (pestaña vieja, cliente directo). Sin marcador se conserva el valor seguro: la orden bloquea.
+  const blocksAsset = formData.get("blocksAssetSent") === "1" ? input.blocksAsset : true;
 
-  const created = await getDb().maintenanceOrder.create({
+  // Solo activos del tenant de la sesión; `tenantId` nunca viene del formulario.
+  const wanted = input.assetCode.trim().replace(/\s+/g, " ");
+  const db = getDb();
+  const candidates = await findFleetAssetCandidates(tenant.id, input.assetType, wanted);
+  const resolved = resolveFleetAssetCode(input.assetType, wanted, candidates);
+  if (!resolved.ok) {
+    return actionError("Revise el activo.", { fieldErrors: { assetCode: resolved.message } });
+  }
+
+  const created = await db.maintenanceOrder.create({
     data: {
       tenantId: tenant.id,
-      assetType: parsed.assetType,
-      assetCode: parsed.assetCode,
-      type: parsed.type,
-      description: parsed.description,
-      provider: parsed.provider ?? null,
-      cost: num(parsed.cost),
-      scheduledAt: parseDate(parsed.scheduledAt),
-      odometerKm: num(parsed.odometerKm),
-      nextServiceKm: num(parsed.nextServiceKm),
-      nextServiceAt: parseDate(parsed.nextServiceAt),
-      blocksAsset: parsed.blocksAsset,
+      assetType: input.assetType,
+      assetCode: resolved.code,
+      type: input.type,
+      description: input.description,
+      provider: input.provider ?? null,
+      cost: num(input.cost),
+      scheduledAt: parseDate(input.scheduledAt),
+      odometerKm: num(input.odometerKm),
+      nextServiceKm: num(input.nextServiceKm),
+      nextServiceAt: parseDate(input.nextServiceAt),
+      blocksAsset,
       status: "PROGRAMADO",
       createdById: user.id,
     },
@@ -84,11 +99,21 @@ export async function createMaintenanceOrderAction(tenantSlug: string, formData:
     action: "maintenance.create",
     entity: "MaintenanceOrder",
     entityId: created.id,
-    after: { assetType: parsed.assetType, assetCode: parsed.assetCode, type: parsed.type, blocksAsset: parsed.blocksAsset },
+    after: {
+      assetType: input.assetType,
+      assetCode: resolved.code,
+      ...(resolved.code !== wanted ? { typedAs: wanted } : {}),
+      type: input.type,
+      blocksAsset,
+    },
   });
 
   revalidatePath(`/t/${tenantSlug}/maintenance`);
-  redirect(`/t/${tenantSlug}/maintenance`);
+  return actionOk(
+    resolved.viaPlate
+      ? `Orden registrada para ${resolved.code} (se encontró por la placa ${wanted}).`
+      : `Orden registrada para ${resolved.code}.`,
+  );
 }
 
 const transitionSchema = z.object({
