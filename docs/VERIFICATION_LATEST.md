@@ -413,3 +413,17 @@ Fecha: 2026-11-13 (Staging en la nube — ADR-036 — y rediseño "Manifiesto de
 | `panama-modules` endurecida: aserciones con `locator("visible=true").first()` por la copia oculta del streaming de Next | 28/28 PASS con `--repeat-each=2 --retries=0` (panama-modules, legacy-guard, orphan-orders, asset-code) |
 | `tsc --noEmit`, eslint de los dos specs | Sin errores |
 | CI de GitHub del PR #11 | 5/5 verde (incluye Playwright E2E completo, 10 min); Production `dpl_AaJbRhgC…` READY, `/login` y liveness 200 |
+
+
+## 2026-12-05 — Aviso por kilometraje (ADR-053) — rama `fase4/service-due-km` (sin fusionar)
+
+| Comprobación | Resultado |
+|---|---|
+| `pnpm test` | 2040 pasan en 106 archivos |
+| `pnpm test:db` | 135 pasan en 18 archivos (`service-due-km.db.test.ts`: 7) |
+| E2E `service-due-km.spec.ts` (SVC-KM-001/002/003) + service-due, maintenance-*, panama-modules, asset-profitability | 19/19 con `--retries=0` |
+| Mutaciones | quitar el filtro de tenant de las lecturas rompe la prueba de aislamiento; permitir bajar el odómetro sin «corrección» rompe SVC-KM-001; quitar el guard de estado de la transición rompe SVC-KM-002 |
+| tsc, eslint, `security:check` | Sin errores / pasan |
+| Revisión independiente | 0 altos; 2 medios y 3 bajos corregidos (ver ADR-053) |
+| Migración `20261205140000_vehicle_odometer` | Aplicada en la base **local**; NO en staging |
+| No verificado | CI de GitHub hasta abrir el PR; build de producción local; datos reales de una flota; migración en staging; carrera del registro manual (sin prueba) |

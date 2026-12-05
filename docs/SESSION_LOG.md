@@ -300,3 +300,9 @@
 - Nuevo `tests/e2e/maintenance-legacy-guard.spec.ts`; comprobada con una mutación que la hace fallar.
 - `panama-modules.spec.ts`: aserciones endurecidas contra la copia oculta del streaming (ya no intermitente en 2 pasadas sin reintentos).
 - Sin cambios de producción, sin migraciones. Fusionado con OK del dueño (PR #11, `68f270e`); CI 5/5; Production READY, `/login` y liveness 200.
+
+## 2026-12-05 (continuación) — Aviso por kilometraje y FK diferida
+
+- Se evaluó la clave foránea orden→activo: no aporta hoy (códigos inmutables, activos no se borran) → ADR-052 la difiere con disparadores.
+- Se construyó el aviso por km (ADR-053) en `fase4/service-due-km`: columnas de odómetro, regla, registro manual y automático, UI, pruebas y revisión independiente. Migración solo local.
+- Pendiente de OK del dueño: aplicar la migración en staging y fusionar.
