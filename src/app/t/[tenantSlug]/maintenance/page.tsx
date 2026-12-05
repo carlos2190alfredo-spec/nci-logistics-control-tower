@@ -9,6 +9,7 @@ import {
   Field,
   PageHeader,
   SelectField,
+  ServerForm,
   StatusBadge,
   SubmitButton,
   TableBody,
@@ -20,7 +21,7 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
-import { getMaintenanceOrders, getServicesDue, summarizeMaintenance } from "@/lib/server/maintenance-data";
+import { getFleetAssetCodes, getMaintenanceOrders, getServicesDue, summarizeMaintenance } from "@/lib/server/maintenance-data";
 import {
   createMaintenanceOrderAction,
   transitionMaintenanceOrderAction,
@@ -53,7 +54,11 @@ export default async function MaintenancePage({
   ]);
   await requireModuleEnabled(tenant.id, "maintenance");
 
-  const [orders, servicesDue] = await Promise.all([getMaintenanceOrders(tenant.id), getServicesDue(tenant.id)]);
+  const [orders, servicesDue, fleetCodes] = await Promise.all([
+    getMaintenanceOrders(tenant.id),
+    getServicesDue(tenant.id),
+    getFleetAssetCodes(tenant.id),
+  ]);
   const counts = summarizeMaintenance(orders);
   const canManage = hasPermission(membership.role, "tenant.maintenance.manage");
 
@@ -124,12 +129,24 @@ export default async function MaintenancePage({
 
         {canManage ? (
           <Collapsible icon={<Plus />} summary="Registrar orden de mantenimiento" tone="default">
-            <form action={createMaintenanceOrderAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2">
+            <ServerForm action={createMaintenanceOrderAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2" testId="maintenance-form">
               <SelectField label="Tipo de activo" name="assetType">
                 <option value="VEHICULO">Vehículo</option>
                 <option value="EQUIPO">Equipo</option>
               </SelectField>
-              <Field help="Código del activo (VH-1, EQ-1…)." label="Activo" name="assetCode" placeholder="VH-1" required />
+              <Field
+                help="Código de un vehículo o equipo de su flota (VH-1, EQ-1…). Para vehículos también sirve la placa."
+                label="Activo"
+                list="maintenance-fleet-codes"
+                name="assetCode"
+                placeholder="VH-1"
+                required
+              />
+              <datalist id="maintenance-fleet-codes">
+                {[...fleetCodes.vehicles, ...fleetCodes.equipment].map((code) => (
+                  <option key={code} value={code} />
+                ))}
+              </datalist>
               <SelectField label="Tipo" name="type">
                 <option value="PREVENTIVO">Preventivo</option>
                 <option value="CORRECTIVO">Correctivo</option>
@@ -142,6 +159,7 @@ export default async function MaintenancePage({
               <Field label="Próximo servicio (km)" name="nextServiceKm" required={false} type="number" />
               <Field label="Próximo servicio (fecha)" name="nextServiceAt" required={false} type="date" />
               <label className="flex items-center gap-2 self-end text-sm text-foreground">
+                <input name="blocksAssetSent" type="hidden" value="1" />
                 <input className="size-4 rounded border-border accent-primary" defaultChecked name="blocksAsset" type="checkbox" />
                 Bloquea el equipo para asignación
               </label>
@@ -151,7 +169,7 @@ export default async function MaintenancePage({
               <div className="sm:col-span-2">
                 <SubmitButton>Registrar orden</SubmitButton>
               </div>
-            </form>
+            </ServerForm>
           </Collapsible>
         ) : null}
 

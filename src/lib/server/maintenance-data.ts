@@ -73,3 +73,39 @@ export async function getServicesDue(tenantId: string, now: Date = new Date()): 
   });
   return computeServicesDue(orders, now);
 }
+
+/** Códigos de la flota del tenant (vehículos y equipos) para sugerir en el formulario de órdenes (ADR-048). */
+export async function getFleetAssetCodes(tenantId: string): Promise<{ vehicles: string[]; equipment: string[] }> {
+  const [vehicles, equipment] = await Promise.all([
+    getDb().vehicle.findMany({ where: { tenantId }, select: { code: true }, orderBy: { code: "asc" }, take: 500 }),
+    getDb().equipment.findMany({ where: { tenantId }, select: { code: true }, orderBy: { code: "asc" }, take: 500 }),
+  ]);
+  return { vehicles: vehicles.map((v) => v.code), equipment: equipment.map((e) => e.code) };
+}
+
+/**
+ * Activos de la flota DEL TENANT que podrían ser el código escrito (sin distinguir mayúsculas; en vehículos, también
+ * por placa). `tenantId` viene de la ruta/sesión verificada, nunca del formulario.
+ */
+export async function findFleetAssetCandidates(
+  tenantId: string,
+  assetType: "VEHICULO" | "EQUIPO",
+  wanted: string,
+): Promise<{ code: string; plate?: string | null }[]> {
+  const db = getDb();
+  if (assetType === "VEHICULO") {
+    return db.vehicle.findMany({
+      where: {
+        tenantId,
+        OR: [{ code: { equals: wanted, mode: "insensitive" } }, { plate: { equals: wanted, mode: "insensitive" } }],
+      },
+      select: { code: true, plate: true },
+      take: 10,
+    });
+  }
+  return db.equipment.findMany({
+    where: { tenantId, code: { equals: wanted, mode: "insensitive" } },
+    select: { code: true },
+    take: 10,
+  });
+}

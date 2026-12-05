@@ -28,6 +28,8 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
   tenant = await createThrowawayTenant(db);
+  // ADR-048: la orden nueva solo se acepta para un activo que existe en la flota del tenant.
+  await db.vehicle.create({ data: { tenantId: tenant.id, code: ASSET, plate: "ZZ-E2E-01", type: "Camión" } });
   await db.maintenanceOrder.create({
     data: {
       tenantId: tenant.id, assetType: "VEHICULO", assetCode: ASSET, type: "PREVENTIVO", status: "COMPLETADO",

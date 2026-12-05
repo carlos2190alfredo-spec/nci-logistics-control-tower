@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-04 — Código de activo validado contra la flota (ADR-048): en rama `fase4/maintenance-asset-validation`
+
+- Leer `docs/decisions/ADR-048-maintenance-asset-validation.md`. **Sin migración.** Registrar una orden de mantenimiento exige que el código exista en la flota del tenant (vehículo o equipo; en vehículos sirve también la placa) y se guarda el código canónico, de modo que la guarda de asignación (comparación exacta) y la rentabilidad siempre encuentren la orden. Antes una orden con «vh-1» o un código inexistente no bloqueaba nada. Además la casilla «Bloquea el equipo» desmarcada ahora sí funciona.
+- Verificado en local (ver `VERIFICATION_LATEST.md`). **Fusionar a `main` redespliega Production: requiere OK del dueño.**
+- Pendiente opcional: reporte de órdenes antiguas con código fuera de la flota; clave foránea orden→activo (exige migración).
+
+---
+
+
 ## 2026-12-04 — Rentabilidad por periodo (ADR-047): fusionada a `main` (PR #6, `b5f1efe`)
 
 - Leer `docs/decisions/ADR-047-profitability-period.md`. **Sin migración.** La pantalla Rentabilidad y sus descargas (PDF y CSV) aceptan `?periodo=` (`todo`, `mes`, `mes_anterior`, `30d`, `90d`, `anio`, `personalizado` + `desde`/`hasta`). Días de Panamá; viajes por fecha programada, mantenimiento por fecha de finalización. En pantalla un valor inválido avisa y muestra todo el historial; en descargas responde 400.

@@ -269,3 +269,9 @@
 - Hecho en `feat/fase4-rentabilidad-periodo`: módulo puro `period.ts` (días de Panamá, intervalo `[desde, hasta)`), filtro en `getTenantProfitability` (viajes por `scheduledAt`, mantenimiento por `completedAt`), selector y formulario de rango en pantalla, mismo periodo en PDF y CSV.
 - Revisión independiente: sin hallazgos altos; el medio era que un periodo inválido en una descarga entregaba todo el historial sin avisar (ahora 400); se añadieron pruebas de bisiesto y de los bordes de rango, se corrigió una aserción de aislamiento que no podía fallar y el año máximo pasó a 2998.
 - Verificación: tsc, eslint, `security:check`, `pnpm build`, 2010 unitarias, 104 de BD, E2E FIN-PERIOD-001 y regresión (19 + 3 intermitentes conocidas).
+
+## 2026-12-04 — Código de activo validado contra la flota (ADR-048)
+
+- Tras fusionar el PR #6 el dueño pidió seguir con la recomendación: validar el código de la orden de mantenimiento contra la flota al crearla. Motivo de fondo hallado: la guarda de asignación compara `assetCode` de forma exacta, así que una orden con «vh-1» o un código inexistente no bloqueaba nada.
+- Hecho en `fase4/maintenance-asset-validation`: módulo puro `asset-code.ts`, consulta acotada por tenant, acción con `ActionResult` + `ServerForm` (el texto escrito no se pierde), `<datalist>` con la flota, auditoría con `typedAs`. Corregida de paso la casilla «Bloquea el equipo» desmarcada, que se ignoraba.
+- Verificación: tsc, eslint, 2020 unitarias, 109 de BD, E2E MAINT-ASSET-001 y `service-due` (actualizado para crear el vehículo en la flota).

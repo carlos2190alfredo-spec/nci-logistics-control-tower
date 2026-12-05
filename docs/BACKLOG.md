@@ -29,7 +29,7 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 - Cargar reglas regulatorias reales (`ComplianceRule`) con fuente y vigencia
   (**tarea de datos, no de código** — modelo, semáforo y aviso de validación
   humana ya cargados desde el spec).
-- Mantenimiento preventivo de flota: aviso por fecha hecho (ADR-045). Pendiente
+- Mantenimiento preventivo de flota: aviso por fecha hecho (ADR-045); código de activo validado contra la flota (ADR-048, en rama). Pendiente
   el aviso por km (exige odómetro periódico + migración) y el bloqueo de equipo
   por vencimiento (hoy solo bloquea una orden abierta).
 - Conectar una integración real reemplazando su provider `Disabled*`.
