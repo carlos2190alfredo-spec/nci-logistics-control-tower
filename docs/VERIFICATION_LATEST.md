@@ -415,7 +415,7 @@ Fecha: 2026-11-13 (Staging en la nube — ADR-036 — y rediseño "Manifiesto de
 | CI de GitHub del PR #11 | 5/5 verde (incluye Playwright E2E completo, 10 min); Production `dpl_AaJbRhgC…` READY, `/login` y liveness 200 |
 
 
-## 2026-12-05 — Aviso por kilometraje (ADR-053) — rama `fase4/service-due-km` (sin fusionar)
+## 2026-12-05 — Aviso por kilometraje (ADR-053) — PR #12 fusionado (`ae14012`)
 
 | Comprobación | Resultado |
 |---|---|
@@ -425,5 +425,6 @@ Fecha: 2026-11-13 (Staging en la nube — ADR-036 — y rediseño "Manifiesto de
 | Mutaciones | quitar el filtro de tenant de las lecturas rompe la prueba de aislamiento; permitir bajar el odómetro sin «corrección» rompe SVC-KM-001; quitar el guard de estado de la transición rompe SVC-KM-002 |
 | tsc, eslint, `security:check` | Sin errores / pasan |
 | Revisión independiente | 0 altos; 2 medios y 3 bajos corregidos (ver ADR-053) |
-| Migración `20261205140000_vehicle_odometer` | Aplicada en la base **local**; NO en staging |
-| No verificado | CI de GitHub hasta abrir el PR; build de producción local; datos reales de una flota; migración en staging; carrera del registro manual (sin prueba) |
+| Migración `20261205140000_vehicle_odometer` | Aplicada en la base local y **en staging** (2026-12-05) tras respaldo cifrado con suma de control verificada; `db:deploy --status` al día; RLS 75/75 y 0 privilegios `anon`/`authenticated` (solo lectura); columnas `odometer_km` (integer) y `odometer_at` (timestamp) nulas; sin restauración de prueba |
+| CI de GitHub del PR #12 | 5/5 verde (Playwright E2E completo 13 min); Production `dpl_FcLm1gxG…` READY, `/login` y liveness 200 |
+| No verificado | Production con sesión iniciada (aviso por km con datos reales); build de producción local; datos reales de una flota; restauración de prueba del respaldo; carrera del registro manual (sin prueba) |

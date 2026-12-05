@@ -30,7 +30,7 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
   (**tarea de datos, no de código** — modelo, semáforo y aviso de validación
   humana ya cargados desde el spec).
 - Mantenimiento preventivo de flota: aviso por fecha hecho (ADR-045); código de activo validado contra la flota (ADR-048, 2026-12-04). Pendiente
-  el aviso por km (hecho en rama `fase4/service-due-km`, ADR-053; falta aplicar la migración en staging y fusionar) y el bloqueo de equipo
+  el aviso por km (hecho, ADR-053, 2026-12-05; falta que se registren odómetros) y el bloqueo de equipo
   por vencimiento (hoy solo bloquea una orden abierta).
 - Conectar una integración real reemplazando su provider `Disabled*`.
 - ~~Rentabilidad por equipo/conductor~~ (2026-12-04 — ADR-046) y ~~filtro por fechas~~ (2026-12-04 — ADR-047).

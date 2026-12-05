@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-05
 
-> **En rama `fase4/service-due-km` (2026-12-05, sin fusionar; migración SOLO en la base local):** aviso de servicio por kilometraje (ADR-053): odómetro por vehículo (`vehicles.odometer_km/odometer_at`, migración aditiva `20261205140000_vehicle_odometer`), registro manual con «corrección» y captura automática al completar una orden con odómetro, aviso a 1 000 km o menos. ADR-052: la clave foránea orden→activo se **difiere** (los códigos son inmutables y los activos no se borran). **Para Production: aplicar la migración en staging (respaldo verificado → `db:deploy` → RLS) ANTES de fusionar; requiere OK del dueño.**
+> **Fusionada a `main` (2026-12-05, PR #12, `ae14012`; migración aplicada en staging con OK del dueño; Production READY, `/login` 200):** aviso de servicio por kilometraje (ADR-053): odómetro por vehículo (`vehicles.odometer_km/odometer_at`, migración aditiva `20261205140000_vehicle_odometer`), registro manual con «corrección» y captura automática al completar una orden con odómetro, aviso a 1 000 km o menos. ADR-052: la clave foránea orden→activo se **difiere** (los códigos son inmutables y los activos no se borran).
 
 > **Fusionada a `main` (2026-12-05, PR #10, `45de7a2`; Production READY, `/login` 200):** índice `(tenantId, scheduledAt)` en viajes (ADR-051). Migración `20261205112301_trip_scheduled_at_index` aplicada en la base local **y en staging** (con OK del dueño; RLS 76/76, 0 privilegios `anon`/`authenticated`).
 

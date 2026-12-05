@@ -305,4 +305,4 @@
 
 - Se evaluó la clave foránea orden→activo: no aporta hoy (códigos inmutables, activos no se borran) → ADR-052 la difiere con disparadores.
 - Se construyó el aviso por km (ADR-053) en `fase4/service-due-km`: columnas de odómetro, regla, registro manual y automático, UI, pruebas y revisión independiente. Migración solo local.
-- Pendiente de OK del dueño: aplicar la migración en staging y fusionar.
+- Con OK del dueño ("Migrar y fusionar"): respaldo verificado → migración en staging → comprobación RLS → PR #12 fusionado (`ae14012`); Production READY.

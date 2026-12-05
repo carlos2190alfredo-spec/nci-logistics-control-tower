@@ -1,9 +1,9 @@
 # HANDOFF LATEST
 
-## 2026-12-05 — Aviso por kilometraje (ADR-053) y FK diferida (ADR-052): rama `fase4/service-due-km`, sin fusionar
+## 2026-12-05 — Aviso por kilometraje (ADR-053) y FK diferida (ADR-052): fusionada a `main` (PR #12, `ae14012`) y migrada en staging
 
 - Leer `docs/decisions/ADR-053-service-due-by-km.md` y `ADR-052-maintenance-asset-fk-deferred.md`.
-- **Migración aditiva** (2 columnas nulas en `vehicles`) aplicada solo en la base local. **No tocar staging sin OK del dueño**: respaldo cifrado verificado → `pnpm db:deploy` → comprobar RLS y 0 privilegios `anon`/`authenticated` → fusionar (Production comparte la base). Antes de fusionar, el código nuevo ya espera las columnas: si Production se despliega antes de la migración, `/maintenance`, el Resumen y la asignación fallan.
+- Migración aditiva (2 columnas nulas en `vehicles`) aplicada en staging con OK del dueño: respaldo cifrado verificado (`backups/2026-12-05_18-14-52`, 267 KB) → `db:deploy` (solo esta migración pendiente) → comprobación de solo lectura (RLS 75/75 tablas sin contar `_prisma_migrations`, 0 privilegios `anon`/`authenticated`, columnas presentes y nulas) → fusión. Production `dpl_FcLm1gxG…` READY, `/login` y liveness 200. El primer respaldo (`2026-12-05_18-14-31`) es de la base LOCAL (faltaba `BACKUP_DATABASE_URL`) y no sirve para staging.
 - Revisión independiente hecha: 2 hallazgos medios y 3 bajos corregidos con prueba de regresión (detalle en el ADR).
 - Pendiente: que alguien registre odómetros (sin lecturas no hay aviso por km); reporte del odómetro por el conductor; umbral de 1 000 km fijo; carrera del registro manual sin prueba automática.
 

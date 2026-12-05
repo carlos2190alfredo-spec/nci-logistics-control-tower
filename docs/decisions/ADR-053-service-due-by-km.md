@@ -1,6 +1,6 @@
 # ADR-053 — Aviso de servicio por kilometraje
 
-Fecha: 2026-12-05 · Estado: **implementado en la rama `fase4/service-due-km`** (migración aditiva aplicada SOLO en la base local; sin fusionar ni aplicar en staging) · Contexto: ADR-045 dejó el km como dato informativo porque no había odómetro vigente («decisión de producto pendiente»).
+Fecha: 2026-12-05 · Estado: **fusionado a `main` (PR #12, `ae14012`); migración aplicada en staging el 2026-12-05 con OK del dueño** · Contexto: ADR-045 dejó el km como dato informativo porque no había odómetro vigente («decisión de producto pendiente»).
 
 ## Decisiones
 1. **Odómetro por vehículo:** dos columnas nulas en `vehicles`: `odometer_km` (entero) y `odometer_at`. Migración aditiva `20261205140000_vehicle_odometer` (`ALTER TABLE ... ADD COLUMN`, sin relleno ni bloqueo largo). Nulo = sin lectura = el km no avisa. Solo vehículos: un remolque o chasis no tiene odómetro y sigue avisando solo por fecha.
