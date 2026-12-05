@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/server/db";
 import { summarizeAssetMaintenance } from "@/lib/fleet/maintenance";
-import { computeServicesDue, type ServiceDue } from "@/lib/fleet/service-due";
+import { computeServicesDue, odometerKey, type OdometerReading, type ServiceDue } from "@/lib/fleet/service-due";
 import type { MaintenanceOrder } from "@/generated/prisma";
 import { isOrphanAssetCode, normalizeFleetCode, resolveFleetAssetCode } from "@/lib/fleet/asset-code";
 
@@ -53,7 +53,55 @@ export async function getBlockedAssets(tenantId: string): Promise<Set<string>> {
  * `tenantId` viene de la ruta/sesión verificada por quien llama.
  */
 export async function getServicesDue(tenantId: string, now: Date = new Date()): Promise<ServiceDue[]> {
-  const orders = await getDb().maintenanceOrder.findMany({
+  const [orders, odometers] = await Promise.all([findServiceOrders(tenantId), getOdometerReadings(tenantId)]);
+  return computeServicesDue(orders, now, undefined, odometers);
+}
+
+/**
+ * Lecturas de odómetro de los vehículos del tenant, por código normalizado (ADR-053). El código distingue mayúsculas
+ * en la base (`vh-1` y `VH-1` pueden coexistir) pero la regla compara normalizado: si dos vehículos comparten la
+ * clave normalizada la lectura es ambigua y se OMITE (sin aviso por km) en vez de atribuirla al vehículo equivocado.
+ * Se leen todos los vehículos (no solo los que tienen lectura) para detectar esa colisión. Tope 5 000 por empresa.
+ */
+export async function getOdometerReadings(tenantId: string): Promise<Map<string, OdometerReading>> {
+  const vehicles = await getDb().vehicle.findMany({
+    where: { tenantId },
+    select: { code: true, odometerKm: true, odometerAt: true },
+    orderBy: { code: "asc" },
+    take: 5000,
+  });
+  const map = new Map<string, OdometerReading>();
+  const seen = new Set<string>();
+  const ambiguous = new Set<string>();
+  for (const v of vehicles) {
+    const key = odometerKey(v.code);
+    if (seen.has(key)) ambiguous.add(key);
+    seen.add(key);
+    if (v.odometerKm !== null) map.set(key, { km: v.odometerKm, at: v.odometerAt });
+  }
+  for (const key of ambiguous) map.delete(key);
+  return map;
+}
+
+export type VehicleOdometerRow = { code: string; plate: string; status: string; odometerKm: number | null; odometerAt: Date | null };
+
+/** Vehículos del tenant CON lectura de odómetro (para la tarjeta de odómetro), por código. `total` cuenta todos los que tienen lectura. */
+export async function getVehicleOdometers(tenantId: string, limit = 100): Promise<{ rows: VehicleOdometerRow[]; total: number }> {
+  const db = getDb();
+  const [rows, total] = await Promise.all([
+    db.vehicle.findMany({
+      where: { tenantId, odometerKm: { not: null } },
+      select: { code: true, plate: true, status: true, odometerKm: true, odometerAt: true },
+      orderBy: { code: "asc" },
+      take: limit,
+    }),
+    db.vehicle.count({ where: { tenantId, odometerKm: { not: null } } }),
+  ]);
+  return { rows, total };
+}
+
+async function findServiceOrders(tenantId: string) {
+  return getDb().maintenanceOrder.findMany({
     // Lo que la regla necesita: el historial completado (ancla, cierres y lecturas de km) y las órdenes abiertas
     // que podrían cubrir el servicio (solo preventivas/inspecciones). Lo más reciente primero: si un tenant supera
     // el tope, lo que se descarta es historial antiguo, nunca la orden vigente.
@@ -75,7 +123,6 @@ export async function getServicesDue(tenantId: string, now: Date = new Date()): 
     },
     take: 5000,
   });
-  return computeServicesDue(orders, now);
 }
 
 /** Códigos de la flota del tenant (vehículos y equipos) para sugerir en el formulario de órdenes (ADR-048). */

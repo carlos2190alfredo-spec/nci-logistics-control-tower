@@ -1,4 +1,4 @@
-import { Wrench, Ban, ClipboardList, Plus, CalendarClock } from "lucide-react";
+import { Wrench, Ban, ClipboardList, Plus, CalendarClock, Gauge } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
   Card,
@@ -21,10 +21,11 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
-import { getFleetAssetCodes, getMaintenanceOrders, getOrphanOrders, getServicesDue, summarizeMaintenance } from "@/lib/server/maintenance-data";
+import { getFleetAssetCodes, getMaintenanceOrders, getOrphanOrders, getServicesDue, getVehicleOdometers, summarizeMaintenance } from "@/lib/server/maintenance-data";
 import {
   createMaintenanceOrderAction,
   fixMaintenanceOrderCodeAction,
+  recordOdometerAction,
   transitionMaintenanceOrderAction,
 } from "@/lib/server/maintenance-actions";
 import { hasPermission } from "@/lib/server/tenant-permissions";
@@ -55,11 +56,12 @@ export default async function MaintenancePage({
   ]);
   await requireModuleEnabled(tenant.id, "maintenance");
 
-  const [orders, servicesDue, fleetCodes, orphans] = await Promise.all([
+  const [orders, servicesDue, fleetCodes, orphans, odometers] = await Promise.all([
     getMaintenanceOrders(tenant.id),
     getServicesDue(tenant.id),
     getFleetAssetCodes(tenant.id),
     getOrphanOrders(tenant.id),
+    getVehicleOdometers(tenant.id),
   ]);
   const counts = summarizeMaintenance(orders);
   const canManage = hasPermission(membership.role, "tenant.maintenance.manage");
@@ -98,7 +100,7 @@ export default async function MaintenancePage({
 
         <Card data-testid="services-due">
           <CardHeader
-            description="Próximo servicio de cada activo según su última orden completada. Se avisa 30 días antes de la fecha."
+            description="Próximo servicio de cada activo según su última orden completada. Se avisa 30 días antes de la fecha y, en vehículos con odómetro registrado, 1 000 km antes del kilometraje."
             icon={<CalendarClock />}
             title="Servicios por vencer"
           />
@@ -113,9 +115,13 @@ export default async function MaintenancePage({
                   <span className="min-w-0">
                     <span className="font-medium text-foreground">{maintenanceAssetLabel[due.assetType]} {due.assetCode}</span>
                     <span className="block text-xs text-muted-foreground">
-                      Fecha prevista: {formatCalendarDate(due.dueAt)}
+                      {due.dueAt ? `Fecha prevista: ${formatCalendarDate(due.dueAt)}` : "Sin fecha prevista"}
                       {due.dueKm !== null ? ` · Próximo servicio a los ${due.dueKm.toLocaleString("es-PA")} km` : ""}
-                      {due.lastKm !== null ? ` (último km anotado: ${due.lastKm.toLocaleString("es-PA")})` : ""}
+                      {due.currentKm !== null
+                        ? ` · Odómetro: ${due.currentKm.toLocaleString("es-PA")} km${due.odometerAt ? ` (${formatDateShort(due.odometerAt)})` : ""}`
+                        : due.lastKm !== null
+                          ? ` (último km anotado: ${due.lastKm.toLocaleString("es-PA")})`
+                          : ""}
                     </span>
                   </span>
                   <StatusBadge label={serviceDueSummary(due)} tone={due.state === "overdue" ? "danger" : "warning"} />
@@ -127,6 +133,49 @@ export default async function MaintenancePage({
               Ningún servicio vence en los próximos 30 días. Al completar una orden con «Próximo servicio (fecha)», el activo aparece aquí cuando se acerque.
             </p>
           )}
+        </Card>
+
+        <Card data-testid="odometers">
+          <CardHeader
+            description="Última lectura del odómetro de cada vehículo. Con ella, «Servicios por vencer» avisa cuando faltan 1 000 km o menos para el próximo servicio. Al completar una orden con odómetro, la lectura se actualiza sola."
+            icon={<Gauge />}
+            title="Odómetro de vehículos"
+          />
+          {canManage ? (
+            <ServerForm action={recordOdometerAction.bind(null, tenantSlug)} className="mt-4 flex flex-wrap items-end gap-2" testId="odometer-form">
+              <Field help="Código o placa del vehículo." label="Vehículo" list="maintenance-vehicle-codes" name="assetCode" placeholder="VH-1" required />
+              <datalist id="maintenance-vehicle-codes">
+                {fleetCodes.vehicles.map((code) => (
+                  <option key={code} value={code} />
+                ))}
+              </datalist>
+              <Field label="Odómetro (km)" name="km" required type="number" />
+              <label className="flex items-center gap-2 pb-2 text-sm text-foreground">
+                <input className="size-4 rounded border-border accent-primary" name="correction" type="checkbox" />
+                Es una corrección (el valor es menor)
+              </label>
+              <SubmitButton>Registrar odómetro</SubmitButton>
+            </ServerForm>
+          ) : null}
+          {odometers.rows.some((v) => v.odometerKm !== null) ? (
+            <ul className="mt-4 grid gap-2">
+              {odometers.rows
+                .filter((v) => v.odometerKm !== null)
+                .map((v) => (
+                  <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-3 text-sm" data-testid="odometer-row" key={v.code}>
+                    <span className="font-medium text-foreground">{v.code} <span className="font-normal text-muted-foreground">· {v.plate}</span></span>
+                    <span className="text-muted-foreground">
+                      {v.odometerKm!.toLocaleString("es-PA")} km{v.odometerAt ? ` · ${formatDateShort(v.odometerAt)}` : ""}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted-foreground">Aún no hay lecturas. Registre el odómetro de un vehículo para activar el aviso por kilometraje.</p>
+          )}
+          {odometers.total > odometers.rows.length ? (
+            <p className="mt-2 text-xs text-muted-foreground">Se muestran {odometers.rows.length} de {odometers.total} vehículos con lectura.</p>
+          ) : null}
         </Card>
 
         {orphans.total > 0 ? (
