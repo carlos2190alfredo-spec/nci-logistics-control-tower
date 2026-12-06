@@ -1,10 +1,10 @@
 # HANDOFF LATEST
 
-## 2026-12-05 — Hallazgos de interfaz del recorrido (ADR-055): rama `fase4/ui-hallazgos`, sin fusionar
+## 2026-12-05 — Hallazgos de interfaz del recorrido (ADR-055): fusionada a `main` (PR #14, `df3c6fd`)
 
 - Leer `docs/decisions/ADR-055-interface-findings-walkthrough.md`. **Sin migración.** Tildes/eñes (script sobre literales; no se tocan enums, claves, URL, CSV ni datos de ejemplo), fechas día/mes en hora de Panamá, archivos de evidencia sin liberar visibles en la tarjeta del viaje, `prefetch={false}` en `/trips`.
 - Pruebas que buscaban texto sin tilde actualizadas (unitarias y E2E). Al editar textos nuevos, escribirlos con tilde; las E2E y `scripts/capture-screenshots.ts` buscan etiquetas por su texto.
-- Siguiente decisión del dueño: fusionar (redespliega Production). Pendiente: descarga de la evidencia desde el centro de control. Una sesión aparte trabaja el rediseño premium; parte de esta rama.
+- Fusionada y desplegada en Production (2026-12-06). Pendiente: descarga de la evidencia desde el centro de control. Una sesión aparte trabaja el rediseño premium; parte de esta rama.
 - Trampa de pruebas: nunca dos corridas E2E a la vez (se pisan en la base compartida y dan tiempos agotados falsos); `pgrep` debe buscar `@playwright/test/cli.js`.
 
 

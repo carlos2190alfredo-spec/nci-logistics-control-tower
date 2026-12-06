@@ -324,4 +324,4 @@
 - Pruebas unitarias y E2E que buscaban texto sin tilde actualizadas; se evitó tocar enums, URL, CSV y datos de ejemplo. Revisión independiente: 1 media, 1 baja y palabras sueltas, corregidas.
 - Verificación: tsc, eslint, 2068 unitarias, 148 de BD, security:check, build y E2E 134/136 (2 intermitentes que pasan al reintento). Una primera tanda E2E se descartó por solapamiento de dos corridas.
 - Sin commit ni PR todavía; el dueño pidió además un rediseño premium (sesión aparte).
-
+- Con OK del dueño («Si»): PR #14 fusionado (`df3c6fd`, squash) tras CI 5/5; Production READY, `/login` y liveness 200. Solo se comprobó el login en Production; fechas y bloque de archivos sin liberar sin ver allí.
