@@ -1,5 +1,17 @@
 # VERIFICATION LATEST
 
+## 2026-12-06 — Aviso PWA y objetivos táctiles (rama `fase4/ui-tactil`, sin fusionar)
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, eslint de los archivos tocados | Limpios |
+| `pnpm test` | 110 archivos, 2073 pruebas pasan |
+| `pnpm build` | Compila |
+| Maqueta con el CSS compilado (HTML estático con las mismas clases) | 375 px: aviso termina en y=752, barra empieza en y=755, botones 70×44 y 44×44. 820 px: aviso termina en 940, barra en 943. 1280 px: barra oculta, aviso abajo a la derecha |
+| No verificado | E2E y `test:db` locales (sin base local en marcha; los corre el CI); aspecto en Production y en teléfono físico; el aviso real depende de `beforeinstallprompt` (solo Chrome/Android) |
+
+---
+
 ## 2026-12-06 — Rediseño responsive, navegación y búsqueda (ADR-056) — rama `fase4/ui-premium`, sin fusionar
 
 Verificado sobre `main` `df3c6fd` (ADR-055 ya fusionado), con `.env.local` local.

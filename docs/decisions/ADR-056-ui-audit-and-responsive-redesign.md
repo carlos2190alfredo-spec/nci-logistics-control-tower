@@ -33,6 +33,9 @@ En estructura marcó las tres funciones nuevas (barra inferior móvil, tablas co
 - Todas las consultas llevan `tenantId` en el `where`, máximo 5 por categoría, límite de 60 peticiones por minuto por usuario, `Cache-Control: private, no-store`. Pruebas contra PostgreSQL real (`tests/db/global-search.db.test.ts`): sin datos del otro tenant, permisos por rol, comodines escapados.
 - La búsqueda de registros solo aparece en el menú operativo del tenant; en administración, portal y plataforma solo busca pantallas.
 
+## Addendum (2026-12-06): aviso PWA y objetivo táctil de 44 px
+Recorrido móvil en Production: el aviso «Instalar aplicación» (fijo abajo, `z-50`) cubría la barra inferior (`z-30`). Decisión: la barra se marca con `data-bottom-nav` y el aviso (`.floating-notice`) se apoya sobre ella por debajo de `lg` (`bottom: 3.75rem + safe-area`); sin barra (conductor, acceso) o desde `lg` conserva su posición. Los botones del aviso pasan a 44 px y el mínimo táctil con `pointer: coarse` sube de 40 a 44 px (WCAG 2.5.5 AAA / HIG). Efecto: controles `inline-flex` algo más altos en teléfonos y tabletas; el puntero fino no cambia.
+
 ## Plan priorizado (lo no hecho)
 1. **P1 — Unificar el menú de administración con el operativo** (Usuarios, Invitaciones, Seguridad, Integraciones, Copiloto IA… dentro de «Configuración» o un grupo propio para propietario/administrador) y eliminar la «Actividad» duplicada. Cambia la estructura del menú de ADR-039: decisión del dueño.
 2. **P2 — Peso de `/trips`** (H10): reducir lo que se serializa a la tarjeta de cada viaje y paginar si la flota crece (en producción local responde en ~0,45 s, pero con 1,55 MB de HTML).

@@ -312,7 +312,7 @@ button:not(:disabled),
 }
 
 /*
- * Objetivo táctil mínimo de 40 px en pantallas táctiles (WCAG 2.5.8 / HIG). Los botones y enlaces
+ * Objetivo táctil mínimo de 44 px en pantallas táctiles (WCAG 2.5.5 / HIG). Los botones y enlaces
  * con aspecto de control (`inline-flex`, incluidos los de `buttonStyles` en tamaño `sm`) no bajan
  * de esa altura; los enlaces dentro de un párrafo quedan fuera (no son `inline-flex`).
  */
@@ -320,7 +320,19 @@ button:not(:disabled),
   a.inline-flex,
   button.inline-flex,
   summary {
-    min-height: 2.5rem;
+    min-height: 2.75rem;
+  }
+}
+
+/*
+ * Avisos flotantes (instalar la app, nueva versión). En pantallas con barra inferior móvil
+ * (`data-bottom-nav`, visible por debajo de `lg`) se apoyan encima de ella en lugar de taparla;
+ * desde `lg` la barra no existe y vuelven a la esquina. Sin `data-bottom-nav` (conductor, acceso)
+ * se quedan pegados al borde.
+ */
+@media (max-width: 1023.98px) {
+  body:has([data-bottom-nav]) .floating-notice {
+    bottom: calc(3.75rem + env(safe-area-inset-bottom));
   }
 }
 
