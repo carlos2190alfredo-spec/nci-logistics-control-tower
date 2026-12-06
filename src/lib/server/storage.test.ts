@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import sharp from "sharp";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   MAX_UPLOAD_FILE_BYTES,
   UploadRejectedError,
@@ -18,6 +19,12 @@ function fileWith(bytes: number[], size: number, name: string, type: string) {
 }
 
 const jpegHeader = [0xff, 0xd8, 0xff, 0xe0];
+/** JPEG REAL (decodificable): desde ADR-054 una imagen que no se puede decodificar se rechaza. */
+let realJpeg: number[] = [];
+beforeAll(async () => {
+  const jpeg = await sharp({ create: { width: 24, height: 16, channels: 3, background: "#336699" } }).jpeg().toBuffer();
+  realJpeg = [...jpeg];
+});
 
 describe("storage security", () => {
   it("detecta PNG por magic bytes", () => {
@@ -70,16 +77,38 @@ describe("limite de subida (Vercel ~4,5 MB, Server Actions bodySizeLimit)", () =
     expect(bodyLimitBytes - MAX_UPLOAD_FILE_BYTES).toBeGreaterThanOrEqual(1 * MB);
   });
 
-  it("acepta un JPEG valido dentro del limite", async () => {
-    const result = await validateUploadedFile(fileWith(jpegHeader, 2 * MB, "foto.jpg", "image/jpeg"));
+  it("acepta un JPEG valido dentro del limite y guarda la version reconstruida (sin el relleno)", async () => {
+    const result = await validateUploadedFile(fileWith(realJpeg, 2 * MB, "foto.jpg", "image/jpeg"));
     expect(result.mimeType).toBe("image/jpeg");
     expect(result.filename).toBe("foto.jpg");
-    expect(result.buffer.length).toBe(2 * MB);
+    // El relleno pegado detrás de la imagen no sobrevive a la reconstrucción.
+    expect(result.buffer.length).toBeLessThan(10_000);
+    expect((await sharp(result.buffer).metadata()).format).toBe("jpeg");
+  });
+
+  it("rechaza una imagen que no se puede decodificar aunque sus primeros bytes sean de JPEG", async () => {
+    await expect(validateUploadedFile(fileWith(jpegHeader, 1024, "foto.jpg", "image/jpeg"))).rejects.toThrow(
+      /dañada o no se pudo leer/,
+    );
+  });
+
+  it("una imagen de más de 16 MP se rechaza con un mensaje propio (no «dañada»)", async () => {
+    const big = await sharp({ create: { width: 8001, height: 2000, channels: 3, background: "#000000" } }).png().toBuffer();
+    await expect(validateUploadedFile(fileWith([...big], big.length, "plano.png", "image/png"))).rejects.toThrow(
+      /demasiada resolución/,
+    );
+  });
+
+  it("no reconstruye los PDF (siguen dependiendo del antivirus)", async () => {
+    const pdf = [...Buffer.from("%PDF-1.7\n")];
+    const result = await validateUploadedFile(fileWith(pdf, 1024, "acta.pdf", "application/pdf"));
+    expect(result.mimeType).toBe("application/pdf");
+    expect(result.buffer.length).toBe(1024);
   });
 
   it("acepta exactamente el tope y rechaza un byte de mas con el limite en el mensaje", async () => {
     await expect(
-      validateUploadedFile(fileWith(jpegHeader, MAX_UPLOAD_FILE_BYTES, "foto.jpg", "image/jpeg")),
+      validateUploadedFile(fileWith(realJpeg, MAX_UPLOAD_FILE_BYTES, "foto.jpg", "image/jpeg")),
     ).resolves.toBeDefined();
 
     const tooBig = fileWith(jpegHeader, MAX_UPLOAD_FILE_BYTES + 1, "foto.jpg", "image/jpeg");

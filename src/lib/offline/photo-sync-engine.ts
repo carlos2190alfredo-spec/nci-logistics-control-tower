@@ -133,6 +133,17 @@ async function uploadSinglePhoto(
       return false;
     }
 
+    if (response.status === 400) {
+      // El servidor rechazó el archivo (p. ej. imagen dañada, ADR-054): reintentar daría lo mismo. Se muestra el motivo.
+      const rejected = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
+      if (rejected?.error === "UPLOAD_REJECTED") {
+        const message = rejected.message ?? "Archivo rechazado";
+        await updatePhoto(photo.localPhotoId, { status: "FAILED", errorDetail: message });
+        listener?.({ type: "upload_failed", localPhotoId: photo.localPhotoId, error: message, retriable: false });
+        return false;
+      }
+    }
+
     if (!response.ok) {
       await updatePhoto(photo.localPhotoId, {
         status: "READY_TO_UPLOAD",

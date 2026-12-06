@@ -20,8 +20,9 @@ const users = {
   panDriverTwo: ["conductor2@panatruck.local", "Conductor22026!"],
 } as const;
 
+// PNG 1×1 válido (CRC correcto): desde ADR-054 las imágenes se decodifican y una corrupta se rechaza.
 const pngFixture = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lr6N9wAAAABJRU5ErkJggg==",
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==",
   "base64",
 );
 
@@ -171,7 +172,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
 
     await login(page, ...users.driver);
     await page.goto("/t/panatruck-demo/driver");
-    await expect(driverTripCard(page, tripId).getByText(uniqueOrigin)).toBeVisible();
+    await expect(driverTripCard(page, tripId).getByText(uniqueOrigin).locator("visible=true").first()).toBeVisible();
     for (const status of [
       "DRIVER_CONFIRMED",
       "EN_ROUTE_TO_ORIGIN",

@@ -242,6 +242,36 @@ export async function checkPrismaConnection(): Promise<HealthCheckResult> {
   }
 }
 
+/** Pequeña imagen PNG de 1×1 para comprobar que sharp carga y reconstruye en este servidor (ADR-054). */
+const CDR_PROBE_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+/**
+ * ¿Funciona la reconstrucción de imágenes aquí? Solo en memoria (no toca almacenamiento ni base). Severidad
+ * `warning`: si falla, las imágenes siguen el camino del antivirus (ADR-011) y nada se libera sin él.
+ */
+export async function checkImageCdr(): Promise<HealthCheckResult> {
+  const checkedAt = new Date().toISOString();
+  const start = Date.now();
+  try {
+    const { reencodeImage } = await import("@/lib/server/image-cdr");
+    const result = await reencodeImage(CDR_PROBE_PNG, "image/png");
+    return { name: "image_cdr", status: "HEALTHY", durationMs: Date.now() - start, checkedAt, severity: "warning", message: result.engine };
+  } catch (err) {
+    return {
+      name: "image_cdr",
+      status: "UNHEALTHY",
+      durationMs: Date.now() - start,
+      checkedAt,
+      severity: "warning",
+      message: err instanceof Error ? err.message.slice(0, 200) : "Reconstrucción de imágenes no disponible",
+      remediation: "Verificar que la dependencia sharp se instaló para la plataforma del servidor",
+    };
+  }
+}
+
 function aggregateStatus(checks: HealthCheckResult[]): ServiceStatus {
   if (checks.some((c) => c.status === "UNHEALTHY" && c.severity === "critical")) return "UNHEALTHY";
   if (checks.some((c) => c.status === "UNHEALTHY" || c.status === "DEGRADED")) return "DEGRADED";
@@ -255,6 +285,7 @@ export async function runHealthChecks(): Promise<HealthSummary> {
     checkPrismaConnection(),
     checkMinio(),
     checkClamAV(),
+    checkImageCdr(),
     // Mailpit solo existe en local; en staging el correo sale por SMTP real.
     ...(isLocalEnv() ? [checkMailpit()] : []),
   ]);

@@ -306,3 +306,10 @@
 - Se evaluó la clave foránea orden→activo: no aporta hoy (códigos inmutables, activos no se borran) → ADR-052 la difiere con disparadores.
 - Se construyó el aviso por km (ADR-053) en `fase4/service-due-km`: columnas de odómetro, regla, registro manual y automático, UI, pruebas y revisión independiente. Migración solo local.
 - Con OK del dueño ("Migrar y fusionar"): respaldo verificado → migración en staging → comprobación RLS → PR #12 fusionado (`ae14012`); Production READY.
+
+## 2026-12-05 (continuación) — Alternativa gratuita a ClamAV: reconstrucción de imágenes
+
+- El dueño preguntó por alternativas sin costo al antivirus en Fly.io; se recomendó reconstruir las imágenes en la app (opción A) y respondió «Sí, prepararlo».
+- Rama `fase4/image-cdr`: `image-cdr.ts` (sharp), reconstrucción en `validateUploadedFile`, liberación sin antivirus tras interruptor apagado por defecto, cron con imágenes primero, chequeo de salud `image_cdr`, ADR-054, pruebas unitarias/BD/E2E con mutaciones.
+- Hallazgo durante las pruebas: el PNG de 1×1 usado en fixtures tenía CRC inválido; ahora se rechazaría y se reemplazó en la E2E de flujo.
+- No fusionado: cambia el control de ADR-011 y redespliega Production.

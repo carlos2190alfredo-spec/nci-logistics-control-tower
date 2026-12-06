@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -149,7 +150,8 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
     // magic bytes reales. Nunca se confia en file.type / file.name del cliente (ni se usa el
     // nombre crudo en la clave del objeto).
     const { buffer, mimeType, filename } = await validateUploadedFile(file);
-    const targetKey = `tenants/${tenantSlug}/trips/${trip.reference}/evidence/${Date.now()}-${filename}`;
+    // Sufijo aleatorio: dos subidas con el mismo nombre en el mismo milisegundo no comparten objeto de cuarentena.
+    const targetKey = `tenants/${tenantSlug}/trips/${trip.reference}/evidence/${Date.now()}-${randomUUID().slice(0, 8)}-${filename}`;
 
     const result = await processUploadThroughPipeline({
       tenantId: tenant.id,
@@ -179,7 +181,7 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
           tripId: trip.id,
           filename,
           mimeType,
-          sizeBytes: buffer.length,
+          sizeBytes: result.sizeBytes,
           bucket: getStorageBucket(),
           objectKey: result.objectKey,
           // La evidencia nace INTERNAL: operaciones la revisa y solo submitProofAction /

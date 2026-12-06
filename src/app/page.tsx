@@ -44,7 +44,7 @@ const milestones = [
   },
   {
     name: "Evidencia",
-    text: "Foto y firma del receptor. Cada archivo pasa por antivirus y cuarentena antes de quedar disponible.",
+    text: "Foto y firma del receptor. Cada archivo pasa por cuarentena y verificación antes de quedar disponible.",
     who: "Conductor · Operaciones",
   },
   {
@@ -80,7 +80,7 @@ const controls = [
   ],
   [
     "Archivos en cuarentena",
-    "Ningún archivo se sirve hasta que el antivirus lo declara limpio.",
+    "Ningún archivo se sirve hasta verificarlo: antivirus para documentos; las imágenes además se reconstruyen sin metadatos.",
   ],
   [
     "Bitácora de auditoría",
