@@ -1,6 +1,6 @@
 # ADR-054 — Reconstrucción de imágenes (CDR) y liberación sin antivirus
 
-Fecha: 2026-12-05 · Estado: **propuesto en la rama `fase4/image-cdr`, sin fusionar** (cambia un control de seguridad de ADR-011 y la fusión redespliega Production: requiere OK del dueño) · Modifica: ADR-011 (pipeline de cuarentena).
+Fecha: 2026-12-05 · Estado: **fusionado a `main` con OK del dueño (PR #13, `836bab1`, 2026-12-05); Production `dpl_4JFbrz9Z…` READY; `image_cdr` sano en Production; interruptor todavía APAGADO** · Modifica: ADR-011 (pipeline de cuarentena).
 
 ## Contexto
 ADR-011 deja todo archivo en cuarentena hasta que ClamAV lo declare limpio (fail closed). En staging el gateway de ClamAV en Fly.io está apagado para no pagar (ADR-036), así que **ninguna foto de evidencia se publica**: queda en `PENDING_SCAN` hasta 7 días y luego se abandona. El dueño pidió una alternativa sin costo mensual. Las opciones gratuitas evaluadas (2026-12-05): VirusTotal (uso no comercial y comparte los archivos), GitHub Actions (sus términos no permiten usarlo como servicio de producción), Oracle Cloud Always Free (viable pero con mantenimiento propio y recuperación de instancias inactivas; queda como opción B para los PDF) y **reconstruir las imágenes dentro de la propia aplicación** (esta decisión).
@@ -39,7 +39,7 @@ Un revisor que no implementó el cambio no halló una vía realista para publica
 4. Las fotos atascadas de los últimos 7 días se liberan en la siguiente corrida del cron diario.
 
 ## Riesgos / pendiente
-- No verificado aún en Vercel (sharp con el runtime de las funciones): lo confirma el paso 2.
+- Verificado en Production (2026-12-05): tras desplegar, el health público solo reporta `clamav` como fallido (log `health.degraded`, `checks: "clamav"`), es decir, `image_cdr` reconstruyó la imagen de prueba con sharp en el runtime de Vercel (Node 22). La liberación sin antivirus en la nube no se probó (interruptor apagado).
 - Las fotos se recomprimen (JPEG calidad 85, máximo 4 096 px): más livianas, con una pérdida de calidad mínima; la evidencia de entrega no la necesita.
 - Una imagen con un error menor de formato que antes se aceptaba ahora se rechaza al subirla; el conductor ve el motivo y vuelve a tomar la foto. Las fotos de la app pasan por el canvas del navegador (`photo-compress.ts`) y salen válidas.
 - Los PDF siguen sin publicarse mientras ClamAV esté apagado (opción B: Oracle Always Free, decisión aparte).

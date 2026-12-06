@@ -20,7 +20,7 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ## Decisiones del dueño pendientes (2026-12-05)
 
-- **ADR-054 (rama `fase4/image-cdr`):** fusionar la reconstrucción de imágenes; luego comprobar `image_cdr` en Production y decidir si se enciende `IMAGE_CDR_RELEASE_WITHOUT_AV=true` en Vercel.
+- **ADR-054 (fusionado, PR #13):** decidir si se enciende `IMAGE_CDR_RELEASE_WITHOUT_AV=true` en Vercel (`image_cdr` ya está sano en Production).
 - **PDF sin antivirus:** siguen en cuarentena mientras ClamAV esté apagado. Opción B gratuita: ClamAV en Oracle Cloud Always Free (mantenimiento propio); opción de pago: reactivar Fly.io.
 
 ## Mejoras post-lanzamiento

@@ -313,3 +313,4 @@
 - Rama `fase4/image-cdr`: `image-cdr.ts` (sharp), reconstrucción en `validateUploadedFile`, liberación sin antivirus tras interruptor apagado por defecto, cron con imágenes primero, chequeo de salud `image_cdr`, ADR-054, pruebas unitarias/BD/E2E con mutaciones.
 - Hallazgo durante las pruebas: el PNG de 1×1 usado en fixtures tenía CRC inválido; ahora se rechazaría y se reemplazó en la E2E de flujo.
 - No fusionado: cambia el control de ADR-011 y redespliega Production.
+- Con OK del dueño («Sí, fusionar») y CI 5/5 verde: PR #13 fusionado (`836bab1`). Production READY; `image_cdr` sano en Vercel (el health solo reporta `clamav`). Interruptor sin encender.

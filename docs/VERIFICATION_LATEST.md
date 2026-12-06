@@ -1,6 +1,6 @@
 # VERIFICATION LATEST
 
-## 2026-12-05 — Reconstrucción de imágenes (ADR-054) — rama `fase4/image-cdr`, sin fusionar
+## 2026-12-05 — Reconstrucción de imágenes (ADR-054) — fusionada (PR #13, `836bab1`)
 
 | Verificación | Resultado |
 | --- | --- |
@@ -11,7 +11,8 @@
 | E2E | `image-cdr.spec.ts` 2/2 (subida real por la API del conductor en Next con ClamAV local); con `service-workflow`, `file-security`, `pwa-photo-sync`, `offline-sync`: 37 pasan + 1 intermitente. `service-workflow` (copia oculta del streaming, línea 175, antes del paso de subida) se endureció: 8 de 9 corridas sin reintentos pasan; la falla restante no quedó registrada |
 | Navegador | Página pública con el texto corregido (captura local) |
 | Revisión independiente | Sin vía para publicar sin antivirus algo que no escribió sharp; 1 alto, 4 medios y 5 bajos corregidos (ver ADR-054) |
-| No verificado | sharp en el runtime de Vercel (lo muestra el chequeo `image_cdr` tras desplegar); liberación sin antivirus en la nube; E2E con el interruptor encendido; fotos reales de teléfonos |
+| CI de GitHub y Production | 5/5 verde en el PR #13 (incluye Playwright E2E); Production `dpl_4JFbrz9Z…` READY, `/login` y liveness 200; health 503 solo por `clamav` (`image_cdr` sano en Vercel, leído en el log `health.degraded`) |
+| No verificado | liberación sin antivirus en la nube (interruptor apagado); E2E con el interruptor encendido; fotos reales de teléfonos |
 
 --- | --- |
 | `tsc --noEmit`, `eslint` (archivos tocados), `security:check`, `pnpm build` | Pasan; sharp queda incluido en el empaquetado de la ruta de subida (`.nft.json`) |
