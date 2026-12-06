@@ -325,3 +325,10 @@
 - Verificación: tsc, eslint, 2068 unitarias, 148 de BD, security:check, build y E2E 134/136 (2 intermitentes que pasan al reintento). Una primera tanda E2E se descartó por solapamiento de dos corridas.
 - Sin commit ni PR todavía; el dueño pidió además un rediseño premium (sesión aparte).
 
+## 2026-12-06 — Auditoría de interfaz y rediseño responsive (ADR-056)
+
+- Sesión derivada de la que cerró ADR-055. Trabajo en un worktree aparte (`../logistic-ui-premium`, rama `fase4/ui-premium`) para no pisar la E2E que corría en la carpeta principal; sin tocar `main` ni Production.
+- Auditoría con `scripts/ui-audit.ts` (propietario/operaciones, despachador, conductor, portal; 4 anchos). Antes: 7 pantallas con desborde a 375 px; botones a 16 px/400; objetivos de 20–34 px; campo de fecha del portal superpuesto; cabecera del conductor cortada; `/trips` lento solo en desarrollo.
+- Preguntas al dueño: identidad → «Refinar la actual»; estructura → marcó barra inferior, tablas como tarjetas, búsqueda global y «Solo lo ya hecho» (contradictorio; se construyeron las tres).
+- Perfil de plataforma no auditado con sesión (MFA en la cuenta demo).
+

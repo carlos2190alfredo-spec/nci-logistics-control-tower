@@ -75,4 +75,11 @@ describe("getTenantNavGroups (ADR-038)", () => {
     for (const role of ["TENANT_OWNER", "TENANT_ADMIN"] as const) expect(labels(role)).toContain("Tarifas y facturación");
     for (const role of ["DISPATCHER", "DRIVER", "OPERATIONS_MANAGER", "SAFETY_MANAGER"] as const) expect(labels(role)).not.toContain("Tarifas y facturación");
   });
+
+  it("la barra inferior móvil (ADR-056) sale de los grupos con etiqueta corta: cuatro, y el resto va en «Más»", () => {
+    const groups = getTenantNavGroups("acme", "TENANT_OWNER");
+    expect(groups.filter((group) => group.shortLabel).map((group) => group.shortLabel)).toEqual(["Hoy", "Viajes", "Clientes", "Flota"]);
+    // Dinero y Configuración no ocupan pestaña: se alcanzan desde «Más».
+    expect(groups.find((group) => group.title === "Dinero")?.shortLabel).toBeUndefined();
+  });
 });

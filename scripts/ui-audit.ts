@@ -160,7 +160,7 @@ async function main() {
           continue;
         }
         const slug = route.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "root";
-        await page.screenshot({ path: path.join(outDir, `${profile.key}__${slug}__${vp.name}.png`), fullPage: false });
+        await page.screenshot({ path: path.join(outDir, `${profile.key}__${slug}__${vp.name}.png`), fullPage: false, timeout: 60000 }).catch(() => undefined);
         findings.push({ profile: profile.key, vp: vp.name, route, status, ms, errors: [...errors], ...m });
         rows.push(
           `${profile.key.padEnd(10)} ${vp.name.padEnd(6)} ${String(status).padEnd(4)} ${String(ms).padStart(5)}ms ovf=${m.scrollOverflow} h1=${m.h1} small=${m.small.length} unnamed=${m.unnamed.length} err=${errors.length} ${route}`,

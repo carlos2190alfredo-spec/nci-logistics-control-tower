@@ -299,7 +299,7 @@ export default async function MaintenancePage({
                                 <form action={transitionMaintenanceOrderAction.bind(null, tenantSlug)}>
                                   <input name="orderId" type="hidden" value={o.id} />
                                   <input name="action" type="hidden" value="complete" />
-                                  <button className="min-h-9 rounded-md border border-success/40 bg-success/10 px-3 py-1.5 text-xs font-medium text-success hover:bg-success/20" type="submit">Completar</button>
+                                  <button className="min-h-10 rounded-md border border-success/40 bg-success/10 px-3 py-1.5 text-xs font-medium text-success hover:bg-success/20" type="submit">Completar</button>
                                 </form>
                               </div>
                             ) : (

@@ -1,5 +1,16 @@
 # HANDOFF LATEST
 
+## 2026-12-06 — Rediseño responsive y de navegación (ADR-056): rama `fase4/ui-premium`, sin fusionar
+
+- Leer `docs/decisions/ADR-056-ui-audit-and-responsive-redesign.md`. **Sin migración, sin servicios nuevos.** Apilada sobre `fase4/ui-hallazgos` (PR #14, ADR-055): si #14 se fusiona antes, cambiar la base del PR a `main`.
+- Causa raíz de los desbordes móviles: `grid` de Tailwind sin columnas = pista `auto`. Ahora `.grid { grid-template-columns: minmax(0,1fr) }` en la capa `components` (globals.css); los `grid-cols-*` la reemplazan. Y `button { font: inherit }` vive en `@layer base`, si no ganaba a `text-sm`/`font-semibold`.
+- Nuevo: `BottomNav` y menú «Más» (`shell-chrome.tsx`; solo grupos con `shortLabel`, hoy los cuatro primeros de `tenant-nav.tsx`), `StackedTableEnhancer` (`DataTable` apila bajo 640 px; `stack={false}` lo desactiva), `GlobalSearch` + `GET /api/t/<slug>/search` + `src/lib/server/global-search.ts` (pruebas en `tests/db/global-search.db.test.ts`). Herramienta: `pnpm exec tsx scripts/ui-audit.ts <carpeta-de-salida> [baseURL] [perfiles] [rutas]` (solo local; cuentas demo; capturas de 375/768/1440/1920 px y medición de desborde, objetivos táctiles y consola).
+- Contratos E2E intactos (etiquetas, roles, testids). Nombres accesibles nuevos: «Más», «Buscar (Ctrl+K)», «Navegación inferior»; «PWA conductor» pasó a «App del conductor».
+- El dueño marcó a la vez las tres funciones nuevas y «Solo lo ya hecho»; se construyeron las tres. Pendiente de su decisión: unificar el menú de administración con el operativo (cambia ADR-039), modo oscuro (descartado por ahora).
+- Trampas: tras editar `globals.css` el servidor de desarrollo puede servir CSS viejo (reiniciarlo y borrar `.next/dev`); las pruebas E2E fijan el puerto 3000 y el `pnpm dev` de otra sesión puede estar ahí sirviendo otro código.
+
+---
+
 ## 2026-12-05 — Hallazgos de interfaz del recorrido (ADR-055): rama `fase4/ui-hallazgos`, sin fusionar
 
 - Leer `docs/decisions/ADR-055-interface-findings-walkthrough.md`. **Sin migración.** Tildes/eñes (script sobre literales; no se tocan enums, claves, URL, CSV ni datos de ejemplo), fechas día/mes en hora de Panamá, archivos de evidencia sin liberar visibles en la tarjeta del viaje, `prefetch={false}` en `/trips`.
