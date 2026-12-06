@@ -14,6 +14,14 @@
 | CI de GitHub y Production | 5/5 verde en el PR #13 (incluye Playwright E2E); Production `dpl_4JFbrz9Z…` READY, `/login` y liveness 200; health 503 solo por `clamav` (`image_cdr` sano en Vercel, leído en el log `health.degraded`) |
 | No verificado | liberación sin antivirus en la nube (interruptor apagado); E2E con el interruptor encendido; fotos reales de teléfonos |
 
+### Encendido del interruptor (2026-12-05, OK del dueño)
+
+| Verificación | Resultado |
+| --- | --- |
+| Variable en Vercel | `IMAGE_CDR_RELEASE_WITHOUT_AV` = `true`, tipo texto, destinos Production y Preview (leída de vuelta con la API de Vercel) |
+| Redespliegue | Production `dpl_99eFobUS…` desde `35f3f50` (mismo código; solo toma la variable) READY con el alias de producción; `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 con log `health.degraded` `checks: "clamav"` (`image_cdr` sano en el despliegue nuevo) |
+| No verificado | primera liberación real en la nube: no hay sesión de conductor en Production ni acceso SQL a staging desde esta sesión (Supabase respondió «permission denied»); se verá en la próxima foto subida o en el cron de las 09:00 UTC |
+
 --- | --- |
 | `tsc --noEmit`, `eslint` (archivos tocados), `security:check`, `pnpm build` | Pasan; sharp queda incluido en el empaquetado de la ruta de subida (`.nft.json`) |
 | `pnpm test` | 2058 pasan en 107 archivos (nuevo `image-cdr.test.ts` con sharp real: EXIF/GPS, políglota, texto PNG, CRC inválido, orientación, 4 096 px, > 40 MP, basura, interruptor) |

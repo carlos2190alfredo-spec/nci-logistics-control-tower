@@ -3,9 +3,9 @@
 ## 2026-12-05 — Reconstrucción de imágenes sin antivirus (ADR-054): fusionada a `main` (PR #13, `836bab1`)
 
 - Leer `docs/decisions/ADR-054-image-cdr-release.md`. **Sin migración.** Alternativa gratuita a ClamAV para las fotos (las firmas no pasan por el pipeline): sharp decodifica y re-codifica cada imagen al subirla (siempre) y, solo con `IMAGE_CDR_RELEASE_WITHOUT_AV=true`, una imagen se libera sin antivirus reconstruyéndola otra vez en el momento de liberarla. PDF: sin cambios (fail closed).
-- Fusionada con OK del dueño tras CI 5/5 verde. Production `dpl_4JFbrz9Z…` READY; `/login` y liveness 200; el health público da 503 solo por `clamav` (log `health.degraded` con `checks: "clamav"`), así que `image_cdr` funciona en Vercel. **Siguiente decisión del dueño:** poner `IMAGE_CDR_RELEASE_WITHOUT_AV=true` en Vercel (Production y Preview) y redesplegar; las fotos atascadas de los últimos 7 días salen en la siguiente corrida del cron.
+- Fusionada con OK del dueño tras CI 5/5 verde. Production `dpl_4JFbrz9Z…` READY; `/login` y liveness 200; el health público da 503 solo por `clamav` (log `health.degraded` con `checks: "clamav"`), así que `image_cdr` funciona en Vercel. **Interruptor encendido** con OK del dueño («Sí, encenderla»): `IMAGE_CDR_RELEASE_WITHOUT_AV=true` en Vercel (Production y Preview) y Production redesplegada (`dpl_99eFobUS…`). Las fotos atascadas de los últimos 7 días salen en la siguiente corrida del cron (09:00 UTC). Para apagarlo: borrar la variable o cambiarla y redesplegar.
 - Cambio visible aun con la variable apagada: las fotos se guardan recomprimidas (JPEG 85, ≤ 4 096 px) y una imagen corrupta (p. ej. PNG con CRC inválido) se rechaza al subirla. El fixture PNG de `service-workflow.spec.ts` tenía CRC inválido y se reemplazó.
-- Pendiente: liberación sin antivirus probada en la nube (tras encender la variable); PDF sin antivirus (opción B: Oracle Always Free, decisión del dueño).
+- Pendiente: observar la primera liberación real en la nube (foto subida en Production que quede «disponible», o log del cron con re-escaneados; desde esta sesión no hay acceso SQL a staging ni sesión de conductor en Production); PDF sin antivirus (opción B: Oracle Always Free, decisión del dueño).
 
 ---
 

@@ -20,7 +20,7 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ## Decisiones del dueño pendientes (2026-12-05)
 
-- **ADR-054 (fusionado, PR #13):** decidir si se enciende `IMAGE_CDR_RELEASE_WITHOUT_AV=true` en Vercel (`image_cdr` ya está sano en Production).
+- **ADR-054 (fusionado, PR #13, interruptor encendido el 2026-12-05):** confirmar la primera liberación real en Production (foto «disponible» o cron con re-escaneados).
 - **PDF sin antivirus:** siguen en cuarentena mientras ClamAV esté apagado. Opción B gratuita: ClamAV en Oracle Cloud Always Free (mantenimiento propio); opción de pago: reactivar Fly.io.
 
 ## Mejoras post-lanzamiento
