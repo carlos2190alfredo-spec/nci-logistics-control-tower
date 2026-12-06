@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-06 — Objetivos táctiles y aviso PWA (addendum de ADR-056): rama `fase4/ui-tactil`, sin fusionar
+
+- Origen: recorrido móvil en Production con la sesión del propietario. El aviso PWA (`register-service-worker.tsx`, fijo abajo) tapaba la barra inferior (`shell-chrome.tsx`) hasta cerrarlo.
+- Cambios: la barra lleva `data-bottom-nav`; el aviso lleva la clase `floating-notice`; en `globals.css`, por debajo de `lg` y con `body:has([data-bottom-nav])`, el aviso sube `3.75rem + safe-area`. Botones del aviso: `min-h-11` y cerrar `size-11`. Regla `pointer: coarse`: `min-height` 2.75rem (antes 2.5rem). Sin migración.
+- Ojo: las medidas «Seguridad 42×36, Salir 81×36…» salieron de Chrome de escritorio (puntero fino), donde la regla táctil no aplica; en teléfono real ya eran de 40 px.
+- Trampa: la regla del aviso está sin `@layer` a propósito, para ganar a `sm:bottom-4` de Tailwind.
+
+---
+
 ## 2026-12-06 — Rediseño responsive y de navegación (ADR-056): rama `fase4/ui-premium`, sin fusionar
 
 - Leer `docs/decisions/ADR-056-ui-audit-and-responsive-redesign.md`. **Sin migración, sin servicios nuevos.** Parte de `main` con ADR-055 ya fusionado (PR #14, `df3c6fd`).

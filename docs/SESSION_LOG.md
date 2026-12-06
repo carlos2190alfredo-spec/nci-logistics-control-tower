@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-06 — Recorrido móvil en Production y correcciones táctiles
+
+- Recorrido con la sesión del propietario en Production (escritorio, 530 px y 820 px): sin desbordes, menú «Más» y búsqueda Ctrl+K funcionan. Hallazgos: aviso PWA sobre la barra inferior y objetivos táctiles por debajo de 44 px.
+- Rama `fase4/ui-tactil` desde `origin/main` (`f31ca31`): aviso apoyado sobre la barra, botones del aviso a 44 px, mínimo táctil 44 px. Verificado con tsc, lint, 2073 unitarias, build y una maqueta con el CSS compilado a 375/820/1280 px. E2E y BD locales no ejecutadas (sin base local en marcha): las corre el CI.
+
 ## 2026-07-09
 
 - Se inspecciono un workspace vacio salvo `.git`.

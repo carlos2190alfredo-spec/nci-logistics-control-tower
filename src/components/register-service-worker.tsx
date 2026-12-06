@@ -72,12 +72,12 @@ export function RegisterServiceWorker() {
   return (
     <>
       {updateAvailable && (
-        <div className="fixed inset-x-0 bottom-0 z-50 p-3 sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
+        <div className="floating-notice fixed inset-x-0 bottom-0 z-50 p-3 sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
           <div className="flex items-center gap-3 rounded-xl bg-primary px-4 py-3 text-white shadow-lg">
             <RefreshCw aria-hidden className="size-5 shrink-0" />
             <p className="flex-1 text-sm font-semibold">Nueva versión disponible</p>
             <button
-              className="rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold transition-colors hover:bg-white/30"
+              className="inline-flex min-h-11 items-center rounded-lg bg-white/20 px-3 text-xs font-bold transition-colors hover:bg-white/30"
               onClick={applyUpdate}
               type="button"
             >
@@ -88,12 +88,12 @@ export function RegisterServiceWorker() {
       )}
 
       {showInstallBanner && !updateAvailable && (
-        <div className="fixed inset-x-0 bottom-0 z-50 p-3 sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
+        <div className="floating-notice fixed inset-x-0 bottom-0 z-50 p-3 sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
           <div className="flex items-center gap-3 rounded-xl bg-surface px-4 py-3 shadow-lg ring-1 ring-border">
             <Download aria-hidden className="size-5 shrink-0 text-primary" />
             <p className="flex-1 text-sm font-semibold text-foreground">Instalar aplicación</p>
             <button
-              className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary/90"
+              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-3 text-xs font-bold text-white transition-colors hover:bg-primary/90"
               onClick={handleInstall}
               type="button"
             >
@@ -101,7 +101,7 @@ export function RegisterServiceWorker() {
             </button>
             <button
               aria-label="Cerrar"
-              className="rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground"
               onClick={dismissInstall}
               type="button"
             >
