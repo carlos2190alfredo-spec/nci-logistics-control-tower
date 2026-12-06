@@ -93,7 +93,7 @@ test("ONB-001 un tenant nuevo llega a su primer viaje asignado sin tocar SQL", a
 
   // 6. Asignacion sin equipo con la tarjeta existente.
   const vehicle = await db.vehicle.findFirstOrThrow({ where: { tenantId: tenant.id } });
-  await card.getByLabel("Vehiculo").selectOption({ label: vehicle.code });
+  await card.getByLabel("Vehículo").selectOption({ label: vehicle.code });
   await card.getByLabel("Equipo").selectOption("");
   await card.getByLabel("Conductor").selectOption({ label: "ZZ-DR-1" });
   await card.getByRole("button", { name: "Asignar" }).click();

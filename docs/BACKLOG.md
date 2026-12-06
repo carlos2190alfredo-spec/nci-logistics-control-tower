@@ -25,6 +25,8 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ## Hallazgos del recorrido con sesión (2026-12-05, detalle en VERIFICATION_LATEST)
 
+> Tildes, fechas, estado de archivos y precarga: corregidos en `fase4/ui-hallazgos` (ADR-055), pendiente de fusionar. Quedan: descarga de evidencia desde el centro de control y la carga pegada de los botones.
+
 - Tildes y eñes que faltan en la interfaz (login, Resumen, Viajes, Configuración, conductor).
 - Fechas: lista de viajes en formato mes/día; unificar a día/mes (es-PA) con el helper de `datetime.ts`.
 - Botones «Asignar»/«Avanzar» con carga pegada de forma intermitente: reproducir con un clic humano; los datos sí se guardan.

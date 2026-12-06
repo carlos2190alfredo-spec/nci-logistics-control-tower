@@ -43,6 +43,8 @@ export async function getTenantActiveTrips(viewer: TenantViewer) {
       serviceRequest: { select: { cargoDetails: true, priority: true, source: true, internalNotes: true } },
       proof: true,
       documents: true,
+      // Estado de cada archivo de evidencia (ADR-055): el propietario ve si sigue en revisión de seguridad.
+      fileAttachments: { select: { id: true, filename: true, status: true, proofId: true }, orderBy: { createdAt: "asc" } },
       events: true,
       stops: true,
       routeEstimates: true,

@@ -1,5 +1,21 @@
 # VERIFICATION LATEST
 
+## 2026-12-05 — Hallazgos de interfaz (ADR-055) — rama `fase4/ui-hallazgos`, sin fusionar
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `eslint` | Limpios |
+| `pnpm test` | 109 archivos, 2068 pruebas pasan (incluye `src/lib/utils.test.ts`, 4 nuevas; 15 expectativas de texto actualizadas) |
+| `pnpm test:db` | 19 archivos, 148 pruebas pasan |
+| `pnpm security:check` | Todas las verificaciones pasan |
+| `pnpm build` | Compila |
+| E2E completa (corrida única) | 134 pasan, 2 intermitentes que pasan al reintento (`TENANT-ADMIN-E2E-001`: duplicado por streaming; `TRK-002`: `reload` con `ERR_FAILED`), 0 fallan; 17,1 min |
+| Revisión independiente | 0 altos; 1 media (bloque de archivos mostraba intentos viejos rechazados → corregido: solo se muestran si no hay un reintento disponible), 1 baja (2 pruebas negativas vacías por la tilde → corregidas), 1 cosmética (palabras sueltas → parte corregida) |
+| No verificado | Aspecto visual del bloque «Archivos de la evidencia sin liberar» en navegador (sin prueba que deje un archivo en cuarentena en la UI); precarga medida en Production (solo se quitó el `prefetch`); la carga pegada de «Asignar»/«Avanzar» |
+
+Nota: una primera tanda de E2E se invalidó porque dos corridas se solaparon contra la misma base; los resultados de arriba son de una corrida única posterior.
+
+
 ## 2026-12-05 — Reconstrucción de imágenes (ADR-054) — fusionada (PR #13, `836bab1`)
 
 | Verificación | Resultado |

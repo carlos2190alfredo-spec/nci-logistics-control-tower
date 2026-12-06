@@ -143,7 +143,7 @@ async function sendAlertNotification(input: AlertInput) {
       text: [
         `Severidad: ${input.severity}`,
         `Fuente: ${input.source}`,
-        `Titulo: ${input.title}`,
+        `Título: ${input.title}`,
         "",
         input.description,
         "",

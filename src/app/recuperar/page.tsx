@@ -5,7 +5,7 @@ import { RequestResetForm } from "@/components/auth/request-reset-form";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Recuperar contrasena",
+  title: "Recuperar contraseña",
   robots: { index: false, follow: false },
 };
 
@@ -15,15 +15,15 @@ export default function RecoverPage() {
       <div className="anim-page w-full max-w-md">
         <Link className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" href="/login">
           <ArrowLeft aria-hidden className="size-4" />
-          Volver a iniciar sesion
+          Volver a iniciar sesión
         </Link>
         <div className="rounded-2xl border border-border bg-surface p-7 shadow-md">
           <span aria-hidden className="mb-2 inline-flex size-10 items-center justify-center rounded-lg bg-primary-soft text-primary">
             <MailCheck className="size-5" />
           </span>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Recuperar contrasena</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Recuperar contraseña</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Ingrese el correo asociado a su cuenta. Si existe, le enviaremos un enlace para restablecer la contrasena.
+            Ingrese el correo asociado a su cuenta. Si existe, le enviaremos un enlace para restablecer la contraseña.
           </p>
           <div className="mt-6">
             <RequestResetForm />

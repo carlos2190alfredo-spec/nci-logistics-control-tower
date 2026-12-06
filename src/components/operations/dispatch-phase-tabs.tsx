@@ -12,6 +12,8 @@ const toneClasses = {
 /**
  * Tablero de despacho por fases (Fase 2, ADR-039): seis fases con su conteo; cada una filtra
  * la lista de viajes activos con `?fase=`. Son enlaces (funciona sin JavaScript y se puede compartir).
+ * `prefetch={false}`: cada variante es una página dinámica con consultas pesadas; precargar las siete a la vez
+ * disparaba decenas de peticiones `_rsc` por visita (recorrido del 2026-12-05).
  */
 export function DispatchPhaseTabs({
   basePath,
@@ -30,6 +32,7 @@ export function DispatchPhaseTabs({
         aria-current={active === null ? "page" : undefined}
         className={cn(item, active === null ? "border-primary bg-primary/5" : "border-border bg-surface hover:bg-muted")}
         href={basePath}
+        prefetch={false}
       >
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Todos</span>
         <span className="text-xl font-bold tabular-nums text-foreground">{total}</span>
@@ -43,6 +46,7 @@ export function DispatchPhaseTabs({
             className={cn(item, isActive ? "border-primary bg-primary/5" : "border-border bg-surface hover:bg-muted", count === 0 && !isActive && "opacity-70")}
             href={`${basePath}?fase=${phase.key}`}
             key={phase.key}
+            prefetch={false}
             title={phase.hint}
           >
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{phase.label}</span>

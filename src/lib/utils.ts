@@ -5,11 +5,30 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Fecha y hora de Panamá, siempre con el día primero y el mes en letras: "13 nov 2026, 4:18 a. m.".
+ * No usa `dateStyle: "medium"`: con `es-PA` el ICU de Node lo escribe mes/día ("11/13/2026"), que en una lista
+ * operativa se confunde con día/mes.
+ */
 export function formatDate(date: Date | string | null | undefined) {
   if (!date) return "Sin fecha";
   return new Intl.DateTimeFormat("es-PA", {
-    dateStyle: "medium",
-    timeStyle: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "America/Panama",
+  }).format(new Date(date));
+}
+
+/** Solo el día, en hora de Panamá: "13 nov 2026". Para marcas de tiempo (creado, último ingreso), no para fechas de calendario. */
+export function formatDay(date: Date | string | null | undefined) {
+  if (!date) return "Sin fecha";
+  return new Intl.DateTimeFormat("es-PA", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
     timeZone: "America/Panama",
   }).format(new Date(date));
 }

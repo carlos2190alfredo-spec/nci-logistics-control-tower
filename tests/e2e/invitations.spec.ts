@@ -33,10 +33,10 @@ test.afterAll(async () => {
 async function sendInvitation(page: import("@playwright/test").Page, email: string, role: string) {
   await page.goto(`/t/${tenant.slug}/admin/invitations`, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
-  await page.getByLabel(/Correo electronico/).fill(email);
+  await page.getByLabel(/Correo electrónico/).fill(email);
   await page.getByLabel(/^Rol/).selectOption({ label: role });
-  await page.getByRole("button", { name: "Enviar invitacion" }).click();
-  await expect(page.getByText("Invitacion enviada.")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Enviar invitación" }).click();
+  await expect(page.getByText("Invitación enviada.")).toBeVisible({ timeout: 30_000 });
 }
 
 async function invitationLink(email: string) {

@@ -35,7 +35,7 @@ export function ConnectivityIndicator({ className }: { className?: string }) {
     >
       {online ? <Wifi aria-hidden className="size-3.5" /> : <WifiOff aria-hidden className="size-3.5" />}
       <span aria-hidden className={cn("size-1.5 rounded-full", online ? "anim-live-dot bg-success" : "bg-danger")} />
-      {online ? "En linea" : "Sin conexion"}
+      {online ? "En línea" : "Sin conexión"}
     </span>
   );
 }

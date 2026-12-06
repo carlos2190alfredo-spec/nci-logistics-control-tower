@@ -55,7 +55,7 @@ export async function verifyMfaLoginAction(_: { error: string } | null, formData
 
   if (isRecoveryCode) {
     const parsed = recoverySchema.safeParse({ code: codeRaw });
-    if (!parsed.success) return { error: "Codigo de recuperacion invalido." };
+    if (!parsed.success) return { error: "Código de recuperación inválido." };
 
     const result = await verifyRecoveryCode(session.userId, parsed.data.code);
     if (!result.valid) {
@@ -66,7 +66,7 @@ export async function verifyMfaLoginAction(_: { error: string } | null, formData
         entity: "Session",
         entityId: session.id,
       });
-      return { error: "Codigo de recuperacion invalido o ya utilizado." };
+      return { error: "Código de recuperación inválido o ya utilizado." };
     }
 
     await promoteSessionToMfaVerified(session.id);
@@ -83,7 +83,7 @@ export async function verifyMfaLoginAction(_: { error: string } | null, formData
   }
 
   const parsed = totpSchema.safeParse({ code: codeRaw });
-  if (!parsed.success) return { error: "Ingrese un codigo de 6 digitos." };
+  if (!parsed.success) return { error: "Ingrese un código de 6 dígitos." };
 
   const result = await verifyMfaCode(session.userId, parsed.data.code);
   if (!result.valid) {
@@ -94,7 +94,7 @@ export async function verifyMfaLoginAction(_: { error: string } | null, formData
       entity: "Session",
       entityId: session.id,
     });
-    return { error: "Codigo incorrecto. Intente de nuevo." };
+    return { error: "Código incorrecto. Intente de nuevo." };
   }
 
   await promoteSessionToMfaVerified(session.id);
@@ -132,7 +132,7 @@ async function getPostLoginRedirect(userId: string): Promise<string> {
 export async function setupMfaAction() {
   const user = await requireAuthenticatedUser();
   const result = await setupMfaSecret(user.id, user.email);
-  if ("error" in result) return { error: "MFA ya esta activado." };
+  if ("error" in result) return { error: "MFA ya está activado." };
   return { secret: result.secret, uri: result.uri };
 }
 
@@ -140,12 +140,12 @@ export async function activateMfaAction(_: { error: string } | { recoveryCodes: 
   const user = await requireAuthenticatedUser();
 
   const parsed = totpSchema.safeParse({ code: formData.get("code") });
-  if (!parsed.success) return { error: "Ingrese un codigo de 6 digitos." };
+  if (!parsed.success) return { error: "Ingrese un código de 6 dígitos." };
 
   const result = await verifyAndActivateMfa(user.id, parsed.data.code);
   if ("error" in result) {
-    if (result.error === "INVALID_CODE") return { error: "Codigo incorrecto. Intente de nuevo." };
-    if (result.error === "MFA_ALREADY_ACTIVE") return { error: "MFA ya esta activado." };
+    if (result.error === "INVALID_CODE") return { error: "Código incorrecto. Intente de nuevo." };
+    if (result.error === "MFA_ALREADY_ACTIVE") return { error: "MFA ya está activado." };
     return { error: "Error al activar MFA." };
   }
 
@@ -156,22 +156,22 @@ export async function deactivateMfaAction(_: { error: string } | { ok: boolean }
   const user = await requireAuthenticatedUser();
 
   const password = formData.get("password");
-  if (!password || typeof password !== "string") return { error: "Ingrese su contrasena." };
+  if (!password || typeof password !== "string") return { error: "Ingrese su contraseña." };
 
   const dbUser = await getDb().user.findUnique({ where: { id: user.id } });
   if (!dbUser) return { error: "Error interno." };
 
   const validPassword = await verifyPassword(dbUser.passwordHash, password);
-  if (!validPassword) return { error: "Contrasena incorrecta." };
+  if (!validPassword) return { error: "Contraseña incorrecta." };
 
   const code = formData.get("code");
-  if (!code || typeof code !== "string") return { error: "Ingrese un codigo TOTP." };
+  if (!code || typeof code !== "string") return { error: "Ingrese un código TOTP." };
 
   const mfaResult = await verifyMfaCode(user.id, code);
-  if (!mfaResult.valid) return { error: "Codigo TOTP incorrecto." };
+  if (!mfaResult.valid) return { error: "Código TOTP incorrecto." };
 
   const result = await deactivateMfa(user.id);
-  if ("error" in result) return { error: "MFA no esta activado." };
+  if ("error" in result) return { error: "MFA no está activado." };
 
   return { ok: true };
 }
@@ -180,22 +180,22 @@ export async function regenerateCodesAction(_: { error: string } | { recoveryCod
   const user = await requireAuthenticatedUser();
 
   const password = formData.get("password");
-  if (!password || typeof password !== "string") return { error: "Ingrese su contrasena." };
+  if (!password || typeof password !== "string") return { error: "Ingrese su contraseña." };
 
   const dbUser = await getDb().user.findUnique({ where: { id: user.id } });
   if (!dbUser) return { error: "Error interno." };
 
   const validPassword = await verifyPassword(dbUser.passwordHash, password);
-  if (!validPassword) return { error: "Contrasena incorrecta." };
+  if (!validPassword) return { error: "Contraseña incorrecta." };
 
   const code = formData.get("code");
-  if (!code || typeof code !== "string") return { error: "Ingrese un codigo TOTP." };
+  if (!code || typeof code !== "string") return { error: "Ingrese un código TOTP." };
 
   const mfaResult = await verifyMfaCode(user.id, code);
-  if (!mfaResult.valid) return { error: "Codigo TOTP incorrecto." };
+  if (!mfaResult.valid) return { error: "Código TOTP incorrecto." };
 
   const result = await regenerateRecoveryCodes(user.id);
-  if ("error" in result) return { error: "MFA no esta activado." };
+  if ("error" in result) return { error: "MFA no está activado." };
 
   return { recoveryCodes: result.recoveryCodes };
 }
@@ -224,10 +224,10 @@ export async function requireRecentMfaOrPasswordAction(_: unknown, formData: For
     if (recent) return { ok: true };
 
     const code = formData.get("code");
-    if (!code || typeof code !== "string") return { error: "Ingrese su codigo MFA." };
+    if (!code || typeof code !== "string") return { error: "Ingrese su código MFA." };
 
     const mfaResult = await verifyMfaCode(user.id, code);
-    if (!mfaResult.valid) return { error: "Codigo incorrecto." };
+    if (!mfaResult.valid) return { error: "Código incorrecto." };
 
     const session = await getPartialSession();
     if (session) {
@@ -243,13 +243,13 @@ export async function requireRecentMfaOrPasswordAction(_: unknown, formData: For
   }
 
   const password = formData.get("password");
-  if (!password || typeof password !== "string") return { error: "Ingrese su contrasena." };
+  if (!password || typeof password !== "string") return { error: "Ingrese su contraseña." };
 
   const dbUser = await getDb().user.findUnique({ where: { id: user.id } });
   if (!dbUser) return { error: "Error interno." };
 
   const validPassword = await verifyPassword(dbUser.passwordHash, password);
-  if (!validPassword) return { error: "Contrasena incorrecta." };
+  if (!validPassword) return { error: "Contraseña incorrecta." };
 
   return { ok: true };
 }

@@ -72,19 +72,19 @@ async function sendResetEmail(email: string, token: string) {
   const body = [
     "Hola,",
     "",
-    "Recibimos una solicitud para restablecer la contrasena de su cuenta en NCI Logistics Control Tower.",
+    "Recibimos una solicitud para restablecer la contraseña de su cuenta en NCI Logistics Control Tower.",
     "",
-    `Puede completar el restablecimiento con el siguiente enlace, valido por ${TOKEN_TTL_MINUTES} minutos:`,
+    `Puede completar el restablecimiento con el siguiente enlace, válido por ${TOKEN_TTL_MINUTES} minutos:`,
     "",
     link,
     "",
     "Si no reconoce esta solicitud, ignore este correo. Su cuenta seguira activa.",
     "",
-    "Este mensaje fue generado automaticamente. No responda a esta direccion.",
+    "Este mensaje fue generado automaticamente. No responda a esta dirección.",
     "",
     "NCI Automation",
   ].join("\n");
-  await sendMail({ to: email, subject: "Restablecer su contrasena", text: body });
+  await sendMail({ to: email, subject: "Restablecer su contraseña", text: body });
 }
 
 /**
@@ -129,8 +129,8 @@ export async function requestPasswordReset(email: string, requesterIp: string): 
     await raiseAlert({
       severity: "P1",
       source: "mail:password-reset",
-      title: "Fallo el envio del correo de restablecimiento de contrasena",
-      description: `Codigo ${failure.code}. Revise MAIL_HOST, MAIL_USER, MAIL_PASSWORD, MAIL_FROM y NEXT_PUBLIC_APP_URL.`,
+      title: "Falló el envío del correo de restablecimiento de contraseña",
+      description: `Código ${failure.code}. Revise MAIL_HOST, MAIL_USER, MAIL_PASSWORD, MAIL_FROM y NEXT_PUBLIC_APP_URL.`,
       dedupeKey: "mail.password_reset.failed",
       notify: false,
     }).catch(() => undefined);

@@ -15,7 +15,7 @@ export function MfaVerifyForm() {
       <input type="hidden" name="useRecovery" value={useRecovery ? "true" : "false"} />
       {useRecovery ? (
         <Field
-          label="Codigo de recuperacion"
+          label="Código de recuperación"
           name="code"
           type="text"
           autoComplete="off"
@@ -23,7 +23,7 @@ export function MfaVerifyForm() {
         />
       ) : (
         <Field
-          label="Codigo de verificacion"
+          label="Código de verificación"
           name="code"
           type="text"
           inputMode="numeric"
@@ -34,14 +34,14 @@ export function MfaVerifyForm() {
       )}
       {state?.error ? <Alert tone="danger">{state.error}</Alert> : null}
       <SubmitButton size="lg" variant="secondary">
-        {useRecovery ? "Usar codigo de recuperacion" : "Verificar"}
+        {useRecovery ? "Usar código de recuperación" : "Verificar"}
       </SubmitButton>
       <button
         type="button"
         onClick={() => setUseRecovery(!useRecovery)}
         className="text-center text-xs font-medium text-primary transition-colors hover:text-primary-hover"
       >
-        {useRecovery ? "Usar codigo de autenticador" : "¿No tiene acceso al autenticador?"}
+        {useRecovery ? "Usar código de autenticador" : "¿No tiene acceso al autenticador?"}
       </button>
     </form>
   );

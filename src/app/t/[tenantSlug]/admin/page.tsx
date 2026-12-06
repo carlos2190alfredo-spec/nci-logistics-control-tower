@@ -103,15 +103,15 @@ export default async function TenantAdminPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
       <div className="anim-page grid gap-6">
         <PageHeader
-          breadcrumbs={[{ label: tenant.name, href: `/t/${tenantSlug}` }, { label: "Administracion" }]}
-          description="Panel de administracion del tenant."
-          title={`Administracion — ${tenant.name}`}
+          breadcrumbs={[{ label: tenant.name, href: `/t/${tenantSlug}` }, { label: "Administración" }]}
+          description="Panel de administración del tenant."
+          title={`Administración — ${tenant.name}`}
         />
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -132,7 +132,7 @@ export default async function TenantAdminPage({
             <CardHeader
               description={`${completedSteps} de ${steps.length} pasos completados.`}
               icon={<ListChecks />}
-              title="Checklist de configuracion"
+              title="Checklist de configuración"
             />
             <div className="mt-4 grid gap-0.5">
               {steps.map((step) => (
@@ -161,12 +161,12 @@ export default async function TenantAdminPage({
         {allDone && (
           <Card>
             <CardHeader
-              description="Todos los pasos de configuracion inicial estan completos."
+              description="Todos los pasos de configuración inicial estan completos."
               icon={<CheckCircle2 />}
-              title="Configuracion completa"
+              title="Configuración completa"
             />
             <p className="mt-2 text-sm text-faint-foreground">
-              El tenant esta configurado y listo para operar. Usa el menu lateral para
+              El tenant esta configurado y listo para operar. Usa el menú lateral para
               gestionar usuarios, conductores, integraciones y recomendaciones.
             </p>
           </Card>
@@ -177,7 +177,7 @@ export default async function TenantAdminPage({
             <CardHeader description="Resumen de recursos." icon={<Building2 />} title="Recursos" />
             <dl className="mt-3 grid gap-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-faint-foreground">Vehiculos</dt>
+                <dt className="text-faint-foreground">Vehículos</dt>
                 <dd className="font-semibold">{vehicleCount}</dd>
               </div>
               <div className="flex justify-between">

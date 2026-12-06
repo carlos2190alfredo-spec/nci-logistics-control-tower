@@ -1,5 +1,6 @@
 import { LifeBuoy } from "lucide-react";
 import type { ActiveSupportSummary } from "@/lib/server/support-data";
+import { formatTime } from "@/lib/utils";
 
 /**
  * Banner de "modo soporte auditado" — visible a todos los usuarios del tenant
@@ -16,7 +17,7 @@ export function SupportSessionBanner({ support }: { support: ActiveSupportSummar
         </span>
         {support.expiresAt ? (
           <span className="text-xs text-warning-foreground/80">
-            Termina en {support.minutesLeft} min ({support.expiresAt.toLocaleTimeString("es-PA", { hour: "2-digit", minute: "2-digit" })}).
+            Termina en {support.minutesLeft} min ({formatTime(support.expiresAt)}).
           </span>
         ) : null}
       </div>

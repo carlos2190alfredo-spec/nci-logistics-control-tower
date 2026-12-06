@@ -9,7 +9,7 @@ import type { TripStatus } from "@/generated/prisma";
 import { cn } from "@/lib/utils";
 
 const errorMessage: Record<string, string> = {
-  SESSION_EXPIRED: "Su sesion caducó. Vuelva a iniciar sesion para continuar.",
+  SESSION_EXPIRED: "Su sesión caducó. Vuelva a iniciar sesión para continuar.",
   RATE_LIMITED: "Servidor ocupado. Se reintentará automáticamente.",
   NETWORK_ERROR: "Sin conexión con el servidor. Se reintentará cuando vuelva.",
   BAD_RESPONSE: "Respuesta invalida del servidor. Se reintentará.",
@@ -24,7 +24,7 @@ const errorMessage: Record<string, string> = {
 function describe(record: LocalCommandRecord): string {
   const payload = (record.command as { payload: { actionType: string; nextStatus?: TripStatus } }).payload;
   if (payload.actionType === "trip.transition" && payload.nextStatus) {
-    return `Transicion a ${tripStatusLabel[payload.nextStatus]}`;
+    return `Transición a ${tripStatusLabel[payload.nextStatus]}`;
   }
   if (payload.actionType === "trip.incident") return "Incidencia reportada";
   return record.actionType;

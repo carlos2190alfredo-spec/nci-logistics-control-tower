@@ -278,7 +278,7 @@ describe("confirmRequestAsTripAction", () => {
         .mockImplementationOnce(async () => sampleRequest())
         .mockImplementationOnce(async () => null);
       const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
-      expect(result).toEqual({ status: "error", message: "La solicitud cambio mientras trabajaba. Recargue la pagina." });
+      expect(result).toEqual({ status: "error", message: "La solicitud cambió mientras trabajaba. Recargue la página." });
     });
 
     it("una colision de unicidad (P2002) pide reintentar, sin auditar ni notificar", async () => {
@@ -336,9 +336,9 @@ describe("reviewRequestAction (mensajes y roles sin cambios)", () => {
   });
 
   it.each([
-    [{ decision: "otra" }, "Seleccione una accion valida."],
+    [{ decision: "otra" }, "Seleccione una acción válida."],
     [{ decision: "reject", reason: "no" }, "Escriba el motivo del rechazo (el cliente lo vera)."],
-    [{ decision: "request_info", reason: "no" }, "Escriba que informacion necesita del cliente."],
+    [{ decision: "request_info", reason: "no" }, "Escriba que información necesita del cliente."],
   ])("%j => %s", async (fields, message) => {
     const result = await reviewRequestAction("acme", IDLE, form({ requestId: "sr-1", ...fields }));
     expect(result).toEqual({ status: "error", message });

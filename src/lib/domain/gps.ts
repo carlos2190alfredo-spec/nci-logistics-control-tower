@@ -13,7 +13,7 @@ export const demoRoutes: Record<string, RoutePoint[]> = {
   ],
   fuel: [
     { label: "Bahia Las Minas", lat: 9.36, lng: -79.82 },
-    { label: "Panama Pacifico", lat: 8.91, lng: -79.6 },
+    { label: "Panamá Pacífico", lat: 8.91, lng: -79.6 },
     { label: "Aeropuerto de Tocumen", lat: 9.07, lng: -79.38 },
   ],
 };

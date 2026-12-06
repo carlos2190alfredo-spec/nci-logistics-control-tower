@@ -50,13 +50,13 @@ export function RequestCard({
       ) : null}
       {reviewActions.length ? (
         <div className="mt-2">
-          <Collapsible summary="Pedir informacion o rechazar">
+          <Collapsible summary="Pedir información o rechazar">
             <ActionForm action={reviewRequestAction.bind(null, tenantSlug)} className="grid gap-2.5">
               <input name="requestId" type="hidden" value={request.id} />
-              <SelectField label="Accion" name="decision">
+              <SelectField label="Acción" name="decision">
                 {reviewActions.map((action) => (
                   <option key={action} value={action}>
-                    {action === "reject" ? "Rechazar solicitud" : "Pedir informacion al cliente"}
+                    {action === "reject" ? "Rechazar solicitud" : "Pedir información al cliente"}
                   </option>
                 ))}
               </SelectField>

@@ -103,7 +103,7 @@ export function EvidenceForm({
         <input name="tripId" type="hidden" value={tripId} />
         <input name="availablePhotoIds" type="hidden" value={availableIds.join(",")} />
         <Field defaultValue="Receptor Demo" label="Nombre del receptor" name="receiverName" />
-        <TextArea label="Observacion de entrega" name="observation" />
+        <TextArea label="Observación de entrega" name="observation" />
         <EvidencePhotoCapture
           ownerKey={ownerKey}
           tripId={tripId}
@@ -112,8 +112,8 @@ export function EvidenceForm({
         <div onChange={handleEvidenceFileChange}>
           <Field
             accept="image/jpeg,image/png,image/webp,application/pdf"
-            help={`Formatos: JPG, PNG, WEBP o PDF. Maximo ${formatMegabytes(MAX_UPLOAD_BYTES)}; las fotos se reducen automaticamente.`}
-            label="Fotografia o documento de evidencia"
+            help={`Formatos: JPG, PNG, WEBP o PDF. Máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}; las fotos se reducen automaticamente.`}
+            label="Fotografía o documento de evidencia"
             name="evidenceFile"
             type="file"
           />

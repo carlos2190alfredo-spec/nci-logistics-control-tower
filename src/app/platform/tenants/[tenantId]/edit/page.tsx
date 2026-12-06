@@ -63,7 +63,7 @@ export default async function EditTenantPage({
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field defaultValue={tenant.country} label="Pais" name="country" />
+              <Field defaultValue={tenant.country} label="País" name="country" />
               <Field defaultValue={tenant.currency} label="Moneda" name="currency" />
             </div>
 
@@ -74,7 +74,7 @@ export default async function EditTenantPage({
                 <Field defaultValue={tenant.contactEmail ?? ""} label="Correo de contacto" name="contactEmail" required={false} type="email" />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field defaultValue={tenant.contactPhone ?? ""} label="Telefono" name="contactPhone" required={false} />
+                <Field defaultValue={tenant.contactPhone ?? ""} label="Teléfono" name="contactPhone" required={false} />
                 <Field defaultValue={tenant.taxId ?? ""} label="RUC / Tax ID" name="taxId" required={false} />
               </div>
             </fieldset>

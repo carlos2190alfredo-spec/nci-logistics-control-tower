@@ -39,7 +39,7 @@ export default async function NewDriverPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -72,9 +72,9 @@ export default async function NewDriverPage({
             offlineLabel="Crear conductor"
           >
             <Field label="Nombre completo" name="name" placeholder="Pedro Martinez" />
-            <Field help="Codigo unico dentro del tenant." label="Codigo" name="code" placeholder="DRV-001" />
-            <Field label="Numero de licencia" name="license" placeholder="LC-123456" />
-            <Field label="Telefono" name="phone" placeholder="+507 6000-0000" required={false} />
+            <Field help="Código único dentro del tenant." label="Código" name="code" placeholder="DRV-001" />
+            <Field label="Número de licencia" name="license" placeholder="LC-123456" />
+            <Field label="Teléfono" name="phone" placeholder="+507 6000-0000" required={false} />
             <SubmitButton>Crear conductor</SubmitButton>
           </OfflineForm>
         </Card>

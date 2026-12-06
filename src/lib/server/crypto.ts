@@ -28,7 +28,7 @@ export function keyedHash(value: string, purpose: string) {
 
   if (!isLocalEnv() && (!key || key.length < MIN_SESSION_METADATA_KEY_LENGTH)) {
     throw new Error(
-      `SESSION_METADATA_KEY es obligatoria fuera de local (minimo ${MIN_SESSION_METADATA_KEY_LENGTH} caracteres; genere una con: openssl rand -hex 32).`,
+      `SESSION_METADATA_KEY es obligatoria fuera de local (mínimo ${MIN_SESSION_METADATA_KEY_LENGTH} caracteres; genere una con: openssl rand -hex 32).`,
     );
   }
 

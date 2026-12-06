@@ -21,6 +21,7 @@ import {
 import { requireTenantRole } from "@/lib/server/auth";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { createInvitation, listPendingInvitations } from "@/lib/server/invitation-actions";
+import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -35,16 +36,16 @@ const roleLabel: Record<string, string> = {
 
 /** Avisos del resultado de enviar una invitacion (codigos fijos, no texto reflejado). */
 const NOTICES: Record<string, { tone: "success" | "warning" | "danger"; text: string }> = {
-  sent: { tone: "success", text: "Invitacion enviada." },
+  sent: { tone: "success", text: "Invitación enviada." },
   mail_failed: {
     tone: "warning",
-    text: "No se pudo enviar el correo de invitacion. Revise la configuracion de correo y vuelva a enviarla.",
+    text: "No se pudo enviar el correo de invitación. Revise la configuración de correo y vuelva a enviarla.",
   },
-  role_not_allowed: { tone: "danger", text: "Rol no permitido para invitacion." },
-  invalid_email: { tone: "danger", text: "Correo invalido." },
+  role_not_allowed: { tone: "danger", text: "Rol no permitido para invitación." },
+  invalid_email: { tone: "danger", text: "Correo inválido." },
   already_member: { tone: "danger", text: "El usuario ya es miembro de este tenant." },
-  already_pending: { tone: "danger", text: "Ya existe una invitacion pendiente para este correo." },
-  rate_limited: { tone: "danger", text: "Se alcanzo el limite de correos de alta por hora. Intente de nuevo mas tarde." },
+  already_pending: { tone: "danger", text: "Ya existe una invitación pendiente para este correo." },
+  rate_limited: { tone: "danger", text: "Se alcanzó el límite de correos de alta por hora. Intente de nuevo más tarde." },
 };
 
 export default async function TenantInvitationsPage({
@@ -73,7 +74,7 @@ export default async function TenantInvitationsPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -84,7 +85,7 @@ export default async function TenantInvitationsPage({
             { label: "Admin", href: `/t/${tenantSlug}/admin` },
             { label: "Invitaciones" },
           ]}
-          description="Invita usuarios al tenant via correo electronico."
+          description="Invita usuarios al tenant via correo electrónico."
           title="Invitaciones"
         />
 
@@ -117,7 +118,7 @@ export default async function TenantInvitationsPage({
                         <TableCell><StatusBadge label={roleLabel[inv.role] ?? inv.role} tone="info" /></TableCell>
                         <TableCell>{inv.invitedBy.name}</TableCell>
                         <TableCell className="text-xs text-faint-foreground">
-                          {inv.expiresAt.toLocaleDateString("es")}
+                          {formatDay(inv.expiresAt)}
                         </TableCell>
                       </TableRow>
                     ))
@@ -128,13 +129,13 @@ export default async function TenantInvitationsPage({
           </Card>
 
           <Card>
-            <CardHeader description="Envia una invitacion a un nuevo usuario." icon={<Mail />} title="Nueva invitacion" />
+            <CardHeader description="Envia una invitación a un nuevo usuario." icon={<Mail />} title="Nueva invitación" />
             <form action={handleInvite} className="mt-4 grid gap-3.5">
-              <Field label="Correo electronico" name="email" placeholder="usuario@ejemplo.com" type="email" />
+              <Field label="Correo electrónico" name="email" placeholder="usuario@ejemplo.com" type="email" />
               <SelectField help={ROLE_HELP} label="Rol" name="role">
                 <RoleOptions />
               </SelectField>
-              <SubmitButton>Enviar invitacion</SubmitButton>
+              <SubmitButton>Enviar invitación</SubmitButton>
             </form>
           </Card>
         </div>

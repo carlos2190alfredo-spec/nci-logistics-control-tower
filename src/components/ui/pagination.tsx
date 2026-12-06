@@ -34,7 +34,7 @@ export function Pagination({ page, totalPages, hasNext, hasPrev, total, pageSize
           p === "…" ? (
             <span key={`ellipsis-${i}`} className="px-2 text-sm text-muted-foreground">…</span>
           ) : (
-            <PaginationLink key={p} active={p === page} href={buildUrl(p as number)} label={`Pagina ${p}`}>
+            <PaginationLink key={p} active={p === page} href={buildUrl(p as number)} label={`Página ${p}`}>
               {p}
             </PaginationLink>
           ),

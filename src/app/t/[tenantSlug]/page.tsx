@@ -121,8 +121,8 @@ export default async function TenantControlTowerPage({
             ) : null
           }
           breadcrumbs={[{ label: tenant.name }, { label: "Resumen" }]}
-          description={`Operacion en tiempo real: ${activeTrips.length} servicios en curso y ${requests.length} solicitudes por atender.`}
-          meta={<StatusBadge label="Operacion en vivo" pulse tone="success" />}
+          description={`Operación en tiempo real: ${activeTrips.length} servicios en curso y ${requests.length} solicitudes por atender.`}
+          meta={<StatusBadge label="Operación en vivo" pulse tone="success" />}
           title={tenant.name}
         />
 
@@ -145,7 +145,7 @@ export default async function TenantControlTowerPage({
             value={requests.length}
           />
           <MetricCard
-            hint="En ejecucion ahora"
+            hint="En ejecución ahora"
             href={`${base}/trips`}
             icon={<Route />}
             label="Viajes activos"
@@ -153,7 +153,7 @@ export default async function TenantControlTowerPage({
             value={activeTrips.length}
           />
           <MetricCard
-            hint={pendingProofs > 0 ? "Requieren revision de operaciones" : "Sin pendientes de revision"}
+            hint={pendingProofs > 0 ? "Requieren revisión de operaciones" : "Sin pendientes de revisión"}
             href={`${base}/trips`}
             icon={<FileCheck2 />}
             label="Evidencias por aprobar"
@@ -161,7 +161,7 @@ export default async function TenantControlTowerPage({
             value={pendingProofs}
           />
           <MetricCard
-            hint={openIncidentCount > 0 ? "Atencion requerida" : "Operacion sin novedades"}
+            hint={openIncidentCount > 0 ? "Atencion requerida" : "Operación sin novedades"}
             href={`${base}/incidents`}
             icon={<TriangleAlert />}
             label="Incidencias abiertas"
@@ -255,7 +255,7 @@ export default async function TenantControlTowerPage({
               ) : (
                 <EmptyState
                   className="mt-4"
-                  description="Cuando exista un servicio en curso, su avance se mostrara aqui."
+                  description="Cuando exista un servicio en curso, su avance se mostrara aquí."
                   icon={<MapPin />}
                   title="Sin viajes en seguimiento"
                 />
@@ -265,7 +265,7 @@ export default async function TenantControlTowerPage({
             <Card>
               <div className="flex items-start justify-between gap-4">
                 <CardHeader
-                  description={`Ultimas ${Math.min(activeTrips.length, 3)} de ${activeTrips.length} en curso`}
+                  description={`Últimas ${Math.min(activeTrips.length, 3)} de ${activeTrips.length} en curso`}
                   icon={<Route />}
                   title="Viajes activos"
                 />
@@ -286,7 +286,7 @@ export default async function TenantControlTowerPage({
                     </div>
                     <p className="mt-1 text-sm font-medium text-foreground">{trip.customerAccount.name}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {trip.driver?.name ?? "Sin conductor"} · {trip.vehicle?.plate ?? "Sin vehiculo"}
+                      {trip.driver?.name ?? "Sin conductor"} · {trip.vehicle?.plate ?? "Sin vehículo"}
                     </p>
                   </Link>
                 ))}
@@ -305,7 +305,7 @@ export default async function TenantControlTowerPage({
           <div className="grid min-w-0 grid-cols-1 content-start gap-6">
             <Card>
               <div className="flex items-start justify-between gap-4">
-                <CardHeader description="Ultimas solicitudes por convertir" icon={<Inbox />} title="Solicitudes" />
+                <CardHeader description="Últimas solicitudes por convertir" icon={<Inbox />} title="Solicitudes" />
                 <Link className="mt-1 shrink-0 text-sm font-medium text-primary hover:underline" href={`${base}/requests`}>
                   Ver todas →
                 </Link>

@@ -34,7 +34,7 @@ function readReason(formData: FormData, field = "reason") {
 function staleMessage(status: ServiceRequestStatus | undefined) {
   return status
     ? `La solicitud cambio a "${requestStatusLabel[status]}" mientras trabajaba. Revise su estado actual.`
-    : "La solicitud cambio mientras trabajaba. Recargue la pagina.";
+    : "La solicitud cambió mientras trabajaba. Recargue la página.";
 }
 
 function revalidateRequestViews(tenantSlug: string) {
@@ -125,13 +125,13 @@ export async function reviewRequestAction(
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...REQUEST_OPERATIONS_ROLES]);
   const decision = String(formData.get("decision") ?? "");
-  if (decision !== "request_info" && decision !== "reject") return actionError("Seleccione una accion valida.");
+  if (decision !== "request_info" && decision !== "reject") return actionError("Seleccione una acción válida.");
   const reason = readReason(formData);
   if (reason.length < MIN_REASON_LENGTH) {
     return actionError(
       decision === "reject"
         ? "Escriba el motivo del rechazo (el cliente lo vera)."
-        : "Escriba que informacion necesita del cliente.",
+        : "Escriba que información necesita del cliente.",
     );
   }
 
@@ -161,14 +161,14 @@ export async function reviewRequestAction(
     subject:
       decision === "reject"
         ? `Solicitud ${result.request.reference} rechazada`
-        : `Solicitud ${result.request.reference}: necesitamos informacion`,
+        : `Solicitud ${result.request.reference}: necesitamos información`,
     body: reason,
   });
   revalidateRequestViews(tenantSlug);
   return actionOk(
     decision === "reject"
       ? `Solicitud ${result.request.reference} rechazada.`
-      : `Se pidio informacion al cliente para ${result.request.reference}.`,
+      : `Se pidio información al cliente para ${result.request.reference}.`,
   );
 }
 
@@ -180,10 +180,10 @@ export async function customerRequestAction(
 ): Promise<ActionResult> {
   const { user, tenant, customerAccount } = await requireCustomerMembership(tenantSlug, ["CUSTOMER_ADMIN"]);
   const action = String(formData.get("decision") ?? "") as RequestAction;
-  if (!["cancel", "submit_draft", "provide_info"].includes(action)) return actionError("Seleccione una accion valida.");
+  if (!["cancel", "submit_draft", "provide_info"].includes(action)) return actionError("Seleccione una acción válida.");
   const reason = readReason(formData);
   if (action === "provide_info" && reason.length < MIN_REASON_LENGTH) {
-    return actionError("Escriba la informacion solicitada por operaciones.");
+    return actionError("Escriba la información solicitada por operaciones.");
   }
 
   const result = await applyRequestTransition({
@@ -217,7 +217,7 @@ export async function customerRequestAction(
   const messages: Record<string, string> = {
     cancel: `Solicitud ${result.request.reference} cancelada.`,
     submit_draft: `Solicitud ${result.request.reference} enviada a operaciones.`,
-    provide_info: `Informacion enviada. Operaciones revisara ${result.request.reference}.`,
+    provide_info: `Información enviada. Operaciones revisará ${result.request.reference}.`,
   };
   return actionOk(messages[action]);
 }
@@ -239,7 +239,7 @@ async function applyRequestTransition(input: {
   if (!request) return actionError("La solicitud no existe o no tiene acceso a ella.") as Extract<ActionResult, { status: "error" }>;
   if (!canApplyRequestAction(request.status, input.action)) {
     return actionError(
-      `La accion no aplica a una solicitud en estado "${requestStatusLabel[request.status]}".`,
+      `La acción no aplica a una solicitud en estado "${requestStatusLabel[request.status]}".`,
     ) as Extract<ActionResult, { status: "error" }>;
   }
 

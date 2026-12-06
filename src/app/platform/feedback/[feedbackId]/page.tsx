@@ -20,6 +20,7 @@ import {
   addFeedbackCommentAction,
 } from "@/lib/server/feedback-actions";
 import type { StatusTone } from "@/lib/ui/status";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -29,13 +30,13 @@ const feedbackTypeBadge: Record<string, { label: string; tone: StatusTone }> = {
   FEATURE_REQUEST: { label: "Feature", tone: "info" },
   UX: { label: "UX", tone: "neutral" },
   PERFORMANCE: { label: "Rendimiento", tone: "warning" },
-  INTEGRATION: { label: "Integracion", tone: "neutral" },
+  INTEGRATION: { label: "Integración", tone: "neutral" },
   OTHER: { label: "Otro", tone: "neutral" },
 };
 
 const feedbackStatusBadge: Record<string, { label: string; tone: StatusTone }> = {
   SUBMITTED: { label: "Enviado", tone: "info" },
-  IN_REVIEW: { label: "En revision", tone: "warning" },
+  IN_REVIEW: { label: "En revisión", tone: "warning" },
   ACKNOWLEDGED: { label: "Reconocido", tone: "neutral" },
   IN_PROGRESS: { label: "En progreso", tone: "progress" },
   RESOLVED: { label: "Resuelto", tone: "success" },
@@ -108,7 +109,7 @@ export default async function PlatformFeedbackDetailPage({
                   </div>
                   <div className="flex gap-2">
                     <dt className="text-faint-foreground">Fecha:</dt>
-                    <dd>{feedback.createdAt.toLocaleString("es")}</dd>
+                    <dd>{formatDate(feedback.createdAt)}</dd>
                   </div>
                 </dl>
 
@@ -118,7 +119,7 @@ export default async function PlatformFeedbackDetailPage({
                     <p className="text-sm text-foreground whitespace-pre-wrap">{feedback.response}</p>
                     {feedback.respondedAt && (
                       <p className="text-xs text-faint-foreground mt-1">
-                        {feedback.respondedAt.toLocaleString("es")}
+                        {formatDate(feedback.respondedAt)}
                       </p>
                     )}
                   </div>
@@ -138,7 +139,7 @@ export default async function PlatformFeedbackDetailPage({
                         key={c.id}
                         title={c.author.name}
                         description={c.body}
-                        meta={`${c.createdAt.toLocaleString("es")}${c.isInternal ? " · Interno" : ""}`}
+                        meta={`${formatDate(c.createdAt)}${c.isInternal ? " · Interno" : ""}`}
                         isLast={i === feedback.comments.length - 1}
                       />
                     ))}
@@ -171,7 +172,7 @@ export default async function PlatformFeedbackDetailPage({
                 <input type="hidden" name="context" value="platform" />
                 <SelectField defaultValue={feedback.status} label="Estado" name="status">
                   <option value="SUBMITTED">Enviado</option>
-                  <option value="IN_REVIEW">En revision</option>
+                  <option value="IN_REVIEW">En revisión</option>
                   <option value="ACKNOWLEDGED">Reconocido</option>
                   <option value="IN_PROGRESS">En progreso</option>
                   <option value="RESOLVED">Resuelto</option>

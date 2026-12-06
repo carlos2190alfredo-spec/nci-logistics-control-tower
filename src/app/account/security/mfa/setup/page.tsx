@@ -7,7 +7,7 @@ import { MfaManagePanel } from "@/components/mfa-manage-panel";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Configurar autenticacion de dos factores",
+  title: "Configurar autenticación de dos factores",
   robots: { index: false, follow: false },
 };
 
@@ -22,12 +22,12 @@ export default async function MfaSetupPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-faint-foreground">Seguridad</p>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
             <ShieldCheck aria-hidden className="size-5 text-primary" />
-            {hasMfa ? "Administrar autenticacion de dos factores" : "Configurar autenticacion de dos factores"}
+            {hasMfa ? "Administrar autenticación de dos factores" : "Configurar autenticación de dos factores"}
           </h1>
           <p className="text-sm text-muted-foreground">
             {hasMfa
-              ? "Su cuenta esta protegida con un segundo factor. Puede desactivarlo o regenerar codigos de recuperacion."
-              : "Proteja su cuenta con un codigo temporal generado por una aplicacion autenticadora."}
+              ? "Su cuenta está protegida con un segundo factor. Puede desactivarlo o regenerar códigos de recuperación."
+              : "Proteja su cuenta con un código temporal generado por una aplicación autenticadora."}
           </p>
         </header>
 

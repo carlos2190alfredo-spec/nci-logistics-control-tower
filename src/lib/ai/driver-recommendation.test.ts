@@ -206,7 +206,7 @@ describe("hora del tenant (Panamá), no la del servidor", () => {
   it("lee el día y la hora en Panamá: el horario del lunes aplica a las 19:30 del lunes", () => {
     const result = recommendDriverForTrip(makeInput({ plannedStartAt: mondayEveningPanama, workSchedules: [schedule("MONDAY")] }));
     expect(result.recommended?.reasons).toContain("Dentro de horario laboral");
-    expect(result.recommended?.warnings).not.toContain("Sin horario configurado para este dia");
+    expect(result.recommended?.warnings).not.toContain("Sin horario configurado para este día");
   });
 
   it("respeta el fin del turno en hora de Panamá (19:30 está fuera de un turno que termina a las 18:00)", () => {
@@ -216,7 +216,7 @@ describe("hora del tenant (Panamá), no la del servidor", () => {
 
   it("el horario del martes NO aplica a la noche del lunes de Panamá", () => {
     const result = recommendDriverForTrip(makeInput({ plannedStartAt: mondayEveningPanama, workSchedules: [schedule("TUESDAY")] }));
-    expect(result.recommended?.warnings).toContain("Sin horario configurado para este dia");
+    expect(result.recommended?.warnings).toContain("Sin horario configurado para este día");
   });
 
   it("la excepción (fecha calendario) se compara con la fecha de Panamá: una vacación del lunes 13 descalifica", () => {
@@ -245,6 +245,6 @@ describe("hora del tenant (Panamá), no la del servidor", () => {
     );
     // En UTC es martes 00:30: SÍ hay horario ese día (se encuentra) y 00:30 queda fuera de 06:00-20:00.
     expect(result.recommended?.warnings).toContain("Fuera de horario laboral");
-    expect(result.recommended?.warnings).not.toContain("Sin horario configurado para este dia");
+    expect(result.recommended?.warnings).not.toContain("Sin horario configurado para este día");
   });
 });

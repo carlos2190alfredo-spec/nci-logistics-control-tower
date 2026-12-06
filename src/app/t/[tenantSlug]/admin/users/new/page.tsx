@@ -28,7 +28,7 @@ export default async function NewTenantUserPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -52,10 +52,10 @@ export default async function NewTenantUserPage({
           />
           <form action={boundAction} className="mt-4 grid gap-4">
             <Field label="Nombre completo" name="name" placeholder="Juan Perez" />
-            <Field label="Correo electronico" name="email" placeholder="usuario@empresa.com" type="email" />
+            <Field label="Correo electrónico" name="email" placeholder="usuario@empresa.com" type="email" />
             <Field
-              help="Minimo 8 caracteres."
-              label="Contrasena"
+              help="Mínimo 8 caracteres."
+              label="Contraseña"
               name="password"
               type="password"
             />

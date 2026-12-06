@@ -137,7 +137,7 @@ export async function createTenantFullAction(formData: FormData) {
   });
   if (!welcome.ok) {
     // El tenant ya existe: no se aborta. Queda en log, auditoria y en el parametro
-    // `warning` del detalle. El propietario puede usar "Recuperar contrasena" en
+    // `warning` del detalle. El propietario puede usar "Recuperar contraseña" en
     // cuanto el correo funcione.
     await audit({
       tenantId: tenant.id,

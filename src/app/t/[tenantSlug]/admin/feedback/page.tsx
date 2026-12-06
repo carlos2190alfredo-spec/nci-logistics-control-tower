@@ -27,13 +27,14 @@ import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination
 import type { StatusTone } from "@/lib/ui/status";
 import type { Prisma } from "@/generated/prisma";
 import { FeedbackStatus, FeedbackType } from "@/generated/prisma";
+import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
 
 const feedbackStatusLabel: Record<string, string> = {
   SUBMITTED: "Enviado",
-  IN_REVIEW: "En revision",
+  IN_REVIEW: "En revisión",
   ACKNOWLEDGED: "Reconocido",
   IN_PROGRESS: "En progreso",
   RESOLVED: "Resuelto",
@@ -56,7 +57,7 @@ const feedbackTypeLabel: Record<string, string> = {
   FEATURE_REQUEST: "Feature",
   UX: "UX",
   PERFORMANCE: "Rendimiento",
-  INTEGRATION: "Integracion",
+  INTEGRATION: "Integración",
   OTHER: "Otro",
 };
 
@@ -151,7 +152,7 @@ export default async function TenantFeedbackPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -181,7 +182,7 @@ export default async function TenantFeedbackPage({
                   label: "Estado",
                   options: [
                     { value: "SUBMITTED", label: "Enviado" },
-                    { value: "IN_REVIEW", label: "En revision" },
+                    { value: "IN_REVIEW", label: "En revisión" },
                     { value: "IN_PROGRESS", label: "En progreso" },
                     { value: "RESOLVED", label: "Resuelto" },
                     { value: "CLOSED", label: "Cerrado" },
@@ -199,7 +200,7 @@ export default async function TenantFeedbackPage({
                   ],
                 },
               ]}
-              placeholder="Buscar por titulo..."
+              placeholder="Buscar por título..."
             />
 
             <Card>
@@ -209,7 +210,7 @@ export default async function TenantFeedbackPage({
                   <TableHead>
                     <tr>
                       <TableHeaderCell>Tipo</TableHeaderCell>
-                      <TableHeaderCell>Titulo</TableHeaderCell>
+                      <TableHeaderCell>Título</TableHeaderCell>
                       <TableHeaderCell>Estado</TableHeaderCell>
                       <TableHeaderCell>Reportado por</TableHeaderCell>
                       <TableHeaderCell>Comentarios</TableHeaderCell>
@@ -243,7 +244,7 @@ export default async function TenantFeedbackPage({
                           <TableCell>{f.user.name}</TableCell>
                           <TableCell className="text-sm" numeric>{f._count.comments}</TableCell>
                           <TableCell className="text-xs text-faint-foreground">
-                            {f.createdAt.toLocaleDateString("es")}
+                            {formatDay(f.createdAt)}
                           </TableCell>
                         </TableRow>
                       ))
@@ -273,11 +274,11 @@ export default async function TenantFeedbackPage({
                 <option value="FEATURE_REQUEST">Solicitud de funcionalidad</option>
                 <option value="UX">Experiencia de usuario</option>
                 <option value="PERFORMANCE">Rendimiento</option>
-                <option value="INTEGRATION">Integracion</option>
+                <option value="INTEGRATION">Integración</option>
                 <option value="OTHER">Otro</option>
               </SelectField>
-              <Field label="Titulo" name="title" placeholder="Resumen breve del reporte" />
-              <TextArea label="Descripcion" name="description" placeholder="Detalla el problema o la sugerencia..." />
+              <Field label="Título" name="title" placeholder="Resumen breve del reporte" />
+              <TextArea label="Descripción" name="description" placeholder="Detalla el problema o la sugerencia..." />
               <SubmitButton>Enviar feedback</SubmitButton>
             </form>
           </Card>

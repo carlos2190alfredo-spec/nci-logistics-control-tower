@@ -104,9 +104,9 @@ test.describe.serial("SEC-AUTH session rotation and management", () => {
     const resetPage = await context.newPage();
     await resetPage.goto(`/recuperar/${token}`);
     const newPass = "PostResetPass2026!";
-    await resetPage.getByLabel("Nueva contrasena").fill(newPass);
-    await resetPage.getByLabel("Confirmar contrasena").fill(newPass);
-    await resetPage.getByRole("button", { name: "Cambiar contrasena" }).click();
+    await resetPage.getByLabel("Nueva contraseña").fill(newPass);
+    await resetPage.getByLabel("Confirmar contraseña").fill(newPass);
+    await resetPage.getByRole("button", { name: "Cambiar contraseña" }).click();
     await resetPage.waitForURL(/\/login/, { timeout: 20_000 });
 
     // La sesion original quedo invalidada — la primera pagina redirige a login.
@@ -127,7 +127,7 @@ test.describe.serial("SEC-AUTH session rotation and management", () => {
     await login(pageB, testUser.email, testUser.password);
 
     await pageA.goto("/account/sessions");
-    await expect(pageA.getByText("Sesion actual")).toBeVisible();
+    await expect(pageA.getByText("Sesión actual")).toBeVisible();
 
     await pageA.getByRole("button", { name: "Cerrar todas las demas" }).click();
     await pageA.waitForLoadState("networkidle");

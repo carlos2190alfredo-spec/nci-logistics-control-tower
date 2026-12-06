@@ -94,7 +94,7 @@ test.afterAll(async () => {
 test("PLATFORM-E2E-001: platform admin can access /platform/tenants", async ({ page }) => {
   await loginWithMfa(page, platformEmail, platformPass);
   await page.goto("/platform/tenants");
-  await expect(page.getByRole("heading", { name: "Gestion de Tenants", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Gestión de Tenants", exact: true })).toBeVisible();
   await expect(page.getByText(tenantSlug)).toBeVisible();
 });
 

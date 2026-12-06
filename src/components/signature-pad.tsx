@@ -99,7 +99,7 @@ export function SignaturePad({ name = "signatureData" }: { name?: string }) {
           >
             <span className="inline-flex items-center gap-1.5">
               <PenLine className="size-4" />
-              Firme aqui
+              Firme aquí
             </span>
           </span>
         ) : null}

@@ -59,7 +59,7 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
   const proof = trip.proof;
 
   doc.fontSize(18).fillColor("#0f2d46").text(branding?.wordmark ?? trip.tenant.name);
-  doc.fontSize(9).fillColor("#64748b").text("Tecnologia desarrollada por NCI Automation");
+  doc.fontSize(9).fillColor("#64748b").text("Tecnología desarrollada por NCI Automation");
   doc.moveDown();
 
   doc.fontSize(15).fillColor("#0f172a").text("Prueba de entrega");
@@ -71,7 +71,7 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
   doc.text(`Origen: ${trip.origin}`);
   doc.text(`Destino: ${trip.destination}`);
   doc.text(`Fecha programada: ${trip.scheduledAt.toISOString()}`);
-  doc.text(`Vehiculo: ${trip.vehicle?.code ?? "No asignado"}`);
+  doc.text(`Vehículo: ${trip.vehicle?.code ?? "No asignado"}`);
   doc.text(`Equipo: ${trip.equipment?.code ?? "No asignado"}`);
   doc.text(`Conductor: ${trip.driver?.name ?? "No asignado"}`);
   doc.moveDown();
@@ -80,7 +80,7 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
   doc.fontSize(10).fillColor("#334155");
   doc.text(`Receptor: ${proof?.receiverName ?? "Pendiente"}`);
   doc.text(`Entregado: ${proof?.deliveredAt.toISOString() ?? "Pendiente"}`);
-  doc.text(`Observacion: ${proof?.observation ?? "Sin observacion"}`);
+  doc.text(`Observación: ${proof?.observation ?? "Sin observación"}`);
   doc.moveDown();
 
   doc.fontSize(12).fillColor("#0f2d46").text("Firma del receptor");
@@ -124,7 +124,7 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
   }
   doc.moveDown();
 
-  doc.fontSize(12).fillColor("#0f2d46").text("Linea de tiempo");
+  doc.fontSize(12).fillColor("#0f2d46").text("Línea de tiempo");
   trip.events.forEach((event) => {
     doc.fontSize(9).fillColor("#334155").text(`${event.createdAt.toISOString()} - ${event.toStatus} - ${event.note ?? ""}`);
   });

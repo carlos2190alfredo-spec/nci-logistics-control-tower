@@ -109,7 +109,7 @@ export default async function TenantTripsPage({
               ? "No hay servicios en curso."
               : `${trips.length} servicio(s) en curso, ordenados por fecha programada.`
           }
-          meta={<StatusBadge label="Operacion en vivo" pulse tone="success" />}
+          meta={<StatusBadge label="Operación en vivo" pulse tone="success" />}
           title="Viajes activos"
         />
 
@@ -128,6 +128,7 @@ export default async function TenantTripsPage({
                   view === option ? "border-primary bg-primary/5 text-foreground" : "border-border bg-surface text-muted-foreground hover:bg-muted"
                 }`}
                 href={option === "tablero" ? `/t/${tenantSlug}/trips?vista=tablero` : `/t/${tenantSlug}/trips`}
+                prefetch={false}
                 key={option}
               >
                 {option === "lista" ? "Lista" : "Tablero"}

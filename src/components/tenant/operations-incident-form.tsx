@@ -23,7 +23,7 @@ export function OperationsIncidentForm({
       actionId="incident.report"
       className="grid gap-2.5"
       offlineLabel="Registrar incidencia"
-      offlineToast="Incidencia guardada localmente. Se enviara al recuperar conexion."
+      offlineToast="Incidencia guardada localmente. Se enviara al recuperar conexión."
     >
       <input name="tripId" type="hidden" value={tripId} />
       <input name="category" type="hidden" value="Retraso" />

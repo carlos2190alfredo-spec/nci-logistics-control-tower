@@ -10,13 +10,13 @@ const ERRORS: Record<string, string> = {
   self_change: "No puede cambiar su propio rol ni desactivarse a si mismo.",
   last_owner: "El tenant debe conservar al menos un propietario activo.",
   actor_not_allowed: "Su rol no permite administrar usuarios.",
-  rate_limited: "Se alcanzo el limite de correos de alta por hora. Intente de nuevo mas tarde.",
-  already_member: "Ese correo ya es miembro de este tenant. Use la edicion para cambiar su rol.",
+  rate_limited: "Se alcanzo el límite de correos de alta por hora. Intente de nuevo mas tarde.",
+  already_member: "Ese correo ya es miembro de este tenant. Use la edición para cambiar su rol.",
 };
 
 const WARNINGS: Record<string, string> = {
   welcome_email_failed:
-    "La cuenta se creo, pero no se pudo enviar el correo de bienvenida. La persona puede usar «Olvide mi contrasena» cuando el correo este operativo.",
+    "La cuenta se creo, pero no se pudo enviar el correo de bienvenida. La persona puede usar «Olvidé mi contraseña» cuando el correo este operativo.",
 };
 
 export function tenantUserNotice(params: { error?: string | string[]; warning?: string | string[] }): TenantUserNotice | null {

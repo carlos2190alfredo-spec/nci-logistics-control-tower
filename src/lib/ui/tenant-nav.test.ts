@@ -46,7 +46,7 @@ describe("getTenantNavGroups (ADR-038)", () => {
 
   it("la navegación tiene una sola estructura: Hoy · Viajes · Clientes · Flota y conductores · Dinero · Configuración", () => {
     const titles = getTenantNavGroups("acme", "TENANT_OWNER").map((group) => group.title);
-    expect(titles).toEqual(["Hoy", "Viajes", "Clientes", "Flota y conductores", "Dinero", "Configuracion"]);
+    expect(titles).toEqual(["Hoy", "Viajes", "Clientes", "Flota y conductores", "Dinero", "Configuración"]);
   });
 
   it("no queda ningún grupo vacío para el conductor", () => {

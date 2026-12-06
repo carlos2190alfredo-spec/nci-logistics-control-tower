@@ -41,7 +41,7 @@ export function OfflineIncidentFormClient({ tripId }: { tripId: string }) {
                 setFeedback("Incidencia registrada y notificada.");
                 router.refresh();
               } else if (!navigator.onLine || outcome.retryable > 0) {
-                setFeedback("Incidencia guardada. Se enviara cuando vuelva la conexion.");
+                setFeedback("Incidencia guardada. Se enviara cuando vuelva la conexión.");
               } else {
                 setFeedback("Incidencia registrada.");
               }
@@ -52,7 +52,7 @@ export function OfflineIncidentFormClient({ tripId }: { tripId: string }) {
         });
       }}
     >
-      <TextArea label="Descripcion interna de incidencia" name="internalDescription" required />
+      <TextArea label="Descripción interna de incidencia" name="internalDescription" required />
       <TextArea help="El cliente vera este mensaje en su portal." label="Mensaje visible al cliente" name="customerMessage" />
       <button className={buttonStyles({ variant: "accent", size: "lg" })} disabled={isPending} type="submit">
         {isPending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}

@@ -44,7 +44,7 @@ export async function login(page: Page, email: string, password: string, options
   await page.goto(options.path ?? "/login");
   await waitForHydratedForm(page);
   await fillVerified(page, "Correo", email);
-  await fillVerified(page, "Contrasena", password);
+  await fillVerified(page, "Contraseña", password);
   await page.getByRole("button", { name: "Entrar" }).click();
   try {
     await page.waitForURL((url) => url.pathname !== "/login", { timeout: 30_000 });
@@ -55,7 +55,7 @@ export async function login(page: Page, email: string, password: string, options
   if (page.url().includes("/mfa/verify")) {
     await waitForHydratedForm(page);
     const totp = new TOTP({ secret: SEED_TOTP_SECRET, algorithm: "SHA1", digits: 6, period: 30 });
-    await fillVerified(page, "Codigo de verificacion", totp.generate());
+    await fillVerified(page, "Código de verificación", totp.generate());
     await page.getByRole("button", { name: "Verificar" }).click();
     try {
       await page.waitForURL((url) => !url.pathname.includes("/mfa/"), { timeout: 30_000 });

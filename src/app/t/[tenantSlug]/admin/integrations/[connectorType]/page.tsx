@@ -16,6 +16,7 @@ import { CONNECTOR_CATALOG } from "@/lib/integrations/registry";
 import { saveIntegrationConfigAction } from "@/lib/server/integration-actions";
 import type { IntegrationConnectorType } from "@/generated/prisma";
 import type { StatusTone } from "@/lib/ui/status";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -74,7 +75,7 @@ export default async function ConfigureIntegrationPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -93,9 +94,9 @@ export default async function ConfigureIntegrationPage({
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)]">
           <Card>
             <CardHeader
-              description="Ingresa la configuracion y credenciales necesarias para conectar."
+              description="Ingresa la configuración y credenciales necesarias para conectar."
               icon={<Link2 />}
-              title="Configuracion"
+              title="Configuración"
             />
             <form action={boundAction} className="mt-4 grid gap-4">
               <input type="hidden" name="connectorType" value={upperType} />
@@ -141,18 +142,18 @@ export default async function ConfigureIntegrationPage({
 
               {catalogEntry.configSchema.length === 0 && catalogEntry.credentialKeys.length === 0 && (
                 <p className="text-sm text-faint-foreground py-4">
-                  Este conector no requiere configuracion adicional. Solo necesita ser activado.
+                  Este conector no requiere configuración adicional. Solo necesita ser activado.
                 </p>
               )}
 
-              <SubmitButton>Guardar configuracion</SubmitButton>
+              <SubmitButton>Guardar configuración</SubmitButton>
             </form>
           </Card>
 
           <div className="grid gap-4">
             <Card>
               <CardHeader
-                description="Informacion del conector."
+                description="Información del conector."
                 icon={<Link2 />}
                 title="Detalles"
               />
@@ -162,7 +163,7 @@ export default async function ConfigureIntegrationPage({
                   <dd><code className="text-xs">{catalogEntry.type}</code></dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-faint-foreground">Version</dt>
+                  <dt className="text-faint-foreground">Versión</dt>
                   <dd>{catalogEntry.version}</dd>
                 </div>
                 <div className="flex justify-between">
@@ -191,8 +192,8 @@ export default async function ConfigureIntegrationPage({
                 )}
                 {integration?.lastSyncAt && (
                   <div className="flex justify-between">
-                    <dt className="text-faint-foreground">Ultima sincronizacion</dt>
-                    <dd className="text-xs">{integration.lastSyncAt.toLocaleString("es")}</dd>
+                    <dt className="text-faint-foreground">Última sincronización</dt>
+                    <dd className="text-xs">{formatDate(integration.lastSyncAt)}</dd>
                   </div>
                 )}
               </dl>
@@ -205,9 +206,9 @@ export default async function ConfigureIntegrationPage({
                 title="Nota de seguridad"
               />
               <p className="mt-2 text-sm text-faint-foreground">
-                Los conectores no realizan llamadas a APIs externas. La configuracion se
-                almacena cifrada y solo se usa cuando se active la integracion en un
-                ambiente de produccion verificado.
+                Los conectores no realizan llamadas a APIs externas. La configuración se
+                almacena cifrada y solo se usa cuando se active la integración en un
+                ambiente de producción verificado.
               </p>
             </Card>
           </div>

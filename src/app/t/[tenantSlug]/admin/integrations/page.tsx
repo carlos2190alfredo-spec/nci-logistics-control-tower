@@ -22,6 +22,7 @@ import { getConnectorHealth } from "@/lib/server/connector-health-data";
 import { toggleIntegrationAction, testIntegrationAction } from "@/lib/server/integration-actions";
 import type { ConnectorHealth } from "@/lib/integrations/health";
 import type { StatusTone } from "@/lib/ui/status";
+import { formatDate, formatDay } from "@/lib/utils";
 
 const healthLabel: Record<ConnectorHealth, string> = {
   DESACTIVADO: "Desactivado",
@@ -41,7 +42,7 @@ const healthTone: Record<ConnectorHealth, StatusTone> = {
 
 function formatSync(d: Date | null): string {
   if (!d) return "Nunca";
-  return d.toLocaleDateString("es-PA", { year: "numeric", month: "short", day: "numeric" });
+  return formatDay(d);
 }
 
 export const dynamic = "force-dynamic";
@@ -101,7 +102,7 @@ export default async function TenantIntegrationsPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -112,7 +113,7 @@ export default async function TenantIntegrationsPage({
             { label: "Admin", href: `/t/${tenantSlug}/admin` },
             { label: "Integraciones" },
           ]}
-          description="Configura y gestiona los conectores de integracion del tenant."
+          description="Configura y gestiona los conectores de integración del tenant."
           title="Integraciones"
         />
 
@@ -124,7 +125,7 @@ export default async function TenantIntegrationsPage({
 
         <Card>
           <CardHeader
-            description="Estado operativo de cada conector: credenciales, sincronizacion y errores recientes."
+            description="Estado operativo de cada conector: credenciales, sincronización y errores recientes."
             icon={<Link2 />}
             title="Salud de conectores"
           />
@@ -137,7 +138,7 @@ export default async function TenantIntegrationsPage({
                   <TableHeaderCell>Credenciales</TableHeaderCell>
                   <TableHeaderCell>Ult. sync</TableHeaderCell>
                   <TableHeaderCell>Eventos (7d)</TableHeaderCell>
-                  <TableHeaderCell>Accion recomendada</TableHeaderCell>
+                  <TableHeaderCell>Acción recomendada</TableHeaderCell>
                 </tr>
               </TableHead>
               <TableBody>
@@ -172,14 +173,14 @@ export default async function TenantIntegrationsPage({
           <CardHeader
             description="Conectores disponibles. Configura credenciales y activa segun necesidad."
             icon={<Link2 />}
-            title="Catalogo de conectores"
+            title="Catálogo de conectores"
           />
           <div className="mt-4">
-            <DataTable caption="Conectores de integracion">
+            <DataTable caption="Conectores de integración">
               <TableHead>
                 <tr>
                   <TableHeaderCell>Conector</TableHeaderCell>
-                  <TableHeaderCell>Descripcion</TableHeaderCell>
+                  <TableHeaderCell>Descripción</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell>Credenciales</TableHeaderCell>
                   <TableHeaderCell>Eventos</TableHeaderCell>
@@ -256,17 +257,17 @@ export default async function TenantIntegrationsPage({
         {events.length > 0 && (
           <Card>
             <CardHeader
-              description="Historial reciente de eventos de integracion."
+              description="Historial reciente de eventos de integración."
               icon={<Link2 />}
               title="Eventos recientes"
             />
             <div className="mt-4">
-              <DataTable caption="Eventos de integracion">
+              <DataTable caption="Eventos de integración">
                 <TableHead>
                   <tr>
                     <TableHeaderCell>Conector</TableHeaderCell>
                     <TableHeaderCell>Tipo</TableHeaderCell>
-                    <TableHeaderCell>Direccion</TableHeaderCell>
+                    <TableHeaderCell>Dirección</TableHeaderCell>
                     <TableHeaderCell>Estado</TableHeaderCell>
                     <TableHeaderCell>Fecha</TableHeaderCell>
                   </tr>
@@ -284,7 +285,7 @@ export default async function TenantIntegrationsPage({
                         />
                       </TableCell>
                       <TableCell className="text-xs text-faint-foreground">
-                        {e.createdAt.toLocaleString("es")}
+                        {formatDate(e.createdAt)}
                       </TableCell>
                     </TableRow>
                   ))}

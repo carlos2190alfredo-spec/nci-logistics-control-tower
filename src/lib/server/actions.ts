@@ -78,7 +78,7 @@ export async function loginAction(_: unknown, formData: FormData) {
 
   if (!parsed.success) {
     await constantDelay();
-    return { message: "Ingresa correo y contrasena validos." };
+    return { message: "Ingresa correo y contraseña válidos." };
   }
 
   const email = parsed.data.email.toLowerCase();
@@ -298,7 +298,7 @@ export async function createServiceRequestAction(tenantSlug: string, formData: F
     where: { id: parsed.serviceTypeId, tenantId: tenant.id, active: true },
     select: { id: true },
   });
-  if (!serviceType) throw new Error("Tipo de servicio invalido para esta empresa.");
+  if (!serviceType) throw new Error("Tipo de servicio inválido para esta empresa.");
 
   const existing = await db.serviceRequest.findFirst({
     where: {
@@ -450,7 +450,7 @@ export async function assignTripAction(
     scheduledAt: formData.get("scheduledAt"),
     notes: formData.get("notes")?.toString(),
   });
-  if (!parsedInput.success) return actionError("Seleccione vehiculo y conductor (y equipo, si el servicio lo requiere) antes de asignar.");
+  if (!parsedInput.success) return actionError("Seleccione vehículo y conductor (y equipo, si el servicio lo requiere) antes de asignar.");
   const parsed = parsedInput.data;
   const db = getDb();
   const trip = await db.trip.findFirst({
@@ -460,7 +460,7 @@ export async function assignTripAction(
   if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
 
   if (!ASSIGNABLE_TRIP_STATUSES.includes(trip.status)) {
-    return actionError(`El viaje ya no admite asignacion: esta en "${tripStatusLabel[trip.status]}".`);
+    return actionError(`El viaje ya no admite asignación: está en "${tripStatusLabel[trip.status]}".`);
   }
 
   // Equipo: solo se exige si el tipo de servicio lo requiere. NUNCA se consulta con un id indefinido:
@@ -476,10 +476,10 @@ export async function assignTripAction(
     db.driver.findFirst({ where: { id: parsed.driverId, tenantId: tenant.id } }),
   ]);
   if (!vehicle || !driver || (parsed.equipmentId && !equipment)) {
-    return actionError("Vehiculo, equipo o conductor no encontrado en esta empresa.");
+    return actionError("Vehículo, equipo o conductor no encontrado en esta empresa.");
   }
   const unavailable = [
-    vehicle.status !== "AVAILABLE" ? `vehiculo ${vehicle.code}` : null,
+    vehicle.status !== "AVAILABLE" ? `vehículo ${vehicle.code}` : null,
     equipment && equipment.status !== "AVAILABLE" ? `equipo ${equipment.code}` : null,
     driver.status !== "AVAILABLE" ? `conductor ${driver.code}` : null,
   ].filter(Boolean);
@@ -517,7 +517,7 @@ export async function assignTripAction(
     if (blockingCodes.length > 0) {
       const codes = blockingCodes.join(", ");
       return actionError(
-        `Mantenimiento bloqueante abierto para ${codes}. Cierre la orden o registre una excepcion aprobada.`,
+        `Mantenimiento bloqueante abierto para ${codes}. Cierre la orden o registre una excepción aprobada.`,
       );
     }
   }
@@ -548,7 +548,7 @@ export async function assignTripAction(
     const blockingCompliance = blockingDocumentsNow(complianceDocs, now);
     if (blockingCompliance.length > 0) {
       const names = blockingCompliance.map((doc) => `${doc.name} (${doc.entityId})`).join(", ");
-      return actionError(`Documentos de cumplimiento bloqueantes: ${names}. Renuevelos o registre una excepcion aprobada.`);
+      return actionError(`Documentos de cumplimiento bloqueantes: ${names}. Renuévelos o registre una excepción aprobada.`);
     }
   }
 
@@ -595,7 +595,7 @@ export async function assignTripAction(
         conflict.driverId === driver.id
           ? `el conductor ${driver.code}`
           : conflict.vehicleId === vehicle.id
-            ? `el vehiculo ${vehicle.code}`
+            ? `el vehículo ${vehicle.code}`
             : `el equipo ${equipment?.code ?? ""}`.trim();
       return { kind: "conflict", reference: conflict.reference, resource };
     }
@@ -673,14 +673,14 @@ export async function assignTripAction(
     channel: "PORTAL",
     recipient: driver.name,
     subject: `Viaje asignado ${trip.reference}`,
-    body: `Se asigno conductor, equipo y vehiculo para ${trip.origin} -> ${trip.destination}.`,
+    body: `Se asignó conductor, equipo y vehículo para ${trip.origin} -> ${trip.destination}.`,
   });
   await sendLocalNotification({
     tenantId: tenant.id,
     customerAccountId: trip.customerAccountId,
     channel: "EMAIL",
     recipient: tenant.branding?.supportMail ?? "operaciones@nci.local",
-    subject: `Asignacion ${trip.reference}`,
+    subject: `Asignación ${trip.reference}`,
     body: `Asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.`,
   });
   // Layout: refresca todas las vistas del tenant (/trips, /requests, /driver, /portal...).
@@ -717,7 +717,7 @@ export async function transitionTripAction(
     if (!driver || trip.driverId !== driver.id) return actionError("Este viaje no esta asignado a usted.");
     driverId = driver.id;
   }
-  if (!tripStatusLabel[nextStatus]) return actionError("Seleccione un estado valido.");
+  if (!tripStatusLabel[nextStatus]) return actionError("Seleccione un estado válido.");
   // La evidencia enviada/aprobada exige firma, archivo y POD: solo la mueven
   // submitProofAction y approveProofAction, nunca un cambio de estado generico.
   if (requiresDedicatedFlow(nextStatus)) {
@@ -736,7 +736,7 @@ export async function transitionTripAction(
   }
   const requiresReason = transitionRequiresReason(trip.status, nextStatus, role);
   if (requiresReason && reason.length < MIN_REASON_LENGTH) {
-    return actionError("Escriba el motivo (minimo 5 caracteres). Queda en la auditoria y no lo ve el cliente.");
+    return actionError("Escriba el motivo (mínimo 5 caracteres). Queda en la auditoría y no lo ve el cliente.");
   }
 
   const applied = await db.$transaction(async (tx) => {
@@ -869,7 +869,7 @@ export async function submitProofAction(
   if (!receiverName) return actionError("Escriba el nombre de quien recibe la carga.");
   if (!isValidSignaturePng(signatureData)) return actionError("Capture la firma del receptor antes de enviar.");
   if (!(evidenceFile instanceof File) || evidenceFile.size === 0) {
-    return actionError("Adjunte una fotografia o documento de evidencia.");
+    return actionError("Adjunte una fotografía o documento de evidencia.");
   }
   let validated;
   try {
@@ -911,7 +911,7 @@ export async function submitProofAction(
       tripId: trip.id,
       fileAttachmentId: pipelineResult.fileAttachmentId,
     });
-    return actionError("El archivo fue bloqueado por el antivirus. Capture otra fotografia.");
+    return actionError("El archivo fue bloqueado por el antivirus. Capture otra fotografía.");
   }
 
   if (pipelineResult.objectKey) {
@@ -985,7 +985,7 @@ export async function submitProofAction(
     return true;
   });
   if (!submitted) {
-    return actionError("El viaje cambio de estado mientras enviaba la evidencia (posible cancelacion). Avise a operaciones.");
+    return actionError("El viaje cambió de estado mientras enviaba la evidencia (posible cancelación). Avise a operaciones.");
   }
 
   await audit({
@@ -1122,7 +1122,7 @@ export async function approveProofAction(
     });
   } catch (error) {
     if (error instanceof StaleStateError) {
-      return actionError("La evidencia o el viaje cambiaron mientras revisaba. Recargue la pagina.");
+      return actionError("La evidencia o el viaje cambiaron mientras revisaba. Recargue la página.");
     }
     throw error;
   }
@@ -1142,7 +1142,7 @@ export async function approveProofAction(
     channel: "EMAIL",
     recipient: tenant.branding?.supportMail ?? "operaciones@nci.local",
     subject: `POD generado ${trip.reference}`,
-    body: `La evidencia de ${trip.reference} fue aprobada y el POD esta disponible.`,
+    body: `La evidencia de ${trip.reference} fue aprobada y el POD está disponible.`,
   });
   await sendLocalNotification({
     tenantId: tenant.id,
@@ -1150,7 +1150,7 @@ export async function approveProofAction(
     channel: "MOCK_WHATSAPP",
     recipient: trip.customerAccount.name,
     subject: `POD disponible ${trip.reference}`,
-    body: `La prueba de entrega ${trip.reference} esta disponible en el portal.`,
+    body: `La prueba de entrega ${trip.reference} está disponible en el portal.`,
   });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/portal`);
@@ -1215,7 +1215,7 @@ export async function rejectProofAction(
     });
   } catch (error) {
     if (error instanceof StaleStateError) {
-      return actionError("La evidencia o el viaje cambiaron mientras revisaba. Recargue la pagina.");
+      return actionError("La evidencia o el viaje cambiaron mientras revisaba. Recargue la página.");
     }
     throw error;
   }

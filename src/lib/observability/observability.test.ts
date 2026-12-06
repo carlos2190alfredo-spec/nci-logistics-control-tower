@@ -184,7 +184,7 @@ describe("AppError", () => {
   it("creates safe error with category", () => {
     const err = new AppError("auth");
     expect(err.code).toBe("AUTH_REQUIRED");
-    expect(err.safeMessage).toBe("Se requiere autenticacion.");
+    expect(err.safeMessage).toBe("Se requiere autenticación.");
     expect(err.category).toBe("auth");
   });
 

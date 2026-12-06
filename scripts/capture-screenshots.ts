@@ -58,7 +58,7 @@ const sessions: Array<{
 async function login(page: Page, email: string, password: string) {
   await page.goto(`${baseURL}/login`);
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contrasena").fill(password);
+  await page.getByLabel("Contraseña").fill(password);
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForLoadState("networkidle");
 }

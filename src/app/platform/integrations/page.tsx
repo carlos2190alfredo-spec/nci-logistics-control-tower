@@ -18,6 +18,7 @@ import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { CONNECTOR_CATALOG } from "@/lib/integrations";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -48,7 +49,7 @@ export default async function PlatformIntegrationsPage() {
         <PageHeader
           breadcrumbs={[{ label: "Plataforma", href: "/platform" }, { label: "Integraciones" }]}
           description="Estado global de conectores e integraciones de tenants."
-          title="Conectores de Integracion"
+          title="Conectores de Integración"
         />
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -59,9 +60,9 @@ export default async function PlatformIntegrationsPage() {
 
         <Card>
           <CardHeader
-            description="Catalogo de conectores disponibles en la plataforma. Todos desactivados por defecto."
+            description="Catálogo de conectores disponibles en la plataforma. Todos desactivados por defecto."
             icon={<Link2 />}
-            title="Catalogo de conectores"
+            title="Catálogo de conectores"
           />
           <div className="mt-4">
             <DataTable caption="Conectores disponibles">
@@ -69,8 +70,8 @@ export default async function PlatformIntegrationsPage() {
                 <tr>
                   <TableHeaderCell>Tipo</TableHeaderCell>
                   <TableHeaderCell>Nombre</TableHeaderCell>
-                  <TableHeaderCell>Descripcion</TableHeaderCell>
-                  <TableHeaderCell>Version</TableHeaderCell>
+                  <TableHeaderCell>Descripción</TableHeaderCell>
+                  <TableHeaderCell>Versión</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
                 </tr>
               </TableHead>
@@ -108,7 +109,7 @@ export default async function PlatformIntegrationsPage() {
                     <TableHeaderCell>Habilitado</TableHeaderCell>
                     <TableHeaderCell>Credenciales</TableHeaderCell>
                     <TableHeaderCell>Eventos</TableHeaderCell>
-                    <TableHeaderCell>Ultima sincronizacion</TableHeaderCell>
+                    <TableHeaderCell>Última sincronización</TableHeaderCell>
                   </tr>
                 </TableHead>
                 <TableBody>
@@ -132,7 +133,7 @@ export default async function PlatformIntegrationsPage() {
                       <TableCell className="text-sm" numeric>{ti._count.credentials}</TableCell>
                       <TableCell className="text-sm" numeric>{ti._count.events}</TableCell>
                       <TableCell className="text-xs text-faint-foreground">
-                        {ti.lastSyncAt ? ti.lastSyncAt.toLocaleString("es") : "—"}
+                        {ti.lastSyncAt ? formatDate(ti.lastSyncAt) : "—"}
                       </TableCell>
                     </TableRow>
                   ))}

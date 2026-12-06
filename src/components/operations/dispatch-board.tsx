@@ -51,6 +51,7 @@ export function DispatchBoard({ basePath, groups }: { basePath: string; groups: 
                     <Link
                       className="block min-w-0 rounded-md border border-border bg-surface p-2 text-left shadow-xs transition-colors hover:bg-muted"
                       href={`${basePath}?fase=${phase.key}#trip-${trip.id}`}
+                      prefetch={false}
                     >
                       <span className="block truncate font-mono text-xs font-bold text-foreground">{trip.reference}</span>
                       <span className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">

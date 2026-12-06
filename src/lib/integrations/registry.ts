@@ -28,7 +28,7 @@ export const CONNECTOR_CATALOG: ConnectorMetadata[] = [
   {
     type: "GPS",
     name: "GPS Telematico",
-    description: "Seguimiento GPS de vehiculos en tiempo real",
+    description: "Seguimiento GPS de vehículos en tiempo real",
     version: "1.0.0",
     configSchema: [
       { key: "pollIntervalSeconds", label: "Intervalo de consulta (s)", type: "number", required: false, defaultValue: 30 },
@@ -41,14 +41,14 @@ export const CONNECTOR_CATALOG: ConnectorMetadata[] = [
     description: "Notificaciones via WhatsApp Business Cloud API",
     version: "1.0.0",
     configSchema: [
-      { key: "phoneNumberId", label: "ID del numero de telefono", type: "string", required: true },
+      { key: "phoneNumberId", label: "ID del número de teléfono", type: "string", required: true },
     ],
     credentialKeys: ["accessToken"],
   },
   {
     type: "CRM",
     name: "CRM Externo",
-    description: "Sincronizacion con CRM externo",
+    description: "Sincronización con CRM externo",
     version: "1.0.0",
     configSchema: [
       { key: "baseUrl", label: "URL base del CRM", type: "string", required: true },
@@ -57,7 +57,7 @@ export const CONNECTOR_CATALOG: ConnectorMetadata[] = [
   },
   {
     type: "BILLING",
-    name: "Facturacion Electronica",
+    name: "Facturación Electrónica",
     description: "Emision de facturas electronicas",
     version: "1.0.0",
     configSchema: [

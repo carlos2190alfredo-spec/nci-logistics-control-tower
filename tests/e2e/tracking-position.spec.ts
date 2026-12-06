@@ -179,8 +179,8 @@ test("TRK-002 el conductor consiente, su posición se guarda al cambiar de estad
   await expect(consentCard).toContainText("Usted no ha aceptado. Es voluntario.", { timeout: 60_000 });
 
   // Sin consentimiento, avanzar el viaje NO guarda posición (aunque el teléfono la tenga disponible).
-  await driverPage.getByRole("button", { name: "Confirmar accion" }).first().click();
-  await expect(driverPage.getByText(/Accion confirmada por el servidor/).first()).toBeVisible({ timeout: 60_000 });
+  await driverPage.getByRole("button", { name: "Confirmar acción" }).first().click();
+  await expect(driverPage.getByText(/Acción confirmada por el servidor/).first()).toBeVisible({ timeout: 60_000 });
   expect(await db.tripStatusPosition.count({ where: { tripId: trip.id } })).toBe(0);
 
   await consentCard.getByRole("button", { name: "Acepto que se registre mi posición" }).click();
@@ -190,8 +190,8 @@ test("TRK-002 el conductor consiente, su posición se guarda al cambiar de estad
 
   await driverPage.reload({ waitUntil: "domcontentloaded" });
   await driverPage.waitForLoadState("networkidle");
-  await driverPage.getByRole("button", { name: "Confirmar accion" }).first().click();
-  await expect(driverPage.getByText(/Accion confirmada por el servidor/).first()).toBeVisible({ timeout: 60_000 });
+  await driverPage.getByRole("button", { name: "Confirmar acción" }).first().click();
+  await expect(driverPage.getByText(/Acción confirmada por el servidor/).first()).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => db.tripStatusPosition.count({ where: { tripId: trip.id } }), { timeout: 30_000 }).toBe(1);
   const stored = await db.tripStatusPosition.findFirstOrThrow({ where: { tripId: trip.id } });
   expect(stored).toMatchObject({ tenantId: tenant.id, driverId: driver.id, latitude: 8.98, longitude: -79.52 });

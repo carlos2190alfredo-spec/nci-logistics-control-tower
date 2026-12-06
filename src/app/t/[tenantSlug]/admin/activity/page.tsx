@@ -16,6 +16,7 @@ import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import type { StatusTone } from "@/lib/ui/status";
+import { formatDateShort } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -59,7 +60,7 @@ export default async function TenantActivityPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -76,7 +77,7 @@ export default async function TenantActivityPage({
 
         <Card>
           <CardHeader
-            description={`Ultimas ${logs.length} acciones registradas.`}
+            description={`Últimas ${logs.length} acciones registradas.`}
             icon={<ClipboardList />}
             title="Log de auditoria"
           />
@@ -84,7 +85,7 @@ export default async function TenantActivityPage({
             <DataTable caption="Registro de actividad">
               <TableHead>
                 <tr>
-                  <TableHeaderCell>Accion</TableHeaderCell>
+                  <TableHeaderCell>Acción</TableHeaderCell>
                   <TableHeaderCell>Entidad</TableHeaderCell>
                   <TableHeaderCell>Usuario</TableHeaderCell>
                   <TableHeaderCell>Rol</TableHeaderCell>
@@ -110,12 +111,7 @@ export default async function TenantActivityPage({
                       </TableCell>
                       <TableCell className="text-xs text-faint-foreground">{log.actorRole ?? "—"}</TableCell>
                       <TableCell className="text-xs text-faint-foreground">
-                        {log.createdAt.toLocaleString("es", {
-                          day: "2-digit",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
+                        {formatDateShort(log.createdAt)}
                       </TableCell>
                     </TableRow>
                   ))

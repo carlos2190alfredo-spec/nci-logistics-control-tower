@@ -31,14 +31,14 @@ export function LoginForm({ demoDefaults }: { demoDefaults?: { email: string; pa
         </Alert>
       ) : null}
       <Field autoComplete="username" defaultValue={demoDefaults?.email} label="Correo" name="email" required type="email" />
-      <Field autoComplete="current-password" defaultValue={demoDefaults?.password} label="Contrasena" name="password" required type="password" />
+      <Field autoComplete="current-password" defaultValue={demoDefaults?.password} label="Contraseña" name="password" required type="password" />
       {state.message ? <Alert tone="danger">{state.message}</Alert> : null}
       <SubmitButton size="lg" variant="secondary">
         Entrar
       </SubmitButton>
       <p className="text-center text-xs text-muted-foreground">
         <Link className="font-medium text-primary transition-colors hover:text-primary-hover" href="/recuperar">
-          Olvide mi contrasena
+          Olvidé mi contraseña
         </Link>
       </p>
     </form>

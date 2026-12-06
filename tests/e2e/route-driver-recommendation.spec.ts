@@ -47,7 +47,7 @@ test.describe.serial("Route Estimation & Driver Recommendation", () => {
   test("trip card shows route estimation section", async ({ page }) => {
     await login(page, ...users.operations);
     await page.goto("/t/panatruck-demo");
-    const estimateSection = page.getByText("Estimacion de Ruta");
+    const estimateSection = page.getByText("Estimación de Ruta");
     if (await estimateSection.isVisible().catch(() => false)) {
       await expect(estimateSection).toBeVisible();
     }
@@ -56,7 +56,7 @@ test.describe.serial("Route Estimation & Driver Recommendation", () => {
   test("trip card shows driver recommendation section", async ({ page }) => {
     await login(page, ...users.operations);
     await page.goto("/t/panatruck-demo");
-    const recSection = page.getByText("Recomendacion de Conductor");
+    const recSection = page.getByText("Recomendación de Conductor");
     if (await recSection.isVisible().catch(() => false)) {
       await expect(recSection).toBeVisible();
     }

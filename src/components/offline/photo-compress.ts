@@ -148,7 +148,7 @@ export async function prepareImageForUpload(file: File): Promise<PreparedImage> 
 export function assertFitsUploadLimit(file: Blob): void {
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new PhotoTooLargeError(
-      `El archivo pesa ${formatMegabytes(file.size)} y el maximo es ${formatMegabytes(MAX_UPLOAD_BYTES)}. Comprima el documento o adjunte una fotografia.`,
+      `El archivo pesa ${formatMegabytes(file.size)} y el máximo es ${formatMegabytes(MAX_UPLOAD_BYTES)}. Comprima el documento o adjunte una fotografía.`,
     );
   }
 }
@@ -164,7 +164,7 @@ export async function prepareEvidenceFile(file: File): Promise<File> {
   }
 
   if (file.size > MAX_RAW_IMAGE_BYTES) {
-    throw new PhotoTooLargeError(`La foto excede el limite de ${formatMegabytes(MAX_RAW_IMAGE_BYTES)}.`);
+    throw new PhotoTooLargeError(`La foto excede el límite de ${formatMegabytes(MAX_RAW_IMAGE_BYTES)}.`);
   }
 
   const prepared = await prepareImageForUpload(file);

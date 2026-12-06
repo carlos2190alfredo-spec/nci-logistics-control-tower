@@ -60,7 +60,7 @@ function layout(content: string): string {
   </td></tr>
   <tr><td style="padding:20px 32px;text-align:center">
     <p style="margin:0;font-size:12px;color:${MUTED_COLOR}">Este correo fue enviado automaticamente por NCI Logistics Control Tower.</p>
-    <p style="margin:4px 0 0;font-size:12px;color:${MUTED_COLOR}">Tecnologia de NCI Automation &mdash; Panama</p>
+    <p style="margin:4px 0 0;font-size:12px;color:${MUTED_COLOR}">Tecnología de NCI Automation &mdash; Panamá</p>
   </td></tr>
 </table>
 </td></tr>
@@ -102,14 +102,14 @@ function accessBlock(opts: {
       : "El enlace es de un solo uso.";
     return `
     <p style="margin:0 0 4px;font-size:14px;color:${TEXT_COLOR};line-height:1.5">
-      Para entrar por primera vez, defina su contrasena con el siguiente enlace:
+      Para entrar por primera vez, defina su contraseña con el siguiente enlace:
     </p>
-    ${button("Establecer mi contrasena", opts.setPasswordUrl)}
+    ${button("Establecer mi contraseña", opts.setPasswordUrl)}
     <p style="margin:0 0 16px;font-size:12px;color:${MUTED_COLOR}">${h(ttl)}</p>`;
   }
   return `
     <p style="margin:0 0 16px;font-size:14px;color:${TEXT_COLOR};line-height:1.5">
-      Inicie sesion con su contrasena actual${opts.loginUrl ? ` en <a href="${escapeHtml(safeUrl(opts.loginUrl))}" style="color:${ACCENT_COLOR}">${h(opts.loginUrl)}</a>` : ""}.
+      Inicie sesión con su contraseña actual${opts.loginUrl ? ` en <a href="${escapeHtml(safeUrl(opts.loginUrl))}" style="color:${ACCENT_COLOR}">${h(opts.loginUrl)}</a>` : ""}.
     </p>`;
 }
 
@@ -120,12 +120,12 @@ function accessText(opts: {
 }): string[] {
   if (opts.setPasswordUrl) {
     return [
-      `Defina su contrasena (enlace de un solo uso${opts.setPasswordTtlHours ? `, expira en ${opts.setPasswordTtlHours} horas` : ""}):`,
+      `Defina su contraseña (enlace de un solo uso${opts.setPasswordTtlHours ? `, expira en ${opts.setPasswordTtlHours} horas` : ""}):`,
       opts.setPasswordUrl,
     ];
   }
   return [
-    `Inicie sesion con su contrasena actual${opts.loginUrl ? `: ${opts.loginUrl}` : "."}`,
+    `Inicie sesión con su contraseña actual${opts.loginUrl ? `: ${opts.loginUrl}` : "."}`,
   ];
 }
 
@@ -150,15 +150,15 @@ export function welcomeTenantOwnerEmail(opts: {
       { label: "Rol", value: "Propietario (Owner)" },
     ])}
     ${accessBlock(opts)}
-    ${opts.verifyUrl ? `<p style="margin:0 0 4px;font-size:14px;color:${TEXT_COLOR};line-height:1.5">Confirme tambien su correo electronico:</p>${button("Verificar mi correo electronico", opts.verifyUrl)}` : ""}
+    ${opts.verifyUrl ? `<p style="margin:0 0 4px;font-size:14px;color:${TEXT_COLOR};line-height:1.5">Confirme también su correo electrónico:</p>${button("Verificar mi correo electrónico", opts.verifyUrl)}` : ""}
     <p style="margin:16px 0 0;font-size:13px;color:${MUTED_COLOR};line-height:1.5">
-      <strong>Importante:</strong> Despues de iniciar sesion por primera vez, se le pedira configurar la
-      autenticacion de dos factores (MFA) para proteger su cuenta. Necesitara una aplicacion autenticadora
+      <strong>Importante:</strong> Después de iniciar sesión por primera vez, se le pedira configurar la
+      autenticación de dos factores (MFA) para proteger su cuenta. Necesitará una aplicación autenticadora
       como Google Authenticator o Authy.
     </p>
     <hr style="border:none;border-top:1px solid ${BORDER_COLOR};margin:24px 0">
     <p style="margin:0;font-size:12px;color:${MUTED_COLOR}">
-      Si no solicito esta cuenta, ignore este correo. El enlace de verificacion expira en 48 horas.
+      Si no solicito esta cuenta, ignore este correo. El enlace de verificación expira en 48 horas.
     </p>
   `);
   const text = [
@@ -169,7 +169,7 @@ export function welcomeTenantOwnerEmail(opts: {
     ...accessText(opts),
     ...(opts.verifyUrl ? [``, `Verifique su correo: ${opts.verifyUrl}`] : []),
     ``,
-    `Despues de iniciar sesion, configure la autenticacion de dos factores (MFA).`,
+    `Después de iniciar sesión, configure la autenticación de dos factores (MFA).`,
   ].join("\n");
   return { subject, html, text };
 }
@@ -196,14 +196,14 @@ export function welcomeUserEmail(opts: {
       { label: "Rol", value: opts.role },
     ])}
     ${accessBlock(opts)}
-    <p style="margin:0 0 4px;font-size:14px;color:${TEXT_COLOR};line-height:1.5">Confirme tambien su correo electronico:</p>
-    ${button("Verificar mi correo electronico", opts.verifyUrl)}
+    <p style="margin:0 0 4px;font-size:14px;color:${TEXT_COLOR};line-height:1.5">Confirme también su correo electrónico:</p>
+    ${button("Verificar mi correo electrónico", opts.verifyUrl)}
     <p style="margin:16px 0 0;font-size:13px;color:${MUTED_COLOR};line-height:1.5">
-      Se recomienda configurar la autenticacion de dos factores desde <strong>Seguridad</strong> en su perfil.
+      Se recomienda configurar la autenticación de dos factores desde <strong>Seguridad</strong> en su perfil.
     </p>
     <hr style="border:none;border-top:1px solid ${BORDER_COLOR};margin:24px 0">
     <p style="margin:0;font-size:12px;color:${MUTED_COLOR}">
-      Si no esperaba este correo, puede ignorarlo. El enlace de verificacion expira en 48 horas.
+      Si no esperaba este correo, puede ignorarlo. El enlace de verificación expira en 48 horas.
     </p>
   `);
   const text = [
@@ -237,11 +237,11 @@ export function welcomeCustomerEmail(opts: {
       <strong>${h(opts.customerName)}</strong>.
     </p>
     ${accessBlock(opts)}
-    <p style="margin:0 0 4px;font-size:14px;color:${TEXT_COLOR};line-height:1.5">Confirme tambien su correo electronico:</p>
-    ${button("Verificar mi correo electronico", opts.verifyUrl)}
+    <p style="margin:0 0 4px;font-size:14px;color:${TEXT_COLOR};line-height:1.5">Confirme también su correo electrónico:</p>
+    ${button("Verificar mi correo electrónico", opts.verifyUrl)}
     <hr style="border:none;border-top:1px solid ${BORDER_COLOR};margin:24px 0">
     <p style="margin:0;font-size:12px;color:${MUTED_COLOR}">
-      Si no esperaba este correo, puede ignorarlo: no se crea ninguna contrasena hasta que usted abra el enlace.
+      Si no esperaba este correo, puede ignorarlo: no se crea ninguna contraseña hasta que usted abra el enlace.
     </p>
   `);
   const text = [
@@ -262,17 +262,17 @@ export function emailVerificationEmail(opts: {
 }): EmailContent {
   const subject = "Verifique su correo — NCI Logistics Control Tower";
   const html = layout(`
-    <h1 style="margin:0 0 8px;font-size:22px;color:${TEXT_COLOR}">Verificacion de correo</h1>
+    <h1 style="margin:0 0 8px;font-size:22px;color:${TEXT_COLOR}">Verificación de correo</h1>
     <p style="margin:0 0 20px;font-size:15px;color:${MUTED_COLOR};line-height:1.6">
-      Hola ${h(opts.userName)}, haga clic en el siguiente boton para confirmar su direccion de correo electronico.
+      Hola ${h(opts.userName)}, haga clic en el siguiente boton para confirmar su dirección de correo electrónico.
     </p>
-    ${button("Verificar correo electronico", opts.verifyUrl)}
+    ${button("Verificar correo electrónico", opts.verifyUrl)}
     <p style="margin:16px 0 0;font-size:12px;color:${MUTED_COLOR}">
-      Si no solicito esta verificacion, ignore este correo. El enlace expira en 48 horas.
+      Si no solicito esta verificación, ignore este correo. El enlace expira en 48 horas.
     </p>
   `);
   const text = [
-    `Verificacion de correo`,
+    `Verificación de correo`,
     ``,
     `Hola ${toSingleLine(opts.userName)}, verifique su correo: ${opts.verifyUrl}`,
   ].join("\n");
@@ -286,9 +286,9 @@ export function invitationEmail(opts: {
   inviteUrl: string;
   expiresInHours: number;
 }): EmailContent {
-  const subject = `Invitacion a ${toSingleLine(opts.tenantName)} — NCI Logistics Control Tower`;
+  const subject = `Invitación a ${toSingleLine(opts.tenantName)} — NCI Logistics Control Tower`;
   const html = layout(`
-    <h1 style="margin:0 0 8px;font-size:22px;color:${TEXT_COLOR}">Invitacion al equipo</h1>
+    <h1 style="margin:0 0 8px;font-size:22px;color:${TEXT_COLOR}">Invitación al equipo</h1>
     <p style="margin:0 0 20px;font-size:15px;color:${MUTED_COLOR};line-height:1.6">
       <strong>${h(opts.invitedBy)}</strong> le invita a unirse a <strong>${h(opts.tenantName)}</strong>
       en NCI Logistics Control Tower.
@@ -298,16 +298,16 @@ export function invitationEmail(opts: {
       { label: "Rol asignado", value: opts.role },
       { label: "Invitado por", value: opts.invitedBy },
     ])}
-    ${button("Aceptar invitacion", opts.inviteUrl)}
+    ${button("Aceptar invitación", opts.inviteUrl)}
     <hr style="border:none;border-top:1px solid ${BORDER_COLOR};margin:24px 0">
     <p style="margin:0;font-size:12px;color:${MUTED_COLOR}">
-      Este enlace expira en ${Number(opts.expiresInHours)} horas. Si no esperaba esta invitacion, puede ignorar este correo.
+      Este enlace expira en ${Number(opts.expiresInHours)} horas. Si no esperaba esta invitación, puede ignorar este correo.
     </p>
   `);
   const text = [
     `${toSingleLine(opts.invitedBy)} le invita a ${toSingleLine(opts.tenantName)} con el rol ${toSingleLine(opts.role)}.`,
     ``,
-    `Acepte la invitacion: ${opts.inviteUrl}`,
+    `Acepte la invitación: ${opts.inviteUrl}`,
     ``,
     `Expira en ${Number(opts.expiresInHours)} horas.`,
   ].join("\n");

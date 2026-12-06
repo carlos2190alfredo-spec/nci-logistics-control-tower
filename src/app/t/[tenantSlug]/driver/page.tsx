@@ -135,7 +135,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
 
                   {proofWaiting ? (
                     <Alert className="mt-4" tone="success" title="Evidencia enviada">
-                      Operaciones esta revisando su evidencia. No se requiere accion adicional.
+                      Operaciones esta revisando su evidencia. No se requiere acción adicional.
                     </Alert>
                   ) : null}
 
@@ -157,7 +157,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                     <details className="group mt-4">
                       <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-faint-foreground transition-colors hover:text-muted-foreground">
                         <CircleAlert aria-hidden className="size-3.5" />
-                        Ultimas acciones registradas
+                        Últimas acciones registradas
                       </summary>
                       <ul className="mt-2 grid gap-1 text-xs text-muted-foreground">
                         {trip.events.map((event) => (
@@ -173,7 +173,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
             })
           ) : (
             <EmptyState
-              description="Cuando operaciones le asigne un viaje, aparecera aqui con la siguiente accion a realizar."
+              description="Cuando operaciones le asigne un viaje, aparecera aquí con la siguiente acción a realizar."
               icon={<Truck />}
               title="Sin viajes asignados"
             />

@@ -60,7 +60,7 @@ export function resolveAppBaseUrl(env: Env, local: boolean): string {
   if (!configured) {
     if (local) return LOCAL_FALLBACK;
     throw new AppUrlError(
-      "Falta la URL publica de la aplicacion: defina NEXT_PUBLIC_APP_URL (o APP_URL) con la URL https del despliegue.",
+      "Falta la URL pública de la aplicación: defina NEXT_PUBLIC_APP_URL (o APP_URL) con la URL https del despliegue.",
     );
   }
 

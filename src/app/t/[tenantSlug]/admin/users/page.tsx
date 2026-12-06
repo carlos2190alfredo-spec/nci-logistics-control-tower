@@ -25,6 +25,7 @@ import { tenantRoleLabel } from "@/lib/ui/status";
 import { tenantUserNotice } from "@/lib/ui/tenant-user-notices";
 import { toggleMembershipAction } from "@/lib/server/tenant-user-actions";
 import type { Prisma, TenantRole } from "@/generated/prisma";
+import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -79,7 +80,7 @@ export default async function TenantUsersPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -138,7 +139,7 @@ export default async function TenantUsersPage({
                   <TableHeaderCell>Correo</TableHeaderCell>
                   <TableHeaderCell>Rol</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
-                  <TableHeaderCell>Ultimo acceso</TableHeaderCell>
+                  <TableHeaderCell>Último acceso</TableHeaderCell>
                   <TableHeaderCell><span className="sr-only">Acciones</span></TableHeaderCell>
                 </tr>
               </TableHead>
@@ -155,7 +156,7 @@ export default async function TenantUsersPage({
                       />
                     </TableCell>
                     <TableCell className="text-xs text-faint-foreground">
-                      {m.user.lastLoginAt ? new Date(m.user.lastLoginAt).toLocaleDateString("es-PA") : "Nunca"}
+                      {m.user.lastLoginAt ? formatDay(new Date(m.user.lastLoginAt)) : "Nunca"}
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-2">

@@ -374,7 +374,7 @@ export default async function CustomerPortalPage({
                   <div className="grid gap-3.5 sm:grid-cols-2">
                     <Field
                       defaultValue={demoValue("NCIU7654321")}
-                      label="Numero de contenedor"
+                      label="Número de contenedor"
                       name="containerNumber"
                       placeholder="Ej.: MSCU1234567"
                     />

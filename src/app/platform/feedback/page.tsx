@@ -23,6 +23,7 @@ import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination
 import type { StatusTone } from "@/lib/ui/status";
 import type { Prisma } from "@/generated/prisma";
 import { FeedbackStatus, FeedbackType } from "@/generated/prisma";
+import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -32,13 +33,13 @@ const feedbackTypeBadge: Record<string, { label: string; tone: StatusTone }> = {
   FEATURE_REQUEST: { label: "Feature", tone: "info" },
   UX: { label: "UX", tone: "neutral" },
   PERFORMANCE: { label: "Rendimiento", tone: "warning" },
-  INTEGRATION: { label: "Integracion", tone: "neutral" },
+  INTEGRATION: { label: "Integración", tone: "neutral" },
   OTHER: { label: "Otro", tone: "neutral" },
 };
 
 const feedbackStatusBadge: Record<string, { label: string; tone: StatusTone }> = {
   SUBMITTED: { label: "Enviado", tone: "info" },
-  IN_REVIEW: { label: "En revision", tone: "warning" },
+  IN_REVIEW: { label: "En revisión", tone: "warning" },
   ACKNOWLEDGED: { label: "Reconocido", tone: "neutral" },
   IN_PROGRESS: { label: "En progreso", tone: "progress" },
   RESOLVED: { label: "Resuelto", tone: "success" },
@@ -121,7 +122,7 @@ export default async function PlatformFeedbackPage({
               label: "Estado",
               options: [
                 { value: "SUBMITTED", label: "Enviado" },
-                { value: "IN_REVIEW", label: "En revision" },
+                { value: "IN_REVIEW", label: "En revisión" },
                 { value: "ACKNOWLEDGED", label: "Reconocido" },
                 { value: "IN_PROGRESS", label: "En progreso" },
                 { value: "RESOLVED", label: "Resuelto" },
@@ -137,12 +138,12 @@ export default async function PlatformFeedbackPage({
                 { value: "FEATURE_REQUEST", label: "Feature" },
                 { value: "UX", label: "UX" },
                 { value: "PERFORMANCE", label: "Rendimiento" },
-                { value: "INTEGRATION", label: "Integracion" },
+                { value: "INTEGRATION", label: "Integración" },
                 { value: "OTHER", label: "Otro" },
               ],
             },
           ]}
-          placeholder="Buscar por titulo, descripcion o tenant..."
+          placeholder="Buscar por título, descripción o tenant..."
         />
 
         <Card>
@@ -157,7 +158,7 @@ export default async function PlatformFeedbackPage({
                 <tr>
                   <TableHeaderCell>Tenant</TableHeaderCell>
                   <TableHeaderCell>Tipo</TableHeaderCell>
-                  <TableHeaderCell>Titulo</TableHeaderCell>
+                  <TableHeaderCell>Título</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell>Prioridad</TableHeaderCell>
                   <TableHeaderCell>Reportado por</TableHeaderCell>
@@ -191,7 +192,7 @@ export default async function PlatformFeedbackPage({
                         <TableCell>{f.priority}</TableCell>
                         <TableCell>{f.user.name}</TableCell>
                         <TableCell className="text-sm" numeric>{f._count.comments}</TableCell>
-                        <TableCell className="text-xs text-faint-foreground">{f.createdAt.toLocaleDateString("es")}</TableCell>
+                        <TableCell className="text-xs text-faint-foreground">{formatDay(f.createdAt)}</TableCell>
                       </TableRow>
                     );
                   })

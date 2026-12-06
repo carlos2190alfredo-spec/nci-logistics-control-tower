@@ -20,19 +20,19 @@ export default async function MfaVerifyPage() {
               <ShieldCheck aria-hidden className="size-5 text-primary" />
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Verificacion requerida</p>
-              <h1 className="text-xl font-bold tracking-tight text-foreground">Autenticacion de dos factores</h1>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Verificación requerida</p>
+              <h1 className="text-xl font-bold tracking-tight text-foreground">Autenticación de dos factores</h1>
             </div>
           </div>
           <p className="mt-4 text-sm text-muted-foreground">
-            Ingrese el codigo de 6 digitos de su aplicacion autenticadora para completar el inicio de sesion.
+            Ingrese el código de 6 dígitos de su aplicación autenticadora para completar el inicio de sesión.
           </p>
           <div className="mt-6">
             <MfaVerifyForm />
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-faint-foreground">
-          ¿Perdio su dispositivo? Use un codigo de recuperacion.
+          ¿Perdio su dispositivo? Use un código de recuperación.
         </p>
       </div>
     </main>
