@@ -22,6 +22,27 @@
 | Redespliegue | Production `dpl_99eFobUS…` desde `35f3f50` (mismo código; solo toma la variable) READY con el alias de producción; `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 con log `health.degraded` `checks: "clamav"` (`image_cdr` sano en el despliegue nuevo) |
 | No verificado | primera liberación real en la nube: no hay sesión de conductor en Production ni acceso SQL a staging desde esta sesión (Supabase respondió «permission denied»); se verá en la próxima foto subida o en el cron de las 09:00 UTC |
 
+### Recorrido con sesión en Production (2026-12-05 por la noche, Chrome, `owner@panatruck.local` de staging)
+
+| Paso | Resultado |
+| --- | --- |
+| Acceso con contraseña + MFA | Correcto (los pegó el dueño; el código sale de `SEED_TOTP_SECRET`) |
+| Pantallas Resumen, Viajes, Clientes, Flota, Rentabilidad, Configuración | Cargan con datos y sin errores de consola |
+| Nuevo viaje → asignar → avanzar hasta «Entrega en curso» | Correcto: TR-0011 creado, asignado (VH-1/EQ-1/DR-1) y avanzado 9 estados; cada acción se guardó |
+| Evidencia de entrega con foto JPEG (con EXIF de prueba) desde la pantalla del conductor, como propietario | «Evidencia y firma enviadas»; la evidencia pasa a «Enviada» con el nombre del archivo |
+| Aprobar evidencia y generar POD | Correcto: «Aprobada» y aparece `PANATRUCK-DEMO-TR-0011-pod.pdf` |
+| Cerrar viaje y «Listo para facturar» | Correcto: cerrado sin tarifa → con una tarifa de prueba de 100.00 USD aparece «Listos para facturar» (ITBMS 7.00, botón CSV). No se marcó facturado |
+| **No verificado** | Si la foto quedó DISPONIBLE (liberada por reconstrucción): ninguna pantalla del propietario muestra el estado del archivo ni permite bajarlo; se confirmará con el cron de las 09:00 UTC o entrando como cliente del portal. Tampoco se probaron: invitación por correo (envía correo real, sin OK), móvil, portal del cliente, app sin conexión |
+
+Datos de prueba que quedaron en staging (tenant Panatruck Demo): viaje `PANATRUCK-DEMO-TR-0011` (cerrado), su evidencia y POD, y una tarifa activa de 100.00 USD (Cliente Portuario Panama × Carga terrestre o especial).
+
+**Hallazgos del recorrido**
+1. Faltan tildes y eñes en muchos textos de la interfaz («Contrasena», «Operacion», «Vehiculo», «Configuracion», «Tecnologia», «Observacion», «Estimacion», «Asignacion», «Instalar aplicacion»).
+2. Formato de fechas inconsistente: la lista de viajes muestra `11/13/2026, 4:18 a. m.` (mes primero), mientras el formulario de viaje usa día primero y los hitos usan «13 nov».
+3. En 3 de unas 6 acciones hechas con clics automáticos, el botón («Asignar», «Avanzar») se quedó con el círculo de carga y deshabilitado aunque el dato se guardó y el aviso de éxito apareció; recargar lo resuelve. El servidor respondió en 0,7 s (cabecera) y 1 s (cuerpo, 245 KB). No concluyente: con clic por JavaScript pasó solo a veces; hay que repetirlo con un clic humano antes de tocar código.
+4. El propietario no ve el estado del archivo (`fileStatusLabel` está definido y no se usa) ni puede descargar la evidencia o el POD: el único enlace de descarga está en el portal del cliente. El texto «Esperando escaneo» que documentan CURRENT_STATE y ADR-036 no aparece en ninguna pantalla.
+5. Cada pantalla de viajes precarga unas 8 variantes (`?fase=…`, tablero, nuevo viaje) dos veces; es carga innecesaria de red.
+
 --- | --- |
 | `tsc --noEmit`, `eslint` (archivos tocados), `security:check`, `pnpm build` | Pasan; sharp queda incluido en el empaquetado de la ruta de subida (`.nft.json`) |
 | `pnpm test` | 2058 pasan en 107 archivos (nuevo `image-cdr.test.ts` con sharp real: EXIF/GPS, políglota, texto PNG, CRC inválido, orientación, 4 096 px, > 40 MP, basura, interruptor) |

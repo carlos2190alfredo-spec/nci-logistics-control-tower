@@ -315,3 +315,5 @@
 - No fusionado: cambia el control de ADR-011 y redespliega Production.
 - Con OK del dueño («Sí, fusionar») y CI 5/5 verde: PR #13 fusionado (`836bab1`). Production READY; `image_cdr` sano en Vercel (el health solo reporta `clamav`). Interruptor sin encender.
 - Con OK del dueño («Sí, encenderla»): variable `IMAGE_CDR_RELEASE_WITHOUT_AV=true` creada en Vercel (Production y Preview) y Production redesplegada desde `35f3f50`. Sin acceso SQL a staging desde esta sesión (permiso denegado), así que no se contaron las fotos atascadas.
+- Revisión tras el cron programada para el 2026-12-06 a las 04:15 hora de Panamá (tarea `nci-lct-revisar-cron-cdr`; deja un commit local sin push).
+- Recorrido con sesión en Production (Chrome, `owner@panatruck.local`): viaje TR-0011 creado → asignado → 9 estados → evidencia con foto → aprobada con POD → cerrado → «Listo para facturar» con una tarifa de prueba. Cinco hallazgos en BACKLOG; sin cambios de código. Por seguridad el dueño pegó la contraseña y el código MFA (copiados al portapapeles por script, sin mostrarlos).

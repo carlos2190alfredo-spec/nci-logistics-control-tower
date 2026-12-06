@@ -23,6 +23,15 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 - **ADR-054 (fusionado, PR #13, interruptor encendido el 2026-12-05):** confirmar la primera liberación real en Production (foto «disponible» o cron con re-escaneados).
 - **PDF sin antivirus:** siguen en cuarentena mientras ClamAV esté apagado. Opción B gratuita: ClamAV en Oracle Cloud Always Free (mantenimiento propio); opción de pago: reactivar Fly.io.
 
+## Hallazgos del recorrido con sesión (2026-12-05, detalle en VERIFICATION_LATEST)
+
+- Tildes y eñes que faltan en la interfaz (login, Resumen, Viajes, Configuración, conductor).
+- Fechas: lista de viajes en formato mes/día; unificar a día/mes (es-PA) con el helper de `datetime.ts`.
+- Botones «Asignar»/«Avanzar» con carga pegada de forma intermitente: reproducir con un clic humano; los datos sí se guardan.
+- Mostrar al propietario el estado de cada archivo de evidencia y permitir bajarlo (hoy solo el portal del cliente).
+- Precarga excesiva de variantes de `/trips`.
+- Datos de prueba de este recorrido: viaje TR-0011 y una tarifa de 100.00 USD en Panatruck Demo (staging).
+
 ## Mejoras post-lanzamiento
 
 - Actualizar `@smithy/core` (3.29.1/3.29.2 marcadas como obsoletas por un fallo de ocultamiento en loggers personalizados; la app no usa logger personalizado en el cliente S3, revisar igualmente).
