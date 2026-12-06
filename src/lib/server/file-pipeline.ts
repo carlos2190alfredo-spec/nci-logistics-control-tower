@@ -33,7 +33,7 @@ export async function quarantineUpload(input: {
   mimeType: string;
   buffer: Buffer;
   targetKey: string;
-}): Promise<{ fileAttachmentId: string }> {
+}): Promise<{ fileAttachmentId: string; sizeBytes: number }> {
   const id = randomUUID();
   const quarantineKey = `${QUARANTINE_PREFIX}${input.targetKey}`;
 
@@ -70,7 +70,7 @@ export async function quarantineUpload(input: {
     sizeBytes: input.buffer.length,
   });
 
-  return { fileAttachmentId: attachment.id };
+  return { fileAttachmentId: attachment.id, sizeBytes: cleanBuffer.length };
 }
 
 export async function scanFile(fileAttachmentId: string, deps: PipelineDeps = {}): Promise<ScanResult> {
@@ -87,20 +87,25 @@ export async function scanFile(fileAttachmentId: string, deps: PipelineDeps = {}
   // (p. ej. ANTIVIRUS_URL sin ANTIVIRUS_TOKEN) el archivo queda como estaba y no atascado.
   const av = deps.antivirus ?? getAntivirusProvider();
 
-  await db.fileAttachment.update({
-    where: { id: fileAttachmentId },
+  // Transición condicionada al estado leído: si otro proceso (otra corrida del cron, la subida original) ya tomó el
+  // archivo, este se retira en vez de pisarlo y dejar atascado un archivo ya publicado.
+  const claimed = await db.fileAttachment.updateMany({
+    where: { id: fileAttachmentId, status: { in: ["QUARANTINE", "PENDING_SCAN"] } },
     data: { status: "SCANNING" },
   });
+  if (claimed.count !== 1) {
+    throw new FilePipelineError("INVALID_STATE", "File was taken by another process");
+  }
 
-  const isAvailable = await av.ping();
+  const isAvailable = await av.ping().catch(() => false);
   if (!isAvailable) {
     // ADR-054: con el interruptor encendido, una IMAGEN se libera reconstruyéndola; todo lo demás (PDF) sigue
     // fail closed. Con el interruptor apagado el comportamiento es el de ADR-011.
     if (isCdrReleaseEnabled(deps.env ?? process.env) && isCdrImageMime(attachment.mimeType)) {
       return releaseImageByCdr(attachment);
     }
-    await db.fileAttachment.update({
-      where: { id: fileAttachmentId },
+    await db.fileAttachment.updateMany({
+      where: { id: fileAttachmentId, status: "SCANNING" },
       data: { status: "PENDING_SCAN" },
     });
     throw new FilePipelineError("AV_UNAVAILABLE", "ClamAV is not available — fail closed");
@@ -139,8 +144,8 @@ export async function scanFile(fileAttachmentId: string, deps: PipelineDeps = {}
       const newStatus: FileStatus =
         result.verdict === "CLEAN" ? "CLEAN" : result.verdict === "INFECTED" ? "INFECTED" : "PENDING_SCAN";
 
-      await tx.fileAttachment.update({
-        where: { id: fileAttachmentId },
+      const written = await tx.fileAttachment.updateMany({
+        where: { id: fileAttachmentId, status: "SCANNING" },
         data: {
           status: newStatus,
           scanVerdict: prismaVerdict,
@@ -148,6 +153,9 @@ export async function scanFile(fileAttachmentId: string, deps: PipelineDeps = {}
           scannedAt: new Date(),
         },
       });
+      if (written.count !== 1) {
+        throw new FilePipelineError("INVALID_STATE", "File changed state during scan");
+      }
     });
   } catch (error) {
     await db.fileAttachment
@@ -244,7 +252,10 @@ async function releaseImageByCdr(attachment: {
       fileAttachmentId: attachment.id,
       safeMessage: error instanceof Error ? error.message.slice(0, 200) : "unknown",
     });
-    throw error;
+    if (error instanceof FilePipelineError && error.code === "INVALID_STATE") throw error;
+    // Cualquier otro fallo (sharp no cargó, S3, imagen que no se reconstruye) deja el archivo pendiente como si no
+    // hubiera antivirus: la subida responde «pendiente» (no 500) y el cron lo reintenta.
+    throw new FilePipelineError("CDR_FAILED", error instanceof Error ? error.message.slice(0, 200) : "CDR release failed");
   }
 }
 
@@ -328,29 +339,31 @@ export async function processUploadThroughPipeline(input: {
   mimeType: string;
   buffer: Buffer;
   targetKey: string;
-}, deps: PipelineDeps = {}): Promise<{ fileAttachmentId: string; objectKey: string | null; verdict: string }> {
-  const { fileAttachmentId } = await quarantineUpload(input);
+}, deps: PipelineDeps = {}): Promise<{ fileAttachmentId: string; objectKey: string | null; verdict: string; sizeBytes: number }> {
+  const { fileAttachmentId, sizeBytes } = await quarantineUpload(input);
 
   let scanResult: ScanResult;
   try {
     scanResult = await scanFile(fileAttachmentId, deps);
   } catch (error) {
-    if (error instanceof FilePipelineError && error.code === "AV_UNAVAILABLE") {
-      logger.warn("AV unavailable, file stays in quarantine", { fileAttachmentId });
-      return { fileAttachmentId, objectKey: null, verdict: "PENDING" };
+    if (error instanceof FilePipelineError && (error.code === "AV_UNAVAILABLE" || error.code === "CDR_FAILED")) {
+      logger.warn("file stays in quarantine", { fileAttachmentId, reason: error.code });
+      return { fileAttachmentId, objectKey: null, verdict: "PENDING", sizeBytes };
     }
     throw error;
   }
 
   if (scanResult.verdict === "CLEAN") {
     const { objectKey } = await promoteFile(fileAttachmentId);
-    return { fileAttachmentId, objectKey, verdict: "CLEAN" };
+    // La liberación por reconstrucción reescribe el objeto: el tamaño publicado es el de la fila, no el de la subida.
+    const promoted = await getDb().fileAttachment.findUniqueOrThrow({ where: { id: fileAttachmentId }, select: { sizeBytes: true } });
+    return { fileAttachmentId, objectKey, verdict: "CLEAN", sizeBytes: promoted.sizeBytes };
   }
 
   if (scanResult.verdict === "INFECTED") {
     await rejectFile(fileAttachmentId);
-    return { fileAttachmentId, objectKey: null, verdict: "INFECTED" };
+    return { fileAttachmentId, objectKey: null, verdict: "INFECTED", sizeBytes };
   }
 
-  return { fileAttachmentId, objectKey: null, verdict: "ERROR" };
+  return { fileAttachmentId, objectKey: null, verdict: "ERROR", sizeBytes };
 }

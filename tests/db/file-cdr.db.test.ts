@@ -140,11 +140,39 @@ describe("liberación por reconstrucción (ADR-054)", () => {
   it("una imagen que no se puede decodificar no se libera: vuelve a PENDING_SCAN", async () => {
     const garbage = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2048, 0x41)]);
     const { fileAttachmentId } = await quarantineUpload(upload(garbage, "image/jpeg", "rota", "jpg"));
-    await expect(scanFile(fileAttachmentId, { antivirus: avDown(), env: ON })).rejects.toMatchObject({ code: "UNDECODABLE" });
+    await expect(scanFile(fileAttachmentId, { antivirus: avDown(), env: ON })).rejects.toMatchObject({ code: "CDR_FAILED" });
     const row = await db.fileAttachment.findUniqueOrThrow({ where: { id: fileAttachmentId }, include: { scanEvents: true } });
     expect(row.status).toBe("PENDING_SCAN");
     expect(row.objectKey).toBeNull();
     expect(row.scanEvents).toHaveLength(0);
+  });
+
+  it("si la liberación falla durante la subida, la subida responde PENDIENTE (no un error 500)", async () => {
+    const garbage = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2048, 0x42)]);
+    const result = await processUploadThroughPipeline(upload(garbage, "image/jpeg", "rota-subida", "jpg"), { antivirus: avDown(), env: ON });
+    expect(result).toMatchObject({ verdict: "PENDING", objectKey: null });
+    expect((await db.fileAttachment.findUniqueOrThrow({ where: { id: result.fileAttachmentId } })).status).toBe("PENDING_SCAN");
+  });
+
+  it("devuelve el tamaño del objeto publicado (el de la segunda reconstrucción)", async () => {
+    const result = await processUploadThroughPipeline(upload(await polyglotJpeg(), "image/jpeg", "size", "jpg"), { antivirus: avDown(), env: ON });
+    expect(result.sizeBytes).toBe((await readObject(result.objectKey!)).length);
+  });
+
+  it("dos procesos a la vez: solo uno toma el archivo; el otro se retira sin pisarlo", async () => {
+    const { fileAttachmentId } = await quarantineUpload(upload(await polyglotJpeg(), "image/jpeg", "carrera", "jpg"));
+    const outcomes = await Promise.allSettled([
+      scanFile(fileAttachmentId, { antivirus: avDown(), env: ON }),
+      scanFile(fileAttachmentId, { antivirus: avDown(), env: ON }),
+    ]);
+    const fulfilled = outcomes.filter((outcome) => outcome.status === "fulfilled");
+    const rejected = outcomes.filter((outcome) => outcome.status === "rejected") as PromiseRejectedResult[];
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toMatchObject({ code: "INVALID_STATE" });
+    const row = await db.fileAttachment.findUniqueOrThrow({ where: { id: fileAttachmentId }, include: { scanEvents: true } });
+    expect(row.status).toBe("CLEAN");
+    expect(row.scanEvents).toHaveLength(1);
   });
 
   it("con antivirus disponible manda el antivirus (la reconstrucción no lo reemplaza)", async () => {
@@ -195,12 +223,26 @@ describe("reintento del cron con la liberación encendida", () => {
     const pdfStatuses = await db.fileAttachment.findMany({ where: { id: { in: pdfIds } }, select: { status: true } });
     expect(new Set(pdfStatuses.map((row) => row.status))).toEqual(new Set(["PENDING_SCAN"]));
     expect(summary.promoted).toBe(1);
-    // Un ping por la imagen y uno por el primer PDF; tras saber que no hay antivirus no se insiste con los demás PDF.
-    expect(av.ping).toHaveBeenCalledTimes(2);
+    // Un solo ping por corrida (memorizado): sin él, cada imagen haría el suyo (hasta 5 s cada uno).
+    expect(av.ping).toHaveBeenCalledTimes(1);
     expect(av.scan).not.toHaveBeenCalled();
 
     await db.document.deleteMany({ where: { tenantId: tenant.id } });
     await db.fileAttachment.updateMany({ where: { id: { in: pdfIds } }, data: { status: "REJECTED" } });
+  });
+
+  it("una imagen que no se puede liberar cuenta como fallida y el lote sigue con las demás", async () => {
+    const garbage = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2048, 0x43)]);
+    const brokenId = await stuck(garbage, "image/jpeg", "cron-rota", "jpg", new Date(createdAt.getTime() - 60_000));
+    const goodId = await stuck(await polyglotJpeg(), "image/jpeg", "cron-buena", "jpg");
+
+    const summary = await rescanStuckFiles(now, 60_000, { antivirus: avDown(), env: ON });
+
+    expect(summary).toMatchObject({ failed: 1, promoted: 1 });
+    expect((await db.fileAttachment.findUniqueOrThrow({ where: { id: brokenId } })).status).toBe("PENDING_SCAN");
+    expect((await db.fileAttachment.findUniqueOrThrow({ where: { id: goodId } })).status).toBe("AVAILABLE");
+    await db.document.deleteMany({ where: { tenantId: tenant.id } });
+    await db.fileAttachment.update({ where: { id: brokenId }, data: { status: "REJECTED" } });
   });
 
   it("con el interruptor apagado el cron corta el lote al primer fallo del antivirus (como antes)", async () => {

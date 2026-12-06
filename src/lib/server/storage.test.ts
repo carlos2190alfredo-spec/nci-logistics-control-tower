@@ -92,6 +92,13 @@ describe("limite de subida (Vercel ~4,5 MB, Server Actions bodySizeLimit)", () =
     );
   });
 
+  it("una imagen de más de 16 MP se rechaza con un mensaje propio (no «dañada»)", async () => {
+    const big = await sharp({ create: { width: 8001, height: 2000, channels: 3, background: "#000000" } }).png().toBuffer();
+    await expect(validateUploadedFile(fileWith([...big], big.length, "plano.png", "image/png"))).rejects.toThrow(
+      /demasiada resolución/,
+    );
+  });
+
   it("no reconstruye los PDF (siguen dependiendo del antivirus)", async () => {
     const pdf = [...Buffer.from("%PDF-1.7\n")];
     const result = await validateUploadedFile(fileWith(pdf, 1024, "acta.pdf", "application/pdf"));

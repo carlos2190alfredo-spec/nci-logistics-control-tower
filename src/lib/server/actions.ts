@@ -893,7 +893,7 @@ export async function submitProofAction(
     update: { receiverName, observation, signatureSvg: signatureData, status: "SUBMITTED", rejectionReason: null },
   });
 
-  const targetKey = `tenants/${tenant.slug}/trips/${trip.reference}/evidence/${Date.now()}-${filename}`;
+  const targetKey = `tenants/${tenant.slug}/trips/${trip.reference}/evidence/${Date.now()}-${randomUUID().slice(0, 8)}-${filename}`;
   const pipelineResult = await processUploadThroughPipeline({
     tenantId: tenant.id,
     tripId: trip.id,
@@ -923,7 +923,7 @@ export async function submitProofAction(
         proofId: proof.id,
         filename,
         mimeType: mimeType,
-        sizeBytes: buffer.length,
+        sizeBytes: pipelineResult.sizeBytes,
         bucket: getStorageBucket(),
         objectKey: pipelineResult.objectKey,
         // La evidencia del conductor no es visible al cliente hasta que operaciones

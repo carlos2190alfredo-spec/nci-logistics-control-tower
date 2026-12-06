@@ -16,8 +16,12 @@ import { logger } from "@/lib/server/logger";
 export const CDR_IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type CdrImageMime = (typeof CDR_IMAGE_MIME_TYPES)[number];
 
-/** Límite de píxeles de ENTRADA (≈ 40 MP): una cámara de teléfono da 12–50 MP; protege contra «bombas» de descompresión. */
-export const CDR_MAX_INPUT_PIXELS = 40_000_000;
+/**
+ * Límite de píxeles de ENTRADA (16 MP, p. ej. 4 000 × 4 000). La app del conductor nunca envía más de 2 048 px de lado
+ * (`photo-compress.ts`) y el tope de 3 MB ya excluye casi cualquier foto mayor. Acota memoria y CPU frente a imágenes
+ * diminutas que se descomprimen en cientos de MB («bombas» de descompresión).
+ */
+export const CDR_MAX_INPUT_PIXELS = 16_000_000;
 /** Lado mayor de la imagen guardada. Una evidencia de entrega no necesita más; reduce peso y superficie. */
 export const CDR_MAX_SIDE_PX = 4096;
 const JPEG_QUALITY = 85;
@@ -36,9 +40,12 @@ export function isCdrReleaseEnabled(env: Record<string, string | undefined> = pr
 }
 
 export class ImageCdrError extends Error {
-  /** UNDECODABLE: la imagen está dañada o no es lo que dice ser. UNAVAILABLE: sharp no cargó en este servidor. */
+  /**
+   * UNDECODABLE: la imagen está dañada o no es lo que dice ser. TOO_LARGE: supera `CDR_MAX_INPUT_PIXELS`.
+   * UNAVAILABLE: sharp no cargó en este servidor.
+   */
   constructor(
-    readonly code: "UNDECODABLE" | "UNAVAILABLE",
+    readonly code: "UNDECODABLE" | "TOO_LARGE" | "UNAVAILABLE",
     message: string,
   ) {
     super(message);
@@ -54,7 +61,12 @@ let sharpModule: Promise<SharpModule> | null = null;
 async function loadSharp(): Promise<SharpModule> {
   if (!sharpModule) {
     sharpModule = import("sharp")
-      .then((mod) => ((mod as unknown as { default?: SharpModule }).default ?? mod) as SharpModule)
+      .then((mod) => {
+        const loaded = ((mod as unknown as { default?: SharpModule }).default ?? mod) as SharpModule;
+        // Sin caché de operaciones: cada subida es distinta y la caché solo retendría memoria entre peticiones.
+        loaded.cache(false);
+        return loaded;
+      })
       .catch((error: unknown) => {
         sharpModule = null;
         throw error;
@@ -83,6 +95,25 @@ export async function reencodeImage(buffer: Buffer, mimeType: string): Promise<C
   }
   const sharp = await loadSharp();
   const format = FORMAT_FOR_MIME[mimeType];
+
+  // Antes de decodificar: solo se lee la cabecera. El contenido debe ser del formato validado (así nunca llegan a los
+  // decodificadores de SVG, TIFF, HEIF… que trae sharp, aunque el objeto de cuarentena se hubiera alterado) y sus
+  // dimensiones deben caber en el límite.
+  let header: { format?: string; width?: number; height?: number };
+  try {
+    header = await sharp(buffer).metadata();
+  } catch (error) {
+    throw new ImageCdrError(
+      "UNDECODABLE",
+      `No se pudo leer la cabecera: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`,
+    );
+  }
+  if (header.format !== format) {
+    throw new ImageCdrError("UNDECODABLE", `El contenido es ${header.format ?? "desconocido"}, no ${format}`);
+  }
+  if (!header.width || !header.height || header.width * header.height > CDR_MAX_INPUT_PIXELS) {
+    throw new ImageCdrError("TOO_LARGE", `Imagen de ${header.width}×${header.height} px supera el límite`);
+  }
 
   let output: { data: Buffer; info: { format: string; width: number; height: number } };
   try {

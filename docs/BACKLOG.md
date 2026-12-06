@@ -18,7 +18,15 @@ rendimiento, no un requisito de correccion.
 
 Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
+## Decisiones del dueño pendientes (2026-12-05)
+
+- **ADR-054 (rama `fase4/image-cdr`):** fusionar la reconstrucción de imágenes; luego comprobar `image_cdr` en Production y decidir si se enciende `IMAGE_CDR_RELEASE_WITHOUT_AV=true` en Vercel.
+- **PDF sin antivirus:** siguen en cuarentena mientras ClamAV esté apagado. Opción B gratuita: ClamAV en Oracle Cloud Always Free (mantenimiento propio); opción de pago: reactivar Fly.io.
+
 ## Mejoras post-lanzamiento
+
+- Actualizar `@smithy/core` (3.29.1/3.29.2 marcadas como obsoletas por un fallo de ocultamiento en loggers personalizados; la app no usa logger personalizado en el cliente S3, revisar igualmente).
+- `service-workflow.spec.ts`: 1 falla intermitente de 9 corridas sin registrar la causa (tras endurecer la línea 175).
 
 - **WebAuthn/FIDO2** como segundo factor adicional (MFA-VULN-008).
 - Mejora del render visual de firma en el POD PDF.

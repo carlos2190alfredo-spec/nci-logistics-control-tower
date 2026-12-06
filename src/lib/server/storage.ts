@@ -126,6 +126,12 @@ export async function validateUploadedFile(file: File): Promise<{ filename: stri
   try {
     rebuilt = await reencodeUploadedImage(buffer, detected);
   } catch (error) {
+    if (error instanceof ImageCdrError && error.code === "TOO_LARGE") {
+      throw new UploadRejectedError(
+        "UPLOAD_REJECTED",
+        "La imagen tiene demasiada resolución (máximo 16 megapíxeles). Tómela con menor resolución.",
+      );
+    }
     if (error instanceof ImageCdrError) {
       throw new UploadRejectedError("UPLOAD_REJECTED", "La imagen está dañada o no se pudo leer. Tome otra fotografía.");
     }

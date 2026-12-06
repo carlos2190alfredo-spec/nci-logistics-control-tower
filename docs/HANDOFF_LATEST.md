@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-05 — Reconstrucción de imágenes sin antivirus (ADR-054): rama `fase4/image-cdr`, sin fusionar
+
+- Leer `docs/decisions/ADR-054-image-cdr-release.md`. **Sin migración.** Alternativa gratuita a ClamAV para las fotos (las firmas no pasan por el pipeline): sharp decodifica y re-codifica cada imagen al subirla (siempre) y, solo con `IMAGE_CDR_RELEASE_WITHOUT_AV=true`, una imagen se libera sin antivirus reconstruyéndola otra vez en el momento de liberarla. PDF: sin cambios (fail closed).
+- Fusionar cambia un control de ADR-011 y redespliega Production → **OK del dueño**. Después: comprobar `image_cdr` HEALTHY en `/platform/system-status` (Production), y solo entonces poner la variable en Vercel (decisión aparte).
+- Cambio visible aun con la variable apagada: las fotos se guardan recomprimidas (JPEG 85, ≤ 4 096 px) y una imagen corrupta (p. ej. PNG con CRC inválido) se rechaza al subirla. El fixture PNG de `service-workflow.spec.ts` tenía CRC inválido y se reemplazó.
+- Pendiente: verificación en Vercel (sharp en el runtime de funciones); PDF sin antivirus (opción B: Oracle Always Free, decisión del dueño).
+
+---
+
 ## 2026-12-05 — Aviso por kilometraje (ADR-053) y FK diferida (ADR-052): fusionada a `main` (PR #12, `ae14012`) y migrada en staging
 
 - Leer `docs/decisions/ADR-053-service-due-by-km.md` y `ADR-052-maintenance-asset-fk-deferred.md`.

@@ -4,6 +4,7 @@ import type { HealthSummary, ServiceStatus } from "@/lib/observability/health";
 import { runHealthChecks } from "@/lib/observability/health";
 import { raiseAlert, resolveAlert, type AlertInput } from "@/lib/observability/alerts";
 import { getDb } from "@/lib/server/db";
+import { getAntivirusProvider, type AntivirusProvider } from "@/lib/server/antivirus";
 import { FilePipelineError, promoteFile, rejectFile, scanFile, type PipelineDeps } from "@/lib/server/file-pipeline";
 import { CDR_IMAGE_MIME_TYPES, isCdrImageMime, isCdrReleaseEnabled } from "@/lib/server/image-cdr";
 import { logger } from "@/lib/server/logger";
@@ -251,6 +252,11 @@ export async function rescanStuckFiles(
     abandoned,
   };
 
+  // Un solo ping por corrida: cada ping al gateway puede tardar hasta 5 s y, sin antivirus, cada imagen liberada por
+  // reconstrucción haría el suyo y agotaría el presupuesto de 15 s con 2–3 imágenes.
+  const antivirus = memoizePing(deps.antivirus ?? tryGetAntivirusProvider());
+  const runDeps: PipelineDeps = antivirus ? { ...deps, antivirus } : deps;
+
   const startedAt = Date.now();
   let antivirusDown = false;
   let index = 0;
@@ -262,7 +268,7 @@ export async function rescanStuckFiles(
     if (antivirusDown && !(row.status === "CLEAN" || isCdrImageMime(row.mimeType))) continue;
 
     try {
-      const outcome = await processStuckFile(row.id, row.status === "CLEAN", deps);
+      const outcome = await processStuckFile(row.id, row.status === "CLEAN", runDeps);
       summary.attempted++;
       if (outcome === "promoted") summary.promoted++;
       else if (outcome === "rejected") summary.rejected++;
@@ -295,6 +301,24 @@ export async function rescanStuckFiles(
     logger.warn("maintenance.rescan.abandoned_files", { service: "maintenance", abandoned });
   }
   return summary;
+}
+
+/** El proveedor configurado, o `null` si la configuración es inválida (cada `scanFile` lo reporta como antes). */
+function tryGetAntivirusProvider(): AntivirusProvider | null {
+  try {
+    return getAntivirusProvider();
+  } catch {
+    return null;
+  }
+}
+
+function memoizePing(provider: AntivirusProvider | null): AntivirusProvider | null {
+  if (!provider) return null;
+  let ping: Promise<boolean> | null = null;
+  return {
+    scan: (buffer) => provider.scan(buffer),
+    ping: () => (ping ??= provider.ping().catch(() => false)),
+  };
 }
 
 async function countOrNull(label: string, fn: () => Promise<number>): Promise<number | null> {

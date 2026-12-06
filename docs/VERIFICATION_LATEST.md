@@ -1,5 +1,28 @@
 # VERIFICATION LATEST
 
+## 2026-12-05 — Reconstrucción de imágenes (ADR-054) — rama `fase4/image-cdr`, sin fusionar
+
+| Verificación | Resultado |
+| --- | --- |
+| `tsc --noEmit`, `pnpm lint`, `security:check`, `pnpm build` | Pasan; sharp queda incluido en el empaquetado de la ruta de subida (`.nft.json`); el lockfile trae los binarios de Linux |
+| `pnpm test` | 2064 pasan en 108 archivos (nuevos `image-cdr.test.ts` con sharp real: EXIF/GPS, ICC, políglota, texto PNG, CRC inválido, animación, orientación, 4 096 px, 16 MP, formato distinto al declarado, SVG, sharp no disponible, interruptor; `photo-sync-engine.test.ts`: un rechazo 400 no se reintenta) |
+| `pnpm test:db` (BD y MinIO locales) | 148 pasan en 19 archivos (nuevo `file-cdr.db.test.ts`, 13: interruptor apagado/«1», imagen liberada reconstruida, PDF nunca, imagen rota, fallo de liberación en la subida = pendiente, tamaño publicado, carrera de dos procesos, antivirus activo manda, cron con 26 PDF más viejos y un solo ping, imagen rota en el cron cuenta como fallida) |
+| Mutaciones | Detectadas las 9: liberar cualquier tipo, publicar el original, sin «imágenes primero», insistir con PDF, interruptor laxo, no reconstruir en la subida (E2E), toma sin condición, error crudo en la liberación, ping sin memorizar |
+| E2E | `image-cdr.spec.ts` 2/2 (subida real por la API del conductor en Next con ClamAV local); con `service-workflow`, `file-security`, `pwa-photo-sync`, `offline-sync`: 37 pasan + 1 intermitente. `service-workflow` (copia oculta del streaming, línea 175, antes del paso de subida) se endureció: 8 de 9 corridas sin reintentos pasan; la falla restante no quedó registrada |
+| Navegador | Página pública con el texto corregido (captura local) |
+| Revisión independiente | Sin vía para publicar sin antivirus algo que no escribió sharp; 1 alto, 4 medios y 5 bajos corregidos (ver ADR-054) |
+| No verificado | sharp en el runtime de Vercel (lo muestra el chequeo `image_cdr` tras desplegar); liberación sin antivirus en la nube; E2E con el interruptor encendido; fotos reales de teléfonos |
+
+--- | --- |
+| `tsc --noEmit`, `eslint` (archivos tocados), `security:check`, `pnpm build` | Pasan; sharp queda incluido en el empaquetado de la ruta de subida (`.nft.json`) |
+| `pnpm test` | 2058 pasan en 107 archivos (nuevo `image-cdr.test.ts` con sharp real: EXIF/GPS, políglota, texto PNG, CRC inválido, orientación, 4 096 px, > 40 MP, basura, interruptor) |
+| `pnpm test:db` (BD y MinIO locales) | 144 pasan en 19 archivos (nuevo `file-cdr.db.test.ts`, 9: interruptor apagado/«1», imagen liberada reconstruida, PDF nunca, imagen rota, antivirus activo manda, cron con 26 PDF más viejos) |
+| Mutaciones | Detectadas las 6: liberar cualquier tipo, publicar el original, sin «imágenes primero», insistir con PDF, interruptor laxo, no reconstruir en la subida (E2E) |
+| E2E | `image-cdr.spec.ts` 2/2 (subida real por la API del conductor en Next con ClamAV local) y 29/29 con `service-workflow`, `file-security`, `pwa-photo-sync` |
+| No verificado | sharp en el runtime de Vercel (lo muestra el chequeo `image_cdr` tras desplegar); liberación sin antivirus en la nube; fotos reales de teléfonos |
+
+---
+
 ## 2026-12-05 — Índice de viajes por fecha programada (ADR-051) — fusionada (PR #10, `45de7a2`)
 
 | Verificación | Resultado |

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/server/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 import {
+  CDR_MAX_INPUT_PIXELS,
   CDR_MAX_SIDE_PX,
   CDR_RELEASE_ENV,
   ImageCdrError,
@@ -91,9 +92,30 @@ describe("reencodeImage (ADR-054)", () => {
     expect({ width: small.width, height: small.height }).toEqual({ width: 10, height: 8 });
   });
 
-  it("rechaza una imagen de más de 40 MP (bomba de descompresión)", async () => {
-    const huge = await solid(8000, 6000).png({ compressionLevel: 9 }).toBuffer();
-    await expect(reencodeImage(huge, "image/png")).rejects.toMatchObject({ code: "UNDECODABLE" });
+  it("rechaza más de 16 MP (bomba de descompresión) sin decodificarla, y acepta justo el límite", async () => {
+    const over = await solid(8001, 2000).png({ compressionLevel: 9 }).toBuffer();
+    await expect(reencodeImage(over, "image/png")).rejects.toMatchObject({ code: "TOO_LARGE" });
+    const limit = await solid(8000, 2000).png({ compressionLevel: 9 }).toBuffer();
+    expect(CDR_MAX_INPUT_PIXELS).toBe(16_000_000);
+    await expect(reencodeImage(limit, "image/png")).resolves.toMatchObject({ width: CDR_MAX_SIDE_PX });
+  });
+
+  it("quita el perfil ICC", async () => {
+    const withIcc = await solid(16, 16).withIccProfile("p3").jpeg().toBuffer();
+    expect((await sharp(withIcc).metadata()).icc).toBeDefined();
+    const out = await reencodeImage(withIcc, "image/jpeg");
+    expect((await sharp(out.buffer).metadata()).icc).toBeUndefined();
+  });
+
+  it("de una animación conserva solo el primer cuadro", async () => {
+    const red = await solid(8, 8).png().toBuffer();
+    const blue = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#0000ff" } }).png().toBuffer();
+    const animated = await sharp([red, blue], { join: { animated: true } }).webp({ loop: 0 }).toBuffer();
+    expect((await sharp(animated).metadata()).pages).toBe(2);
+    const out = await reencodeImage(animated, "image/webp");
+    const meta = await sharp(out.buffer).metadata();
+    expect(meta.pages ?? 1).toBe(1);
+    expect({ width: out.width, height: out.height }).toEqual({ width: 8, height: 8 });
   });
 
   it("rechaza basura con cabecera de JPEG y un JPEG truncado a la mitad", async () => {
@@ -105,10 +127,11 @@ describe("reencodeImage (ADR-054)", () => {
     await expect(reencodeImage(png.subarray(0, 40), "image/png")).rejects.toMatchObject({ code: "UNDECODABLE" });
   });
 
-  it("el formato de salida lo fija el MIME validado, no el contenido", async () => {
+  it("el contenido debe ser del formato validado: un PNG declarado como JPEG o un SVG no se decodifican", async () => {
     const png = await solid(8, 8).png().toBuffer();
-    const out = await reencodeImage(png, "image/jpeg");
-    expect((await sharp(out.buffer).metadata()).format).toBe("jpeg");
+    await expect(reencodeImage(png, "image/jpeg")).rejects.toMatchObject({ code: "UNDECODABLE" });
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>');
+    await expect(reencodeImage(svg, "image/png")).rejects.toMatchObject({ code: "UNDECODABLE" });
   });
 
   it("rechaza un PNG con CRC inválido (archivo alterado o corrupto)", async () => {
@@ -146,5 +169,23 @@ describe("isCdrReleaseEnabled (interruptor, apagado por defecto)", () => {
     expect(isCdrReleaseEnabled({ [CDR_RELEASE_ENV]: "TRUE" })).toBe(false);
     expect(isCdrReleaseEnabled({ [CDR_RELEASE_ENV]: "true " })).toBe(false);
     expect(isCdrReleaseEnabled({ [CDR_RELEASE_ENV]: "true" })).toBe(true);
+  });
+});
+
+describe("sharp no disponible en el servidor", () => {
+  it("la subida conserva el original (null) y la reconstrucción lanza UNAVAILABLE", async () => {
+    vi.resetModules();
+    vi.doMock("sharp", () => {
+      throw new Error("Could not load the sharp module using the linux-x64 runtime");
+    });
+    try {
+      const fresh = await import("./image-cdr");
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
+      expect(await fresh.reencodeUploadedImage(jpeg, "image/jpeg")).toBeNull();
+      await expect(fresh.reencodeImage(jpeg, "image/jpeg")).rejects.toMatchObject({ code: "UNAVAILABLE" });
+    } finally {
+      vi.doUnmock("sharp");
+      vi.resetModules();
+    }
   });
 });

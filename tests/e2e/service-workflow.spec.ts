@@ -172,7 +172,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
 
     await login(page, ...users.driver);
     await page.goto("/t/panatruck-demo/driver");
-    await expect(driverTripCard(page, tripId).getByText(uniqueOrigin)).toBeVisible();
+    await expect(driverTripCard(page, tripId).getByText(uniqueOrigin).locator("visible=true").first()).toBeVisible();
     for (const status of [
       "DRIVER_CONFIRMED",
       "EN_ROUTE_TO_ORIGIN",

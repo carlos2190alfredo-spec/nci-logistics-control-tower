@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-05
 
+> **Preparada en la rama `fase4/image-cdr`, SIN fusionar (requiere OK del dueño):** reconstrucción de imágenes (ADR-054). Las fotos JPEG/PNG/WebP se decodifican y vuelven a codificar con sharp al subirlas (sin EXIF/GPS ni bytes ocultos; una imagen dañada se rechaza con un mensaje). Con la variable `IMAGE_CDR_RELEASE_WITHOUT_AV=true` (apagada por defecto) las imágenes se publican aunque el antivirus esté apagado; los PDF siguen esperando al antivirus. Chequeo de salud `image_cdr` para confirmar en Vercel que sharp funciona antes de encenderla. Sin migración.
+
 > **Fusionada a `main` (2026-12-05, PR #12, `ae14012`; migración aplicada en staging con OK del dueño; Production READY, `/login` 200):** aviso de servicio por kilometraje (ADR-053): odómetro por vehículo (`vehicles.odometer_km/odometer_at`, migración aditiva `20261205140000_vehicle_odometer`), registro manual con «corrección» y captura automática al completar una orden con odómetro, aviso a 1 000 km o menos. ADR-052: la clave foránea orden→activo se **difiere** (los códigos son inmutables y los activos no se borran).
 
 > **Fusionada a `main` (2026-12-05, PR #10, `45de7a2`; Production READY, `/login` 200):** índice `(tenantId, scheduledAt)` en viajes (ADR-051). Migración `20261205112301_trip_scheduled_at_index` aplicada en la base local **y en staging** (con OK del dueño; RLS 76/76, 0 privilegios `anon`/`authenticated`).
