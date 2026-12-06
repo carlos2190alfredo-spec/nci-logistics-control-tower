@@ -1,6 +1,6 @@
 # ADR-056 — Auditoría de interfaz y rediseño responsive (navegación móvil, tablas, búsqueda)
 
-Fecha: 2026-12-06 · Estado: **implementado en la rama `fase4/ui-premium` (apilada sobre `fase4/ui-hallazgos`, ADR-055); sin fusionar: fusionar redespliega Production y lo decide el dueño** · Sin migración · Sin servicios nuevos ni costos.
+Fecha: 2026-12-06 · Estado: **implementado en la rama `fase4/ui-premium` (sobre `main` con ADR-055 fusionado); sin fusionar: fusionar redespliega Production y lo decide el dueño** · Sin migración · Sin servicios nuevos ni costos.
 
 ## Contexto
 El dueño pidió revisar la composición de la plataforma y mejorarla: mejor organización, más fácil de entender, diseño moderno y premium, adaptación a cualquier dispositivo y buena experiencia de uso, «todo funcionando a la perfección». Se auditó con una herramienta repetible (`scripts/ui-audit.ts`): entra con las cuentas demo locales, recorre las pantallas principales de cada perfil en **375, 768, 1440 y 1920 px** y mide por página desborde horizontal, objetivos táctiles, controles sin nombre, `h1`, errores de consola y tiempo de carga, además de guardar capturas.
