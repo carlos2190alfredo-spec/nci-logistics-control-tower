@@ -55,7 +55,7 @@ export function CustomerForm({
         />
       </div>
       <details className="rounded-lg border border-border p-3" open={Boolean(initial?.address || initial?.internalNotes)}>
-        <summary className="cursor-pointer text-sm font-semibold text-foreground">Más datos</summary>
+        <summary className="cursor-pointer py-2.5 text-sm font-semibold text-foreground">Más datos</summary>
         <div className="mt-3 grid gap-3">
           <Field defaultValue={v(initial?.address)} label="Dirección" name="address" required={false} />
           <TextArea

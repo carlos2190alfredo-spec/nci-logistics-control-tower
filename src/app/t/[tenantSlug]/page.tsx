@@ -247,7 +247,7 @@ export default async function TenantControlTowerPage({
                     <span className="font-mono font-semibold text-foreground">{selectedTrip.reference}</span>
                     <StatusBadge label={tripStatusLabel[selectedTrip.status]} tone={tripStatusTone[selectedTrip.status]} />
                     <span className="tabular-nums">ETA {formatDate(selectedTrip.eta)}</span>
-                    <Link className="ml-auto text-sm font-medium text-primary hover:underline" href={`${base}/trips`}>
+                    <Link className="-my-2 ml-auto inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline" href={`${base}/trips`}>
                       Ver todos los viajes →
                     </Link>
                   </div>
@@ -269,7 +269,7 @@ export default async function TenantControlTowerPage({
                   icon={<Route />}
                   title="Viajes activos"
                 />
-                <Link className="mt-1 shrink-0 text-sm font-medium text-primary hover:underline" href={`${base}/trips`}>
+                <Link className="-my-1 inline-flex min-h-10 shrink-0 items-center text-sm font-medium text-primary hover:underline" href={`${base}/trips`}>
                   Ver todos →
                 </Link>
               </div>
@@ -306,7 +306,7 @@ export default async function TenantControlTowerPage({
             <Card>
               <div className="flex items-start justify-between gap-4">
                 <CardHeader description="Últimas solicitudes por convertir" icon={<Inbox />} title="Solicitudes" />
-                <Link className="mt-1 shrink-0 text-sm font-medium text-primary hover:underline" href={`${base}/requests`}>
+                <Link className="-my-1 inline-flex min-h-10 shrink-0 items-center text-sm font-medium text-primary hover:underline" href={`${base}/requests`}>
                   Ver todas →
                 </Link>
               </div>
@@ -324,7 +324,7 @@ export default async function TenantControlTowerPage({
             <Card>
               <div className="flex items-start justify-between gap-4">
                 <CardHeader description="Reportes recientes" icon={<TriangleAlert />} title="Incidencias" />
-                <Link className="mt-1 shrink-0 text-sm font-medium text-primary hover:underline" href={`${base}/incidents`}>
+                <Link className="-my-1 inline-flex min-h-10 shrink-0 items-center text-sm font-medium text-primary hover:underline" href={`${base}/incidents`}>
                   Ver todas →
                 </Link>
               </div>
@@ -340,7 +340,7 @@ export default async function TenantControlTowerPage({
             <Card>
               <div className="flex items-start justify-between gap-4">
                 <CardHeader description="Notificaciones recientes" icon={<Bell />} title="Actividad" />
-                <Link className="mt-1 shrink-0 text-sm font-medium text-primary hover:underline" href={`${base}/activity`}>
+                <Link className="-my-1 inline-flex min-h-10 shrink-0 items-center text-sm font-medium text-primary hover:underline" href={`${base}/activity`}>
                   Ver todas →
                 </Link>
               </div>

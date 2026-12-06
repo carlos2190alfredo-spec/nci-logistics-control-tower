@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   Bot,
   Brain,
   ClipboardList,
@@ -16,7 +17,11 @@ export function getTenantAdminNavGroups(tenantSlug: string) {
   const base = `/t/${tenantSlug}/admin`;
   return [
     {
-      items: [{ label: "Resumen", href: base, icon: <LayoutDashboard />, exact: true }],
+      // Una sola salida clara hacia el menú operativo (ADR-056): administración tiene su propio menú.
+      items: [
+        { label: "Volver al centro de control", href: `/t/${tenantSlug}`, icon: <ArrowLeft />, exact: true },
+        { label: "Resumen", href: base, icon: <LayoutDashboard />, exact: true },
+      ],
     },
     {
       title: "Personas",

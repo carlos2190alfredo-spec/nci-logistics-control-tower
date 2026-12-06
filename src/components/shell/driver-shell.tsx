@@ -36,12 +36,13 @@ export function DriverShell({
         <div className="mx-auto flex min-h-16 max-w-3xl items-center gap-3 px-4">
           <BrandMark name={tenantName} size="sm" />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-bold text-white">{title}</h1>
+            <h1 className="line-clamp-2 text-sm font-bold leading-tight text-white">{title}</h1>
             <p className="truncate text-xs text-nav-muted">{user.name}</p>
           </div>
           <ConnectivityIndicator />
           <Link
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-nav-border px-3 text-sm font-semibold text-nav-foreground transition-colors hover:bg-nav-surface"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-nav-border px-3 text-sm font-semibold text-nav-foreground transition-colors hover:bg-nav-surface"
+            aria-label="Seguridad de la cuenta"
             href="/account/security"
             title="Seguridad de la cuenta"
           >
@@ -50,7 +51,7 @@ export function DriverShell({
           {logoutSlot ?? (
             <form action={logoutAction}>
               <button
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-nav-border px-3 text-sm font-semibold text-nav-foreground transition-colors hover:bg-nav-surface"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-nav-border px-3 text-sm font-semibold text-nav-foreground transition-colors hover:bg-nav-surface"
                 type="submit"
               >
                 <LogOut aria-hidden className="size-4" />

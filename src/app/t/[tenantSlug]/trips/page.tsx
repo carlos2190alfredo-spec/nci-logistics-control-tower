@@ -124,7 +124,7 @@ export default async function TenantTripsPage({
             {(["lista", "tablero"] as const).map((option) => (
               <Link
                 aria-current={view === option ? "page" : undefined}
-                className={`rounded-lg border px-3 py-1.5 font-semibold transition-colors ${
+                className={`inline-flex min-h-10 items-center rounded-lg border px-3.5 font-semibold transition-colors ${
                   view === option ? "border-primary bg-primary/5 text-foreground" : "border-border bg-surface text-muted-foreground hover:bg-muted"
                 }`}
                 href={option === "tablero" ? `/t/${tenantSlug}/trips?vista=tablero` : `/t/${tenantSlug}/trips`}

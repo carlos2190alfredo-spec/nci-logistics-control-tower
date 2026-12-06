@@ -98,7 +98,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
       items: [
         { label: "Portal cliente", href: `${basePath}/portal`, icon: <Monitor /> },
         ...(["DRIVER", "TENANT_OWNER", "DISPATCHER"].includes(membership.role)
-          ? [{ label: "PWA conductor", href: `${basePath}/driver`, icon: <Smartphone /> }]
+          ? [{ label: "App del conductor", href: `${basePath}/driver`, icon: <Smartphone /> }]
           : []),
       ],
     },

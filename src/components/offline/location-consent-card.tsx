@@ -28,7 +28,7 @@ export function LocationConsentCard({ tenantSlug, accepted }: { tenantSlug: stri
         </div>
       </div>
       <details className="mt-3 text-sm text-muted-foreground" open={!accepted}>
-        <summary className="cursor-pointer font-semibold text-foreground">Qué se guarda y por qué</summary>
+        <summary className="cursor-pointer py-2.5 font-semibold text-foreground">Qué se guarda y por qué</summary>
         <div className="mt-2 grid gap-2">
           {LOCATION_CONSENT_PARAGRAPHS.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>

@@ -1,13 +1,27 @@
 import type { ComponentPropsWithoutRef, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
+import { StackedTableEnhancer } from "@/components/ui/stacked-table";
 import { cn } from "@/lib/utils";
 
 /**
  * Tabla empresarial consistente: encabezado sticky, hover por fila,
  * números tabulares y scroll horizontal contenido en su tarjeta.
+ * En teléfono (< 640 px) se apila como tarjetas con la etiqueta de cada columna
+ * (ADR-056, ver `StackedTableEnhancer`); `stack={false}` la deja como tabla con scroll.
  */
-export function DataTable({ children, className, caption }: { children: ReactNode; className?: string; caption?: string }) {
+export function DataTable({
+  children,
+  className,
+  caption,
+  stack = true,
+}: {
+  children: ReactNode;
+  className?: string;
+  caption?: string;
+  stack?: boolean;
+}) {
   return (
     <div className={cn("relative overflow-x-auto rounded-lg border border-border", className)}>
+      {stack ? <StackedTableEnhancer /> : null}
       <table className="w-full min-w-[560px] text-left text-sm">
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         {children}

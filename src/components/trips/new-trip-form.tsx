@@ -125,7 +125,7 @@ export function NewTripForm({ action, customers, serviceTypes, places, clientReq
       </FormSection>
 
       <details className="rounded-lg border border-border bg-surface p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-foreground">Contenedor (opcional)</summary>
+        <summary className="cursor-pointer py-2.5 text-sm font-semibold text-foreground">Contenedor (opcional)</summary>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Field label="Número de contenedor" name="containerNumber" placeholder="Ej.: MSCU1234567" required={false} />
           <Field label="Tamaño del contenedor" name="containerSize" placeholder="Ej.: 40'" required={false} />
@@ -149,7 +149,7 @@ export function NewTripForm({ action, customers, serviceTypes, places, clientReq
       </details>
 
       <details className="rounded-lg border border-border bg-surface p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-foreground">Más detalles</summary>
+        <summary className="cursor-pointer py-2.5 text-sm font-semibold text-foreground">Más detalles</summary>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <SelectField
             allowEmpty
