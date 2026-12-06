@@ -40,7 +40,7 @@ export default async function TenantIncidentsPage({
           ]}
           description={
             incidents.length === 0
-              ? "La operacion no registra novedades."
+              ? "La operación no registra novedades."
               : `${incidents.length} incidencia(s) abierta(s).`
           }
           title="Incidencias"

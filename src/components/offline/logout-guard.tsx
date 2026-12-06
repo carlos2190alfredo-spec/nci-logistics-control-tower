@@ -64,7 +64,7 @@ export function LogoutGuard({ owner }: { owner: QueueOwner }) {
             <h3 className="text-base font-bold text-foreground">Hay acciones sin sincronizar</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               Tiene <span className="font-semibold tabular-nums">{outstanding}</span>{" "}
-              accion(es) pendientes en este dispositivo. Si cierra sesion sin sincronizar, esas acciones se perderan.
+              acción(es) pendientes en este dispositivo. Si cierra sesión sin sincronizar, esas acciones se perderan.
             </p>
             <div className="mt-4 grid gap-2 sm:flex sm:justify-end">
               <button

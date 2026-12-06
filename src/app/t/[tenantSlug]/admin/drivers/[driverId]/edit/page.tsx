@@ -59,7 +59,7 @@ export default async function EditDriverPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -85,8 +85,8 @@ export default async function EditDriverPage({
           />
           <form action={boundAction} className="mt-4 grid gap-4">
             <Field defaultValue={driver.name} label="Nombre completo" name="name" />
-            <Field defaultValue={driver.license} label="Numero de licencia" name="license" />
-            <Field defaultValue={driver.phone ?? ""} label="Telefono" name="phone" required={false} />
+            <Field defaultValue={driver.license} label="Número de licencia" name="license" />
+            <Field defaultValue={driver.phone ?? ""} label="Teléfono" name="phone" required={false} />
             <SelectField defaultValue={driver.status} label="Estado" name="status">
               <option value="AVAILABLE">Disponible</option>
               <option value="ON_TRIP">En viaje</option>

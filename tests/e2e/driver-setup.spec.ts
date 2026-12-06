@@ -31,8 +31,8 @@ test("DRV-001 errores amables, vínculo con la cuenta y un conductor sin ficha n
     await page.goto(`/t/${tenant.slug}/admin/drivers/new`, { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
     await page.getByRole("textbox", { name: "Nombre completo" }).fill("Pedro E2E");
-    await page.getByRole("textbox", { name: "Codigo" }).fill(code);
-    await page.getByRole("textbox", { name: "Numero de licencia" }).fill("LIC-1");
+    await page.getByRole("textbox", { name: "Código" }).fill(code);
+    await page.getByRole("textbox", { name: "Número de licencia" }).fill("LIC-1");
     await page.getByRole("button", { name: "Crear conductor" }).click();
   };
   await fill("X");

@@ -90,11 +90,11 @@ export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellN
       ],
     },
     {
-      title: "Configuracion",
+      title: "Configuración",
       items: [
         ...when(can("tenant.catalogs.view"), { label: "Lugares", href: `${base}/locations`, icon: <MapPin /> }, { label: "Tipos de servicio", href: `${base}/services`, icon: <ListChecks /> }),
         ...when(canView, { label: "Actividad", href: `${base}/activity`, icon: <Activity /> }),
-        ...when(can("tenant.settings.edit"), { label: "Configuracion", href: `${base}/settings`, icon: <Settings /> }),
+        ...when(can("tenant.settings.edit"), { label: "Configuración", href: `${base}/settings`, icon: <Settings /> }),
       ],
     },
   ];

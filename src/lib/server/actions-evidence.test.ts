@@ -430,7 +430,7 @@ describe("createServiceRequestAction (AT-07)", () => {
     db.serviceType.findFirst.mockResolvedValue(null);
     await expect(
       createServiceRequestAction("acme", form(fields)),
-    ).rejects.toThrow("Tipo de servicio invalido");
+    ).rejects.toThrow("Tipo de servicio inválido");
     expect(db.serviceType.findFirst).toHaveBeenCalledWith({
       where: { id: fields.serviceTypeId, tenantId: "tenant-1", active: true },
       select: { id: true },

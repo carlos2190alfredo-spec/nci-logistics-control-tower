@@ -118,9 +118,9 @@ async function uploadSinglePhoto(
     if (response.status === 401 || response.status === 403) {
       await updatePhoto(photo.localPhotoId, {
         status: "FAILED",
-        errorDetail: "Sesion expirada",
+        errorDetail: "Sesión expirada",
       });
-      listener?.({ type: "upload_failed", localPhotoId: photo.localPhotoId, error: "Sesion expirada", retriable: false });
+      listener?.({ type: "upload_failed", localPhotoId: photo.localPhotoId, error: "Sesión expirada", retriable: false });
       return false;
     }
 

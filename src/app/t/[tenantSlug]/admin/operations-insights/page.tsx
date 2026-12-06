@@ -131,7 +131,7 @@ export default async function OperationsInsightsPage({
 
   if (tripsWithoutEstimate > 0) {
     insights.push({
-      title: `${tripsWithoutEstimate} viaje(s) sin estimacion de ruta`,
+      title: `${tripsWithoutEstimate} viaje(s) sin estimación de ruta`,
       description: "Calcule estimaciones para mejorar la planificacion.",
       tone: "warning",
       icon: <Route />,
@@ -160,15 +160,15 @@ export default async function OperationsInsightsPage({
 
   return (
     <AppShell
-      brandContext="Administracion"
+      brandContext="Administración"
       brandName={tenant.name}
       navGroups={navGroups}
       user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
     >
       <div className="anim-page grid gap-6">
         <PageHeader
-          breadcrumbs={[{ label: tenant.name }, { label: "Administracion" }, { label: "Operaciones IA" }]}
-          description="Insights operativos generados automaticamente para optimizar la asignacion de recursos."
+          breadcrumbs={[{ label: tenant.name }, { label: "Administración" }, { label: "Operaciones IA" }]}
+          description="Insights operativos generados automaticamente para optimizar la asignación de recursos."
           title="Operaciones e Inteligencia"
         />
 
@@ -193,7 +193,7 @@ export default async function OperationsInsightsPage({
             value={tripsWithoutDriver}
           />
           <MetricCard
-            hint="Sin estimacion de ruta"
+            hint="Sin estimación de ruta"
             icon={<MapPin />}
             label="Sin ETA"
             tone={tripsWithoutEstimate > 0 ? "warning" : "success"}
@@ -219,7 +219,7 @@ export default async function OperationsInsightsPage({
                     <div className="flex items-center gap-2">
                       <p className="font-medium text-foreground">{insight.title}</p>
                       <StatusBadge
-                        label={insight.tone === "danger" ? "Critico" : insight.tone === "warning" ? "Atencion" : "Info"}
+                        label={insight.tone === "danger" ? "Crítico" : insight.tone === "warning" ? "Atencion" : "Info"}
                         tone={insight.tone}
                       />
                     </div>
@@ -230,7 +230,7 @@ export default async function OperationsInsightsPage({
             ) : (
               <EmptyState
                 compact
-                description="La operacion no presenta alertas activas."
+                description="La operación no presenta alertas activas."
                 icon={<AlertTriangle />}
                 title="Sin alertas"
               />
@@ -240,7 +240,7 @@ export default async function OperationsInsightsPage({
 
         <Card>
           <CardHeader
-            description="Ultimas recomendaciones de conductor generadas por el motor de reglas."
+            description="Últimas recomendaciones de conductor generadas por el motor de reglas."
             icon={<Truck />}
             title="Recomendaciones recientes"
           />
@@ -289,7 +289,7 @@ export default async function OperationsInsightsPage({
             ) : (
               <EmptyState
                 compact
-                description="Genere recomendaciones desde la creacion de viajes."
+                description="Genere recomendaciones desde la creación de viajes."
                 icon={<Truck />}
                 title="Sin recomendaciones"
               />

@@ -59,7 +59,7 @@ export async function GET(
     },
   });
   if (attachment && attachment.status !== "AVAILABLE") {
-    return new NextResponse("Archivo en proceso de verificacion", { status: 403 });
+    return new NextResponse("Archivo en proceso de verificación", { status: 403 });
   }
 
   await audit({

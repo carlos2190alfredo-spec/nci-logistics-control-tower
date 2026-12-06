@@ -34,6 +34,7 @@ import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { tenantRoleLabel, tenantStatusLabel, tenantStatusTone } from "@/lib/ui/status";
 import { changeTenantStatusAction, changeTenantPlanAction } from "@/lib/server/tenant-actions";
+import { formatDate, formatDay } from "@/lib/utils";
 import {
   endSupportSessionAction,
   startSupportSessionAction,
@@ -91,7 +92,7 @@ export default async function TenantDetailPage({
   const isSuperAdmin = user.platformRole === "PLATFORM_SUPER_ADMIN";
 
   const fmt = (d: Date | null | undefined) =>
-    d ? new Date(d).toLocaleDateString("es-PA", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+    d ? formatDay(d) : "—";
 
   return (
     <AppShell
@@ -139,13 +140,13 @@ export default async function TenantDetailPage({
           <div className="grid gap-6">
             {/* Informacion general */}
             <Card>
-              <CardHeader icon={<Building2 />} title="Informacion general" />
+              <CardHeader icon={<Building2 />} title="Información general" />
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                <DItem label="Pais" value={tenant.country} />
+                <DItem label="País" value={tenant.country} />
                 <DItem label="Moneda" value={tenant.currency} />
                 <DItem label="Contacto" value={tenant.contactName || "—"} />
                 <DItem label="Correo contacto" value={tenant.contactEmail || "—"} />
-                <DItem label="Telefono" value={tenant.contactPhone || "—"} />
+                <DItem label="Teléfono" value={tenant.contactPhone || "—"} />
                 <DItem label="RUC / Tax ID" value={tenant.taxId || "—"} />
                 <DItem label="Creado" value={fmt(tenant.createdAt)} />
                 <DItem label="Activado" value={fmt(tenant.activatedAt)} />
@@ -193,11 +194,11 @@ export default async function TenantDetailPage({
 
             {/* Modulos habilitados */}
             <Card>
-              <CardHeader icon={<ShieldCheck />} title="Modulos y limites del plan" />
+              <CardHeader icon={<ShieldCheck />} title="Modulos y límites del plan" />
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <DItem label="Max usuarios" value={String(tenant.plan.maxUsers)} />
                 <DItem label="Max conductores" value={String(tenant.plan.maxDrivers)} />
-                <DItem label="Max vehiculos" value={String(tenant.plan.maxVehicles)} />
+                <DItem label="Max vehículos" value={String(tenant.plan.maxVehicles)} />
                 <DItem label="Max clientes" value={String(tenant.plan.maxCustomers)} />
                 <DItem label="Max documentos" value={String(tenant.plan.maxDocuments)} />
               </div>
@@ -258,7 +259,7 @@ export default async function TenantDetailPage({
               <CardHeader title="Recursos" />
               <dl className="mt-4 grid gap-2 text-sm">
                 <DItem label="Conductores" value={String(tenant._count.drivers)} />
-                <DItem label="Vehiculos" value={String(tenant._count.vehicles)} />
+                <DItem label="Vehículos" value={String(tenant._count.vehicles)} />
                 <DItem label="Equipos" value={String(tenant._count.equipment)} />
                 <DItem label="Documentos" value={String(tenant._count.documents)} />
                 <DItem label="Integraciones" value={String(tenant._count.tenantIntegrations)} />
@@ -279,7 +280,7 @@ export default async function TenantDetailPage({
                       </p>
                       <p className="mt-0.5 text-xs text-warning-foreground/80">
                         Restan {activeSupport.minutesLeft} min ·{" "}
-                        {activeSupport.expiresAt?.toLocaleString("es-PA") ?? "sin expiración"}
+                        {activeSupport.expiresAt ? formatDate(activeSupport.expiresAt) : "sin expiración"}
                       </p>
                     </div>
                     <form action={endSupportSessionAction} className="mt-3 grid gap-2">
@@ -321,7 +322,7 @@ export default async function TenantDetailPage({
                     <ul className="mt-2 grid gap-1.5 text-xs text-muted-foreground">
                       {supportHistory.map((h) => (
                         <li className="flex items-start gap-2 border-b border-border pb-1.5" key={h.id}>
-                          <span className="tabular-nums">{h.startedAt.toLocaleDateString("es-PA")}</span>
+                          <span className="tabular-nums">{formatDay(h.startedAt)}</span>
                           <span className="text-foreground">{h.reason}</span>
                           <span className="ml-auto">
                             {h.endedAt ? "cerrada" : h.expiresAt && h.expiresAt < new Date() ? "expirada" : "activa"}
@@ -347,7 +348,7 @@ export default async function TenantDetailPage({
                         key={log.id}
                         title={log.action}
                         description={`${log.entity}${log.entityId ? ` (${log.entityId.slice(0, 8)}...)` : ""}`}
-                        meta={new Date(log.createdAt).toLocaleString("es-PA")}
+                        meta={formatDate(new Date(log.createdAt))}
                         isLast={i === recentAudit.length - 1}
                       />
                     ))}

@@ -83,7 +83,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
 
   const navGroups: ShellNavGroup[] = [
     {
-      title: "Operacion",
+      title: "Operación",
       items: [
         { label: "Centro de control", href: basePath, icon: <LayoutDashboard />, exact: true },
         { label: "Solicitudes", href: `${basePath}#solicitudes`, icon: <Inbox /> },
@@ -103,23 +103,23 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
       ],
     },
     {
-      title: "Administracion",
-      items: [{ label: "Configuracion", href: `${basePath}/settings`, icon: <Settings />, exact: true }],
+      title: "Administración",
+      items: [{ label: "Configuración", href: `${basePath}/settings`, icon: <Settings />, exact: true }],
     },
   ];
 
   return (
     <AppShell
-      brandContext="Configuracion"
+      brandContext="Configuración"
       brandName={tenant.name}
       navGroups={navGroups}
       user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
     >
       <div className="anim-page grid gap-6">
         <PageHeader
-          breadcrumbs={[{ label: tenant.name, href: basePath }, { label: "Configuracion" }]}
-          description="Identidad visual, plan contratado, limites de uso y funciones habilitadas."
-          title={`${tenant.name} - Configuracion`}
+          breadcrumbs={[{ label: tenant.name, href: basePath }, { label: "Configuración" }]}
+          description="Identidad visual, plan contratado, límites de uso y funciones habilitadas."
+          title={`${tenant.name} - Configuración`}
         />
 
         <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -141,7 +141,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
               </div>
               <dl className="grid gap-2 text-sm">
                 <div className="flex flex-wrap justify-between gap-2">
-                  <dt className="text-muted-foreground">Pie de pagina</dt>
+                  <dt className="text-muted-foreground">Pie de página</dt>
                   <dd className="font-medium text-foreground">{fullTenant.branding?.footerText}</dd>
                 </div>
                 <div className="flex flex-wrap justify-between gap-2">
@@ -155,14 +155,14 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
           <div className="grid gap-6">
             <Card>
               <CardHeader
-                description={`Plan ${fullTenant.plan.code} y consumo actual de los limites.`}
+                description={`Plan ${fullTenant.plan.code} y consumo actual de los límites.`}
                 icon={<Gauge />}
-                title="Plan y limites"
+                title="Plan y límites"
               />
               <div className="mt-4 grid gap-4">
                 <UsageBar label="Usuarios" max={fullTenant.plan.maxUsers} used={fullTenant._count.memberships} />
                 <UsageBar label="Conductores" max={fullTenant.plan.maxDrivers} used={fullTenant._count.drivers} />
-                <UsageBar label="Vehiculos" max={fullTenant.plan.maxVehicles} used={fullTenant._count.vehicles} />
+                <UsageBar label="Vehículos" max={fullTenant.plan.maxVehicles} used={fullTenant._count.vehicles} />
                 <UsageBar label="Clientes" max={fullTenant.plan.maxCustomers} used={fullTenant._count.customers} />
                 <UsageBar label="Documentos" max={fullTenant.plan.maxDocuments} used={fullTenant._count.documents} />
               </div>

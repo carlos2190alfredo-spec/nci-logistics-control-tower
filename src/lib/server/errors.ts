@@ -22,17 +22,17 @@ export const ErrorCodes = {
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
 
 export const errorMessages: Record<ErrorCode, string> = {
-  AUTH_REQUIRED: "Sesion requerida.",
-  SESSION_EXPIRED: "Su sesion expiro. Vuelva a iniciar sesion.",
+  AUTH_REQUIRED: "Sesión requerida.",
+  SESSION_EXPIRED: "Su sesión expiró. Vuelva a iniciar sesión.",
   ACCESS_DENIED: "No tiene acceso a este recurso.",
   RESOURCE_NOT_FOUND: "Recurso no disponible.",
-  STATE_CONFLICT: "El estado actual del viaje no permite esta accion.",
-  ASSIGNMENT_CHANGED: "La asignacion del viaje cambio.",
+  STATE_CONFLICT: "El estado actual del viaje no permite esta acción.",
+  ASSIGNMENT_CHANGED: "La asignación del viaje cambió.",
   INVALID_PAYLOAD: "Datos invalidos.",
   RATE_LIMITED: "Demasiadas solicitudes. Reintente en unos segundos.",
   UPLOAD_REJECTED: "Archivo rechazado.",
   SYNC_RETRYABLE: "Error temporal, se reintentara.",
-  SYNC_REJECTED: "Accion rechazada.",
+  SYNC_REJECTED: "Acción rechazada.",
   ORIGIN_MISMATCH: "Origen no permitido.",
   PAYLOAD_TAMPERED: "El contenido de la solicitud fue alterado.",
 };

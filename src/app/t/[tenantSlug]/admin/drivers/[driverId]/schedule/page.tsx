@@ -42,7 +42,7 @@ const DAY_LABELS: Record<string, string> = {
 const DAYS_ORDER = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const;
 
 const EXCEPTION_TYPE_LABELS: Record<string, string> = {
-  DAY_OFF: "Dia libre",
+  DAY_OFF: "Día libre",
   VACATION: "Vacaciones",
   SICK_LEAVE: "Incapacidad",
   EXTRA_SHIFT: "Turno extra",
@@ -93,7 +93,7 @@ export default async function DriverSchedulePage({
 
   return (
     <AppShell
-      brandContext="Administracion"
+      brandContext="Administración"
       brandName={tenant.name}
       navGroups={navGroups}
       user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
@@ -119,7 +119,7 @@ export default async function DriverSchedulePage({
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-lg border border-border bg-surface-sunken/50 p-4 text-center">
             <p className="text-2xl font-bold text-foreground">{schedules.filter((s) => s.isActive).length}</p>
-            <p className="text-sm text-muted-foreground">Dias activos</p>
+            <p className="text-sm text-muted-foreground">Días activos</p>
           </div>
           <div className="rounded-lg border border-border bg-surface-sunken/50 p-4 text-center">
             <p className="text-2xl font-bold text-foreground">{exceptions.length}</p>
@@ -133,7 +133,7 @@ export default async function DriverSchedulePage({
 
         <Card>
           <CardHeader
-            description="Define los dias y horarios laborales del conductor."
+            description="Define los días y horarios laborales del conductor."
             icon={<Clock />}
             title="Horario semanal"
           />
@@ -198,7 +198,7 @@ export default async function DriverSchedulePage({
 
             <Alert className="mt-4" tone="info">
               Para guardar los horarios, use el formulario interactivo del componente cliente. Esta vista muestra la
-              configuracion actual.
+              configuración actual.
             </Alert>
 
             <div className="mt-4 flex justify-end">
@@ -209,18 +209,18 @@ export default async function DriverSchedulePage({
 
         <Card>
           <CardHeader
-            description="Registra dias libres, vacaciones, incapacidades o turnos extra."
+            description="Registra días libres, vacaciones, incapacidades o turnos extra."
             icon={<Calendar />}
             title="Excepciones de disponibilidad"
           />
 
-          <Collapsible icon={<Plus />} summary="Agregar excepcion">
+          <Collapsible icon={<Plus />} summary="Agregar excepción">
             <form action={addAvailabilityExceptionAction} className="grid gap-3 sm:grid-cols-2">
               <input name="tenantSlug" type="hidden" value={tenantSlug} />
               <input name="driverId" type="hidden" value={driver.id} />
               <Field label="Fecha" name="date" type="date" />
               <SelectField label="Tipo" name="type">
-                <option value="DAY_OFF">Dia libre</option>
+                <option value="DAY_OFF">Día libre</option>
                 <option value="VACATION">Vacaciones</option>
                 <option value="SICK_LEAVE">Incapacidad</option>
                 <option value="EXTRA_SHIFT">Turno extra</option>
@@ -229,10 +229,10 @@ export default async function DriverSchedulePage({
               <Field label="Hora inicio" name="startTimeLocal" required={false} type="time" />
               <Field label="Hora fin" name="endTimeLocal" required={false} type="time" />
               <div className="sm:col-span-2">
-                <TextArea label="Razon" name="reason" required={false} rows={2} />
+                <TextArea label="Razón" name="reason" required={false} rows={2} />
               </div>
               <div className="sm:col-span-2 flex justify-end">
-                <SubmitButton>Agregar excepcion</SubmitButton>
+                <SubmitButton>Agregar excepción</SubmitButton>
               </div>
             </form>
           </Collapsible>
@@ -245,8 +245,8 @@ export default async function DriverSchedulePage({
                     <TableHeaderCell>Fecha</TableHeaderCell>
                     <TableHeaderCell>Tipo</TableHeaderCell>
                     <TableHeaderCell>Horario</TableHeaderCell>
-                    <TableHeaderCell>Razon</TableHeaderCell>
-                    <TableHeaderCell>Accion</TableHeaderCell>
+                    <TableHeaderCell>Razón</TableHeaderCell>
+                    <TableHeaderCell>Acción</TableHeaderCell>
                   </tr>
                 </TableHead>
                 <TableBody>
@@ -264,7 +264,7 @@ export default async function DriverSchedulePage({
                       <TableCell className="tabular-nums">
                         {exc.startTimeLocal && exc.endTimeLocal
                           ? `${exc.startTimeLocal} - ${exc.endTimeLocal}`
-                          : "Todo el dia"}
+                          : "Todo el día"}
                       </TableCell>
                       <TableCell>{exc.reason ?? "—"}</TableCell>
                       <TableCell>
@@ -273,7 +273,7 @@ export default async function DriverSchedulePage({
                           <input name="exceptionId" type="hidden" value={exc.id} />
                           <button
                             className="text-danger-strong hover:text-danger-strong/80"
-                            title="Eliminar excepcion"
+                            title="Eliminar excepción"
                             type="submit"
                           >
                             <Trash2 className="size-4" />

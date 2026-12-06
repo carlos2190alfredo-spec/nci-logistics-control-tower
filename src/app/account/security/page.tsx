@@ -27,7 +27,7 @@ export default async function AccountSecurityPage() {
             Seguridad de la cuenta
           </h1>
           <p className="text-sm text-muted-foreground">
-            Administre la autenticacion de dos factores y la seguridad de su cuenta.
+            Administre la autenticación de dos factores y la seguridad de su cuenta.
           </p>
         </header>
 
@@ -36,9 +36,9 @@ export default async function AccountSecurityPage() {
             <div className="flex items-start gap-3">
               <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0 text-warning-strong" />
               <div>
-                <p className="font-semibold text-foreground">Autenticacion de dos factores obligatoria</p>
+                <p className="font-semibold text-foreground">Autenticación de dos factores obligatoria</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Su rol requiere activar la autenticacion de dos factores para continuar usando la plataforma.
+                  Su rol requiere activar la autenticación de dos factores para continuar usando la plataforma.
                 </p>
                 <Link
                   className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
@@ -59,9 +59,9 @@ export default async function AccountSecurityPage() {
                 <Smartphone aria-hidden className="size-4 text-primary" />
               </div>
               <div>
-                <p className="font-semibold text-foreground">Autenticacion de dos factores (TOTP)</p>
+                <p className="font-semibold text-foreground">Autenticación de dos factores (TOTP)</p>
                 <p className="text-sm text-muted-foreground">
-                  {hasMfa ? "Activada — su cuenta esta protegida con un segundo factor." : "No configurada."}
+                  {hasMfa ? "Activada — su cuenta está protegida con un segundo factor." : "No configurada."}
                 </p>
               </div>
             </div>
@@ -78,7 +78,7 @@ export default async function AccountSecurityPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Key aria-hidden className="size-4 text-muted-foreground" />
-                  <span className="text-sm text-foreground">Codigos de recuperacion</span>
+                  <span className="text-sm text-foreground">Códigos de recuperación</span>
                 </div>
                 <span
                   className={`text-sm font-semibold ${remainingCodes <= 2 ? "text-danger" : "text-foreground"}`}
@@ -89,7 +89,7 @@ export default async function AccountSecurityPage() {
               </div>
               {remainingCodes <= 2 ? (
                 <p className="mt-2 text-xs text-danger">
-                  Tiene pocos codigos de recuperacion. Considere regenerarlos.
+                  Tiene pocos códigos de recuperación. Considere regenerarlos.
                 </p>
               ) : null}
             </div>
@@ -108,7 +108,7 @@ export default async function AccountSecurityPage() {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
                 href="/account/security/mfa/setup"
               >
-                Activar autenticacion de dos factores
+                Activar autenticación de dos factores
                 <ArrowRight aria-hidden className="size-4" />
               </Link>
             )}

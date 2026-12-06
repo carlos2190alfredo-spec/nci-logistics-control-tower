@@ -19,10 +19,10 @@ const CATEGORY_CODES: Record<ErrorCategory, string> = {
 
 const CATEGORY_MESSAGES: Record<ErrorCategory, string> = {
   validation: "Los datos proporcionados no son validos.",
-  auth: "Se requiere autenticacion.",
-  forbidden: "No tiene permiso para esta accion.",
+  auth: "Se requiere autenticación.",
+  forbidden: "No tiene permiso para esta acción.",
   not_found: "El recurso solicitado no existe.",
-  dependency: "Un servicio externo no esta disponible. Intente de nuevo.",
+  dependency: "Un servicio externo no está disponible. Intente de nuevo.",
   rate_limit: "Demasiadas solicitudes. Espere un momento.",
   critical: "Ocurrio un error interno. Contacte al administrador.",
 };

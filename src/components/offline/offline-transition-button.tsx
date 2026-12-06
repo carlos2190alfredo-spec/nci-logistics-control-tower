@@ -77,32 +77,32 @@ export function OfflineTransitionButton({
                 actionType: "trip.transition",
                 tripId,
                 nextStatus: nextStatus as TripStatus,
-                note: "Accion registrada por conductor.",
+                note: "Acción registrada por conductor.",
                 ...(position ? { position } : {}),
               });
               const outcome = await sync();
               if (outcome.synced > 0) {
-                setFeedback("Accion confirmada por el servidor.");
+                setFeedback("Acción confirmada por el servidor.");
                 router.refresh();
               } else if (outcome.unauthenticated) {
-                setFeedback("Su sesion caduco. Inicie sesion para continuar.");
+                setFeedback("Su sesión caduco. Inicie sesión para continuar.");
               } else if (!navigator.onLine || outcome.retryable > 0) {
-                setFeedback("Accion registrada. Se sincronizara cuando vuelva la conexion.");
+                setFeedback("Acción registrada. Se sincronizara cuando vuelva la conexión.");
               } else if (outcome.conflicts > 0 || outcome.rejected > 0) {
-                setFeedback("La accion fue rechazada. Revise la cola de acciones.");
+                setFeedback("La acción fue rechazada. Revise la cola de acciones.");
                 router.refresh();
               } else {
-                setFeedback("Accion registrada.");
+                setFeedback("Acción registrada.");
               }
             } catch {
-              setFeedback("No se pudo guardar la accion. Reintente.");
+              setFeedback("No se pudo guardar la acción. Reintente.");
             }
           })();
         });
       }}
     >
       <label className="grid gap-1.5 text-sm font-medium text-foreground">
-        Siguiente accion
+        Siguiente acción
         <select
           className="min-h-14 w-full rounded-lg border border-border bg-surface px-3 text-base font-semibold text-foreground shadow-xs transition-colors hover:border-border-strong focus:border-primary"
           name="nextStatus"
@@ -118,7 +118,7 @@ export function OfflineTransitionButton({
       </label>
       <button className={buttonStyles({ variant: "secondary", size: "lg" })} disabled={isPending} type="submit">
         {isPending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
-        Confirmar accion
+        Confirmar acción
       </button>
       {feedback ? (
         <p aria-live="polite" className="text-xs text-muted-foreground">

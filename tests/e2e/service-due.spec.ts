@@ -81,7 +81,7 @@ test("MNT-DUE-001 el propietario ve el servicio vencido, el despachador no, y al
   await login(dispatcherPage, dispatcher.email, dispatcher.password);
   await dispatcherPage.goto(base, { waitUntil: "domcontentloaded" });
   // Sin viajes ni avisos la bandeja ni se dibuja: se espera a que el Resumen cargue y se comprueba que no hay aviso de servicio.
-  await expect(dispatcherPage.getByText(/Operacion en tiempo real/).first()).toBeVisible({ timeout: 60_000 });
+  await expect(dispatcherPage.getByText(/Operación en tiempo real/).first()).toBeVisible({ timeout: 60_000 });
   await expect(dispatcherPage.getByText("Servicio vencido")).toHaveCount(0);
   await dispatcherContext.close();
 

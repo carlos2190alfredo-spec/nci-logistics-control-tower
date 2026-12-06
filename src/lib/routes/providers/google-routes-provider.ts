@@ -60,7 +60,7 @@ export class GoogleRoutesProvider implements IRouteProvider {
         status: "FAILED",
         legs: [],
         errorCode: "NETWORK_ERROR",
-        safeErrorMessage: `Error de conexion con Google Routes: ${sanitizeErrorMessage(msg)}`,
+        safeErrorMessage: `Error de conexión con Google Routes: ${sanitizeErrorMessage(msg)}`,
         providerRequestHash: reqHash,
       };
     }

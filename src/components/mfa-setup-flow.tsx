@@ -57,13 +57,13 @@ export function MfaSetupFlow(_props: { userEmail: string }) {
           <div>
             <p className="font-semibold text-foreground">MFA activado exitosamente</p>
             <p className="text-sm text-muted-foreground">
-              Guarde estos codigos de recuperacion en un lugar seguro. No se mostraran de nuevo.
+              Guarde estos códigos de recuperación en un lugar seguro. No se mostrarán de nuevo.
             </p>
           </div>
         </div>
 
         <div className="rounded-lg border border-border bg-muted p-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Codigos de recuperacion</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Códigos de recuperación</p>
           <div className="grid grid-cols-2 gap-1 font-mono text-sm" data-testid="recovery-codes-list">
             {recoveryCodes.map((code, i) => (
               <p key={i}>{code}</p>
@@ -72,7 +72,7 @@ export function MfaSetupFlow(_props: { userEmail: string }) {
         </div>
 
         <Alert tone="warning" title="Importante">
-          Cada codigo solo puede usarse una vez. Si pierde su dispositivo autenticador, necesitara estos codigos para acceder a su cuenta.
+          Cada código solo puede usarse una vez. Si pierde su dispositivo autenticador, necesitará estos códigos para acceder a su cuenta.
         </Alert>
 
         <a
@@ -88,7 +88,7 @@ export function MfaSetupFlow(_props: { userEmail: string }) {
   if (!setupData) {
     return (
       <Card className="grid place-items-center p-8">
-        <p className="text-sm text-muted-foreground">Preparando configuracion...</p>
+        <p className="text-sm text-muted-foreground">Preparando configuración...</p>
       </Card>
     );
   }
@@ -96,9 +96,9 @@ export function MfaSetupFlow(_props: { userEmail: string }) {
   return (
     <Card className="grid gap-5">
       <div>
-        <p className="font-semibold text-foreground">Paso 1: Escanee el codigo QR</p>
+        <p className="font-semibold text-foreground">Paso 1: Escanee el código QR</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Abra su aplicacion autenticadora (Google Authenticator, Authy, 1Password) y escanee el siguiente codigo.
+          Abra su aplicación autenticadora (Google Authenticator, Authy, 1Password) y escanee el siguiente código.
         </p>
       </div>
 
@@ -115,7 +115,7 @@ export function MfaSetupFlow(_props: { userEmail: string }) {
       )}
 
       <div>
-        <p className="text-sm font-medium text-foreground">¿No puede escanear? Ingrese este codigo manualmente:</p>
+        <p className="text-sm font-medium text-foreground">¿No puede escanear? Ingrese este código manualmente:</p>
         <div className="mt-2 flex items-center gap-2">
           <code className="flex-1 rounded-lg border border-border bg-muted px-3 py-2 font-mono text-sm tracking-wider" data-testid="mfa-manual-secret">
             {setupData.secret}
@@ -132,15 +132,15 @@ export function MfaSetupFlow(_props: { userEmail: string }) {
       </div>
 
       <div>
-        <p className="font-semibold text-foreground">Paso 2: Verifique el codigo</p>
+        <p className="font-semibold text-foreground">Paso 2: Verifique el código</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Ingrese el codigo de 6 digitos que muestra su aplicacion autenticadora para completar la configuracion.
+          Ingrese el código de 6 dígitos que muestra su aplicación autenticadora para completar la configuración.
         </p>
       </div>
 
       <form action={activateAction} className="grid gap-4">
         <Field
-          label="Codigo de verificacion"
+          label="Código de verificación"
           name="code"
           type="text"
           inputMode="numeric"
@@ -152,7 +152,7 @@ export function MfaSetupFlow(_props: { userEmail: string }) {
           <Alert tone="danger">{activateState.error}</Alert>
         ) : null}
         <SubmitButton size="lg" variant="secondary">
-          Activar autenticacion de dos factores
+          Activar autenticación de dos factores
         </SubmitButton>
       </form>
     </Card>

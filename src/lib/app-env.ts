@@ -30,7 +30,7 @@ export function getAppEnv(): AppEnv {
   if ((APP_ENVS as readonly string[]).includes(value)) return value as AppEnv;
 
   throw new Error(
-    `APP_ENV=${JSON.stringify(value.slice(0, 40))} no es valido. Use exactamente: ${APP_ENVS.join(" | ")}.`,
+    `APP_ENV=${JSON.stringify(value.slice(0, 40))} no es válido. Use exactamente: ${APP_ENVS.join(" | ")}.`,
   );
 }
 

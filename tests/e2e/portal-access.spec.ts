@@ -52,9 +52,9 @@ test("PORTAL-001 el propietario da acceso, la persona crea su contraseña con el
   const guest = await (await browser.newContext({ baseURL: "http://localhost:3000" })).newPage();
   await guest.goto(link!.replace(/^https?:\/\/[^/]+/, ""), { waitUntil: "domcontentloaded" });
   await guest.waitForLoadState("networkidle");
-  await guest.getByLabel("Nueva contrasena", { exact: false }).first().fill(NEW_PASSWORD);
-  await guest.getByLabel("Confirmar contrasena").fill(NEW_PASSWORD);
-  await guest.getByRole("button", { name: "Cambiar contrasena" }).click();
+  await guest.getByLabel("Nueva contraseña", { exact: false }).first().fill(NEW_PASSWORD);
+  await guest.getByLabel("Confirmar contraseña").fill(NEW_PASSWORD);
+  await guest.getByRole("button", { name: "Cambiar contraseña" }).click();
   await guest.waitForURL(/\/login/, { timeout: 30_000 });
   await login(guest, email, NEW_PASSWORD);
   await expect(guest).toHaveURL(new RegExp(`/t/${tenant.slug}/portal`));

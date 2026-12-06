@@ -158,7 +158,7 @@ export default async function SystemStatusPage() {
 
           {/* Offline sync */}
           <Card>
-            <CardHeader icon={<Wifi />} title="Offline y PWA" description="Estado de sincronizacion offline." />
+            <CardHeader icon={<Wifi />} title="Offline y PWA" description="Estado de sincronización offline." />
             <div className="mt-4 grid grid-cols-2 gap-3">
               <MiniMetric label="Conflictos offline" value={metrics.offline.conflictReceipts} tone={metrics.offline.conflictReceipts > 0 ? "warning" : "neutral"} />
               <MiniMetric label="Fallos offline" value={metrics.offline.failedReceipts} tone={metrics.offline.failedReceipts > 0 ? "danger" : "neutral"} />
@@ -188,10 +188,10 @@ export default async function SystemStatusPage() {
                 <TableHead>
                   <tr>
                     <TableHeaderCell>Severidad</TableHeaderCell>
-                    <TableHeaderCell>Titulo</TableHeaderCell>
+                    <TableHeaderCell>Título</TableHeaderCell>
                     <TableHeaderCell>Fuente</TableHeaderCell>
                     <TableHeaderCell className="text-right">Ocurrencias</TableHeaderCell>
-                    <TableHeaderCell>Ultima vez</TableHeaderCell>
+                    <TableHeaderCell>Última vez</TableHeaderCell>
                   </tr>
                 </TableHead>
                 <TableBody>
@@ -228,15 +228,15 @@ export default async function SystemStatusPage() {
 
         {/* Backups */}
         <Card>
-          <CardHeader icon={<HardDrive />} title="Backups" description="Estado del ultimo backup y drill." />
+          <CardHeader icon={<HardDrive />} title="Backups" description="Estado del último backup y drill." />
           <div className="mt-4 grid grid-cols-2 gap-3">
             <MiniMetric
-              label="Ultimo backup"
+              label="Último backup"
               value={metrics.backups.lastJobRun ? metrics.backups.lastJobRun.status : "Sin registro"}
               tone={metrics.backups.lastJobRun?.status === "SUCCESS" ? "success" : "warning"}
             />
             <MiniMetric
-              label="Ultimo DR drill"
+              label="Último DR drill"
               value={metrics.backups.lastDrillRun ? metrics.backups.lastDrillRun.status : "Sin registro"}
               tone={metrics.backups.lastDrillRun?.status === "SUCCESS" ? "success" : "warning"}
             />
@@ -244,7 +244,7 @@ export default async function SystemStatusPage() {
         </Card>
 
         <p className="text-xs text-faint-foreground">
-          Ultima actualizacion: {health.checkedAt.replace("T", " ").slice(0, 19)} UTC — Uptime: {formatUptime(health.uptime)}
+          Última actualización: {health.checkedAt.replace("T", " ").slice(0, 19)} UTC — Uptime: {formatUptime(health.uptime)}
         </p>
       </div>
     </AppShell>

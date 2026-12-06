@@ -14,11 +14,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
   return (
     <form action={action} className="grid gap-4">
       <input name="token" type="hidden" value={token} />
-      <Field help="Minimo 10 caracteres." label="Nueva contrasena" name="password" type="password" />
-      <Field label="Confirmar contrasena" name="confirmation" type="password" />
-      {state.error ? <Alert tone="danger">{state.message ?? "No se pudo completar la operacion."}</Alert> : null}
+      <Field help="Mínimo 10 caracteres." label="Nueva contraseña" name="password" type="password" />
+      <Field label="Confirmar contraseña" name="confirmation" type="password" />
+      {state.error ? <Alert tone="danger">{state.message ?? "No se pudo completar la operación."}</Alert> : null}
       <SubmitButton size="lg" variant="secondary">
-        Cambiar contrasena
+        Cambiar contraseña
       </SubmitButton>
     </form>
   );

@@ -24,6 +24,7 @@ import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { requireTenantRole } from "@/lib/server/auth";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { getCopilotStatusAction } from "@/lib/server/copilot-actions";
+import { formatDateShort } from "@/lib/utils";
 import {
   generateOperationsSummaryAction,
   summarizeFeedbackAction,
@@ -47,7 +48,7 @@ export default async function OperationsCopilotPage({
 
   return (
     <AppShell
-      brandContext="Administracion"
+      brandContext="Administración"
       brandName={tenant.name}
       navGroups={navGroups}
       user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
@@ -56,10 +57,10 @@ export default async function OperationsCopilotPage({
         <PageHeader
           breadcrumbs={[
             { label: tenant.name },
-            { label: "Administracion" },
+            { label: "Administración" },
             { label: "Copiloto IA" },
           ]}
-          description="Asistente operativo con analisis inteligente. Las sugerencias son informativas — las decisiones son suyas."
+          description="Asistente operativo con análisis inteligente. Las sugerencias son informativas — las decisiones son suyas."
           title="Copiloto IA"
         />
 
@@ -201,7 +202,7 @@ export default async function OperationsCopilotPage({
             ) : (
               <EmptyState
                 compact
-                description="Las invocaciones del copiloto apareceran aqui."
+                description="Las invocaciones del copiloto apareceran aquí."
                 icon={<Bot />}
                 title="Sin invocaciones"
               />
@@ -217,7 +218,7 @@ function purposeLabel(purpose: string): string {
   const labels: Record<string, string> = {
     operations_summary: "Resumen operativo",
     trip_risk: "Riesgo de viaje",
-    driver_recommendation_explanation: "Explicacion de recomendacion",
+    driver_recommendation_explanation: "Explicacion de recomendación",
     feedback_summary: "Resumen de feedback",
     incident_summary: "Resumen de incidencias",
     alert_explanation: "Explicacion de alerta",
@@ -227,10 +228,5 @@ function purposeLabel(purpose: string): string {
 }
 
 function formatDate(date: Date): string {
-  return date.toLocaleString("es-MX", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatDateShort(date);
 }

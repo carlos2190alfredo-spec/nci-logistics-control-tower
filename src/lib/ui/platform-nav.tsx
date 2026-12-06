@@ -22,7 +22,7 @@ export function getPlatformNavGroups() {
       items: [{ label: "Resumen", href: "/platform", icon: <LayoutDashboard />, exact: true }],
     },
     {
-      title: "Gestion",
+      title: "Gestión",
       items: [
         { label: "Tenants", href: "/platform/tenants", icon: <Building2 /> },
         { label: "Crear tenant", href: "/platform/tenants/new", icon: <PlusCircle /> },

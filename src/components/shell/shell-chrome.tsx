@@ -80,7 +80,7 @@ function NavLinks({
         .filter((group) => group.items.length > 0)
     : allGroups;
   return (
-    <nav aria-label="Navegacion principal" className="grid gap-4">
+    <nav aria-label="Navegación principal" className="grid gap-4">
       {groups.map((group, groupIndex) => (
         <div className="grid gap-1" key={group.title ?? groupIndex}>
           {group.title && !collapsed ? (
@@ -177,7 +177,7 @@ export function ShellChrome({
         </div>
         <div className={cn("border-t border-nav-border px-3 py-3", collapsed && "px-2")}>
           <button
-            aria-label={collapsed ? "Expandir menu lateral" : "Colapsar menu lateral"}
+            aria-label={collapsed ? "Expandir menú lateral" : "Colapsar menú lateral"}
             className={cn(
               "flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-xs font-semibold text-nav-muted transition-colors hover:bg-nav-surface/60 hover:text-nav-foreground",
               collapsed && "justify-center px-0",
@@ -188,14 +188,14 @@ export function ShellChrome({
             {collapsed ? <PanelLeftOpen aria-hidden className="size-4" /> : <PanelLeftClose aria-hidden className="size-4" />}
             {!collapsed ? <span>Colapsar</span> : null}
           </button>
-          {!collapsed ? <p className="mt-2 px-3 text-[10px] leading-4 text-nav-muted/80">Tecnologia de NCI Automation</p> : null}
+          {!collapsed ? <p className="mt-2 px-3 text-[10px] leading-4 text-nav-muted/80">Tecnología de NCI Automation</p> : null}
         </div>
       </aside>
 
       {/* Drawer móvil */}
       {mobileOpen ? (
         <div aria-modal="true" className="fixed inset-0 z-50 lg:hidden" role="dialog">
-          <button aria-label="Cerrar menu" className="absolute inset-0 bg-nav/60 backdrop-blur-sm" onClick={closeMobile} type="button" />
+          <button aria-label="Cerrar menú" className="absolute inset-0 bg-nav/60 backdrop-blur-sm" onClick={closeMobile} type="button" />
           <div
             className="anim-slide-in-left absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col bg-nav text-nav-foreground shadow-lg outline-none"
             ref={drawerRef}
@@ -210,7 +210,7 @@ export function ShellChrome({
                 </div>
               </div>
               <button
-                aria-label="Cerrar menu"
+                aria-label="Cerrar menú"
                 className="grid size-9 place-items-center rounded-lg text-nav-muted transition-colors hover:bg-nav-surface hover:text-white"
                 onClick={closeMobile}
                 type="button"
@@ -230,7 +230,7 @@ export function ShellChrome({
         <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur">
           <div className="flex min-h-14 items-center gap-3 px-4 md:px-6">
             <button
-              aria-label="Abrir menu de navegacion"
+              aria-label="Abrir menú de navegación"
               className="grid size-10 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted lg:hidden"
               onClick={() => setMobileOpen(true)}
               type="button"

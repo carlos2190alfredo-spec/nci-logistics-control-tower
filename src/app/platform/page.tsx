@@ -57,7 +57,7 @@ export default async function PlatformPage() {
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[{ label: "NCI Automation" }, { label: "Plataforma" }]}
-          description="Administracion general de tenants, planes y soporte de NCI Automation."
+          description="Administración general de tenants, planes y soporte de NCI Automation."
           title="Panel de Plataforma"
         />
 
@@ -71,7 +71,7 @@ export default async function PlatformPage() {
             value={active}
           />
           <MetricCard hint="Membresias en todos los tenants" icon={<Users />} label="Usuarios" value={members} />
-          <MetricCard hint="Historico en la plataforma" icon={<Route />} label="Viajes procesados" value={trips} />
+          <MetricCard hint="Histórico en la plataforma" icon={<Route />} label="Viajes procesados" value={trips} />
         </div>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)]">
@@ -144,7 +144,7 @@ export default async function PlatformPage() {
           <div className="grid gap-6">
             <Card>
               <CardHeader
-                description="Alta de una nueva empresa logistica con su plan."
+                description="Alta de una nueva empresa logística con su plan."
                 icon={<PlusCircle />}
                 title="Crear tenant"
               />
@@ -176,7 +176,7 @@ export default async function PlatformPage() {
                   name="reason"
                   required
                 />
-                <Alert tone="warning">Toda accion durante la sesion de soporte queda auditada.</Alert>
+                <Alert tone="warning">Toda acción durante la sesión de soporte queda auditada.</Alert>
                 <SubmitButton variant="accent">Entrar en soporte</SubmitButton>
               </form>
             </Card>

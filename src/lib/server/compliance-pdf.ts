@@ -59,7 +59,7 @@ export async function generateCompliancePdf(input: CompliancePdfInput): Promise<
 
   // Encabezado con branding del tenant.
   doc.fontSize(18).fillColor(primary).text(branding?.wordmark ?? input.tenant.name);
-  doc.fontSize(9).fillColor("#64748b").text("Tecnologia desarrollada por NCI Automation");
+  doc.fontSize(9).fillColor("#64748b").text("Tecnología desarrollada por NCI Automation");
   doc.moveDown(0.5);
   doc.fontSize(16).fillColor("#0f172a").text("Reporte de cumplimiento");
   doc.fontSize(9).fillColor("#64748b").text(`Generado: ${input.generatedAt.toISOString().slice(0, 16).replace("T", " ")}`);

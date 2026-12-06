@@ -16,6 +16,7 @@ import {
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -75,7 +76,7 @@ export default async function TenantSecurityPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -99,7 +100,7 @@ export default async function TenantSecurityPage({
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <Card>
             <CardHeader
-              description="Estado de autenticacion multifactor por usuario."
+              description="Estado de autenticación multifactor por usuario."
               icon={<KeyRound />}
               title="Estado MFA por usuario"
             />
@@ -137,7 +138,7 @@ export default async function TenantSecurityPage({
 
           <Card>
             <CardHeader
-              description="Ultimos 10 eventos de auditoria del tenant."
+              description="Últimos 10 eventos de auditoria del tenant."
               icon={<Lock />}
               title="Auditoria reciente"
             />
@@ -145,7 +146,7 @@ export default async function TenantSecurityPage({
               <DataTable caption="Eventos de auditoria recientes">
                 <TableHead>
                   <tr>
-                    <TableHeaderCell>Accion</TableHeaderCell>
+                    <TableHeaderCell>Acción</TableHeaderCell>
                     <TableHeaderCell>Entidad</TableHeaderCell>
                     <TableHeaderCell>Rol</TableHeaderCell>
                     <TableHeaderCell>Fecha</TableHeaderCell>
@@ -165,9 +166,7 @@ export default async function TenantSecurityPage({
                         <TableCell className="text-xs">{a.entity}</TableCell>
                         <TableCell><code className="text-xs">{a.actorRole ?? "—"}</code></TableCell>
                         <TableCell className="text-xs">
-                          {a.createdAt.toLocaleDateString("es", { day: "2-digit", month: "short", year: "numeric" })}
-                          {" "}
-                          {a.createdAt.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}
+                          {formatDate(a.createdAt)}
                         </TableCell>
                       </TableRow>
                     ))

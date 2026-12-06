@@ -33,7 +33,7 @@ export default async function NewTenantPage() {
             { label: "Tenants", href: "/platform/tenants" },
             { label: "Nuevo" },
           ]}
-          description="Alta de una nueva empresa logistica en la plataforma."
+          description="Alta de una nueva empresa logística en la plataforma."
           title="Crear tenant"
         />
 
@@ -50,7 +50,7 @@ export default async function NewTenantPage() {
             </div>
 
             <Field
-              help="Identificador de la URL: minusculas, numeros y guiones."
+              help="Identificador de la URL: minusculas, números y guiones."
               label="Slug"
               name="slug"
               placeholder="transportes-istmo"
@@ -60,7 +60,7 @@ export default async function NewTenantPage() {
             <fieldset className="grid gap-4 rounded-lg border border-border p-4">
               <legend className="px-2 text-sm font-medium text-foreground">Propietario (Owner)</legend>
               <p className="text-xs text-muted-foreground">
-                Se creara la cuenta del propietario automaticamente y se le enviara un correo de verificacion con sus credenciales.
+                Se creara la cuenta del propietario automaticamente y se le enviara un correo de verificación con sus credenciales.
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Nombre del propietario" name="ownerName" placeholder="Juan Perez" required />
@@ -75,7 +75,7 @@ export default async function NewTenantPage() {
                 <option value="ENTERPRISE">Enterprise</option>
                 <option value="DEMO">Demo</option>
               </SelectField>
-              <Field label="Pais" name="country" placeholder="PA" required={false} />
+              <Field label="País" name="country" placeholder="PA" required={false} />
               <Field label="Moneda" name="currency" placeholder="USD" required={false} />
             </div>
 
@@ -86,7 +86,7 @@ export default async function NewTenantPage() {
                 <Field label="Correo de contacto" name="contactEmail" placeholder="contacto@empresa.com" required={false} type="email" />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Telefono" name="contactPhone" placeholder="+507 6000-0000" required={false} />
+                <Field label="Teléfono" name="contactPhone" placeholder="+507 6000-0000" required={false} />
                 <Field label="RUC / Tax ID" name="taxId" placeholder="2-123-456" required={false} />
               </div>
             </fieldset>

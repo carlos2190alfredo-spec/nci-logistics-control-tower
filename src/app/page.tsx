@@ -197,7 +197,7 @@ export default function HomePage() {
                 className="inline-flex min-h-13 items-center gap-2 rounded-full bg-signal px-7 text-base font-semibold text-white shadow-[0_10px_30px_-12px_rgb(194_65_12/0.7)] transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-signal-strong focus-visible:-translate-y-0.5"
                 href="/login"
               >
-                Iniciar sesion
+                Iniciar sesión
                 <ArrowRight aria-hidden className="size-4.5" />
               </Link>
               <a

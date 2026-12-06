@@ -35,7 +35,7 @@ test("MOD-001 un tenant nuevo no ve los módulos opcionales y el propietario los
   await page.goto(base, { waitUntil: "domcontentloaded" });
   const sidebar = page.locator("aside nav").first();
   await expect(sidebar.getByRole("link", { name: "Nuevo viaje" })).toBeVisible({ timeout: 60_000 });
-  for (const section of ["Hoy", "Viajes", "Clientes", "Flota y conductores", "Configuracion"]) {
+  for (const section of ["Hoy", "Viajes", "Clientes", "Flota y conductores", "Configuración"]) {
     await expect(sidebar.getByText(section, { exact: true }).first()).toBeVisible();
   }
   // «Dinero» solo contiene Rentabilidad (módulo apagado): la sección completa desaparece.

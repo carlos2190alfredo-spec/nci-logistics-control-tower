@@ -16,6 +16,7 @@ import {
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -63,17 +64,17 @@ export default async function PlatformErrorsPage() {
         </div>
 
         <Card>
-          <CardHeader description="Ultimas 50 alertas operativas." icon={<AlertTriangle />} title="Alertas" />
+          <CardHeader description="Últimas 50 alertas operativas." icon={<AlertTriangle />} title="Alertas" />
           <div className="mt-4">
             <DataTable caption="Alertas operativas">
               <TableHead>
                 <tr>
                   <TableHeaderCell>Severidad</TableHeaderCell>
                   <TableHeaderCell>Fuente</TableHeaderCell>
-                  <TableHeaderCell>Titulo</TableHeaderCell>
+                  <TableHeaderCell>Título</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell className="text-right">Ocurrencias</TableHeaderCell>
-                  <TableHeaderCell>Ultima vez</TableHeaderCell>
+                  <TableHeaderCell>Última vez</TableHeaderCell>
                 </tr>
               </TableHead>
               <TableBody>
@@ -99,7 +100,7 @@ export default async function PlatformErrorsPage() {
                       </TableCell>
                       <TableCell className="text-right" numeric>{a.occurrenceCount}</TableCell>
                       <TableCell className="text-xs text-faint-foreground">
-                        {a.lastSeenAt.toLocaleString("es")}
+                        {formatDate(a.lastSeenAt)}
                       </TableCell>
                     </TableRow>
                   ))
@@ -119,7 +120,7 @@ export default async function PlatformErrorsPage() {
                     <TableHeaderCell>Job</TableHeaderCell>
                     <TableHeaderCell>Estado</TableHeaderCell>
                     <TableHeaderCell>Error</TableHeaderCell>
-                    <TableHeaderCell>Duracion</TableHeaderCell>
+                    <TableHeaderCell>Duración</TableHeaderCell>
                     <TableHeaderCell>Fecha</TableHeaderCell>
                   </tr>
                 </TableHead>
@@ -133,7 +134,7 @@ export default async function PlatformErrorsPage() {
                       <TableCell><span className="line-clamp-1 text-xs">{j.safeErrorMessage ?? "—"}</span></TableCell>
                       <TableCell>{j.durationMs ? `${j.durationMs}ms` : "—"}</TableCell>
                       <TableCell className="text-xs text-faint-foreground">
-                        {j.startedAt.toLocaleString("es")}
+                        {formatDate(j.startedAt)}
                       </TableCell>
                     </TableRow>
                   ))}

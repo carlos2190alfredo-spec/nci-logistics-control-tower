@@ -43,7 +43,7 @@ export function buildTransportOptions(env: Env, local: boolean) {
 
   const port = Number(env.MAIL_PORT?.trim() || 1025);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new MailConfigError("MAIL_PORT no es un puerto valido.");
+    throw new MailConfigError("MAIL_PORT no es un puerto válido.");
   }
 
   const user = env.MAIL_USER?.trim();

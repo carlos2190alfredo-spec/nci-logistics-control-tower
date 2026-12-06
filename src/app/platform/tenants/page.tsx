@@ -85,7 +85,7 @@ export default async function TenantsPage({
         <PageHeader
           breadcrumbs={[{ label: "Plataforma", href: "/platform" }, { label: "Tenants" }]}
           description={`${total} tenant(s) registrados en la plataforma.`}
-          title="Gestion de Tenants"
+          title="Gestión de Tenants"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -113,7 +113,7 @@ export default async function TenantsPage({
               },
               {
                 key: "subscription",
-                label: "Suscripcion",
+                label: "Suscripción",
                 options: [
                   { value: "TRIAL", label: "Prueba" },
                   { value: "ACTIVE", label: "Activa" },
@@ -144,7 +144,7 @@ export default async function TenantsPage({
                   <TableHeaderCell>Slug</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell>Plan</TableHeaderCell>
-                  <TableHeaderCell>Suscripcion</TableHeaderCell>
+                  <TableHeaderCell>Suscripción</TableHeaderCell>
                   <TableHeaderCell className="text-right">Usuarios</TableHeaderCell>
                   <TableHeaderCell className="text-right">Clientes</TableHeaderCell>
                   <TableHeaderCell className="text-right">Viajes</TableHeaderCell>

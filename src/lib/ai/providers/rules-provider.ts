@@ -30,19 +30,19 @@ export class RulesBasedAiProvider implements IAiProvider {
   private generateRulesResponse(purpose: string, _context: string): string {
     switch (purpose) {
       case "operations_summary":
-        return "Resumen generado por motor de reglas. Para obtener analisis avanzados con razonamiento, configure DeepSeek en las variables de entorno (DEEPSEEK_API_KEY).";
+        return "Resumen generado por motor de reglas. Para obtener análisis avanzados con razonamiento, configure DeepSeek en las variables de entorno (DEEPSEEK_API_KEY).";
       case "trip_risk":
-        return "Analisis de riesgo basado en reglas deterministas. Los factores evaluados incluyen: conflictos de horario, carga del conductor, incidencias recientes y compatibilidad de vehiculo.";
+        return "Análisis de riesgo basado en reglas deterministas. Los factores evaluados incluyen: conflictos de horario, carga del conductor, incidencias recientes y compatibilidad de vehículo.";
       case "driver_recommendation_explanation":
-        return "La recomendacion se basa en el motor de reglas: horario laboral (+30), ausencia de conflictos (+20), vehiculo compatible (+15), baja incidencia (+10), carga del dia (+10), sincronizacion PWA (+5). Los conductores descalificados tienen conflictos activos, estan inactivos o tienen excepciones de disponibilidad.";
+        return "La recomendación se basa en el motor de reglas: horario laboral (+30), ausencia de conflictos (+20), vehículo compatible (+15), baja incidencia (+10), carga del día (+10), sincronización PWA (+5). Los conductores descalificados tienen conflictos activos, estan inactivos o tienen excepciones de disponibilidad.";
       case "feedback_summary":
-        return "Resumen de feedback generado por reglas. Para analisis de sentimiento y categorizacion avanzada, configure DeepSeek.";
+        return "Resumen de feedback generado por reglas. Para análisis de sentimiento y categorizacion avanzada, configure DeepSeek.";
       case "incident_summary":
         return "Resumen de incidencias generado por reglas. Se identifican patrones por frecuencia, conductor y tipo de incidencia.";
       case "alert_explanation":
         return "Las alertas operativas se explican segun su tipo, frecuencia y prioridad definida por el sistema de monitoreo.";
       case "daily_digest":
-        return "Resumen diario generado por motor de reglas. Incluye viajes activos, pendientes, conductores disponibles e incidencias del dia.";
+        return "Resumen diario generado por motor de reglas. Incluye viajes activos, pendientes, conductores disponibles e incidencias del día.";
       default:
         return "Funcionalidad de IA disponible con motor de reglas. Configure DeepSeek para razonamiento avanzado.";
     }

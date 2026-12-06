@@ -50,7 +50,7 @@ async function shrinkOversizedPhotos(photos: OfflinePhoto[]) {
     } catch {
       await updatePhoto(photo.localPhotoId, {
         status: "FAILED",
-        errorDetail: `Foto demasiado pesada (maximo ${formatMegabytes(MAX_UPLOAD_BYTES)}). Eliminela y capture otra.`,
+        errorDetail: `Foto demasiado pesada (máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}). Eliminela y capture otra.`,
       });
     }
   }
@@ -107,7 +107,7 @@ export function EvidencePhotoCapture({
         return;
       }
       if (file.size > MAX_RAW_IMAGE_BYTES) {
-        setError(`La foto excede el limite de ${formatMegabytes(MAX_RAW_IMAGE_BYTES)}.`);
+        setError(`La foto excede el límite de ${formatMegabytes(MAX_RAW_IMAGE_BYTES)}.`);
         return;
       }
 
@@ -127,7 +127,7 @@ export function EvidencePhotoCapture({
         const blob = new Blob([buffer], { type: prepared.mimeType });
         if (blob.size > MAX_UPLOAD_BYTES) {
           throw new PhotoTooLargeError(
-            `La foto es demasiado pesada (maximo ${formatMegabytes(MAX_UPLOAD_BYTES)}). Tome otra foto con menor resolucion.`,
+            `La foto es demasiado pesada (máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}). Tome otra foto con menor resolucion.`,
           );
         }
         const [contentHash, thumbnailDataUrl] = await Promise.all([

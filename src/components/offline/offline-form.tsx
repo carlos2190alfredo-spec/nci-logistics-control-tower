@@ -69,7 +69,7 @@ export function OfflineForm({
       {children}
       {status === "queued" ? (
         <p className="mt-2 rounded-md bg-warning/10 px-3 py-2 text-sm text-warning-foreground" role="status">
-          {offlineToast ?? "Guardado localmente. Se enviara automaticamente al recuperar conexion."}
+          {offlineToast ?? "Guardado localmente. Se enviara automaticamente al recuperar conexión."}
         </p>
       ) : null}
     </form>

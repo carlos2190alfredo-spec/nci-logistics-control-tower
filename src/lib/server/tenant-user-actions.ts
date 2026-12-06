@@ -164,7 +164,7 @@ export async function createTenantUserAction(tenantSlug: string, formData: FormD
     });
     if (!result.ok) {
       // La cuenta ya esta creada: no se aborta. Queda en log, auditoria y en el
-      // parametro `warning` del listado. Recuperable con "Recuperar contrasena".
+      // parametro `warning` del listado. Recuperable con "Recuperar contraseña".
       welcomeFailed = true;
       await audit({
         tenantId: tenant.id,

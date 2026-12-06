@@ -39,22 +39,22 @@ describe("welcomeTenantOwnerEmail", () => {
 
   it("no incluye ninguna contrasena, solo el enlace de un solo uso", () => {
     const { html, text } = welcomeTenantOwnerEmail(base);
-    expect(html).not.toMatch(/contrasena temporal/i);
-    expect(text).not.toMatch(/contrasena temporal/i);
+    expect(html).not.toMatch(/contrase[ñn]a temporal/i);
+    expect(text).not.toMatch(/contrase[ñn]a temporal/i);
     expect(html).toContain("https://app.example.com/recuperar/tok2");
     expect(text).toContain("https://app.example.com/recuperar/tok2");
     expect(text).toContain("48 horas");
   });
 
-  it("sin enlace de contrasena (cuenta existente) indica usar la contrasena actual", () => {
+  it("sin enlace de contrasena (cuenta existente) indica usar la contraseña actual", () => {
     const { html, text } = welcomeTenantOwnerEmail({
       ...base,
       setPasswordUrl: undefined,
       verifyUrl: undefined,
     });
-    expect(html).toContain("contrasena actual");
-    expect(text).toContain("contrasena actual");
-    expect(html).not.toContain("Establecer mi contrasena");
+    expect(html).toContain("contraseña actual");
+    expect(text).toContain("contraseña actual");
+    expect(html).not.toContain("Establecer mi contraseña");
     expect(html).not.toContain("Verificar mi correo");
   });
 
@@ -82,8 +82,8 @@ describe("welcomeUserEmail", () => {
     });
     expect(html).not.toContain("<img");
     expect(html).toContain(ESCAPED_PAYLOAD);
-    expect(html).not.toMatch(/contrasena temporal/i);
-    expect(text).not.toMatch(/contrasena temporal/i);
+    expect(html).not.toMatch(/contrase[ñn]a temporal/i);
+    expect(text).not.toMatch(/contrase[ñn]a temporal/i);
     expect(html).toContain("https://app.example.com/recuperar/tok2");
   });
 });

@@ -21,8 +21,8 @@ export type StatusTone = "neutral" | "info" | "progress" | "success" | "warning"
 
 export const tripStatusLabel: Record<TripStatus, string> = {
   REQUESTED: "Solicitado",
-  UNDER_REVIEW: "En revision",
-  INFORMATION_REQUIRED: "Requiere informacion",
+  UNDER_REVIEW: "En revisión",
+  INFORMATION_REQUIRED: "Requiere información",
   CONFIRMED: "Confirmado",
   SCHEDULED: "Programado",
   ASSIGNED: "Asignado",
@@ -70,8 +70,8 @@ export const tripStatusTone: Record<TripStatus, StatusTone> = {
 export const requestStatusLabel: Record<ServiceRequestStatus, string> = {
   DRAFT: "Borrador",
   REQUESTED: "Solicitada",
-  UNDER_REVIEW: "En revision",
-  INFORMATION_REQUIRED: "Requiere informacion",
+  UNDER_REVIEW: "En revisión",
+  INFORMATION_REQUIRED: "Requiere información",
   CONFIRMED: "Confirmada",
   REJECTED: "Rechazada",
   CANCELLED: "Cancelada",
@@ -92,7 +92,7 @@ export const requestStatusTone: Record<ServiceRequestStatus, StatusTone> = {
 export const incidentStatusLabel: Record<IncidentStatus, string> = {
   OPEN: "Abierta",
   ACKNOWLEDGED: "Recibida",
-  IN_PROGRESS: "En gestion",
+  IN_PROGRESS: "En gestión",
   RESOLVED: "Resuelta",
   CLOSED: "Cerrada",
 };
@@ -109,7 +109,7 @@ export const incidentPriorityLabel: Record<IncidentPriority, string> = {
   LOW: "Baja",
   MEDIUM: "Media",
   HIGH: "Alta",
-  CRITICAL: "Critica",
+  CRITICAL: "Crítica",
 };
 
 export const incidentPriorityTone: Record<IncidentPriority, StatusTone> = {

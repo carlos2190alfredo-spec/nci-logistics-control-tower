@@ -19,7 +19,7 @@ const rules: RecommendationRule[] = [
         type: "OPTIMIZATION",
         priority: "MEDIUM",
         title: "Baja utilizacion de flota",
-        description: `Solo ${ctx.fleet.vehiclesWithTripsLast30d} de ${ctx.fleet.totalVehicles} vehiculos tuvieron viajes en los ultimos 30 dias (${Math.round(utilization * 100)}%).`,
+        description: `Solo ${ctx.fleet.vehiclesWithTripsLast30d} de ${ctx.fleet.totalVehicles} vehículos tuvieron viajes en los últimos 30 días (${Math.round(utilization * 100)}%).`,
         data: { totalVehicles: ctx.fleet.totalVehicles, used: ctx.fleet.vehiclesWithTripsLast30d, utilization: Math.round(utilization * 100) },
         actionRequired: false,
       };
@@ -36,7 +36,7 @@ const rules: RecommendationRule[] = [
         type: "ALERT",
         priority: "HIGH",
         title: "Conductores con alta tasa de incidencias",
-        description: `${high.length} conductor(es) con mas de 3 incidencias en 30 dias.`,
+        description: `${high.length} conductor(es) con más de 3 incidencias en 30 días.`,
         data: { drivers: high.map((d) => ({ id: d.driverId, count: d.count })) },
         actionRequired: true,
       };
@@ -52,7 +52,7 @@ const rules: RecommendationRule[] = [
         type: "INSIGHT",
         priority: "LOW",
         title: "Conductores sin actividad reciente",
-        description: `${ctx.drivers.idleDrivers.length} conductor(es) sin viaje asignado en los ultimos 14 dias.`,
+        description: `${ctx.drivers.idleDrivers.length} conductor(es) sin viaje asignado en los últimos 14 días.`,
         data: { count: ctx.drivers.idleDrivers.length, drivers: ctx.drivers.idleDrivers.slice(0, 5) },
         actionRequired: false,
       };
@@ -69,8 +69,8 @@ const rules: RecommendationRule[] = [
         ruleId: "ops-high-cancellation",
         type: "ALERT",
         priority: "HIGH",
-        title: "Alta tasa de cancelacion",
-        description: `${Math.round(rate * 100)}% de viajes cancelados en los ultimos 7 dias (${ctx.operations.cancelledLast7d}/${ctx.operations.tripsLast7d}).`,
+        title: "Alta tasa de cancelación",
+        description: `${Math.round(rate * 100)}% de viajes cancelados en los últimos 7 días (${ctx.operations.cancelledLast7d}/${ctx.operations.tripsLast7d}).`,
         data: { cancelled: ctx.operations.cancelledLast7d, total: ctx.operations.tripsLast7d, rate: Math.round(rate * 100) },
         actionRequired: true,
       };
@@ -102,7 +102,7 @@ const rules: RecommendationRule[] = [
         type: "INSIGHT",
         priority: "LOW",
         title: "Tipos de servicio sin uso",
-        description: `${ctx.serviceTypes.unusedServiceTypes.length} tipo(s) de servicio sin viajes en 30 dias.`,
+        description: `${ctx.serviceTypes.unusedServiceTypes.length} tipo(s) de servicio sin viajes en 30 días.`,
         data: { serviceTypes: ctx.serviceTypes.unusedServiceTypes },
         actionRequired: false,
       };
@@ -133,8 +133,8 @@ const rules: RecommendationRule[] = [
         ruleId: "system-storage-growth",
         type: "INSIGHT",
         priority: "MEDIUM",
-        title: "Crecimiento rapido de almacenamiento",
-        description: `Los archivos crecieron ${ctx.system.fileGrowthPercent}% en los ultimos 30 dias.`,
+        title: "Crecimiento rápido de almacenamiento",
+        description: `Los archivos crecieron ${ctx.system.fileGrowthPercent}% en los últimos 30 días.`,
         data: { growthPercent: ctx.system.fileGrowthPercent },
         actionRequired: false,
       };

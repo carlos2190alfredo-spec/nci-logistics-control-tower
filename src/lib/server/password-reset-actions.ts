@@ -55,7 +55,7 @@ const resetSchema = z
     password: z.string().min(RESET_MIN_PASSWORD_LENGTH).max(RESET_MAX_PASSWORD_LENGTH),
     confirmation: z.string().min(RESET_MIN_PASSWORD_LENGTH).max(RESET_MAX_PASSWORD_LENGTH),
   })
-  .refine((value) => value.password === value.confirmation, { path: ["confirmation"], message: "Las contrasenas no coinciden." });
+  .refine((value) => value.password === value.confirmation, { path: ["confirmation"], message: "Las contraseñas no coinciden." });
 
 export async function resetPasswordAction(_: unknown, formData: FormData) {
   const parsed = resetSchema.safeParse({
@@ -78,7 +78,7 @@ export async function resetPasswordAction(_: unknown, formData: FormData) {
   const outcome = await consumeResetToken(parsed.data.token, parsed.data.password);
   await constantDelay();
   if (!outcome.ok) {
-    return { error: outcome.reason, message: "El enlace ya no es valido." };
+    return { error: outcome.reason, message: "El enlace ya no es válido." };
   }
   redirect("/login?password-reset=ok");
 }

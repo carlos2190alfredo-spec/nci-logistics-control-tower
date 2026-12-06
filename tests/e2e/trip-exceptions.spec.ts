@@ -114,10 +114,10 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
     await page.goto(`/t/${fx.tenantSlug}/trips`);
     await page.waitForLoadState("networkidle");
     const card = page.getByTestId(`trip-card-${trip.id}`);
-    await card.getByText("Cancelar o registrar excepcion").click();
-    await card.getByLabel("Accion de excepcion").selectOption("CANCELLED");
+    await card.getByText("Cancelar o registrar excepción").click();
+    await card.getByLabel("Acción de excepción").selectOption("CANCELLED");
     await card.getByLabel("Motivo").fill("Cliente reprogramo la carga para otra semana");
-    await card.getByRole("button", { name: "Aplicar excepcion" }).click();
+    await card.getByRole("button", { name: "Aplicar excepción" }).click();
 
     await expect.poll(async () => (await db.trip.findUnique({ where: { id: trip.id } }))?.status).toBe("CANCELLED");
     const event = await db.tripEvent.findFirstOrThrow({ where: { tripId: trip.id, toStatus: "CANCELLED" } });
@@ -134,24 +134,24 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
     await page.goto(`/t/${fx.tenantSlug}/trips`);
     await page.waitForLoadState("networkidle");
     const card = page.getByTestId(`trip-card-${trip.id}`);
-    await card.getByText("Cancelar o registrar excepcion").click();
-    await card.getByLabel("Accion de excepcion").selectOption("DELIVERY_FAILED");
+    await card.getByText("Cancelar o registrar excepción").click();
+    await card.getByLabel("Acción de excepción").selectOption("DELIVERY_FAILED");
     // Motivo demasiado corto: el navegador permite enviarlo (required se cumple), el servidor lo rechaza.
     await card.getByLabel("Motivo").fill("no");
-    await card.getByRole("button", { name: "Aplicar excepcion" }).click();
+    await card.getByRole("button", { name: "Aplicar excepción" }).click();
     await expect(card.getByRole("alert")).toContainText("Escriba el motivo", { timeout: 30_000 });
     expect((await db.trip.findUnique({ where: { id: trip.id } }))?.status).toBe("DELIVERY_IN_PROGRESS");
 
     await card.getByLabel("Motivo").fill("Receptor ausente en bodega de destino");
-    await card.getByRole("button", { name: "Aplicar excepcion" }).click();
+    await card.getByRole("button", { name: "Aplicar excepción" }).click();
     await expect.poll(async () => (await db.trip.findUnique({ where: { id: trip.id } }))?.status).toBe("DELIVERY_FAILED");
 
     // La revalidacion re-renderiza la tarjeta con las nuevas excepciones disponibles.
-    await expect(card.getByLabel("Accion de excepcion").locator('option[value="IN_TRANSIT"]')).toHaveCount(1, { timeout: 30_000 });
-    if (!(await card.getByLabel("Motivo").isVisible())) await card.getByText("Cancelar o registrar excepcion").click();
-    await card.getByLabel("Accion de excepcion").selectOption("IN_TRANSIT");
+    await expect(card.getByLabel("Acción de excepción").locator('option[value="IN_TRANSIT"]')).toHaveCount(1, { timeout: 30_000 });
+    if (!(await card.getByLabel("Motivo").isVisible())) await card.getByText("Cancelar o registrar excepción").click();
+    await card.getByLabel("Acción de excepción").selectOption("IN_TRANSIT");
     await card.getByLabel("Motivo").fill("Nuevo intento coordinado para las 15:00");
-    await card.getByRole("button", { name: "Aplicar excepcion" }).click();
+    await card.getByRole("button", { name: "Aplicar excepción" }).click();
     await expect.poll(async () => (await db.trip.findUnique({ where: { id: trip.id } }))?.status).toBe("IN_TRANSIT");
   });
 
@@ -186,7 +186,7 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
     await page.goto(`/t/${fx.tenantSlug}/trips`);
     await page.waitForLoadState("networkidle");
     const card = page.getByTestId(`trip-card-${trip.id}`);
-    await card.getByLabel("Vehiculo").selectOption(vehicle.id);
+    await card.getByLabel("Vehículo").selectOption(vehicle.id);
     await card.getByLabel("Equipo").selectOption(equipment.id);
     await card.getByLabel("Conductor").selectOption(driver.id);
     await card.getByRole("button", { name: "Asignar" }).click();
@@ -219,10 +219,10 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
 
     const cardA = pageA.getByTestId(`trip-card-${tripA.id}`);
     const cardB = pageB.getByTestId(`trip-card-${tripB.id}`);
-    await cardA.getByLabel("Vehiculo").selectOption(first.vehicle.id);
+    await cardA.getByLabel("Vehículo").selectOption(first.vehicle.id);
     await cardA.getByLabel("Equipo").selectOption(first.equipment.id);
     await cardA.getByLabel("Conductor").selectOption(driver.id);
-    await cardB.getByLabel("Vehiculo").selectOption(second.vehicle.id);
+    await cardB.getByLabel("Vehículo").selectOption(second.vehicle.id);
     await cardB.getByLabel("Equipo").selectOption(second.equipment.id);
     await cardB.getByLabel("Conductor").selectOption(driver.id);
 
@@ -265,8 +265,8 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
     await page.goto(`/t/${fx.tenantSlug}/requests`);
     await page.waitForLoadState("networkidle");
     let card = page.getByTestId(`request-card-${request.id}`);
-    await card.getByText("Pedir informacion o rechazar").click();
-    await card.getByLabel("Accion").selectOption("request_info");
+    await card.getByText("Pedir información o rechazar").click();
+    await card.getByLabel("Acción").selectOption("request_info");
     await card.getByLabel("Mensaje para el cliente").fill("Indique el numero de sello del contenedor");
     await card.getByRole("button", { name: "Enviar" }).click();
     await expect
@@ -295,8 +295,8 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
     await page.goto(`/t/${fx.tenantSlug}/requests`);
     await page.waitForLoadState("networkidle");
     card = page.getByTestId(`request-card-${request.id}`);
-    await card.getByText("Pedir informacion o rechazar").click();
-    await card.getByLabel("Accion").selectOption("reject");
+    await card.getByText("Pedir información o rechazar").click();
+    await card.getByLabel("Acción").selectOption("reject");
     await card.getByLabel("Mensaje para el cliente").fill("Sin capacidad de chasis para esa fecha");
     await card.getByRole("button", { name: "Enviar" }).click();
     await expect

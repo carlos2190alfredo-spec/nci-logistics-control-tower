@@ -75,7 +75,7 @@ export function RegisterServiceWorker() {
         <div className="fixed inset-x-0 bottom-0 z-50 p-3 sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
           <div className="flex items-center gap-3 rounded-xl bg-primary px-4 py-3 text-white shadow-lg">
             <RefreshCw aria-hidden className="size-5 shrink-0" />
-            <p className="flex-1 text-sm font-semibold">Nueva version disponible</p>
+            <p className="flex-1 text-sm font-semibold">Nueva versión disponible</p>
             <button
               className="rounded-lg bg-white/20 px-3 py-1.5 text-xs font-bold transition-colors hover:bg-white/30"
               onClick={applyUpdate}
@@ -91,7 +91,7 @@ export function RegisterServiceWorker() {
         <div className="fixed inset-x-0 bottom-0 z-50 p-3 sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
           <div className="flex items-center gap-3 rounded-xl bg-surface px-4 py-3 shadow-lg ring-1 ring-border">
             <Download aria-hidden className="size-5 shrink-0 text-primary" />
-            <p className="flex-1 text-sm font-semibold text-foreground">Instalar aplicacion</p>
+            <p className="flex-1 text-sm font-semibold text-foreground">Instalar aplicación</p>
             <button
               className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary/90"
               onClick={handleInstall}

@@ -48,7 +48,7 @@ export default async function ActiveSessionsPage() {
                   {session.userAgentShort}
                   {session.isCurrent ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-strong">
-                      Sesion actual
+                      Sesión actual
                     </span>
                   ) : null}
                 </p>
@@ -58,7 +58,7 @@ export default async function ActiveSessionsPage() {
                     <dd className="tabular-nums">{formatDate(session.createdAt)}</dd>
                   </div>
                   <div className="flex gap-2">
-                    <dt>Ultima actividad:</dt>
+                    <dt>Última actividad:</dt>
                     <dd className="tabular-nums">{session.lastSeenAt ? formatDate(session.lastSeenAt) : "Sin registro"}</dd>
                   </div>
                   <div className="flex gap-2">
@@ -71,7 +71,7 @@ export default async function ActiveSessionsPage() {
                 <input name="sessionId" type="hidden" value={session.id} />
                 <SubmitButton variant="outline">
                   <LogOut aria-hidden className="size-4" />
-                  {session.isCurrent ? "Cerrar esta sesion" : "Cerrar sesion"}
+                  {session.isCurrent ? "Cerrar esta sesión" : "Cerrar sesión"}
                 </SubmitButton>
               </form>
             </div>
@@ -81,7 +81,7 @@ export default async function ActiveSessionsPage() {
         <Card className="grid gap-3">
           <h2 className="text-base font-bold text-foreground">Acciones globales</h2>
           <p className="text-sm text-muted-foreground">
-            Si sospecha que su cuenta fue comprometida, cierre todas las sesiones y cambie su contrasena.
+            Si sospecha que su cuenta fue comprometida, cierre todas las sesiones y cambie su contraseña.
           </p>
           <div className="flex flex-wrap gap-2">
             <form action={revokeOtherSessionsAction}>

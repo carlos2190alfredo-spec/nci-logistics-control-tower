@@ -72,7 +72,7 @@ export default async function TenantDriversPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -101,7 +101,7 @@ export default async function TenantDriversPage({
                 ],
               },
             ]}
-            placeholder="Buscar por nombre, codigo o licencia..."
+            placeholder="Buscar por nombre, código o licencia..."
           />
           <Link className={buttonStyles({ variant: "primary" })} href={`${basePath}/new`}>
             <PlusCircle aria-hidden className="size-4" />
@@ -116,7 +116,7 @@ export default async function TenantDriversPage({
               <TableHead>
                 <tr>
                   <TableHeaderCell>Nombre</TableHeaderCell>
-                  <TableHeaderCell>Codigo</TableHeaderCell>
+                  <TableHeaderCell>Código</TableHeaderCell>
                   <TableHeaderCell>Licencia</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell>Usuario vinculado</TableHeaderCell>

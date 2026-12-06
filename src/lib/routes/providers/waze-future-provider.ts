@@ -8,7 +8,7 @@ export class WazeFutureProvider implements IRouteProvider {
     return {
       provider: this.name,
       available: false,
-      reason: "Waze Transport SDK requiere activacion futura/partner SDK. Use Google Routes como proveedor principal de ETA.",
+      reason: "Waze Transport SDK requiere activación futura/partner SDK. Use Google Routes como proveedor principal de ETA.",
     };
   }
 
@@ -23,7 +23,7 @@ export class WazeFutureProvider implements IRouteProvider {
       provider: this.name,
       status: "NOT_REQUESTED",
       legs: [],
-      safeErrorMessage: "Waze Transport SDK no esta disponible. Use Google Routes.",
+      safeErrorMessage: "Waze Transport SDK no está disponible. Use Google Routes.",
       providerRequestHash: hash,
     };
   }

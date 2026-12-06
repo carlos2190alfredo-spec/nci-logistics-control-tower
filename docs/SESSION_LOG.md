@@ -315,3 +315,13 @@
 - No fusionado: cambia el control de ADR-011 y redespliega Production.
 - Con OK del dueño («Sí, fusionar») y CI 5/5 verde: PR #13 fusionado (`836bab1`). Production READY; `image_cdr` sano en Vercel (el health solo reporta `clamav`). Interruptor sin encender.
 - Con OK del dueño («Sí, encenderla»): variable `IMAGE_CDR_RELEASE_WITHOUT_AV=true` creada en Vercel (Production y Preview) y Production redesplegada desde `35f3f50`. Sin acceso SQL a staging desde esta sesión (permiso denegado), así que no se contaron las fotos atascadas.
+- Revisión tras el cron programada para el 2026-12-06 a las 04:15 hora de Panamá (tarea `nci-lct-revisar-cron-cdr`; deja un commit local sin push).
+- Recorrido con sesión en Production (Chrome, `owner@panatruck.local`): viaje TR-0011 creado → asignado → 9 estados → evidencia con foto → aprobada con POD → cerrado → «Listo para facturar» con una tarifa de prueba. Cinco hallazgos en BACKLOG; sin cambios de código. Por seguridad el dueño pegó la contraseña y el código MFA (copiados al portapapeles por script, sin mostrarlos).
+
+## 2026-12-05 (continuación) — Hallazgos de interfaz del recorrido (ADR-055)
+
+- El dueño respondió «Sí, corregir». Rama `fase4/ui-hallazgos`: tildes/eñes (~900 literales, script con el compilador de TypeScript), fechas día/mes en hora de Panamá, estado de archivos de evidencia sin liberar en la tarjeta del viaje, `prefetch={false}` en `/trips`, ADR-055.
+- Pruebas unitarias y E2E que buscaban texto sin tilde actualizadas; se evitó tocar enums, URL, CSV y datos de ejemplo. Revisión independiente: 1 media, 1 baja y palabras sueltas, corregidas.
+- Verificación: tsc, eslint, 2068 unitarias, 148 de BD, security:check, build y E2E 134/136 (2 intermitentes que pasan al reintento). Una primera tanda E2E se descartó por solapamiento de dos corridas.
+- Sin commit ni PR todavía; el dueño pidió además un rediseño premium (sesión aparte).
+

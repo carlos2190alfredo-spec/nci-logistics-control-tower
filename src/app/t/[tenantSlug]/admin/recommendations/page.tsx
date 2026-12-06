@@ -28,6 +28,7 @@ import {
 import type { StatusTone } from "@/lib/ui/status";
 import type { Prisma } from "@/generated/prisma";
 import { AiRecommendationStatus, AiRecommendationType } from "@/generated/prisma";
+import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -35,7 +36,7 @@ export const metadata = { robots: { index: false } };
 const typeLabel: Record<string, string> = {
   OPTIMIZATION: "Optimizacion",
   ALERT: "Alerta",
-  INSIGHT: "Analisis",
+  INSIGHT: "Análisis",
   SUGGESTION: "Sugerencia",
 };
 
@@ -111,7 +112,7 @@ export default async function TenantRecommendationsPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -163,7 +164,7 @@ export default async function TenantRecommendationsPage({
                   options: [
                     { value: "OPTIMIZATION", label: "Optimizacion" },
                     { value: "ALERT", label: "Alerta" },
-                    { value: "INSIGHT", label: "Analisis" },
+                    { value: "INSIGHT", label: "Análisis" },
                     { value: "SUGGESTION", label: "Sugerencia" },
                   ],
                 },
@@ -183,7 +184,7 @@ export default async function TenantRecommendationsPage({
                     <tr>
                       <TableHeaderCell>Tipo</TableHeaderCell>
                       <TableHeaderCell>Prioridad</TableHeaderCell>
-                      <TableHeaderCell>Titulo</TableHeaderCell>
+                      <TableHeaderCell>Título</TableHeaderCell>
                       <TableHeaderCell>Estado</TableHeaderCell>
                       <TableHeaderCell>Fecha</TableHeaderCell>
                       <TableHeaderCell><span className="sr-only">Acciones</span></TableHeaderCell>
@@ -222,7 +223,7 @@ export default async function TenantRecommendationsPage({
                             />
                           </TableCell>
                           <TableCell className="text-xs text-faint-foreground">
-                            {r.createdAt.toLocaleDateString("es")}
+                            {formatDay(r.createdAt)}
                           </TableCell>
                           <TableCell>
                             {r.status === "PENDING" && (
@@ -271,7 +272,7 @@ export default async function TenantRecommendationsPage({
               <CardHeader description="Configura el motor de recomendaciones." icon={<Sparkles />} title="Motor IA" />
               <div className="mt-4 grid gap-3">
                 <p className="text-sm text-faint-foreground">
-                  El motor IA analiza la operacion del tenant usando reglas deterministas para
+                  El motor IA analiza la operación del tenant usando reglas deterministas para
                   generar recomendaciones de optimizacion, alertas y sugerencias. No utiliza
                   APIs externas ni modelos de IA.
                 </p>
@@ -286,10 +287,10 @@ export default async function TenantRecommendationsPage({
 
             {aiEnabled && (
               <Card>
-                <CardHeader description="Ejecutar analisis manual." icon={<Brain />} title="Generar recomendaciones" />
+                <CardHeader description="Ejecutar análisis manual." icon={<Brain />} title="Generar recomendaciones" />
                 <div className="mt-4 grid gap-3">
                   <p className="text-sm text-faint-foreground">
-                    Ejecuta el motor de reglas para analizar la operacion actual y generar
+                    Ejecuta el motor de reglas para analizar la operación actual y generar
                     nuevas recomendaciones.
                   </p>
                   <form action={generateRecommendationsAction}>

@@ -130,7 +130,7 @@ test.describe("PWA-E2E PWA installability and service worker", () => {
     const offlinePage = await page.goto("/offline");
     expect(offlinePage?.status()).toBe(200);
     const body = await page.textContent("body");
-    expect(body).toContain("Sin conexion");
+    expect(body).toContain("Sin conexión");
   });
 
   test("PWA-E2E-004 icons are served as valid PNG files", async ({ page }) => {
@@ -190,7 +190,7 @@ test.describe("PHOTO-SYNC-E2E photo capture and evidence UI", () => {
     await page.goto("/t/panatruck-demo/driver");
     await page.waitForLoadState("networkidle");
 
-    const onlineText = page.getByText("En linea");
+    const onlineText = page.getByText("En línea");
     await expect(onlineText.first()).toBeVisible({ timeout: 10_000 });
   });
 });

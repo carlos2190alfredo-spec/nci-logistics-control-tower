@@ -11,7 +11,7 @@ export class SimulatedRouteProvider implements IRouteProvider {
     return {
       provider: this.name,
       available: true,
-      reason: "Estimacion basica por distancia haversine. Sin datos de trafico.",
+      reason: "Estimación básica por distancia haversine. Sin datos de tráfico.",
     };
   }
 
@@ -62,7 +62,7 @@ export class SimulatedRouteProvider implements IRouteProvider {
       distanceMeters: totalDistanceMeters,
       durationSeconds: totalDurationSeconds,
       staticDurationSeconds: totalDurationSeconds,
-      routeSummary: `Estimacion simulada: ${summaryParts.join(", ")}`,
+      routeSummary: `Estimación simulada: ${summaryParts.join(", ")}`,
       legs,
       providerRequestHash: hashRequest(request),
     };

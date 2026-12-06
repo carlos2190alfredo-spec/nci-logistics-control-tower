@@ -159,7 +159,7 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
       }
     } else {
       score -= 10;
-      warnings.push("Sin horario configurado para este dia");
+      warnings.push("Sin horario configurado para este día");
     }
 
     const exception = availabilityExceptions.find(
@@ -195,10 +195,10 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
     if (requiredVehicleType && driver.vehicleType) {
       if (driver.vehicleType.toLowerCase() === requiredVehicleType.toLowerCase()) {
         score += 15;
-        reasons.push("Vehiculo compatible");
+        reasons.push("Vehículo compatible");
       } else {
         score -= 10;
-        warnings.push(`Vehiculo ${driver.vehicleType} no coincide con requerido ${requiredVehicleType}`);
+        warnings.push(`Vehículo ${driver.vehicleType} no coincide con requerido ${requiredVehicleType}`);
       }
     }
 
@@ -206,7 +206,7 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
     if (stats) {
       if (stats.incidentsLast30d > 3) {
         score -= 15;
-        warnings.push(`${stats.incidentsLast30d} incidencias en 30 dias`);
+        warnings.push(`${stats.incidentsLast30d} incidencias en 30 días`);
       } else if (stats.incidentsLast30d === 0) {
         score += 10;
         reasons.push("Sin incidencias recientes");
@@ -216,7 +216,7 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
       if (stats.tripsToday < maxTripsDay) {
         const loadScore = Math.round(10 * (1 - stats.tripsToday / maxTripsDay));
         score += loadScore;
-        reasons.push(`Carga del dia: ${stats.tripsToday} viaje(s)`);
+        reasons.push(`Carga del día: ${stats.tripsToday} viaje(s)`);
       } else {
         score -= 5;
         warnings.push(`Alta carga: ${stats.tripsToday} viajes hoy`);
@@ -230,7 +230,7 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
           reasons.push("PWA sincronizada recientemente");
         } else if (syncAgeMs > 24 * ONE_HOUR) {
           score -= 10;
-          warnings.push("PWA sin sincronizacion en 24h+");
+          warnings.push("PWA sin sincronización en 24h+");
         }
       }
     }
@@ -290,7 +290,7 @@ function isTimeInRange(time: string, start: string, end: string): boolean {
 
 function exceptionTypeLabel(type: string): string {
   const labels: Record<string, string> = {
-    DAY_OFF: "Dia libre",
+    DAY_OFF: "Día libre",
     VACATION: "Vacaciones",
     SICK_LEAVE: "Incapacidad",
     EXTRA_SHIFT: "Turno extra",

@@ -19,6 +19,7 @@ import {
   addFeedbackCommentAction,
 } from "@/lib/server/feedback-actions";
 import type { StatusTone } from "@/lib/ui/status";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -28,13 +29,13 @@ const feedbackTypeBadge: Record<string, { label: string; tone: StatusTone }> = {
   FEATURE_REQUEST: { label: "Feature", tone: "info" },
   UX: { label: "UX", tone: "neutral" },
   PERFORMANCE: { label: "Rendimiento", tone: "warning" },
-  INTEGRATION: { label: "Integracion", tone: "neutral" },
+  INTEGRATION: { label: "Integración", tone: "neutral" },
   OTHER: { label: "Otro", tone: "neutral" },
 };
 
 const feedbackStatusBadge: Record<string, { label: string; tone: StatusTone }> = {
   SUBMITTED: { label: "Enviado", tone: "info" },
-  IN_REVIEW: { label: "En revision", tone: "warning" },
+  IN_REVIEW: { label: "En revisión", tone: "warning" },
   ACKNOWLEDGED: { label: "Reconocido", tone: "neutral" },
   IN_PROGRESS: { label: "En progreso", tone: "progress" },
   RESOLVED: { label: "Resuelto", tone: "success" },
@@ -72,7 +73,7 @@ export default async function TenantFeedbackDetailPage({
   return (
     <AppShell
       brandContext={tenant.name}
-      brandName="Administracion"
+      brandName="Administración"
       navGroups={getTenantAdminNavGroups(tenantSlug)}
       user={{ name: user.name, role: "Administrador" }}
     >
@@ -91,7 +92,7 @@ export default async function TenantFeedbackDetailPage({
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)]">
           <div className="grid gap-6">
             <Card>
-              <CardHeader description="Detalle del reporte." icon={<MessageSquare />} title="Informacion" />
+              <CardHeader description="Detalle del reporte." icon={<MessageSquare />} title="Información" />
               <div className="mt-4 grid gap-3">
                 <div className="flex flex-wrap gap-2">
                   <StatusBadge label={typeBadge.label} tone={typeBadge.tone} />
@@ -106,7 +107,7 @@ export default async function TenantFeedbackDetailPage({
                   </div>
                   <div className="flex gap-2">
                     <dt className="text-faint-foreground">Fecha:</dt>
-                    <dd>{feedback.createdAt.toLocaleString("es")}</dd>
+                    <dd>{formatDate(feedback.createdAt)}</dd>
                   </div>
                 </dl>
 
@@ -116,7 +117,7 @@ export default async function TenantFeedbackDetailPage({
                     <p className="text-sm text-foreground whitespace-pre-wrap">{feedback.response}</p>
                     {feedback.respondedAt && (
                       <p className="text-xs text-faint-foreground mt-1">
-                        {feedback.respondedAt.toLocaleString("es")}
+                        {formatDate(feedback.respondedAt)}
                       </p>
                     )}
                   </div>
@@ -136,7 +137,7 @@ export default async function TenantFeedbackDetailPage({
                         key={c.id}
                         title={c.author.name}
                         description={c.body}
-                        meta={c.createdAt.toLocaleString("es")}
+                        meta={formatDate(c.createdAt)}
                         isLast={i === feedback.comments.length - 1}
                       />
                     ))}
@@ -162,7 +163,7 @@ export default async function TenantFeedbackDetailPage({
               <input type="hidden" name="tenantSlug" value={tenantSlug} />
               <SelectField defaultValue={feedback.status} label="Estado" name="status">
                 <option value="SUBMITTED">Enviado</option>
-                <option value="IN_REVIEW">En revision</option>
+                <option value="IN_REVIEW">En revisión</option>
                 <option value="ACKNOWLEDGED">Reconocido</option>
                 <option value="IN_PROGRESS">En progreso</option>
                 <option value="RESOLVED">Resuelto</option>

@@ -27,7 +27,7 @@ export function PageHeader({
   return (
     <header className={cn("grid gap-2", className)}>
       {breadcrumbs?.length ? (
-        <nav aria-label="Ruta de navegacion">
+        <nav aria-label="Ruta de navegación">
           <ol className="flex flex-wrap items-center gap-1 text-xs text-faint-foreground">
             {breadcrumbs.map((crumb, index) => (
               <li className="flex items-center gap-1" key={`${crumb.label}-${index}`}>

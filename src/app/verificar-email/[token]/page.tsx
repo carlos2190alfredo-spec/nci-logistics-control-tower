@@ -28,8 +28,8 @@ export default async function VerifyEmailPage({
               <div>
                 <h1 className="text-2xl font-bold text-foreground">Correo verificado</h1>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Su direccion de correo ha sido confirmada exitosamente.
-                  Ya puede iniciar sesion en la plataforma.
+                  Su dirección de correo ha sido confirmada exitosamente.
+                  Ya puede iniciar sesión en la plataforma.
                 </p>
               </div>
 
@@ -38,12 +38,12 @@ export default async function VerifyEmailPage({
                   <ShieldCheck aria-hidden className="mt-0.5 size-5 text-primary" />
                   <div className="text-left">
                     <p className="text-sm font-semibold text-foreground">
-                      Configure la autenticacion de dos factores
+                      Configure la autenticación de dos factores
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Despues de iniciar sesion, vaya a <strong>Seguridad</strong> en su perfil
-                      para activar MFA con una aplicacion autenticadora (Google Authenticator, Authy).
-                      Esto protege su cuenta con un segundo factor de verificacion.
+                      Después de iniciar sesión, vaya a <strong>Seguridad</strong> en su perfil
+                      para activar MFA con una aplicación autenticadora (Google Authenticator, Authy).
+                      Esto protege su cuenta con un segundo factor de verificación.
                     </p>
                   </div>
                 </div>
@@ -53,7 +53,7 @@ export default async function VerifyEmailPage({
                 className="inline-flex items-center justify-center rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
                 href="/login"
               >
-                Iniciar sesion
+                Iniciar sesión
               </Link>
             </div>
           ) : (
@@ -62,7 +62,7 @@ export default async function VerifyEmailPage({
                 <XCircle aria-hidden className="size-8 text-danger-strong" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-foreground">Verificacion fallida</h1>
+                <h1 className="text-2xl font-bold text-foreground">Verificación fallida</h1>
                 <p className="mt-2 text-sm text-muted-foreground">{result.error}</p>
               </div>
               <Link
@@ -75,7 +75,7 @@ export default async function VerifyEmailPage({
           )}
         </div>
         <p className="mt-6 text-center text-xs text-muted-foreground">
-          Tecnologia de NCI Automation
+          Tecnología de NCI Automation
         </p>
       </div>
     </main>

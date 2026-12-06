@@ -12,7 +12,7 @@ export class DisabledAiProvider implements IAiProvider {
   async complete(_request: AiCompletionRequest): Promise<AiCompletionResult> {
     return {
       provider: "disabled",
-      content: "La funcionalidad de IA esta desactivada. Active la IA en la configuracion del tenant para obtener analisis avanzados.",
+      content: "La funcionalidad de IA está desactivada. Active la IA en la configuración del tenant para obtener análisis avanzados.",
       promptTokens: 0,
       completionTokens: 0,
       totalTokens: 0,

@@ -33,12 +33,12 @@ export async function createInvitation(
   ]);
 
   if (!isInvitableRole(role) || !canGrantRole(membership.role, role)) {
-    return { ok: false, code: "ROLE_NOT_ALLOWED", message: "Rol no permitido para invitacion." };
+    return { ok: false, code: "ROLE_NOT_ALLOWED", message: "Rol no permitido para invitación." };
   }
 
   const parsedEmail = invitationEmailSchema.safeParse(email);
   if (!parsedEmail.success) {
-    return { ok: false, code: "INVALID_EMAIL", message: "Correo invalido." };
+    return { ok: false, code: "INVALID_EMAIL", message: "Correo inválido." };
   }
   const normalizedEmail = parsedEmail.data;
 
@@ -55,7 +55,7 @@ export async function createInvitation(
     where: { tenantId_email: { tenantId: tenant.id, email: normalizedEmail } },
   });
   if (existingInvitation && !existingInvitation.usedAt && existingInvitation.expiresAt > new Date()) {
-    return { ok: false, code: "ALREADY_PENDING", message: "Ya existe una invitacion pendiente para este correo." };
+    return { ok: false, code: "ALREADY_PENDING", message: "Ya existe una invitación pendiente para este correo." };
   }
 
   // Cada invitacion es un correo saliente desde el dominio de la plataforma: se limita por tenant.
@@ -63,7 +63,7 @@ export async function createInvitation(
     return {
       ok: false,
       code: "RATE_LIMITED",
-      message: "Se alcanzo el limite de correos de alta por hora. Intente de nuevo mas tarde.",
+      message: "Se alcanzó el límite de correos de alta por hora. Intente de nuevo más tarde.",
     };
   }
 
@@ -139,7 +139,7 @@ export async function createInvitation(
     });
     return {
       ok: true,
-      warning: "No se pudo enviar el correo de invitacion. Revise la configuracion de correo y vuelva a enviarla.",
+      warning: "No se pudo enviar el correo de invitación. Revise la configuración de correo y vuelva a enviarla.",
     };
   }
 
@@ -179,7 +179,7 @@ export async function revokeInvitation(tenantSlug: string, invitationId: string)
   });
 
   if (!invitation) {
-    return { ok: false, message: "Invitacion no encontrada o ya utilizada." };
+    return { ok: false, message: "Invitación no encontrada o ya utilizada." };
   }
 
   await db.userInvitation.delete({ where: { id: invitationId } });

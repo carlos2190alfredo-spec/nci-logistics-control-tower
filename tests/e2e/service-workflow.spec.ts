@@ -42,7 +42,7 @@ function driverTripCard(page: Page, tripId: string) {
 async function advanceDriver(page: Page, tripId: string, status: string) {
   const card = driverTripCard(page, tripId);
   await card.locator('select[name="nextStatus"]').selectOption(status);
-  await card.getByRole("button", { name: "Confirmar accion" }).click();
+  await card.getByRole("button", { name: "Confirmar acción" }).click();
   await page.waitForLoadState("networkidle");
 }
 
@@ -132,7 +132,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await page.getByLabel("Origen").fill(uniqueOrigin);
     await page.getByLabel("Destino").fill(uniqueDestination);
     await page.getByLabel("Fecha requerida").fill(requestedAt);
-    await page.getByLabel("Numero de contenedor").fill(`NCIU${String(stamp).slice(-7)}`);
+    await page.getByLabel("Número de contenedor").fill(`NCIU${String(stamp).slice(-7)}`);
     await page.getByLabel("Booking o referencia").fill(booking);
     await page.getByRole("button", { name: "Crear solicitud" }).click();
     await page.waitForLoadState("networkidle");
@@ -188,15 +188,15 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
       await advanceDriver(page, tripId, status);
     }
     const driverCard = driverTripCard(page, tripId);
-    await driverCard.getByLabel("Descripcion interna de incidencia").fill("Demora E2E por espera en terminal.");
+    await driverCard.getByLabel("Descripción interna de incidencia").fill("Demora E2E por espera en terminal.");
     await driverCard.getByLabel("Mensaje visible al cliente").fill("Incidencia E2E visible para cliente.");
     await driverCard.getByRole("button", { name: "Reportar" }).click();
     await page.waitForLoadState("networkidle");
 
     const refreshedDriverCard = driverTripCard(page, tripId);
     await refreshedDriverCard.getByLabel("Nombre del receptor").fill("Receptor E2E");
-    await refreshedDriverCard.getByLabel("Observacion de entrega").fill("Entrega E2E sin novedades finales.");
-    await refreshedDriverCard.getByLabel("Fotografia o documento de evidencia").setInputFiles(evidencePath);
+    await refreshedDriverCard.getByLabel("Observación de entrega").fill("Entrega E2E sin novedades finales.");
+    await refreshedDriverCard.getByLabel("Fotografía o documento de evidencia").setInputFiles(evidencePath);
     await refreshedDriverCard.getByRole("button", { name: "Registrar evidencia y firma" }).click();
     await page.waitForLoadState("networkidle");
     await logout(page);

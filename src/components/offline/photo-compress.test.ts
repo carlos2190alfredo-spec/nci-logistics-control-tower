@@ -68,7 +68,7 @@ describe("assertFitsUploadLimit", () => {
   it("acepta archivos dentro del limite y rechaza los que lo exceden con mensaje en espanol", () => {
     expect(() => assertFitsUploadLimit(new Blob([new Uint8Array(MAX_UPLOAD_BYTES)]))).not.toThrow();
     expect(() => assertFitsUploadLimit(new Blob([new Uint8Array(MAX_UPLOAD_BYTES + 1)]))).toThrow(PhotoTooLargeError);
-    expect(() => assertFitsUploadLimit(new Blob([new Uint8Array(4 * MB)]))).toThrow(/maximo es 3 MB/);
+    expect(() => assertFitsUploadLimit(new Blob([new Uint8Array(4 * MB)]))).toThrow(/máximo es 3 MB/);
   });
 });
 
@@ -143,6 +143,6 @@ describe("prepareEvidenceFile", () => {
   });
 
   it("rechaza fotos por encima del limite de entrada", async () => {
-    await expect(prepareEvidenceFile(jpegFile(MAX_RAW_IMAGE_BYTES + 1))).rejects.toThrow(/excede el limite/);
+    await expect(prepareEvidenceFile(jpegFile(MAX_RAW_IMAGE_BYTES + 1))).rejects.toThrow(/excede el límite/);
   });
 });

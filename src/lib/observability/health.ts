@@ -52,7 +52,7 @@ export async function checkPostgres(): Promise<HealthCheckResult> {
       durationMs,
       checkedAt,
       severity: "critical",
-      ...(result ? {} : { message: "Query returned no rows", remediation: "Verificar docker compose ps y conexion a PostgreSQL" }),
+      ...(result ? {} : { message: "Query returned no rows", remediation: "Verificar docker compose ps y conexión a PostgreSQL" }),
     };
   } catch (err) {
     return {

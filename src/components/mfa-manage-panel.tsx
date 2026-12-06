@@ -18,7 +18,7 @@ export function MfaManagePanel() {
     return (
       <Card className="grid gap-4">
         <Alert tone="success" title="MFA desactivado">
-          La autenticacion de dos factores ha sido desactivada. Su cuenta ahora solo usa contrasena.
+          La autenticación de dos factores ha sido desactivada. Su cuenta ahora solo usa contraseña.
         </Alert>
         <a
           className="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
@@ -38,9 +38,9 @@ export function MfaManagePanel() {
             <Key aria-hidden className="size-5 text-success-strong" />
           </div>
           <div>
-            <p className="font-semibold text-foreground">Codigos regenerados</p>
+            <p className="font-semibold text-foreground">Códigos regenerados</p>
             <p className="text-sm text-muted-foreground">
-              Los codigos anteriores fueron invalidados. Guarde estos nuevos codigos en un lugar seguro.
+              Los códigos anteriores fueron invalidados. Guarde estos nuevos códigos en un lugar seguro.
             </p>
           </div>
         </div>
@@ -54,7 +54,7 @@ export function MfaManagePanel() {
         </div>
 
         <Alert tone="warning" title="Importante">
-          Cada codigo solo puede usarse una vez. No se mostraran de nuevo.
+          Cada código solo puede usarse una vez. No se mostrarán de nuevo.
         </Alert>
 
         <a
@@ -77,7 +77,7 @@ export function MfaManagePanel() {
           <div>
             <p className="font-semibold text-foreground">MFA activo</p>
             <p className="text-sm text-muted-foreground">
-              Su cuenta esta protegida con autenticacion de dos factores.
+              Su cuenta está protegida con autenticación de dos factores.
             </p>
           </div>
         </div>
@@ -86,17 +86,17 @@ export function MfaManagePanel() {
       <Card className="grid gap-4">
         <div className="flex items-center gap-3">
           <Key aria-hidden className="size-5 text-muted-foreground" />
-          <p className="font-semibold text-foreground">Regenerar codigos de recuperacion</p>
+          <p className="font-semibold text-foreground">Regenerar códigos de recuperación</p>
         </div>
         <p className="text-sm text-muted-foreground">
-          Genera nuevos codigos e invalida los anteriores. Necesita su contrasena y un codigo TOTP actual.
+          Genera nuevos códigos e invalida los anteriores. Necesita su contraseña y un código TOTP actual.
         </p>
 
         {showRegenerate ? (
           <form action={regenerateAction} className="grid gap-3">
-            <Field label="Contrasena actual" name="password" type="password" />
+            <Field label="Contraseña actual" name="password" type="password" />
             <Field
-              label="Codigo TOTP actual"
+              label="Código TOTP actual"
               name="code"
               type="text"
               inputMode="numeric"
@@ -108,7 +108,7 @@ export function MfaManagePanel() {
               <Alert tone="danger">{regenerateState.error}</Alert>
             ) : null}
             <div className="flex gap-2">
-              <SubmitButton variant="secondary">Regenerar codigos</SubmitButton>
+              <SubmitButton variant="secondary">Regenerar códigos</SubmitButton>
               <button
                 className="rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
                 onClick={() => setShowRegenerate(false)}
@@ -124,7 +124,7 @@ export function MfaManagePanel() {
             onClick={() => setShowRegenerate(true)}
             type="button"
           >
-            Regenerar codigos
+            Regenerar códigos
           </button>
         )}
       </Card>
@@ -132,17 +132,17 @@ export function MfaManagePanel() {
       <Card className="grid gap-4">
         <div className="flex items-center gap-3">
           <ShieldOff aria-hidden className="size-5 text-danger" />
-          <p className="font-semibold text-foreground">Desactivar autenticacion de dos factores</p>
+          <p className="font-semibold text-foreground">Desactivar autenticación de dos factores</p>
         </div>
         <p className="text-sm text-muted-foreground">
-          Desactivar MFA reduce la seguridad de su cuenta. Necesita su contrasena y un codigo TOTP actual.
+          Desactivar MFA reduce la seguridad de su cuenta. Necesita su contraseña y un código TOTP actual.
         </p>
 
         {showDeactivate ? (
           <form action={deactivateAction} className="grid gap-3">
-            <Field label="Contrasena actual" name="password" type="password" />
+            <Field label="Contraseña actual" name="password" type="password" />
             <Field
-              label="Codigo TOTP actual"
+              label="Código TOTP actual"
               name="code"
               type="text"
               inputMode="numeric"

@@ -14,7 +14,7 @@ import {
 } from "@/lib/server/actions";
 import { calculateRouteEstimateAction } from "@/lib/server/route-actions";
 import { generateDriverRecommendationAction } from "@/lib/server/driver-recommendation-actions";
-import { proofStatusLabel, proofStatusTone, tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
+import { fileStatusLabel, fileStatusTone, proofStatusLabel, proofStatusTone, tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDate, formatDateShort } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/button";
@@ -39,6 +39,7 @@ export type OperationsTrip = Prisma.TripGetPayload<{
     serviceRequest: { select: { cargoDetails: true; priority: true; source: true; internalNotes: true } };
     proof: true;
     documents: true;
+    fileAttachments: { select: { id: true; filename: true; status: true; proofId: true } };
     events: true;
     stops: true;
     routeEstimates: true;
@@ -92,6 +93,13 @@ export function TripOperationsCard({
   const exceptions = exceptionStatuses(trip.status, role);
   const canAssign = ASSIGNABLE_TRIP_STATUSES.includes(trip.status);
   const proofDocuments = trip.documents.filter((document) => document.proofId === trip.proof?.id);
+  // Archivos de la evidencia que todavía no se liberaron (cuarentena, escaneo, rechazo): no tienen documento aún.
+  // Los intentos rechazados o infectados solo importan si no hubo un reintento bueno (la evidencia reutiliza el mismo proofId).
+  const proofFiles = trip.fileAttachments.filter((file) => file.proofId === trip.proof?.id);
+  const proofHasAvailableFile = proofFiles.some((file) => file.status === "AVAILABLE");
+  const proofPendingFiles = proofFiles.filter(
+    (file) => file.status !== "AVAILABLE" && (!proofHasAvailableFile || (file.status !== "REJECTED" && file.status !== "INFECTED")),
+  );
   const requiresEquipment = trip.serviceType?.requiresEquipment ?? true;
   const cargo = summarizeCargo(trip.serviceRequest?.cargoDetails);
 
@@ -151,7 +159,7 @@ export function TripOperationsCard({
             <dd className="font-medium text-foreground">{trip.driver?.name ?? "Sin asignar"}</dd>
           </div>
           <div className="flex justify-between gap-2 sm:block">
-            <dt className="text-muted-foreground">Vehiculo</dt>
+            <dt className="text-muted-foreground">Vehículo</dt>
             <dd className="font-medium text-foreground">{trip.vehicle?.code ?? "Sin unidad"}</dd>
           </div>
           <div className="flex justify-between gap-2 sm:block">
@@ -170,7 +178,7 @@ export function TripOperationsCard({
         ) : null}
         {trip.events.length ? (
           <div className="mt-4 border-t border-border pt-3.5">
-            <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-faint-foreground">Ultimos hitos</p>
+            <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-faint-foreground">Últimos hitos</p>
             <Timeline>
               {trip.events.map((event, eventIndex) => (
                 <TimelineItem
@@ -195,11 +203,11 @@ export function TripOperationsCard({
           >
             <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <Truck aria-hidden className="size-3.5" />
-              Asignacion de recursos
+              Asignación de recursos
             </p>
             <input name="tripId" type="hidden" value={trip.id} />
             <div className="grid gap-2.5 sm:grid-cols-3">
-              <SelectField defaultValue={trip.vehicleId ?? ""} label="Vehiculo" name="vehicleId">
+              <SelectField defaultValue={trip.vehicleId ?? ""} label="Vehículo" name="vehicleId">
                 {vehicles.map((vehicle) => {
                   const isBlocked = blockedAssets?.has(`VEHICULO:${normalizeFleetCode(vehicle.code)}`) ?? false;
                   return (
@@ -230,7 +238,7 @@ export function TripOperationsCard({
                 ))}
               </SelectField>
             </div>
-            <TextArea label="Notas de asignacion" name="notes" rows={1} />
+            <TextArea label="Notas de asignación" name="notes" rows={1} />
             <SubmitButton>Asignar</SubmitButton>
           </ActionForm>
         ) : null}
@@ -260,10 +268,10 @@ export function TripOperationsCard({
         ) : null}
 
         {exceptions.length ? (
-          <Collapsible icon={<Ban />} summary="Cancelar o registrar excepcion" tone="warning">
+          <Collapsible icon={<Ban />} summary="Cancelar o registrar excepción" tone="warning">
             <ActionForm action={transitionTripAction.bind(null, tenantSlug)} className="grid gap-2.5">
               <input name="tripId" type="hidden" value={trip.id} />
-              <SelectField label="Accion de excepcion" name="nextStatus">
+              <SelectField label="Acción de excepción" name="nextStatus">
                 {exceptions.map((status) => (
                   <option key={status} value={status}>
                     {exceptionActionLabel[status] ?? tripStatusLabel[status]}
@@ -277,13 +285,13 @@ export function TripOperationsCard({
                 required
                 rows={2}
               />
-              <SubmitButton variant="danger">Aplicar excepcion</SubmitButton>
+              <SubmitButton variant="danger">Aplicar excepción</SubmitButton>
             </ActionForm>
           </Collapsible>
         ) : null}
 
         {/* Estimacion de ruta */}
-        <Collapsible icon={<Route />} summary="Estimacion de ruta">
+        <Collapsible icon={<Route />} summary="Estimación de ruta">
           {trip.routeEstimates && trip.routeEstimates.length > 0 ? (
             <div className="grid gap-2 text-sm">
               {(() => {
@@ -311,7 +319,7 @@ export function TripOperationsCard({
                     ) : null}
                     {latest.durationSeconds != null ? (
                       <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Duracion estimada</span>
+                        <span className="text-muted-foreground">Duración estimada</span>
                         <span className="font-mono font-medium text-foreground">
                           {Math.ceil(latest.durationSeconds / 60)} min
                         </span>
@@ -336,21 +344,21 @@ export function TripOperationsCard({
               })()}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Sin estimacion de ruta. Agregue paradas con coordenadas para calcular.</p>
+            <p className="text-sm text-muted-foreground">Sin estimación de ruta. Agregue paradas con coordenadas para calcular.</p>
           )}
           {trip.stops && trip.stops.length >= 2 ? (
             <form action={calculateRouteEstimateAction} className="mt-3">
               <input name="tenantSlug" type="hidden" value={tenantSlug} />
               <input name="tripId" type="hidden" value={trip.id} />
               <SubmitButton variant="secondary">
-                {trip.routeEstimates && trip.routeEstimates.length > 0 ? "Recalcular ruta" : "Calcular estimacion"}
+                {trip.routeEstimates && trip.routeEstimates.length > 0 ? "Recalcular ruta" : "Calcular estimación"}
               </SubmitButton>
             </form>
           ) : null}
         </Collapsible>
 
         {/* Recomendacion de conductor */}
-        <Collapsible icon={<Brain />} summary="Recomendacion de conductor">
+        <Collapsible icon={<Brain />} summary="Recomendación de conductor">
           {trip.driverRecommendations && trip.driverRecommendations.length > 0 ? (
             <div className="grid gap-2 text-sm">
               {trip.driverRecommendations
@@ -381,12 +389,12 @@ export function TripOperationsCard({
                 ))}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Genere una recomendacion para asistir en la asignacion de conductor.</p>
+            <p className="text-sm text-muted-foreground">Genere una recomendación para asistir en la asignación de conductor.</p>
           )}
           <form action={generateDriverRecommendationAction} className="mt-3">
             <input name="tenantSlug" type="hidden" value={tenantSlug} />
             <input name="tripId" type="hidden" value={trip.id} />
-            <SubmitButton variant="secondary">Generar recomendacion</SubmitButton>
+            <SubmitButton variant="secondary">Generar recomendación</SubmitButton>
           </form>
         </Collapsible>
 
@@ -420,6 +428,22 @@ export function TripOperationsCard({
                   </li>
                 ))}
               </ul>
+            ) : null}
+            {proofPendingFiles.length ? (
+              <div className="grid gap-1.5 rounded-md border border-warning/30 bg-warning-soft/60 p-2.5" data-testid="proof-pending-files">
+                <p className="text-xs font-semibold text-warning-strong">Archivos de la evidencia sin liberar</p>
+                <ul className="grid gap-1 text-xs">
+                  {proofPendingFiles.map((file) => (
+                    <li className="flex flex-wrap items-center justify-between gap-2" key={file.id}>
+                      <span className="truncate font-mono">{file.filename}</span>
+                      <StatusBadge label={fileStatusLabel[file.status]} tone={fileStatusTone[file.status]} />
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted-foreground">
+                  Un archivo se libera cuando termina la revisión de seguridad. Si queda rechazado o infectado, pida al conductor otra fotografía.
+                </p>
+              </div>
             ) : null}
             {trip.proof.status === "SUBMITTED" ? (
               <>

@@ -52,7 +52,7 @@ export function SyncStatus({ className }: { className?: string }) {
         )}
       >
         {online ? <Wifi aria-hidden className="size-3.5" /> : <WifiOff aria-hidden className="size-3.5" />}
-        {online ? "En linea" : "Sin conexion"}
+        {online ? "En línea" : "Sin conexión"}
       </span>
       {items.length ? (
         items.map((item) => (
@@ -72,7 +72,7 @@ export function SyncStatus({ className }: { className?: string }) {
       )}
       {lastSynced ? (
         <span className="text-[11px] text-faint-foreground">
-          Ultima sincronizacion:{" "}
+          Última sincronización:{" "}
           <time className="tabular-nums" dateTime={lastSynced}>
             {new Date(lastSynced).toLocaleTimeString("es-PA", { hour: "numeric", minute: "2-digit" })}
           </time>

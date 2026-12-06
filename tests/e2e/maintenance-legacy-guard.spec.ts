@@ -95,7 +95,7 @@ test("MAINT-LEGACY-001 una orden antigua con otras mayúsculas y espacios bloque
 
   // 2) Aun forzando la opción desde el navegador, el servidor rechaza y nada cambia.
   await option.evaluate((el) => el.removeAttribute("disabled"));
-  await card.getByLabel("Vehiculo").selectOption(ids.vehicleId);
+  await card.getByLabel("Vehículo").selectOption(ids.vehicleId);
   await card.getByLabel("Equipo").selectOption(ids.equipmentId);
   await card.getByLabel("Conductor").selectOption(ids.driverId);
   await card.getByRole("button", { name: "Asignar" }).click();
@@ -109,7 +109,7 @@ test("MAINT-LEGACY-001 una orden antigua con otras mayúsculas y espacios bloque
   await page.goto(`/t/${ids.slug}/trips`, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
   const card2 = page.getByTestId(`trip-card-${ids.tripId}`);
-  await card2.getByLabel("Vehiculo").selectOption(ids.vehicleId);
+  await card2.getByLabel("Vehículo").selectOption(ids.vehicleId);
   await card2.getByLabel("Equipo").selectOption(ids.equipmentId);
   await card2.getByLabel("Conductor").selectOption(ids.driverId);
   await card2.getByRole("button", { name: "Asignar" }).click();

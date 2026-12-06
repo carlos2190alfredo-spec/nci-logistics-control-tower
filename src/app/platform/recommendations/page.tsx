@@ -17,6 +17,7 @@ import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import type { StatusTone } from "@/lib/ui/status";
+import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
@@ -69,7 +70,7 @@ export default async function PlatformRecommendationsPage() {
 
         <Card>
           <CardHeader
-            description="Ultimas 50 recomendaciones generadas por el motor de IA basado en reglas."
+            description="Últimas 50 recomendaciones generadas por el motor de IA basado en reglas."
             icon={<Brain />}
             title="Recomendaciones recientes"
           />
@@ -80,7 +81,7 @@ export default async function PlatformRecommendationsPage() {
                   <TableHeaderCell>Tenant</TableHeaderCell>
                   <TableHeaderCell>Tipo</TableHeaderCell>
                   <TableHeaderCell>Prioridad</TableHeaderCell>
-                  <TableHeaderCell>Titulo</TableHeaderCell>
+                  <TableHeaderCell>Título</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell>Regla</TableHeaderCell>
                   <TableHeaderCell>Fecha</TableHeaderCell>
@@ -90,7 +91,7 @@ export default async function PlatformRecommendationsPage() {
                 {recommendations.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center text-faint-foreground py-8">
-                      No hay recomendaciones generadas aun. Activa el motor IA para un tenant desde su configuracion.
+                      No hay recomendaciones generadas aun. Activa el motor IA para un tenant desde su configuración.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -106,7 +107,7 @@ export default async function PlatformRecommendationsPage() {
                         <TableCell><span className="line-clamp-1">{r.title}</span></TableCell>
                         <TableCell>{r.status}</TableCell>
                         <TableCell><code className="text-xs">{r.ruleId}</code></TableCell>
-                        <TableCell className="text-xs text-faint-foreground">{r.createdAt.toLocaleDateString("es")}</TableCell>
+                        <TableCell className="text-xs text-faint-foreground">{formatDay(r.createdAt)}</TableCell>
                       </TableRow>
                     );
                   })

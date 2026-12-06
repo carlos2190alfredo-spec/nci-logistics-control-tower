@@ -54,7 +54,7 @@ export async function verifyEmailToken(
   if (!user)
     return {
       ok: false,
-      error: "Enlace de verificacion invalido o ya utilizado.",
+      error: "Enlace de verificación inválido o ya utilizado.",
     };
   if (user.emailVerified) {
     return { ok: true, userId: user.id };
@@ -65,7 +65,7 @@ export async function verifyEmailToken(
   ) {
     return {
       ok: false,
-      error: "El enlace de verificacion ha expirado. Solicite uno nuevo.",
+      error: "El enlace de verificación ha expirado. Solicite uno nuevo.",
     };
   }
 

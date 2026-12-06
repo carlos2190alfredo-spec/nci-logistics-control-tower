@@ -210,7 +210,7 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
           actorId: ctx.userId,
           fromStatus: trip.status,
           toStatus: nextStatus,
-          note: note ?? "Accion registrada por conductor (offline sync).",
+          note: note ?? "Acción registrada por conductor (offline sync).",
           visibleToCustomer: true,
         },
       });

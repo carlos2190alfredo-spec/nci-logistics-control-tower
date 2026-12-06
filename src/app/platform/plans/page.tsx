@@ -37,21 +37,21 @@ export default async function PlatformPlansPage() {
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[{ label: "Plataforma", href: "/platform" }, { label: "Planes" }]}
-          description="Configuracion de planes y limites por nivel."
-          title="Gestion de Planes"
+          description="Configuración de planes y límites por nivel."
+          title="Gestión de Planes"
         />
 
         <Card>
-          <CardHeader description="Planes disponibles y sus limites." icon={<Settings />} title="Planes" />
+          <CardHeader description="Planes disponibles y sus límites." icon={<Settings />} title="Planes" />
           <div className="mt-4">
             <DataTable caption="Planes de la plataforma">
               <TableHead>
                 <tr>
                   <TableHeaderCell>Plan</TableHeaderCell>
-                  <TableHeaderCell>Codigo</TableHeaderCell>
+                  <TableHeaderCell>Código</TableHeaderCell>
                   <TableHeaderCell className="text-right">Max usuarios</TableHeaderCell>
                   <TableHeaderCell className="text-right">Max conductores</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Max vehiculos</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Max vehículos</TableHeaderCell>
                   <TableHeaderCell className="text-right">Max clientes</TableHeaderCell>
                   <TableHeaderCell className="text-right">Max documentos</TableHeaderCell>
                   <TableHeaderCell>Portal</TableHeaderCell>
