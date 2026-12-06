@@ -75,3 +75,6 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 - ~~Modo soporte auditado con banner visible y cierre auditado~~ (2026-07-22 — sección 22 del spec)
 - ~~E2E de módulos Panamá (cumplimiento, contenedores, hazmat, mantenimiento, finanzas, tenant isolation)~~ (2026-07-22 — 10/10 verde)
 - ~~Estabilización E2E contra rate-limit MFA~~ (2026-07-23 — globalSetup + retries + beforeEach por spec)
+
+> Rediseño responsive (ADR-056, rama `fase4/ui-premium`): quedan unificar el menú de administración con el operativo (decisión del dueño), reducir el HTML de `/trips` (1,55 MB con 34 viajes), escapar `%`/`_` en las listas con `?q=`, auditar con sesión la plataforma y llevar barra inferior/búsqueda al portal del cliente.
+

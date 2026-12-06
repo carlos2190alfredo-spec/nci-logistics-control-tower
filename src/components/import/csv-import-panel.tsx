@@ -95,13 +95,13 @@ export function CsvImportPanel({ tenantSlug, kind, canImport }: { tenantSlug: st
 
   return (
     <details className="rounded-lg border border-border p-4" data-testid="csv-import-panel">
-      <summary className="cursor-pointer text-sm font-semibold text-foreground">Importar {label} desde un archivo (CSV)</summary>
+      <summary className="cursor-pointer py-2.5 text-sm font-semibold text-foreground">Importar {label} desde un archivo (CSV)</summary>
       <div className="mt-4 grid gap-4">
         <p className="text-sm text-muted-foreground">
           1. Descargue la plantilla. 2. Llénela (puede guardar su hoja de Excel como CSV; se aceptan comas y punto y coma). 3. Selecciónela aquí y revise la vista previa.
         </p>
         <a
-          className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-primary hover:text-primary-hover"
+          className="inline-flex min-h-10 w-fit items-center gap-2 text-sm font-semibold text-primary hover:text-primary-hover"
           download={template.filename}
           href={`data:text/csv;charset=utf-8,${encodeURIComponent(template.csv)}`}
         >

@@ -45,7 +45,7 @@ export function DispatchBoard({ basePath, groups }: { basePath: string; groups: 
             {trips.length === 0 ? (
               <p className="px-1 py-3 text-xs text-faint-foreground">Sin viajes</p>
             ) : (
-              <ul className="grid gap-2">
+              <ul className="grid grid-cols-1 gap-2">
                 {trips.map((trip) => (
                   <li key={trip.id}>
                     <Link

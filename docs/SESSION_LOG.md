@@ -325,3 +325,12 @@
 - Verificación: tsc, eslint, 2068 unitarias, 148 de BD, security:check, build y E2E 134/136 (2 intermitentes que pasan al reintento). Una primera tanda E2E se descartó por solapamiento de dos corridas.
 - Sin commit ni PR todavía; el dueño pidió además un rediseño premium (sesión aparte).
 - Con OK del dueño («Si»): PR #14 fusionado (`df3c6fd`, squash) tras CI 5/5; Production READY, `/login` y liveness 200. Solo se comprobó el login en Production; fechas y bloque de archivos sin liberar sin ver allí.
+
+## 2026-12-06 — Auditoría de interfaz y rediseño responsive (ADR-056)
+
+- Sesión derivada de la que cerró ADR-055. Trabajo en un worktree aparte (`../logistic-ui-premium`, rama `fase4/ui-premium`) para no pisar la E2E que corría en la carpeta principal; sin tocar `main` ni Production.
+- Auditoría con `scripts/ui-audit.ts` (propietario/operaciones, despachador, conductor, portal; 4 anchos). Antes: 7 pantallas con desborde a 375 px; botones a 16 px/400; objetivos de 20–34 px; campo de fecha del portal superpuesto; cabecera del conductor cortada; `/trips` lento solo en desarrollo.
+- Preguntas al dueño: identidad → «Refinar la actual»; estructura → marcó barra inferior, tablas como tarjetas, búsqueda global y «Solo lo ya hecho» (contradictorio; se construyeron las tres).
+- Perfil de plataforma no auditado con sesión (MFA en la cuenta demo).
+
+- Cierre: se detuvo el `pnpm dev` de la carpeta principal (puerto 3000, con visto bueno de la sesión que lo lanzó) y se corrió la E2E completa una sola vez desde el worktree: 134 pasan + 2 intermitentes, 0 fallos (14,5 min). Primer intento sin `.env.local` cargado falló en `global-setup` (sin `DATABASE_URL`); no cuenta. Resto de verificaciones repetidas tras el rebase sobre `main` `df3c6fd`: tsc, lint, 2073 unitarias, 153 de BD, security:check, build.

@@ -276,7 +276,7 @@ export default async function CustomerPortalPage({
             title={`${tenant.name} - Portal Cliente`}
           />
 
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <MetricCard
               hint="En ejecución o programados"
               href="#servicios"
@@ -472,7 +472,7 @@ export default async function CustomerPortalPage({
                   title="Avance autorizado"
                 />
                 {activeTrip ? (
-                  <div className="anim-scale-in mt-4 grid gap-4">
+                  <div className="anim-scale-in mt-4 grid grid-cols-1 gap-4">
                     <ManifestProgress
                       className="rounded-2xl border border-border bg-surface-sunken/50 px-3 py-4"
                       status={activeTrip.status}
@@ -592,7 +592,7 @@ export default async function CustomerPortalPage({
                         />
                         {trip.proofReady ? (
                           <a
-                            className="ml-auto inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary-hover"
+                            className="ml-auto inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary-hover"
                             href={`/api/t/${tenantSlug}/proof/${trip.id}`}
                           >
                             <FileText aria-hidden className="size-4" />

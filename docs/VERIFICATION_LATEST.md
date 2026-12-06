@@ -1,5 +1,24 @@
 # VERIFICATION LATEST
 
+## 2026-12-06 — Rediseño responsive, navegación y búsqueda (ADR-056) — rama `fase4/ui-premium`, sin fusionar
+
+Verificado sobre `main` `df3c6fd` (ADR-055 ya fusionado), con `.env.local` local.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `pnpm lint` | Limpios |
+| `pnpm test` | 110 archivos, 2073 pruebas pasan (nuevas: `global-search.test.ts`, caso de `shortLabel` en `tenant-nav.test.ts`) |
+| `pnpm test:db` | 20 archivos, 153 pruebas pasan (nuevo `global-search.db.test.ts`, 5: aciertos del propio tenant, aislamiento entre tenants con ids ajenos, cerrado → historial, permisos por rol, consulta corta y comodines) |
+| `pnpm security:check` | Todas las verificaciones pasan |
+| `pnpm build` | Compila |
+| E2E completa (corrida única, puerto 3000 con el código del worktree) | 134 pasan, 2 intermitentes que pasan al reintento, 0 fallan; 14,5 min. Intermitentes: `panama-modules.spec.ts:42` (el enlace «Reporte PDF» aparece duplicado por el streaming: mismo patrón ya visto en ADR-055) y `AI-E2E-002` (`page.goto` con `ERR_ABORTED`) |
+| Auditoría repetible (`scripts/ui-audit.ts`, 116 páginas × 4 anchos, perfiles propietario, despachador, conductor y portal) | Después: 0 páginas con desborde horizontal (antes: 7 pantallas a 375 px, hasta 528 px de exceso), 0 controles sin nombre, 0 errores de consola. A 375 px queda 1 de 29 páginas con algún objetivo táctil menor de 40 px; en 768/1440/1920 px quedan controles de 32–38 px (puntero fino, densidad compacta a propósito) |
+| Navegador (capturas revisadas) | Conductores e historial apilados en móvil, tablero, cabecera del conductor, diálogo de búsqueda, cajón «Más» |
+| `/trips` en `next build` + `next start` | 0,43–0,49 s, pero 1,55 MB de HTML con 34 viajes activos (la lentitud de 7–13 s era solo del modo desarrollo) |
+| No verificado | Perfil de plataforma con sesión (la cuenta demo tiene MFA); aspecto en Production y en dispositivos físicos; lector de pantalla real con el combobox de búsqueda y la barra inferior; barra inferior/búsqueda para portal y plataforma (no existen) |
+
+Nota: la primera E2E se lanzó sin cargar `.env.local` y falló en `global-setup` por falta de `DATABASE_URL`; los resultados de arriba son de la segunda corrida, única. El `pnpm dev` de la carpeta principal (puerto 3000) se detuvo antes, con el visto bueno de la sesión que lo lanzó.
+
 ## 2026-12-05 — Hallazgos de interfaz (ADR-055) — rama `fase4/ui-hallazgos`, sin fusionar
 
 | Verificación | Resultado |

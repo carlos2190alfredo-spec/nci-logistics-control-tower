@@ -305,7 +305,7 @@ export default async function CompliancePage({
 
           {canApproveExceptions ? (
             <details className="mt-4 rounded-lg border border-border p-3">
-              <summary className="cursor-pointer text-sm font-semibold text-foreground">
+              <summary className="cursor-pointer py-2.5 text-sm font-semibold text-foreground">
                 Aprobar excepción
               </summary>
               <form

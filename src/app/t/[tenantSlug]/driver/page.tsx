@@ -155,7 +155,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
 
                   {trip.events.length ? (
                     <details className="group mt-4">
-                      <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-faint-foreground transition-colors hover:text-muted-foreground">
+                      <summary className="flex min-h-10 cursor-pointer items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-faint-foreground transition-colors hover:text-muted-foreground">
                         <CircleAlert aria-hidden className="size-3.5" />
                         Últimas acciones registradas
                       </summary>

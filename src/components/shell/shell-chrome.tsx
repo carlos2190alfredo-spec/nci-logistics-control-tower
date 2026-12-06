@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Shield, X } from "lucide-react";
+import { Ellipsis, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Shield, X } from "lucide-react";
 import { logoutAction } from "@/lib/server/actions";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/ui/brand";
+import { GlobalSearch } from "@/components/shell/global-search";
 import { OfflineQueueBadge } from "@/components/offline/offline-queue-badge";
 import { useEnabledModules } from "@/components/shell/tenant-modules";
 import type { OptionalModuleKey } from "@/lib/modules";
@@ -23,6 +24,12 @@ export type ShellNavItem = {
 export type ShellNavGroup = {
   title?: string;
   items: ShellNavItem[];
+  /**
+   * Etiqueta corta para la barra inferior móvil (ADR-056). Solo los grupos que la declaran
+   * aparecen como pestaña; el resto del menú queda en «Más». Sin ningún grupo con etiqueta
+   * corta no se dibuja la barra y el acceso sigue siendo el botón de menú.
+   */
+  shortLabel?: string;
 };
 
 const SIDEBAR_STORAGE_KEY = "nci-lct-sidebar-collapsed";
@@ -62,6 +69,65 @@ function isItemActive(pathname: string, item: ShellNavItem) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Grupos visibles: oculta los ítems de módulos opcionales apagados y los grupos que quedan vacíos. */
+function useVisibleGroups(allGroups: ShellNavGroup[]) {
+  const enabledModules = useEnabledModules();
+  return enabledModules
+    ? allGroups
+        .map((group) => ({ ...group, items: group.items.filter((item) => !item.module || enabledModules.has(item.module)) }))
+        .filter((group) => group.items.length > 0)
+    : allGroups;
+}
+
+/**
+ * Barra inferior móvil (ADR-056): cuatro pestañas fijas al alcance del pulgar y «Más», que abre el
+ * menú completo. Cada pestaña lleva al primer ítem visible de su grupo y se marca activa si cualquier
+ * ítem del grupo lo está. Se oculta desde `lg`, donde ya hay sidebar.
+ */
+function BottomNav({ groups, pathname, onMore }: { groups: ShellNavGroup[]; pathname: string; onMore: () => void }) {
+  const tabs = groups
+    .filter((group) => group.shortLabel)
+    .slice(0, 4)
+    .map((group) => ({
+      label: group.shortLabel as string,
+      href: group.items[0].href,
+      icon: group.items[0].icon,
+      active: group.items.some((item) => isItemActive(pathname, item)),
+    }));
+  if (tabs.length === 0) return null;
+  const tabStyles = "relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold leading-none transition-colors";
+  return (
+    <nav
+      aria-label="Navegación inferior"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_12px_rgba(11,35,56,0.08)] backdrop-blur lg:hidden"
+    >
+      <ul className="mx-auto grid max-w-xl grid-cols-5">
+        {tabs.map((tab) => (
+          <li className="min-w-0" key={tab.href}>
+            <Link
+              aria-current={tab.active ? "page" : undefined}
+              className={cn(tabStyles, tab.active ? "text-primary" : "text-muted-foreground hover:text-foreground")}
+              href={tab.href}
+            >
+              {tab.active ? <span aria-hidden className="absolute inset-x-4 top-0 h-0.5 rounded-b-full bg-primary" /> : null}
+              <span aria-hidden className="[&>svg]:size-5">{tab.icon}</span>
+              <span className="max-w-full truncate">{tab.label}</span>
+            </Link>
+          </li>
+        ))}
+        <li className="min-w-0">
+          <button aria-haspopup="dialog" className={cn(tabStyles, "w-full text-muted-foreground hover:text-foreground")} onClick={onMore} type="button">
+            <span aria-hidden className="[&>svg]:size-5">
+              <Ellipsis />
+            </span>
+            <span>Más</span>
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
 function NavLinks({
   groups: allGroups,
   pathname,
@@ -73,12 +139,7 @@ function NavLinks({
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
-  const enabledModules = useEnabledModules();
-  const groups = enabledModules
-    ? allGroups
-        .map((group) => ({ ...group, items: group.items.filter((item) => !item.module || enabledModules.has(item.module)) }))
-        .filter((group) => group.items.length > 0)
-    : allGroups;
+  const groups = useVisibleGroups(allGroups);
   return (
     <nav aria-label="Navegación principal" className="grid gap-4">
       {groups.map((group, groupIndex) => (
@@ -136,7 +197,15 @@ export function ShellChrome({
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const visibleGroups = useVisibleGroups(navGroups);
+  const hasBottomNav = visibleGroups.some((group) => group.shortLabel);
+  // La búsqueda de registros solo existe para el menú operativo del tenant (el mismo que tiene barra
+  // inferior, es decir, roles con vista operativa); en las demás vistas solo se buscan pantallas.
+  const tenantSlug = /^\/t\/([^/]+)/.exec(pathname)?.[1] ?? null;
+  const searchEndpoint = hasBottomNav && tenantSlug ? `/api/t/${encodeURIComponent(tenantSlug)}/search` : null;
   const drawerRef = useRef<HTMLDivElement | null>(null);
+  // Quien abrió el menú (botón de menú o «Más» de la barra inferior): ahí vuelve el foco al cerrarlo.
+  const openerRef = useRef<HTMLElement | null>(null);
 
   const toggleCollapsed = useCallback(() => {
     toggleSidebarCollapsed();
@@ -144,15 +213,43 @@ export function ShellChrome({
 
   useEffect(() => {
     if (!mobileOpen) return;
+    const opener = openerRef.current;
     drawerRef.current?.focus();
+    // Diálogo modal (WAI-ARIA): Escape cierra, Tab queda dentro del drawer y, al cerrar,
+    // el foco vuelve al botón que lo abrió (ADR-056).
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false);
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !drawerRef.current) return;
+      const focusable = Array.from(
+        drawerRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      ).filter((node) => node.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === drawerRef.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      opener?.focus();
+    };
   }, [mobileOpen]);
 
   const closeMobile = useCallback(() => setMobileOpen(false), []);
+  const openMobile = useCallback(() => {
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setMobileOpen(true);
+  }, []);
 
   return (
     <div className="flex min-h-screen">
@@ -232,13 +329,15 @@ export function ShellChrome({
             <button
               aria-label="Abrir menú de navegación"
               className="grid size-10 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted lg:hidden"
-              onClick={() => setMobileOpen(true)}
+              onClick={openMobile}
               type="button"
             >
               <Menu aria-hidden className="size-4.5" />
             </button>
+            <p className="min-w-0 truncate text-sm font-bold text-foreground sm:hidden">{brandName}</p>
             <p className="hidden text-xs font-semibold uppercase tracking-[0.16em] text-faint-foreground sm:block">{brandContext}</p>
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
+              <GlobalSearch endpoint={searchEndpoint} groups={visibleGroups} />
               <OfflineQueueBadge />
               {topExtra}
               <div className="hidden text-right sm:block">
@@ -247,6 +346,7 @@ export function ShellChrome({
               </div>
               <Link
                 className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+                aria-label="Seguridad de la cuenta"
                 href="/account/security"
                 title="Seguridad de la cuenta"
               >
@@ -265,10 +365,14 @@ export function ShellChrome({
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-6" id="contenido-principal">
+        <main
+          className={cn("mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-6", hasBottomNav && "pb-24 lg:pb-6")}
+          id="contenido-principal"
+        >
           {children}
         </main>
       </div>
+      <BottomNav groups={visibleGroups} onMore={openMobile} pathname={pathname} />
     </div>
   );
 }

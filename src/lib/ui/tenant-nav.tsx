@@ -4,6 +4,7 @@ import {
   DollarSign,
   Flame,
   History,
+  IdCard,
   Inbox,
   LayoutDashboard,
   ListChecks,
@@ -40,6 +41,7 @@ export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellN
   const groups: ShellNavGroup[] = [
     {
       title: "Hoy",
+      shortLabel: "Hoy",
       items: [
         ...when(
           canView,
@@ -51,6 +53,7 @@ export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellN
     },
     {
       title: "Viajes",
+      shortLabel: "Viajes",
       items: [
         ...when(
           canView,
@@ -64,6 +67,7 @@ export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellN
     },
     {
       title: "Clientes",
+      shortLabel: "Clientes",
       items: [
         ...when(can("tenant.catalogs.view"), { label: "Clientes", href: `${base}/customers`, icon: <Users /> }),
         ...when(canView, { label: "Portal cliente", href: `${base}/portal`, icon: <Monitor /> }),
@@ -71,12 +75,13 @@ export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellN
     },
     {
       title: "Flota y conductores",
+      shortLabel: "Flota",
       items: [
         ...when(can("tenant.catalogs.view"), { label: "Flota", href: `${base}/fleet`, icon: <Truck /> }),
-        ...when(can("tenant.drivers.manage"), { label: "Conductores", href: `${base}/admin/drivers`, icon: <Truck /> }),
+        ...when(can("tenant.drivers.manage"), { label: "Conductores", href: `${base}/admin/drivers`, icon: <IdCard /> }),
         ...when(can("tenant.maintenance.view"), { label: "Mantenimiento", href: `${base}/maintenance`, icon: <Wrench />, module: "maintenance" }),
         ...when(can("tenant.compliance.view"), { label: "Cumplimiento", href: `${base}/compliance`, icon: <ShieldCheck />, module: "compliance" }),
-        ...when(["DRIVER", "TENANT_OWNER", "DISPATCHER"].includes(role), { label: "PWA conductor", href: `${base}/driver`, icon: <Smartphone /> }),
+        ...when(["DRIVER", "TENANT_OWNER", "DISPATCHER"].includes(role), { label: "App del conductor", href: `${base}/driver`, icon: <Smartphone /> }),
       ],
     },
     {

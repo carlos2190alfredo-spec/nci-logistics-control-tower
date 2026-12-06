@@ -81,3 +81,14 @@ Shells (`@/components/shell`): `AppShell` (plataforma/tenant/portal: skip link, 
 - Iconos emoji o de más de una librería (solo Lucide, `size-4`/`size-5`, stroke por defecto).
 - Texto informativo únicamente por color.
 - Cambiar labels/roles usados por las pruebas E2E (`Correo`, `Contrasena`, `Entrar`, `Salir`, `Crear solicitud`, `Confirmar y convertir`, `Asignar`, `Avanzar`, `Confirmar accion`, `Reportar`, `Registrar evidencia y firma`, `Aprobar evidencia y generar POD`, testids `request-card-*`, `trip-card-*`, `driver-trip-card-*`, headings de página).
+
+## Responsive y navegación móvil (ADR-056, 2026-12-06)
+
+- **Cuadrículas**: `.grid` ya trae `grid-template-columns: minmax(0, 1fr)` (capa `components`); un `grid-cols-*` o `sm:grid-cols-*` lo reemplaza. No hace falta repetir `grid-cols-1`, pero una cuadrícula con columnas fijas sigue necesitando `minmax(0, …)`.
+- **Botones**: `button { font: inherit }` está en `@layer base`; `text-sm`/`font-semibold` de las utilidades ahora sí aplican. Campos de texto: 16 px a propósito (iOS no hace zoom).
+- **Objetivo táctil**: 40 px como mínimo (44 px en el conductor). `@media (pointer: coarse)` sube `a.inline-flex`, `button.inline-flex` y `summary` a 40 px; los enlaces en línea dentro de un párrafo quedan fuera.
+- **Barra inferior móvil**: un grupo de `ShellNavGroup` con `shortLabel` es una pestaña (máximo cuatro) y «Más» abre el menú completo. Sin ningún `shortLabel` no hay barra.
+- **Tablas**: `DataTable` se apila como tarjetas bajo 640 px (etiquetas desde los encabezados, `StackedTableEnhancer`); `stack={false}` conserva el scroll horizontal. Una celda sin encabezado visible (acciones) ocupa todo el ancho.
+- **Búsqueda global**: Ctrl/Cmd+K; pantallas del menú en el navegador y registros del tenant por `/api/t/<slug>/search` (permisos por rol, ver ADR-056).
+- **Auditoría repetible**: `pnpm exec tsx scripts/ui-audit.ts <salida> [baseURL] [perfiles] [rutas]`.
+

@@ -200,11 +200,25 @@ body {
   }
 }
 
-button,
+/*
+ * Los campos de texto heredan SIN capa el tamaño del cuerpo (16 px): por debajo de 16 px iOS Safari
+ * hace zoom al enfocar. Es intencional que `text-sm` no los achique.
+ */
 input,
 select,
 textarea {
   font: inherit;
+}
+
+/*
+ * Los botones heredan la fuente DENTRO de la capa base (ADR-056). Fuera de ella, `font: inherit`
+ * ganaba a las utilidades de Tailwind (que viven en una capa) y todo botón ignoraba su `text-sm`
+ * y su `font-semibold`: se veían a 16 px y peso 400 en vez del 14 px / 600 del sistema de diseño.
+ */
+@layer base {
+  button {
+    font: inherit;
+  }
 }
 
 button:not(:disabled),
@@ -282,6 +296,90 @@ button:not(:disabled),
 /* Entrada de página completa */
 .anim-page {
   animation: fade-in-up var(--duration-slow) var(--ease-out-soft) both;
+}
+
+/*
+ * Columna base que SÍ se encoge (ADR-056). Un `grid` de Tailwind sin columnas explícitas usa una pista
+ * `auto`, y una pista `auto` crece hasta el ancho mínimo de su contenido: una tabla de 560 px o un
+ * texto sin cortes dentro de una tarjeta ensanchaba toda la página a 375 px (hasta 528 px de desborde
+ * en conductores, historial, contenedores, hazmat, portal…). Está en la capa `components` (por debajo
+ * de las utilidades): cualquier `grid-cols-*`, también los responsivos como `sm:grid-cols-2`, la reemplaza.
+ */
+@layer components {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * Objetivo táctil mínimo de 40 px en pantallas táctiles (WCAG 2.5.8 / HIG). Los botones y enlaces
+ * con aspecto de control (`inline-flex`, incluidos los de `buttonStyles` en tamaño `sm`) no bajan
+ * de esa altura; los enlaces dentro de un párrafo quedan fuera (no son `inline-flex`).
+ */
+@media (pointer: coarse) {
+  a.inline-flex,
+  button.inline-flex,
+  summary {
+    min-height: 2.5rem;
+  }
+}
+
+/*
+ * Tablas apiladas en teléfono (ADR-056). Solo aplica cuando `StackedTableEnhancer` ya etiquetó las
+ * celdas (`data-stack="ready"`); antes o sin JavaScript la tabla conserva su scroll horizontal.
+ */
+@media (max-width: 639.98px) {
+  table[data-stack="ready"] {
+    display: block;
+    min-width: 0;
+  }
+  table[data-stack="ready"] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  table[data-stack="ready"] tbody {
+    display: block;
+  }
+  table[data-stack="ready"] tbody tr {
+    display: grid;
+    gap: 0.125rem;
+    padding: 0.75rem 1rem;
+  }
+  table[data-stack="ready"] tbody td {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, 36%) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.2rem 0;
+    text-align: left;
+  }
+  table[data-stack="ready"] tbody td::before {
+    content: attr(data-label);
+    padding-top: 0.15rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--faint-foreground);
+  }
+  /* Celdas sin encabezado visible (acciones, filas de «sin datos»): ocupan todo el ancho. */
+  table[data-stack="ready"] tbody td[data-label=""] {
+    display: block;
+  }
+  table[data-stack="ready"] tbody td[data-label=""]::before {
+    content: none;
+  }
+}
+
+/* Los campos de fecha nativos traen un ancho intrínseco que se salía de su columna. */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] {
+  min-width: 0;
 }
 
 /* Entrada escalonada de tarjetas/filas: style={{ "--stagger": n }} (n = índice, tope recomendado 8) */
