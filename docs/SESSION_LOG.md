@@ -332,3 +332,4 @@
 - Preguntas al dueño: identidad → «Refinar la actual»; estructura → marcó barra inferior, tablas como tarjetas, búsqueda global y «Solo lo ya hecho» (contradictorio; se construyeron las tres).
 - Perfil de plataforma no auditado con sesión (MFA en la cuenta demo).
 
+- Cierre: se detuvo el `pnpm dev` de la carpeta principal (puerto 3000, con visto bueno de la sesión que lo lanzó) y se corrió la E2E completa una sola vez desde el worktree: 134 pasan + 2 intermitentes, 0 fallos (14,5 min). Primer intento sin `.env.local` cargado falló en `global-setup` (sin `DATABASE_URL`); no cuenta. Resto de verificaciones repetidas tras el rebase sobre `main` `df3c6fd`: tsc, lint, 2073 unitarias, 153 de BD, security:check, build.
