@@ -1,13 +1,20 @@
 import { randomUUID } from "node:crypto";
 import type { FileStatus, ScanVerdict as PrismaScanVerdict } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
-import { getAntivirusProvider, type ScanResult } from "@/lib/server/antivirus";
+import { getAntivirusProvider, type AntivirusProvider, type ScanResult } from "@/lib/server/antivirus";
 import { getStorageBucket, uploadBuffer, getStorageClient } from "@/lib/server/storage";
 import { CopyObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { logger } from "@/lib/server/logger";
 import { stripExif } from "@/lib/server/exif-strip";
+import { isCdrImageMime, isCdrReleaseEnabled, reencodeImage } from "@/lib/server/image-cdr";
 
 const QUARANTINE_PREFIX = "quarantine/";
+
+/** Dependencias inyectables (pruebas). En producción se usa el antivirus configurado y `process.env`. */
+export type PipelineDeps = { antivirus?: AntivirusProvider; env?: Record<string, string | undefined> };
+
+/** Texto del veredicto cuando una imagen se libera por reconstrucción y no por el antivirus (ADR-054). */
+export const CDR_RELEASE_DETAIL = "CDR: imagen reconstruida; antivirus no disponible (ADR-054)";
 
 export class FilePipelineError extends Error {
   code: string;
@@ -66,7 +73,7 @@ export async function quarantineUpload(input: {
   return { fileAttachmentId: attachment.id };
 }
 
-export async function scanFile(fileAttachmentId: string): Promise<ScanResult> {
+export async function scanFile(fileAttachmentId: string, deps: PipelineDeps = {}): Promise<ScanResult> {
   const db = getDb();
   const attachment = await db.fileAttachment.findUniqueOrThrow({
     where: { id: fileAttachmentId },
@@ -78,7 +85,7 @@ export async function scanFile(fileAttachmentId: string): Promise<ScanResult> {
 
   // El proveedor se resuelve ANTES de marcar SCANNING: si la configuracion es invalida
   // (p. ej. ANTIVIRUS_URL sin ANTIVIRUS_TOKEN) el archivo queda como estaba y no atascado.
-  const av = getAntivirusProvider();
+  const av = deps.antivirus ?? getAntivirusProvider();
 
   await db.fileAttachment.update({
     where: { id: fileAttachmentId },
@@ -87,6 +94,11 @@ export async function scanFile(fileAttachmentId: string): Promise<ScanResult> {
 
   const isAvailable = await av.ping();
   if (!isAvailable) {
+    // ADR-054: con el interruptor encendido, una IMAGEN se libera reconstruyéndola; todo lo demás (PDF) sigue
+    // fail closed. Con el interruptor apagado el comportamiento es el de ADR-011.
+    if (isCdrReleaseEnabled(deps.env ?? process.env) && isCdrImageMime(attachment.mimeType)) {
+      return releaseImageByCdr(attachment);
+    }
     await db.fileAttachment.update({
       where: { id: fileAttachmentId },
       data: { status: "PENDING_SCAN" },
@@ -100,19 +112,7 @@ export async function scanFile(fileAttachmentId: string): Promise<ScanResult> {
   let result: ScanResult;
   let durationMs: number;
   try {
-    const { GetObjectCommand } = await import("@aws-sdk/client-s3");
-    const client = getStorageClient();
-    const response = await client.send(
-      new GetObjectCommand({
-        Bucket: attachment.bucket,
-        Key: attachment.quarantineKey,
-      }),
-    );
-    const bodyBytes = await response.Body?.transformToByteArray();
-    if (!bodyBytes) {
-      throw new FilePipelineError("STORAGE_ERROR", "Failed to read quarantined file");
-    }
-    const buffer = Buffer.from(bodyBytes);
+    const buffer = await readQuarantined(attachment);
 
     const startMs = Date.now();
     result = await av.scan(buffer);
@@ -163,6 +163,89 @@ export async function scanFile(fileAttachmentId: string): Promise<ScanResult> {
   });
 
   return result;
+}
+
+async function readQuarantined(attachment: { bucket: string; quarantineKey: string }): Promise<Buffer> {
+  const { GetObjectCommand } = await import("@aws-sdk/client-s3");
+  const response = await getStorageClient().send(
+    new GetObjectCommand({ Bucket: attachment.bucket, Key: attachment.quarantineKey }),
+  );
+  const bodyBytes = await response.Body?.transformToByteArray();
+  if (!bodyBytes) {
+    throw new FilePipelineError("STORAGE_ERROR", "Failed to read quarantined file");
+  }
+  return Buffer.from(bodyBytes);
+}
+
+/**
+ * Libera una imagen sin antivirus (ADR-054). El archivo de cuarentena se vuelve a reconstruir AQUÍ, en el punto de
+ * liberación, aunque ya se hubiera reconstruido al subirlo: así lo que se publica es siempre salida de sharp, también
+ * para archivos subidos antes de este cambio o en un servidor donde sharp no cargó. Se reemplaza el objeto de
+ * cuarentena por la versión reconstruida y se deja constancia en `file_scan_events` (veredicto CLEAN con el motivo y
+ * el motor). Si la imagen no se puede reconstruir, el archivo vuelve a PENDING_SCAN y no se publica.
+ */
+async function releaseImageByCdr(attachment: {
+  id: string;
+  bucket: string;
+  quarantineKey: string;
+  mimeType: string;
+  filename: string;
+}): Promise<ScanResult> {
+  const db = getDb();
+  const startMs = Date.now();
+  try {
+    const original = await readQuarantined(attachment);
+    const rebuilt = await reencodeImage(original, attachment.mimeType);
+    await uploadBuffer({
+      objectKey: attachment.quarantineKey,
+      body: rebuilt.buffer,
+      contentType: rebuilt.mimeType,
+      contentDisposition: `attachment; filename="${attachment.filename}"`,
+    });
+    const durationMs = Date.now() - startMs;
+
+    await db.$transaction(async (tx) => {
+      await tx.fileScanEvent.create({
+        data: {
+          fileAttachmentId: attachment.id,
+          verdict: "CLEAN",
+          detail: CDR_RELEASE_DETAIL,
+          engineVersion: rebuilt.engine,
+          durationMs,
+        },
+      });
+      // Condicionada a SCANNING: si otro proceso ya lo movió, no se pisa su estado.
+      const updated = await tx.fileAttachment.updateMany({
+        where: { id: attachment.id, status: "SCANNING" },
+        data: {
+          status: "CLEAN",
+          scanVerdict: "CLEAN",
+          scanDetail: CDR_RELEASE_DETAIL,
+          scannedAt: new Date(),
+          sizeBytes: rebuilt.buffer.length,
+        },
+      });
+      if (updated.count !== 1) {
+        throw new FilePipelineError("INVALID_STATE", "File changed state during CDR release");
+      }
+    });
+
+    logger.warn("file released by image CDR without antivirus", {
+      fileAttachmentId: attachment.id,
+      engine: rebuilt.engine,
+      durationMs,
+    });
+    return { verdict: "CLEAN", detail: CDR_RELEASE_DETAIL };
+  } catch (error) {
+    await db.fileAttachment
+      .updateMany({ where: { id: attachment.id, status: "SCANNING" }, data: { status: "PENDING_SCAN" } })
+      .catch(() => undefined);
+    logger.error("image CDR release failed", {
+      fileAttachmentId: attachment.id,
+      safeMessage: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+    });
+    throw error;
+  }
 }
 
 export async function promoteFile(fileAttachmentId: string): Promise<{ objectKey: string }> {
@@ -245,12 +328,12 @@ export async function processUploadThroughPipeline(input: {
   mimeType: string;
   buffer: Buffer;
   targetKey: string;
-}): Promise<{ fileAttachmentId: string; objectKey: string | null; verdict: string }> {
+}, deps: PipelineDeps = {}): Promise<{ fileAttachmentId: string; objectKey: string | null; verdict: string }> {
   const { fileAttachmentId } = await quarantineUpload(input);
 
   let scanResult: ScanResult;
   try {
-    scanResult = await scanFile(fileAttachmentId);
+    scanResult = await scanFile(fileAttachmentId, deps);
   } catch (error) {
     if (error instanceof FilePipelineError && error.code === "AV_UNAVAILABLE") {
       logger.warn("AV unavailable, file stays in quarantine", { fileAttachmentId });

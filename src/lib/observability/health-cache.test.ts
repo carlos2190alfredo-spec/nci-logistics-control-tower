@@ -74,6 +74,29 @@ describe("runHealthChecksCached", () => {
     expect(ping).toHaveBeenCalledTimes(2);
   });
 
+  it("incluye la reconstrucción de imágenes (ADR-054) con el motor real", async () => {
+    const { runHealthChecks } = await import("./health");
+    const check = (await runHealthChecks()).checks.find((item) => item.name === "image_cdr");
+    expect(check).toMatchObject({ status: "HEALTHY", severity: "warning" });
+    expect(check?.message).toMatch(/^sharp-/);
+  });
+
+  it("si la reconstrucción de imágenes falla, la salud queda DEGRADED (no UNHEALTHY)", async () => {
+    vi.doMock("@/lib/server/image-cdr", () => ({
+      reencodeImage: vi.fn(async () => {
+        throw new Error("sharp no disponible: falta el binario");
+      }),
+    }));
+    try {
+      const { runHealthChecks } = await import("./health");
+      const summary = await runHealthChecks();
+      expect(summary.status).toBe("DEGRADED");
+      expect(summary.checks.find((item) => item.name === "image_cdr")).toMatchObject({ status: "UNHEALTHY", severity: "warning" });
+    } finally {
+      vi.doUnmock("@/lib/server/image-cdr");
+    }
+  });
+
   it("un fallo del gateway se reporta como UNHEALTHY sin lanzar", async () => {
     ping.mockRejectedValue(new Error("ANTIVIRUS_URL requiere ANTIVIRUS_TOKEN."));
     const { runHealthChecks } = await import("./health");

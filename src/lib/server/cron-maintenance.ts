@@ -4,7 +4,8 @@ import type { HealthSummary, ServiceStatus } from "@/lib/observability/health";
 import { runHealthChecks } from "@/lib/observability/health";
 import { raiseAlert, resolveAlert, type AlertInput } from "@/lib/observability/alerts";
 import { getDb } from "@/lib/server/db";
-import { FilePipelineError, promoteFile, rejectFile, scanFile } from "@/lib/server/file-pipeline";
+import { FilePipelineError, promoteFile, rejectFile, scanFile, type PipelineDeps } from "@/lib/server/file-pipeline";
+import { CDR_IMAGE_MIME_TYPES, isCdrImageMime, isCdrReleaseEnabled } from "@/lib/server/image-cdr";
 import { logger } from "@/lib/server/logger";
 import { positionRetentionCutoff } from "@/lib/domain/driver-position";
 import { pruneExpiredRateLimits } from "@/lib/server/rate-limit";
@@ -176,9 +177,9 @@ async function publishPromotedDocument(fileAttachmentId: string, objectKey: stri
   });
 }
 
-async function processStuckFile(fileAttachmentId: string, alreadyClean: boolean): Promise<RescanOutcome> {
+async function processStuckFile(fileAttachmentId: string, alreadyClean: boolean, deps: PipelineDeps): Promise<RescanOutcome> {
   if (!alreadyClean) {
-    const result = await scanFile(fileAttachmentId);
+    const result = await scanFile(fileAttachmentId, deps);
     if (result.verdict === "INFECTED") {
       await rejectFile(fileAttachmentId);
       await settleReceipt(fileAttachmentId, "REJECTED");
@@ -202,6 +203,7 @@ async function processStuckFile(fileAttachmentId: string, alreadyClean: boolean)
 export async function rescanStuckFiles(
   now: Date = new Date(),
   timeBudgetMs: number = RESCAN_TIME_BUDGET_MS,
+  deps: PipelineDeps = {},
 ): Promise<RescanSummary> {
   const db = getDb();
   const { olderThan, newerThan } = rescanWindow(now);
@@ -209,14 +211,29 @@ export async function rescanStuckFiles(
     createdAt: { lt: olderThan, gt: newerThan },
     OR: [{ status: { in: ["QUARANTINE", "PENDING_SCAN"] } }, { status: "CLEAN", objectKey: null }],
   };
+  const select = { id: true, status: true, mimeType: true } as const;
+  // ADR-054: con la liberación por reconstrucción encendida, las imágenes van primero. Sin antivirus los PDF no
+  // avanzan nunca y, del más viejo al más nuevo, llenarían el lote y dejarían las imágenes esperando.
+  const cdrRelease = isCdrReleaseEnabled(deps.env ?? process.env);
+  const findBatch = cdrRelease
+    ? Promise.all([
+        db.fileAttachment.findMany({
+          where: { AND: [stuckWhere, { mimeType: { in: [...CDR_IMAGE_MIME_TYPES] } }] },
+          orderBy: { createdAt: "asc" },
+          take: RESCAN_BATCH_SIZE,
+          select,
+        }),
+        db.fileAttachment.findMany({
+          where: { AND: [stuckWhere, { mimeType: { notIn: [...CDR_IMAGE_MIME_TYPES] } }] },
+          orderBy: { createdAt: "asc" },
+          take: RESCAN_BATCH_SIZE,
+          select,
+        }),
+      ]).then(([images, others]) => [...images, ...others].slice(0, RESCAN_BATCH_SIZE))
+    : db.fileAttachment.findMany({ where: stuckWhere, orderBy: { createdAt: "asc" }, take: RESCAN_BATCH_SIZE, select });
 
   const [batch, eligible, abandoned] = await Promise.all([
-    db.fileAttachment.findMany({
-      where: stuckWhere,
-      orderBy: { createdAt: "asc" },
-      take: RESCAN_BATCH_SIZE,
-      select: { id: true, status: true },
-    }),
+    findBatch,
     db.fileAttachment.count({ where: stuckWhere }),
     db.fileAttachment.count({
       where: { status: { in: ["QUARANTINE", "PENDING_SCAN"] }, createdAt: { lte: newerThan } },
@@ -235,13 +252,17 @@ export async function rescanStuckFiles(
   };
 
   const startedAt = Date.now();
+  let antivirusDown = false;
   let index = 0;
   for (; index < batch.length; index++) {
     if (Date.now() - startedAt > timeBudgetMs) break;
     const row = batch[index];
 
+    // Sin antivirus, un archivo que no es imagen no puede avanzar: no se gasta otro intento en él.
+    if (antivirusDown && !(row.status === "CLEAN" || isCdrImageMime(row.mimeType))) continue;
+
     try {
-      const outcome = await processStuckFile(row.id, row.status === "CLEAN");
+      const outcome = await processStuckFile(row.id, row.status === "CLEAN", deps);
       summary.attempted++;
       if (outcome === "promoted") summary.promoted++;
       else if (outcome === "rejected") summary.rejected++;
@@ -249,7 +270,11 @@ export async function rescanStuckFiles(
     } catch (error) {
       if (error instanceof FilePipelineError && error.code === "AV_UNAVAILABLE") {
         logger.warn("maintenance.rescan.av_unavailable", { service: "maintenance" });
-        break;
+        // Sin la liberación por reconstrucción se corta el lote (todos fallarían igual). Con ella, se siguen
+        // atendiendo las imágenes del lote.
+        if (!cdrRelease) break;
+        antivirusDown = true;
+        continue;
       }
       if (error instanceof FilePipelineError && error.code === "INVALID_STATE") {
         // Otro proceso lo atendio entre la consulta y el escaneo.

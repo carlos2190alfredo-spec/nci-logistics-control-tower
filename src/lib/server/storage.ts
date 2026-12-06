@@ -1,6 +1,7 @@
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { envOrLocalDefault } from "@/lib/app-env";
+import { ImageCdrError, reencodeUploadedImage } from "@/lib/server/image-cdr";
 
 /**
  * Contrato de uploads:
@@ -12,6 +13,8 @@ import { envOrLocalDefault } from "@/lib/app-env";
  *   El cliente reduce las fotos antes de enviarlas (`photo-compress.ts`).
  * - Nombre se normaliza; la ruta final la construye el servidor con prefijo por tenant.
  * - Firma se persiste como data URL PNG en DB con validación de longitud mínima.
+ * - Las imágenes se reconstruyen (decodificar y volver a codificar, ADR-054): lo que se guarda lo escribió el
+ *   servidor, sin metadatos ni bytes ajenos a los píxeles. Una imagen que no se puede decodificar se rechaza.
  */
 
 const allowedMimeTypes = new Map([
@@ -119,7 +122,17 @@ export async function validateUploadedFile(file: File): Promise<{ filename: stri
     throw new UploadRejectedError("UPLOAD_REJECTED", "El contenido del archivo no coincide con el tipo declarado.");
   }
 
-  return { filename, buffer, mimeType: detected };
+  let rebuilt;
+  try {
+    rebuilt = await reencodeUploadedImage(buffer, detected);
+  } catch (error) {
+    if (error instanceof ImageCdrError) {
+      throw new UploadRejectedError("UPLOAD_REJECTED", "La imagen está dañada o no se pudo leer. Tome otra fotografía.");
+    }
+    throw error;
+  }
+
+  return { filename, buffer: rebuilt?.buffer ?? buffer, mimeType: detected };
 }
 
 export async function uploadBuffer(input: {

@@ -20,8 +20,9 @@ const users = {
   panDriverTwo: ["conductor2@panatruck.local", "Conductor22026!"],
 } as const;
 
+// PNG 1×1 válido (CRC correcto): desde ADR-054 las imágenes se decodifican y una corrupta se rechaza.
 const pngFixture = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lr6N9wAAAABJRU5ErkJggg==",
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==",
   "base64",
 );
 
