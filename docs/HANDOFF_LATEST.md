@@ -10,10 +10,11 @@
 
 ---
 
-## 2026-12-06 — Rutas y ubicación en vivo (ADR-057, BORRADOR): rama `fase4/rutas-ubicacion`
+## 2026-12-06 — Rutas y ubicación en vivo (ADR-057, BORRADOR): fusionada a `main` (PR #18, `5edbdae`)
 
 - Leer `docs/decisions/ADR-057-routes-and-live-location.md` (recomendación, plan, costos y 6 decisiones del dueño) y `docs/ROUTES_AND_LIVE_LOCATION_RESEARCH.md` (fuentes con marca verificado / extracto / no verificado).
-- Worktree: `.claude/worktrees/rutas-ubicacion` desde `origin/main` (`63cd84e`). **PR #18 hacia `main`, sin fusionar** (ya incluye `main` con el PR #17). Sin migración, sin cuentas ni claves.
+- Worktree: `.claude/worktrees/rutas-ubicacion` desde `origin/main` (`63cd84e`). Sin migración, sin cuentas ni claves.
+- Fusionada el 2026-12-07 con OK del dueño y CI en verde; Production READY `dpl_6RT25SbR…`, `/login` y liveness 200. El módulo sigue apagado; antes de encender Waze en una empresa real, revisión legal de sus términos.
 - Código: módulo `navigation_links` apagado; `src/lib/domain/navigation-links.ts`, `src/components/offline/trip-navigation-links.tsx`, app del conductor; E2E `NAV-001`.
 - No activar el proveedor `google` existente (ver ADR-057: guardado de resultados, hora pasada, tramo final, tope de gasto).
 - La ubicación en vivo NO está construida: espera decisiones y revisión legal.

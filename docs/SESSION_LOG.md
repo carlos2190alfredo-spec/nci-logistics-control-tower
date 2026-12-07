@@ -6,6 +6,11 @@
 - Con su visto bueno («Sí, empieza»): rama `fase4/ver-evidencia` desde `origin/main`; operaciones ya ve la evidencia antes de aprobar. Reproducido un 403 previo en el POD del portal (sin corregir). Publicado en un PR con OK del dueño.
 - Con OK del dueño («Sí, fusionar», «Revisa y fusiona»): PR #19 fusionado (`4e741c7`, squash) con el CI en verde; Production READY, `/login` y liveness 200. La pantalla nueva no se probó con sesión en Production.
 
+## 2026-12-07 — Fusión del PR #18 (ADR-057)
+
+- Con OK del dueño («Revisar y fusionar #18»): fusionado (`5edbdae`, squash) con el CI en verde; Production READY, `/login` y liveness 200. Solo entra el módulo apagado `navigation_links`; ADR-057 sigue en borrador.
+- Registrado en los documentos de estado después del PR #19, también con su OK.
+
 ## 2026-12-07 — Fusión del PR #17 (ADR-058)
 
 - Fusionado a `main` (`c521348`) con OK del dueño tras CI en verde; el contenido de `main` es idéntico a la rama probada. Production READY `dpl_A8Agdw…`, `/login` y liveness 200.

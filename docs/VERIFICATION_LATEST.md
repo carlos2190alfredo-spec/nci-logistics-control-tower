@@ -29,6 +29,17 @@ Verificado sobre `origin/main` `52095c9`, con la base, el almacén S3 y ClamAV l
 
 ---
 
+## 2026-12-07 — PR #18 fusionado (ADR-057)
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR en `eb750b1` | Lint/Typecheck/Test/Build, Playwright E2E, auditoría de dependencias y Vercel en verde |
+| `main` `5edbdae` frente a la rama | Sin diferencias |
+| Production | `dpl_6RT25SbR…` READY; `/login` y liveness 200; sin registros `error` ni `fatal` del despliegue en la revisión hecha minutos después |
+| No verificado | Los botones con sesión en Production; que abran Google Maps o Waze en un teléfono físico |
+
+---
+
 ## 2026-12-07 — PR #17 fusionado (ADR-058)
 
 | Verificación | Resultado |
@@ -42,7 +53,7 @@ Verificado sobre `origin/main` `52095c9`, con la base, el almacén S3 y ClamAV l
 
 ---
 
-## 2026-12-06 — Enlaces Google Maps / Waze y ADR-057 (rama `fase4/rutas-ubicacion`, PR #18 sin fusionar)
+## 2026-12-06 — Enlaces Google Maps / Waze y ADR-057 (rama `fase4/rutas-ubicacion`, antes de fusionar el PR #18)
 
 | Verificación | Resultado |
 |---|---|
