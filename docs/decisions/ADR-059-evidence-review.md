@@ -1,6 +1,6 @@
 # ADR-059 — Operaciones ve la evidencia antes de aprobarla
 
-Fecha: 2026-12-07 · Estado: **implementado en la rama `fase4/ver-evidencia`, en un PR sin fusionar** · Sin migración · Sin servicios nuevos ni costos.
+Fecha: 2026-12-07 · Estado: **fusionado a `main` (PR #19, `4e741c7`, 2026-12-07)** · Sin migración · Sin servicios nuevos ni costos.
 
 ## Contexto
 La tarjeta del viaje solo mostraba el nombre de cada archivo. Quien aprobaba la evidencia (y publicaba el POD al cliente) no podía ver las fotos, la firma ni la observación: la única descarga estaba en el portal del cliente, y solo después de aprobar.

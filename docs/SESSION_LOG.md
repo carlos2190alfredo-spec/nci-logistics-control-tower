@@ -3,7 +3,8 @@
 ## 2026-12-07 — Qué falta para terminar y evidencia visible (ADR-059)
 
 - Revisión del estado a petición del dueño: faltan producción real, antivirus para PDF, respaldos programados, textos legales y pruebas con sesión en la nube.
-- Con su visto bueno («Sí, empieza»): rama `fase4/ver-evidencia` desde `origin/main`; operaciones ya ve la evidencia antes de aprobar. Reproducido un 403 previo en el POD del portal (sin corregir). Publicado en un PR con OK del dueño; sin fusionar ni desplegar en Production.
+- Con su visto bueno («Sí, empieza»): rama `fase4/ver-evidencia` desde `origin/main`; operaciones ya ve la evidencia antes de aprobar. Reproducido un 403 previo en el POD del portal (sin corregir). Publicado en un PR con OK del dueño.
+- Con OK del dueño («Sí, fusionar», «Revisa y fusiona»): PR #19 fusionado (`4e741c7`, squash) con el CI en verde; Production READY, `/login` y liveness 200. La pantalla nueva no se probó con sesión en Production.
 
 ## 2026-12-07 — Fusión del PR #17 (ADR-058)
 

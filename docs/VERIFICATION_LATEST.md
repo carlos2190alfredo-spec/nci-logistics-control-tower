@@ -1,6 +1,17 @@
 # VERIFICATION LATEST
 
-## 2026-12-07 — Ver la evidencia antes de aprobar (ADR-059) — rama `fase4/ver-evidencia`, PR sin fusionar
+## 2026-12-07 — PR #19 fusionado (ADR-059)
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR en `b1eedf7` | Lint/Typecheck/Test/Build, Playwright E2E, auditoría de dependencias y Vercel en verde |
+| `main` `4e741c7` frente a la rama | Sin diferencias |
+| Production | `dpl_7H8naDw5…` READY; `/login` y liveness 200; la ruta de evidencia sin sesión redirige a `/login` (307); `/api/internal/health` 503 (log `health.degraded` con `checks: "clamav"`; fallo ya conocido) |
+| No verificado | «Ver foto», «Descargar» y la firma con sesión en Production |
+
+---
+
+## 2026-12-07 — Ver la evidencia antes de aprobar (ADR-059) — rama `fase4/ver-evidencia` (antes de fusionar)
 
 Verificado sobre `origin/main` `52095c9`, con la base, el almacén S3 y ClamAV locales.
 
