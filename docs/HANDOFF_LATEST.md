@@ -4,7 +4,7 @@
 
 - Leer `docs/decisions/ADR-058-no-invented-eta-or-demo-map.md`. **Sin migración.** Parte de `origin/main` (`63cd84e`).
 - Nuevo: `src/lib/server/trip-eta-actions.ts`, `ETA_EDITABLE_TRIP_STATUSES` (state-machine), desplegable «Indicar hora de llegada» en la tarjeta de viaje. `createThrowawayTenant` admite `isDemo: false`.
-- Pendiente del dueño: fusionar (redespliega Production) y si se limpia la ETA automática de viajes ya creados (SQL en el ADR; no ejecutado).
+- Pendiente del dueño: fusionar (redespliega Production). La limpieza de ETA antiguas está aprobada, pero la nube solo tiene empresas demo: 0 filas afectadas, nada ejecutado.
 - La rama `fase4/rutas-ubicacion` (ADR-057) no toca estos archivos; los documentos de estado sí chocarán al fusionar la segunda.
 
 ---

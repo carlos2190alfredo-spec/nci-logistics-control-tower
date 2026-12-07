@@ -13,7 +13,8 @@ Verificado sobre `main` `63cd84e`, con `.env.local` local.
 | E2E completa | 136 pasan, 2 intermitentes que pasan al reintento, 0 fallan; 18,1 min. Intermitentes: `panama-modules.spec.ts:42` (ya conocido) y `PHASE-001` (`page.goto` de `/trips` superó 120 s en el servidor de desarrollo). Incluye el nuevo `trip-eta-demo-map.spec.ts` (ETA-001 y ETA-002) |
 | Capturas de la tarjeta de viaje (escritorio y 375 px) | Formulario legible, sin desborde horizontal a 375 px |
 | SQL de limpieza del ADR | Probado en la base local en transacción revertida |
-| No verificado | Staging y Production (sin consultar ni modificar); cuántos viajes reales tienen la ETA automática |
+| Staging (solo lectura, `BEGIN TRANSACTION READ ONLY`) | 2 empresas, ambas demo: 11 y 5 viajes, los 16 con ETA +4 h; 0 viajes de empresas reales. Sin cambios |
+| No verificado | Las pantallas nuevas en Preview o Production |
 
 ---
 
