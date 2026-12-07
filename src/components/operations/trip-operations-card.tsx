@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { normalizeFleetCode } from "@/lib/fleet/asset-code";
 import { summarizeCargo } from "@/lib/domain/cargo-summary";
-import { ArrowRight, Ban, Brain, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Route, TriangleAlert, Truck, User } from "lucide-react";
+import { ArrowRight, Ban, Brain, CalendarClock, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Route, TriangleAlert, Truck, User } from "lucide-react";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
 import { dispatchPhaseOf, tripStateLayers } from "@/lib/domain/dispatch-phase";
-import { ASSIGNABLE_TRIP_STATUSES, exceptionStatuses, nextStatuses } from "@/lib/domain/state-machine";
+import { ASSIGNABLE_TRIP_STATUSES, ETA_EDITABLE_TRIP_STATUSES, exceptionStatuses, nextStatuses } from "@/lib/domain/state-machine";
+import { toTenantLocalInput } from "@/lib/datetime";
+import { setTripEtaAction } from "@/lib/server/trip-eta-actions";
 import {
   approveProofAction,
   assignTripAction,
@@ -20,7 +22,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/button";
 import { ActionForm } from "@/components/ui/action-form";
 import { Collapsible } from "@/components/ui/collapsible";
-import { SelectField, TextArea } from "@/components/ui/field";
+import { Field, SelectField, TextArea } from "@/components/ui/field";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { OperationsIncidentForm } from "@/components/tenant/operations-incident-form";
 import {
@@ -92,6 +94,8 @@ export function TripOperationsCard({
   const next = nextStatuses(trip.status, role);
   const exceptions = exceptionStatuses(trip.status, role);
   const canAssign = ASSIGNABLE_TRIP_STATUSES.includes(trip.status);
+  const canSetEta =
+    ETA_EDITABLE_TRIP_STATUSES.includes(trip.status) && ["DISPATCHER", "TENANT_OWNER", "OPERATIONS_MANAGER"].includes(role);
   const proofDocuments = trip.documents.filter((document) => document.proofId === trip.proof?.id);
   // Archivos de la evidencia que todavía no se liberaron (cuarentena, escaneo, rechazo): no tienen documento aún.
   // Los intentos rechazados o infectados solo importan si no hubo un reintento bueno (la evidencia reutiliza el mismo proofId).
@@ -153,6 +157,12 @@ export function TripOperationsCard({
           <div className="flex justify-between gap-2 sm:block">
             <dt className="text-muted-foreground">Programado</dt>
             <dd className="font-medium tabular-nums text-foreground">{formatDate(trip.scheduledAt)}</dd>
+          </div>
+          <div className="flex justify-between gap-2 sm:block">
+            <dt className="text-muted-foreground">Llegada estimada</dt>
+            <dd className="font-medium tabular-nums text-foreground" data-testid={`trip-eta-${trip.id}`}>
+              {trip.eta ? formatDate(trip.eta) : "Sin indicar"}
+            </dd>
           </div>
           <div className="flex justify-between gap-2 sm:block">
             <dt className="text-muted-foreground">Conductor</dt>
@@ -241,6 +251,24 @@ export function TripOperationsCard({
             <TextArea label="Notas de asignación" name="notes" rows={1} />
             <SubmitButton>Asignar</SubmitButton>
           </ActionForm>
+        ) : null}
+
+        {canSetEta ? (
+          <Collapsible icon={<CalendarClock />} summary="Indicar hora de llegada">
+            <ActionForm action={setTripEtaAction.bind(null, tenantSlug)} className="grid gap-2.5">
+              <input name="tripId" type="hidden" value={trip.id} />
+              <Field
+                defaultValue={trip.eta ? toTenantLocalInput(trip.eta) : ""}
+                help="Hora de Panamá. La ve el cliente. Déjela vacía para quitarla."
+                key={trip.eta?.toISOString() ?? "sin-eta"}
+                label="Hora estimada de llegada"
+                name="eta"
+                required={false}
+                type="datetime-local"
+              />
+              <SubmitButton variant="secondary">Guardar hora de llegada</SubmitButton>
+            </ActionForm>
+          </Collapsible>
         ) : null}
 
         {next.length ? (

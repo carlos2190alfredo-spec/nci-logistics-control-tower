@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-06 — Sin ETA inventada ni mapa demo en empresas reales (ADR-058): rama `fase4/sin-datos-inventados`, sin fusionar
+
+- Leer `docs/decisions/ADR-058-no-invented-eta-or-demo-map.md`. **Sin migración.** Parte de `origin/main` (`63cd84e`).
+- Nuevo: `src/lib/server/trip-eta-actions.ts`, `ETA_EDITABLE_TRIP_STATUSES` (state-machine), desplegable «Indicar hora de llegada» en la tarjeta de viaje. `createThrowawayTenant` admite `isDemo: false`.
+- Pendiente del dueño: fusionar (redespliega Production) y si se limpia la ETA automática de viajes ya creados (SQL en el ADR; no ejecutado).
+- La rama `fase4/rutas-ubicacion` (ADR-057) no toca estos archivos; los documentos de estado sí chocarán al fusionar la segunda.
+
+---
+
 ## 2026-12-06 — Objetivos táctiles y aviso PWA (addendum de ADR-056): rama `fase4/ui-tactil`, sin fusionar
 
 - Origen: recorrido móvil en Production con la sesión del propietario. El aviso PWA (`register-service-worker.tsx`, fijo abajo) tapaba la barra inferior (`shell-chrome.tsx`) hasta cerrarlo.

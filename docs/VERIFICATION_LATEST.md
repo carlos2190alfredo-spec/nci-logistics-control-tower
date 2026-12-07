@@ -1,5 +1,22 @@
 # VERIFICATION LATEST
 
+## 2026-12-06 — Sin ETA inventada ni mapa demo (ADR-058) — rama `fase4/sin-datos-inventados`, sin fusionar
+
+Verificado sobre `main` `63cd84e`, con `.env.local` local.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `pnpm lint` | Limpios |
+| `pnpm test` | 111 archivos, 2084 pruebas pasan (nuevo `trip-eta-actions.test.ts`) |
+| `pnpm test:db` | 20 archivos, 153 pruebas pasan |
+| `pnpm security:check`, `pnpm build` | Pasan |
+| E2E completa | 136 pasan, 2 intermitentes que pasan al reintento, 0 fallan; 18,1 min. Intermitentes: `panama-modules.spec.ts:42` (ya conocido) y `PHASE-001` (`page.goto` de `/trips` superó 120 s en el servidor de desarrollo). Incluye el nuevo `trip-eta-demo-map.spec.ts` (ETA-001 y ETA-002) |
+| Capturas de la tarjeta de viaje (escritorio y 375 px) | Formulario legible, sin desborde horizontal a 375 px |
+| SQL de limpieza del ADR | Probado en la base local en transacción revertida |
+| No verificado | Staging y Production (sin consultar ni modificar); cuántos viajes reales tienen la ETA automática |
+
+---
+
 ## 2026-12-06 — Aviso PWA y objetivos táctiles (rama `fase4/ui-tactil`, sin fusionar)
 
 | Verificación | Resultado |

@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-05
 
+> **Rama `fase4/sin-datos-inventados` (2026-12-06, sobre `main` con el PR #16; sin fusionar, sin migración):** (ADR-058) un viaje nuevo nace sin ETA (antes: hora programada + 4 h); operaciones la escribe en la tarjeta del viaje. El mapa «GPS Demo» solo aparece en empresas marcadas como demo. **Pendiente del dueño:** decidir si se limpia la ETA automática de los viajes ya creados.
+
 > **Rama `fase4/ui-tactil` (2026-12-06, sobre `main` con el PR #15; sin fusionar, sin migración):** correcciones del recorrido móvil en Production (addendum de ADR-056). El aviso «Instalar aplicación»/«Nueva versión» ya no tapa la barra inferior móvil (se apoya encima por debajo de `lg`), sus botones miden 44 px y el objetivo táctil mínimo con puntero táctil sube de 40 a 44 px.
 
 > **Rama `fase4/ui-premium` (2026-12-06, sobre `main` con ADR-055 ya fusionado; sin fusionar, sin migración):** auditoría de interfaz con herramienta repetible y rediseño responsive (ADR-056). Cero desbordes horizontales en 116 mediciones (antes: 7 pantallas a 375 px, hasta 528 px); botones con el tamaño y peso del sistema de diseño; objetivos táctiles de 40 px; barra inferior móvil (Hoy · Viajes · Clientes · Flota · Más); tablas apiladas como tarjetas en teléfono; búsqueda global Ctrl/Cmd+K (pantallas y registros del tenant, con permisos por rol y pruebas de aislamiento); foco del menú móvil; cabecera del conductor legible. Identidad visual sin cambios (el dueño eligió «Refinar la actual»). Verificado: tsc, lint, 2073 unitarias, 153 de BD, security:check, build y E2E completa 134 + 2 intermitentes, 0 fallos (ver `VERIFICATION_LATEST.md`).
