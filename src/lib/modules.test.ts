@@ -21,6 +21,11 @@ describe("módulos opcionales (ADR-039)", () => {
     expect([...OPTIONAL_MODULE_KEYS]).toEqual(expect.arrayContaining(PHASE3_MODULES));
   });
 
+  it("los enlaces a Google Maps y Waze (ADR-057) nacen apagados porque sacan un lugar hacia un tercero", () => {
+    expect(OPTIONAL_MODULE_KEYS).toContain("navigation_links");
+    expect(resolveEnabledModules([])).not.toContain("navigation_links");
+  });
+
   it("un propietario puede encender un módulo de la Fase 3 con una fila explícita", () => {
     expect(resolveEnabledModules([{ key: moduleFeatureKey("tracking"), enabled: true }])).toContain("tracking");
   });

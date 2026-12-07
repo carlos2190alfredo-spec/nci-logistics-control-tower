@@ -2,10 +2,22 @@
 
 ## 2026-12-07 — Ver la evidencia antes de aprobar (ADR-059): rama `fase4/ver-evidencia`, PR sin fusionar
 
-- Leer `docs/decisions/ADR-059-evidence-review.md`. **Sin migración.** Parte de `origin/main` (`52095c9`). El PR #18 (ADR-057) sigue abierto y tocará los mismos documentos de estado.
+- Leer `docs/decisions/ADR-059-evidence-review.md`. **Sin migración.** Parte de `origin/main` (`52095c9`). El PR #18 (ADR-057) se fusionó a `main` (`5edbdae`) y se incorporó a esta rama; solo chocó este documento.
 - Nuevo: ruta `api/t/[tenantSlug]/evidence/[documentId]`, permiso `tenant.evidence.view`, `isEvidenceFileReadable`, enlaces y firma en `trip-operations-card.tsx`, `tests/e2e/evidence-review.spec.ts`.
 - Pendiente: fusionar el PR (lo decide el dueño); corregir el 403 del POD en la lista de documentos del portal; ofrecer la evidencia en el historial.
 - Trampas: en la carpeta principal `pnpm lint` revisa también `.claude/worktrees/` y falla por código ajeno (usar `--ignore-pattern '.claude/**'`); con el servidor de desarrollo en frío el primer login puede pasar de 30 s.
+
+---
+
+## 2026-12-06 — Rutas y ubicación en vivo (ADR-057, BORRADOR): rama `fase4/rutas-ubicacion`
+
+- Leer `docs/decisions/ADR-057-routes-and-live-location.md` (recomendación, plan, costos y 6 decisiones del dueño) y `docs/ROUTES_AND_LIVE_LOCATION_RESEARCH.md` (fuentes con marca verificado / extracto / no verificado).
+- Worktree: `.claude/worktrees/rutas-ubicacion` desde `origin/main` (`63cd84e`). **PR #18 hacia `main`, sin fusionar** (ya incluye `main` con el PR #17). Sin migración, sin cuentas ni claves.
+- Código: módulo `navigation_links` apagado; `src/lib/domain/navigation-links.ts`, `src/components/offline/trip-navigation-links.tsx`, app del conductor; E2E `NAV-001`.
+- No activar el proveedor `google` existente (ver ADR-057: guardado de resultados, hora pasada, tramo final, tope de gasto).
+- La ubicación en vivo NO está construida: espera decisiones y revisión legal.
+- Se copió `.env.local` (base local) al worktree; está ignorado por git.
+- Pruebas: ver `VERIFICATION_LATEST.md`. Trampa: correr la E2E justo después de `pnpm build` dio 404 en rutas existentes; borrar `.next` antes.
 
 ---
 
@@ -14,11 +26,10 @@
 - Leer `docs/decisions/ADR-058-no-invented-eta-or-demo-map.md`. **Sin migración.** Parte de `origin/main` (`63cd84e`).
 - Nuevo: `src/lib/server/trip-eta-actions.ts`, `ETA_EDITABLE_TRIP_STATUSES` (state-machine), desplegable «Indicar hora de llegada» en la tarjeta de viaje. `createThrowawayTenant` admite `isDemo: false`.
 - Fusionada el 2026-12-07 con OK del dueño y CI en verde; Production READY `dpl_A8Agdw…`, `/login` y liveness 200. La limpieza de ETA antiguas estaba aprobada, pero la nube solo tiene empresas demo: 0 filas afectadas, nada ejecutado.
-- La rama `fase4/rutas-ubicacion` (ADR-057) no toca estos archivos; los documentos de estado sí chocarán al fusionar la segunda.
 
 ---
 
-## 2026-12-06 — Objetivos táctiles y aviso PWA (addendum de ADR-056): rama `fase4/ui-tactil`, sin fusionar
+## 2026-12-06 — Objetivos táctiles y aviso PWA (addendum de ADR-056): fusionado (PR #16, `63cd84e`)
 
 - Origen: recorrido móvil en Production con la sesión del propietario. El aviso PWA (`register-service-worker.tsx`, fijo abajo) tapaba la barra inferior (`shell-chrome.tsx`) hasta cerrarlo.
 - Cambios: la barra lleva `data-bottom-nav`; el aviso lleva la clase `floating-notice`; en `globals.css`, por debajo de `lg` y con `body:has([data-bottom-nav])`, el aviso sube `3.75rem + safe-area`. Botones del aviso: `min-h-11` y cerrar `size-11`. Regla `pointer: coarse`: `min-height` 2.75rem (antes 2.5rem). Sin migración.
@@ -27,7 +38,7 @@
 
 ---
 
-## 2026-12-06 — Rediseño responsive y de navegación (ADR-056): rama `fase4/ui-premium`, sin fusionar
+## 2026-12-06 — Rediseño responsive y de navegación (ADR-056): fusionado (PR #15, `f31ca31`)
 
 - Leer `docs/decisions/ADR-056-ui-audit-and-responsive-redesign.md`. **Sin migración, sin servicios nuevos.** Parte de `main` con ADR-055 ya fusionado (PR #14, `df3c6fd`).
 - Verificado (2026-12-06, tras el rebase): tsc, lint, 2073 unitarias, 153 de BD, security:check, build y E2E completa 134 + 2 intermitentes (`panama-modules:42` por enlace duplicado del streaming; `AI-E2E-002` por `ERR_ABORTED`), 0 fallos. Detalle y lo no verificado en `VERIFICATION_LATEST.md`. PR abierto sin fusionar: fusionar redespliega Production y lo decide el dueño.

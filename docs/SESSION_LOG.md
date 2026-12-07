@@ -8,6 +8,16 @@
 ## 2026-12-07 — Fusión del PR #17 (ADR-058)
 
 - Fusionado a `main` (`c521348`) con OK del dueño tras CI en verde; el contenido de `main` es idéntico a la rama probada. Production READY `dpl_A8Agdw…`, `/login` y liveness 200.
+- Se fusionó `main` en la rama del PR #18; conflictos solo en los documentos de estado.
+
+## 2026-12-06 — Estimación de ruta y ubicación con el celular (ADR-057)
+
+- Pedido del dueño: conectar con Google Maps o Waze y ver la carga en tiempo real con el celular del conductor. Coordinó `enterprise-software-architect-pro`; `nci-enterprise-architect` y `enterprise-ai-automation-architect` aportaron.
+- Investigación en fuentes oficiales (Google, Waze, alternativas, móvil, Ley 81) y lectura del código: la ETA visible es «recogida + 4 h», el mapa es de demostración y no hay pantalla de paradas.
+- Construido solo `navigation_links` (apagado). ADR-057 en borrador. Sin cuentas, claves ni costos.
+- Con el visto bueno del dueño se abrió el PR hacia `main`, sin fusionar.
+- Se abrió Docker Desktop para las pruebas locales.
+- Verificado: tsc, lint, 2083 unitarias, 153 de BD, security:check, build. E2E completa: 105 pasan y 10 fallan; tras borrar `.next`, los 9 archivos afectados pasan 57/57.
 
 ## 2026-12-06 — Quitar datos inventados (ADR-058)
 
