@@ -3,7 +3,7 @@
 ## 2026-12-06 — Rutas y ubicación en vivo (ADR-057, BORRADOR): rama `fase4/rutas-ubicacion`
 
 - Leer `docs/decisions/ADR-057-routes-and-live-location.md` (recomendación, plan, costos y 6 decisiones del dueño) y `docs/ROUTES_AND_LIVE_LOCATION_RESEARCH.md` (fuentes con marca verificado / extracto / no verificado).
-- Worktree: `.claude/worktrees/rutas-ubicacion` desde `origin/main` (`63cd84e`). **En PR hacia `main`, sin fusionar** (la ETA y el mapa demo van aparte, en el PR #17; los dos tocan estos cuatro documentos de estado). Sin migración, sin cuentas ni claves.
+- Worktree: `.claude/worktrees/rutas-ubicacion` desde `origin/main` (`63cd84e`). **PR #18 hacia `main`, sin fusionar** (ya incluye `main` con el PR #17). Sin migración, sin cuentas ni claves.
 - Código: módulo `navigation_links` apagado; `src/lib/domain/navigation-links.ts`, `src/components/offline/trip-navigation-links.tsx`, app del conductor; E2E `NAV-001`.
 - No activar el proveedor `google` existente (ver ADR-057: guardado de resultados, hora pasada, tramo final, tope de gasto).
 - La ubicación en vivo NO está construida: espera decisiones y revisión legal.
@@ -12,7 +12,15 @@
 
 ---
 
-## 2026-12-06 — Objetivos táctiles y aviso PWA (addendum de ADR-056): rama `fase4/ui-tactil`, sin fusionar
+## 2026-12-06 — Sin ETA inventada ni mapa demo en empresas reales (ADR-058): fusionado (PR #17, `c521348`)
+
+- Leer `docs/decisions/ADR-058-no-invented-eta-or-demo-map.md`. **Sin migración.** Parte de `origin/main` (`63cd84e`).
+- Nuevo: `src/lib/server/trip-eta-actions.ts`, `ETA_EDITABLE_TRIP_STATUSES` (state-machine), desplegable «Indicar hora de llegada» en la tarjeta de viaje. `createThrowawayTenant` admite `isDemo: false`.
+- Fusionado el 2026-12-07 con aprobación del dueño; Production `dpl_A8AgdwHt2a2Q812VZFbWNRMVfp6z` READY. La limpieza de ETA antiguas está aprobada, pero la nube solo tiene empresas demo: 0 filas afectadas, nada ejecutado.
+
+---
+
+## 2026-12-06 — Objetivos táctiles y aviso PWA (addendum de ADR-056): fusionado (PR #16, `63cd84e`)
 
 - Origen: recorrido móvil en Production con la sesión del propietario. El aviso PWA (`register-service-worker.tsx`, fijo abajo) tapaba la barra inferior (`shell-chrome.tsx`) hasta cerrarlo.
 - Cambios: la barra lleva `data-bottom-nav`; el aviso lleva la clase `floating-notice`; en `globals.css`, por debajo de `lg` y con `body:has([data-bottom-nav])`, el aviso sube `3.75rem + safe-area`. Botones del aviso: `min-h-11` y cerrar `size-11`. Regla `pointer: coarse`: `min-height` 2.75rem (antes 2.5rem). Sin migración.
@@ -21,7 +29,7 @@
 
 ---
 
-## 2026-12-06 — Rediseño responsive y de navegación (ADR-056): rama `fase4/ui-premium`, sin fusionar
+## 2026-12-06 — Rediseño responsive y de navegación (ADR-056): fusionado (PR #15, `f31ca31`)
 
 - Leer `docs/decisions/ADR-056-ui-audit-and-responsive-redesign.md`. **Sin migración, sin servicios nuevos.** Parte de `main` con ADR-055 ya fusionado (PR #14, `df3c6fd`).
 - Verificado (2026-12-06, tras el rebase): tsc, lint, 2073 unitarias, 153 de BD, security:check, build y E2E completa 134 + 2 intermitentes (`panama-modules:42` por enlace duplicado del streaming; `AI-E2E-002` por `ERR_ABORTED`), 0 fallos. Detalle y lo no verificado en `VERIFICATION_LATEST.md`. PR abierto sin fusionar: fusionar redespliega Production y lo decide el dueño.

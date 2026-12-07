@@ -1,6 +1,18 @@
 # VERIFICATION LATEST
 
-## 2026-12-06 — Enlaces Google Maps / Waze y ADR-057 (rama `fase4/rutas-ubicacion`, en PR sin fusionar)
+## 2026-12-07 — Fusión del PR #17 (ADR-058) y actualización del PR #18
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR #17 antes de fusionar (`ce6560c`) | Lint/Typecheck/Test/Build, Playwright E2E, auditoría de dependencias y Vercel en verde |
+| Production tras fusionar (`c521348`, `dpl_A8AgdwHt2a2Q812VZFbWNRMVfp6z`) | READY con el alias de producción; `/login` y `/api/internal/liveness` 200 |
+| `/api/internal/health` en Production | 503; log `health.degraded` con `checks: "clamav"` (fallo ya conocido) |
+| PR #18 con `main` fusionado (conflictos solo en documentos) | `tsc`, `lint`, `security:check` y 2094 unitarias pasan |
+| No verificado | Las pantallas nuevas con sesión en Production |
+
+---
+
+## 2026-12-06 — Enlaces Google Maps / Waze y ADR-057 (rama `fase4/rutas-ubicacion`, PR #18 sin fusionar)
 
 | Verificación | Resultado |
 |---|---|
@@ -15,7 +27,25 @@
 
 ---
 
-## 2026-12-06 — Aviso PWA y objetivos táctiles (rama `fase4/ui-tactil`, sin fusionar)
+## 2026-12-06 — Sin ETA inventada ni mapa demo (ADR-058) — fusionado (PR #17)
+
+Verificado sobre `main` `63cd84e`, con `.env.local` local.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `pnpm lint` | Limpios |
+| `pnpm test` | 111 archivos, 2084 pruebas pasan (nuevo `trip-eta-actions.test.ts`) |
+| `pnpm test:db` | 20 archivos, 153 pruebas pasan |
+| `pnpm security:check`, `pnpm build` | Pasan |
+| E2E completa | 136 pasan, 2 intermitentes que pasan al reintento, 0 fallan; 18,1 min. Intermitentes: `panama-modules.spec.ts:42` (ya conocido) y `PHASE-001` (`page.goto` de `/trips` superó 120 s en el servidor de desarrollo). Incluye el nuevo `trip-eta-demo-map.spec.ts` (ETA-001 y ETA-002) |
+| Capturas de la tarjeta de viaje (escritorio y 375 px) | Formulario legible, sin desborde horizontal a 375 px |
+| SQL de limpieza del ADR | Probado en la base local en transacción revertida |
+| Staging (solo lectura, `BEGIN TRANSACTION READ ONLY`) | 2 empresas, ambas demo: 11 y 5 viajes, los 16 con ETA +4 h; 0 viajes de empresas reales. Sin cambios |
+| No verificado | Las pantallas nuevas en Preview o Production |
+
+---
+
+## 2026-12-06 — Aviso PWA y objetivos táctiles — fusionado (PR #16)
 
 | Verificación | Resultado |
 |---|---|
@@ -27,7 +57,7 @@
 
 ---
 
-## 2026-12-06 — Rediseño responsive, navegación y búsqueda (ADR-056) — rama `fase4/ui-premium`, sin fusionar
+## 2026-12-06 — Rediseño responsive, navegación y búsqueda (ADR-056) — fusionado (PR #15, `f31ca31`)
 
 Verificado sobre `main` `df3c6fd` (ADR-055 ya fusionado), con `.env.local` local.
 
@@ -46,7 +76,7 @@ Verificado sobre `main` `df3c6fd` (ADR-055 ya fusionado), con `.env.local` local
 
 Nota: la primera E2E se lanzó sin cargar `.env.local` y falló en `global-setup` por falta de `DATABASE_URL`; los resultados de arriba son de la segunda corrida, única. El `pnpm dev` de la carpeta principal (puerto 3000) se detuvo antes, con el visto bueno de la sesión que lo lanzó.
 
-## 2026-12-05 — Hallazgos de interfaz (ADR-055) — rama `fase4/ui-hallazgos`, sin fusionar
+## 2026-12-05 — Hallazgos de interfaz (ADR-055) — fusionado (PR #14, `df3c6fd`)
 
 | Verificación | Resultado |
 |---|---|

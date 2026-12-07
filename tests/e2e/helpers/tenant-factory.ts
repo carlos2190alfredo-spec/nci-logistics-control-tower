@@ -22,7 +22,7 @@ const OPS_PASSWORD = "Ops-E2E-2026-Throwaway!";
 
 export async function createThrowawayTenant(
   db: PrismaClient,
-  options: { planCode?: "DEMO" | "STARTER" | "PROFESSIONAL" | "ENTERPRISE"; withServiceTypes?: boolean } = {},
+  options: { planCode?: "DEMO" | "STARTER" | "PROFESSIONAL" | "ENTERPRISE"; withServiceTypes?: boolean; isDemo?: boolean } = {},
 ): Promise<ThrowawayTenant> {
   const stamp = `${Date.now()}`;
   const slug = `zz-e2e-${stamp}`;
@@ -34,7 +34,7 @@ export async function createThrowawayTenant(
       slug,
       planId: plan.id,
       status: "ACTIVE",
-      isDemo: true,
+      isDemo: options.isDemo ?? true,
       activatedAt: new Date(),
       branding: { create: { wordmark: `ZZ E2E ${stamp}` } },
       settings: { create: {} },

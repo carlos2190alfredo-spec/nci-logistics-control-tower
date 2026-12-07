@@ -28,7 +28,7 @@ export const DEFAULT_PAST_GRACE_MS = 5 * 60 * 1000;
 /**
  * Años aceptados. Fuera de rango casi siempre es un error de captura: en Chrome, teclear "26" en el
  * campo de año produce `0026-11-20T14:00`, que `Date.UTC` interpretaría como 1926. El tope superior
- * evita que `scheduledAt + 4 h` cruce el año 9999 y rompa la serialización ISO hacia la base de datos.
+ * evita que una fecha derivada cruce el año 9999 y rompa la serialización ISO hacia la base de datos.
  */
 const MIN_YEAR = 1900;
 const MAX_YEAR = 2999;

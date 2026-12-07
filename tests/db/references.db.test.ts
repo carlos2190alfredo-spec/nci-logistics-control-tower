@@ -259,7 +259,7 @@ describe("Nuevo viaje (solicitud CONVERTED + viaje CONFIRMED en una transacción
     );
   }
 
-  it("crea solicitud y viaje con referencias propias, evento inicial visible, ETA y ruta por defecto", async () => {
+  it("crea solicitud y viaje con referencias propias, evento inicial visible, sin ETA y ruta por defecto", async () => {
     const t = await createTestTenant(db);
     const b = await createBasics(db, t.id);
     try {
@@ -273,7 +273,7 @@ describe("Nuevo viaje (solicitud CONVERTED + viaje CONFIRMED en una transacción
       expect(trip.reference).toBe(formatReference(t.slug, "TR", 1));
       expect(trip.status).toBe("CONFIRMED");
       expect(trip.serviceRequestId).toBe(request.id);
-      expect(trip.eta?.getTime()).toBe(REQUESTED.getTime() + 4 * 60 * 60 * 1000);
+      expect(trip.eta).toBeNull();
 
       const stored = await db.trip.findUniqueOrThrow({
         where: { id: trip.id },

@@ -40,6 +40,7 @@ import { AttentionInbox } from "@/components/tenant/attention-inbox";
 import { DispatchPhaseTabs } from "@/components/operations/dispatch-phase-tabs";
 import { buildAttentionItems } from "@/lib/domain/attention";
 import { countByDispatchPhase } from "@/lib/domain/dispatch-phase";
+import { ETA_EDITABLE_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { getEnabledModules } from "@/lib/server/modules";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import {
@@ -232,21 +233,32 @@ export default async function TenantControlTowerPage({
               <CardHeader
                 description={selectedTrip ? `Siguiendo ${selectedTrip.reference}` : "Sin servicios en curso"}
                 icon={<MapPin />}
-                title="Mapa y seguimiento"
+                title={tenant.isDemo ? "Mapa y seguimiento" : "Seguimiento"}
               />
               {selectedTrip ? (
                 <div className="anim-scale-in mt-4">
-                  <TripMap
-                    expectedDuration={selectedTrip.expectedDuration}
-                    routePoints={selectedTrip.routePoints}
-                    simulationPausedAt={selectedTrip.simulationPausedAt}
-                    simulationProgress={selectedTrip.simulationProgress}
-                    simulationStartedAt={selectedTrip.simulationStartedAt}
-                  />
+                  {/* El mapa es una simulación (ADR-058): solo se dibuja en empresas demo. */}
+                  {tenant.isDemo ? (
+                    <TripMap
+                      expectedDuration={selectedTrip.expectedDuration}
+                      routePoints={selectedTrip.routePoints}
+                      simulationPausedAt={selectedTrip.simulationPausedAt}
+                      simulationProgress={selectedTrip.simulationProgress}
+                      simulationStartedAt={selectedTrip.simulationStartedAt}
+                    />
+                  ) : (
+                    <p className="rounded-lg bg-surface-sunken/70 px-3 py-2.5 text-sm font-medium text-foreground">
+                      {selectedTrip.origin} <span aria-hidden>→</span> {selectedTrip.destination}
+                    </p>
+                  )}
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
                     <span className="font-mono font-semibold text-foreground">{selectedTrip.reference}</span>
                     <StatusBadge label={tripStatusLabel[selectedTrip.status]} tone={tripStatusTone[selectedTrip.status]} />
-                    <span className="tabular-nums">ETA {formatDate(selectedTrip.eta)}</span>
+                    {ETA_EDITABLE_TRIP_STATUSES.includes(selectedTrip.status) ? (
+                      <span className="tabular-nums">
+                        {selectedTrip.eta ? `ETA ${formatDate(selectedTrip.eta)}` : "ETA por indicar"}
+                      </span>
+                    ) : null}
                     <Link className="-my-2 ml-auto inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline" href={`${base}/trips`}>
                       Ver todos los viajes →
                     </Link>

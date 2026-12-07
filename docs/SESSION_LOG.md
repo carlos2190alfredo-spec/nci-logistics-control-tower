@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-07 — Fusión del PR #17
+
+- Con aprobación del dueño se fusionó el PR #17 (`c521348`) con el CI en verde; Production READY.
+- Se fusionó `main` en la rama del PR #18; conflictos solo en los cuatro documentos de estado.
+
 ## 2026-12-06 — Estimación de ruta y ubicación con el celular (ADR-057)
 
 - Pedido del dueño: conectar con Google Maps o Waze y ver la carga en tiempo real con el celular del conductor. Coordinó `enterprise-software-architect-pro`; `nci-enterprise-architect` y `enterprise-ai-automation-architect` aportaron.
@@ -8,6 +13,11 @@
 - Con el visto bueno del dueño se abrió el PR hacia `main`, sin fusionar.
 - Se abrió Docker Desktop para las pruebas locales.
 - Verificado: tsc, lint, 2083 unitarias, 153 de BD, security:check, build. E2E completa: 105 pasan y 10 fallan; tras borrar `.next`, los 9 archivos afectados pasan 57/57.
+
+## 2026-12-06 — Quitar datos inventados (ADR-058)
+
+- Rama `fase4/sin-datos-inventados` desde `origin/main` (`63cd84e`): sin ETA por defecto, formulario para que operaciones la escriba, mapa simulado solo en empresas demo.
+- El dueño aprobó quitar la ETA automática de viajes ya creados. Conteo de solo lectura en staging (vía `.env.staging.local`): solo empresas demo, 0 filas reales afectadas; no se modificó nada.
 
 ## 2026-12-06 — Recorrido móvil en Production y correcciones táctiles
 

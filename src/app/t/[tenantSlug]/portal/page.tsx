@@ -39,7 +39,7 @@ import { createServiceRequestAction } from "@/lib/server/actions";
 import { customerRequestAction } from "@/lib/server/request-actions";
 import { availableRequestActions } from "@/lib/domain/request-state-machine";
 import type { ServiceRequest } from "@/generated/prisma";
-import { customerNextStep } from "@/lib/domain/state-machine";
+import { customerNextStep, ETA_EDITABLE_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { requireCustomerMembership } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import {
@@ -477,13 +477,16 @@ export default async function CustomerPortalPage({
                       className="rounded-2xl border border-border bg-surface-sunken/50 px-3 py-4"
                       status={activeTrip.status}
                     />
-                    <TripMap
-                      expectedDuration={activeTrip.expectedDuration}
-                      routePoints={activeTrip.routePoints}
-                      simulationPausedAt={activeTrip.simulationPausedAt}
-                      simulationProgress={activeTrip.simulationProgress}
-                      simulationStartedAt={activeTrip.simulationStartedAt}
-                    />
+                    {/* El mapa es una simulación (ADR-058): solo se dibuja en empresas demo. */}
+                    {tenant.isDemo ? (
+                      <TripMap
+                        expectedDuration={activeTrip.expectedDuration}
+                        routePoints={activeTrip.routePoints}
+                        simulationPausedAt={activeTrip.simulationPausedAt}
+                        simulationProgress={activeTrip.simulationProgress}
+                        simulationStartedAt={activeTrip.simulationStartedAt}
+                      />
+                    ) : null}
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                       <p className="font-mono text-sm font-bold text-foreground">
                         {activeTrip.reference}
@@ -492,10 +495,12 @@ export default async function CustomerPortalPage({
                         label={activeTrip.customerVisibleStatus}
                         tone={tripStatusTone[activeTrip.status]}
                       />
-                      <span className="flex items-center gap-1 text-sm tabular-nums text-muted-foreground">
-                        <CalendarClock aria-hidden className="size-3.5" />
-                        ETA {formatDate(activeTrip.eta)}
-                      </span>
+                      {ETA_EDITABLE_TRIP_STATUSES.includes(activeTrip.status) ? (
+                        <span className="flex items-center gap-1 text-sm tabular-nums text-muted-foreground">
+                          <CalendarClock aria-hidden className="size-3.5" />
+                          {activeTrip.eta ? `ETA ${formatDate(activeTrip.eta)}` : "Llegada por confirmar"}
+                        </span>
+                      ) : null}
                     </div>
                     <div className="flex items-start gap-2 rounded-lg bg-surface-sunken/70 px-3 py-2.5 text-sm">
                       <Route
