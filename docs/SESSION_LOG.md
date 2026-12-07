@@ -1,5 +1,14 @@
 # SESSION LOG
 
+## 2026-12-06 — Estimación de ruta y ubicación con el celular (ADR-057)
+
+- Pedido del dueño: conectar con Google Maps o Waze y ver la carga en tiempo real con el celular del conductor. Coordinó `enterprise-software-architect-pro`; `nci-enterprise-architect` y `enterprise-ai-automation-architect` aportaron.
+- Investigación en fuentes oficiales (Google, Waze, alternativas, móvil, Ley 81) y lectura del código: la ETA visible es «recogida + 4 h», el mapa es de demostración y no hay pantalla de paradas.
+- Construido solo `navigation_links` (apagado). ADR-057 en borrador. Sin cuentas, claves ni costos.
+- Con el visto bueno del dueño se abrió el PR hacia `main`, sin fusionar.
+- Se abrió Docker Desktop para las pruebas locales.
+- Verificado: tsc, lint, 2083 unitarias, 153 de BD, security:check, build. E2E completa: 105 pasan y 10 fallan; tras borrar `.next`, los 9 archivos afectados pasan 57/57.
+
 ## 2026-12-06 — Recorrido móvil en Production y correcciones táctiles
 
 - Recorrido con la sesión del propietario en Production (escritorio, 530 px y 820 px): sin desbordes, menú «Más» y búsqueda Ctrl+K funcionan. Hallazgos: aviso PWA sobre la barra inferior y objetivos táctiles por debajo de 44 px.

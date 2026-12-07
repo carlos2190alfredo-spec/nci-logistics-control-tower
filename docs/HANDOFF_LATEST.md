@@ -1,5 +1,17 @@
 # HANDOFF LATEST
 
+## 2026-12-06 — Rutas y ubicación en vivo (ADR-057, BORRADOR): rama `fase4/rutas-ubicacion`
+
+- Leer `docs/decisions/ADR-057-routes-and-live-location.md` (recomendación, plan, costos y 6 decisiones del dueño) y `docs/ROUTES_AND_LIVE_LOCATION_RESEARCH.md` (fuentes con marca verificado / extracto / no verificado).
+- Worktree: `.claude/worktrees/rutas-ubicacion` desde `origin/main` (`63cd84e`). **En PR hacia `main`, sin fusionar** (la ETA y el mapa demo van aparte, en el PR #17; los dos tocan estos cuatro documentos de estado). Sin migración, sin cuentas ni claves.
+- Código: módulo `navigation_links` apagado; `src/lib/domain/navigation-links.ts`, `src/components/offline/trip-navigation-links.tsx`, app del conductor; E2E `NAV-001`.
+- No activar el proveedor `google` existente (ver ADR-057: guardado de resultados, hora pasada, tramo final, tope de gasto).
+- La ubicación en vivo NO está construida: espera decisiones y revisión legal.
+- Se copió `.env.local` (base local) al worktree; está ignorado por git.
+- Pruebas: ver `VERIFICATION_LATEST.md`. Trampa: correr la E2E justo después de `pnpm build` dio 404 en rutas existentes; borrar `.next` antes.
+
+---
+
 ## 2026-12-06 — Objetivos táctiles y aviso PWA (addendum de ADR-056): rama `fase4/ui-tactil`, sin fusionar
 
 - Origen: recorrido móvil en Production con la sesión del propietario. El aviso PWA (`register-service-worker.tsx`, fijo abajo) tapaba la barra inferior (`shell-chrome.tsx`) hasta cerrarlo.

@@ -1,5 +1,8 @@
 # Integracion Futura con Waze
 
+> **Obsoleto (2026-12-06):** el Waze Transport SDK terminó su soporte el 2026-11-01 y no admite registros. No hay API de ruta o ETA; solo enlaces para abrir la app (ADR-057, módulo `navigation_links`).
+
+
 ## Estado actual
 
 `WazeFutureProvider` es un stub que retorna `NOT_REQUESTED`. No hace llamadas externas.

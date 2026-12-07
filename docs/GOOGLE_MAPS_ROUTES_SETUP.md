@@ -1,5 +1,8 @@
 # Configuracion de Google Maps Routes API
 
+> **Desactualizado en parte (2026-12-06):** los precios de abajo son de 2025. No activar `google` sin leer ADR-057, sección «Antes de activar el proveedor `google`» (guardado de resultados, hora de salida, tramo final, tope de gasto). Precios vigentes en `ROUTES_AND_LIVE_LOCATION_RESEARCH.md`.
+
+
 ## Requisitos previos
 
 1. Proyecto en Google Cloud Console con billing habilitado

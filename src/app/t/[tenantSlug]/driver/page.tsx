@@ -8,6 +8,7 @@ import { PendingActionsPanel } from "@/components/offline/pending-actions-panel"
 import { OfflineTransitionButton } from "@/components/offline/offline-transition-button";
 import { LogoutGuard } from "@/components/offline/logout-guard";
 import { LocationConsentCard } from "@/components/offline/location-consent-card";
+import { TripNavigationLinks } from "@/components/offline/trip-navigation-links";
 import { hasActiveConsent } from "@/lib/domain/driver-position";
 import { getEnabledModules } from "@/lib/server/modules";
 import {
@@ -50,8 +51,24 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
     orderBy: { scheduledAt: "asc" },
   });
 
+  const enabledModules = await getEnabledModules(tenant.id);
+
+  // Enlaces a Google Maps / Waze (ADR-057): los lugares del catálogo de ESTE tenant solo afinan el destino.
+  const navigationOn = enabledModules.includes("navigation_links");
+  const navigationPlaces =
+    navigationOn && trips.length
+      ? await db.location.findMany({
+          where: {
+            tenantId: tenant.id,
+            active: true,
+            name: { in: trips.flatMap((trip) => [trip.origin.trim(), trip.destination.trim()]), mode: "insensitive" },
+          },
+          select: { name: true, address: true, latitude: true, longitude: true },
+        })
+      : [];
+
   // Posición al cambiar de estado (ADR-044): módulo apagado por defecto y consentimiento propio del conductor.
-  const positionModuleOn = membership.role === "DRIVER" && (await getEnabledModules(tenant.id)).includes("driver_position");
+  const positionModuleOn = membership.role === "DRIVER" && enabledModules.includes("driver_position");
   const positionConsent = positionModuleOn
     ? await db.driverLocationConsent.findUnique({
         where: { tenantId_userId: { tenantId: tenant.id, userId: user.id } },
@@ -126,6 +143,10 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                       </span>
                     </div>
                   </div>
+
+                  {navigationOn ? (
+                    <TripNavigationLinks destination={trip.destination} origin={trip.origin} places={navigationPlaces} />
+                  ) : null}
 
                   {next.length ? (
                     <div className="mt-4">
