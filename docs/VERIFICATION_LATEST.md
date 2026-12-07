@@ -1,12 +1,13 @@
 # VERIFICATION LATEST
 
-## 2026-12-07 — Fusión del PR #17 (ADR-058) y actualización del PR #18
+## 2026-12-07 — PR #17 fusionado (ADR-058)
 
 | Verificación | Resultado |
 |---|---|
-| CI del PR #17 antes de fusionar (`ce6560c`) | Lint/Typecheck/Test/Build, Playwright E2E, auditoría de dependencias y Vercel en verde |
-| Production tras fusionar (`c521348`, `dpl_A8AgdwHt2a2Q812VZFbWNRMVfp6z`) | READY con el alias de producción; `/login` y `/api/internal/liveness` 200 |
-| `/api/internal/health` en Production | 503; log `health.degraded` con `checks: "clamav"` (fallo ya conocido) |
+| CI del PR en `ce6560c` | Lint/Typecheck/Test/Build, Playwright E2E, auditoría de dependencias y Vercel en verde |
+| `main` `c521348` frente a la rama | Sin diferencias |
+| Nube antes de fusionar (solo lectura) | 2 empresas demo, 16 viajes con ETA +4 h; ninguna empresa real |
+| Production | `dpl_A8Agdw…` READY; `/login`, liveness y un enlace de seguimiento inventado responden 200; sin errores de runtime en los últimos 15 min; `/api/internal/health` 503 (log `health.degraded` con `checks: "clamav"`; fallo ya conocido) |
 | PR #18 con `main` fusionado (conflictos solo en documentos) | `tsc`, `lint`, `security:check` y 2094 unitarias pasan |
 | No verificado | Las pantallas nuevas con sesión en Production |
 

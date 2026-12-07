@@ -1,9 +1,9 @@
 # SESSION LOG
 
-## 2026-12-07 — Fusión del PR #17
+## 2026-12-07 — Fusión del PR #17 (ADR-058)
 
-- Con aprobación del dueño se fusionó el PR #17 (`c521348`) con el CI en verde; Production READY.
-- Se fusionó `main` en la rama del PR #18; conflictos solo en los cuatro documentos de estado.
+- Fusionado a `main` (`c521348`) con OK del dueño tras CI en verde; el contenido de `main` es idéntico a la rama probada. Production READY `dpl_A8Agdw…`, `/login` y liveness 200.
+- Se fusionó `main` en la rama del PR #18; conflictos solo en los documentos de estado.
 
 ## 2026-12-06 — Estimación de ruta y ubicación con el celular (ADR-057)
 
