@@ -7,12 +7,28 @@
 | CI del PR en `ce6560c` | Lint/Typecheck/Test/Build, Playwright E2E, auditoría de dependencias y Vercel en verde |
 | `main` `c521348` frente a la rama | Sin diferencias |
 | Nube antes de fusionar (solo lectura) | 2 empresas demo, 16 viajes con ETA +4 h; ninguna empresa real |
-| Production | `dpl_A8Agdw…` READY; `/login`, liveness y un enlace de seguimiento inventado responden 200; sin errores de runtime en los últimos 15 min; `/api/internal/health` 503 (ya ocurría antes con el antivirus caído; causa no revisada hoy) |
+| Production | `dpl_A8Agdw…` READY; `/login`, liveness y un enlace de seguimiento inventado responden 200; sin errores de runtime en los últimos 15 min; `/api/internal/health` 503 (log `health.degraded` con `checks: "clamav"`; fallo ya conocido) |
+| PR #18 con `main` fusionado (conflictos solo en documentos) | `tsc`, `lint`, `security:check` y 2094 unitarias pasan |
 | No verificado | Las pantallas nuevas con sesión en Production |
 
 ---
 
-## 2026-12-06 — Sin ETA inventada ni mapa demo (ADR-058) — rama `fase4/sin-datos-inventados`, sin fusionar
+## 2026-12-06 — Enlaces Google Maps / Waze y ADR-057 (rama `fase4/rutas-ubicacion`, PR #18 sin fusionar)
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `pnpm lint` | Limpios |
+| `pnpm test` | 111 archivos, 2083 pruebas pasan (nuevas: `navigation-links.test.ts`, caso del módulo en `modules.test.ts`) |
+| `pnpm test:db` | 20 archivos, 153 pruebas pasan |
+| `pnpm security:check`, `pnpm build` (`APP_ENV=local`) | Pasan |
+| E2E completa, 1.ª corrida (137) | **105 pasan, 10 fallan, 1 intermitente, 21 sin ejecutar; 48,3 min.** Varios fallos eran rutas existentes respondiendo 404 en el servidor de desarrollo; `NAV-001` pasó |
+| E2E, 2.ª corrida tras borrar `.next` y `test-results`: los 9 archivos con fallos o cambios | 57 pasan, 0 fallan (6,4 min). Incluye `NAV-001`, `TRK-002` y `E2E-FLOW-001` |
+| Antes del commit (repetido) | `tsc --noEmit`, `pnpm lint`, `pnpm test` (2083) y `pnpm security:check` pasan |
+| No verificado | Una corrida completa limpia de una sola vez (la hace el CI del PR; resultado en GitHub); la causa exacta de los 404 (hipótesis: `next dev` sobre la salida de `next build`); que los enlaces abran las apps en un teléfono físico; aspecto de los botones en pantalla; precios marcados [E] o [NV] en la investigación |
+
+---
+
+## 2026-12-06 — Sin ETA inventada ni mapa demo (ADR-058) — fusionado (PR #17)
 
 Verificado sobre `main` `63cd84e`, con `.env.local` local.
 
@@ -30,7 +46,7 @@ Verificado sobre `main` `63cd84e`, con `.env.local` local.
 
 ---
 
-## 2026-12-06 — Aviso PWA y objetivos táctiles (rama `fase4/ui-tactil`, sin fusionar)
+## 2026-12-06 — Aviso PWA y objetivos táctiles — fusionado (PR #16)
 
 | Verificación | Resultado |
 |---|---|
@@ -42,7 +58,7 @@ Verificado sobre `main` `63cd84e`, con `.env.local` local.
 
 ---
 
-## 2026-12-06 — Rediseño responsive, navegación y búsqueda (ADR-056) — rama `fase4/ui-premium`, sin fusionar
+## 2026-12-06 — Rediseño responsive, navegación y búsqueda (ADR-056) — fusionado (PR #15, `f31ca31`)
 
 Verificado sobre `main` `df3c6fd` (ADR-055 ya fusionado), con `.env.local` local.
 
@@ -61,7 +77,7 @@ Verificado sobre `main` `df3c6fd` (ADR-055 ya fusionado), con `.env.local` local
 
 Nota: la primera E2E se lanzó sin cargar `.env.local` y falló en `global-setup` por falta de `DATABASE_URL`; los resultados de arriba son de la segunda corrida, única. El `pnpm dev` de la carpeta principal (puerto 3000) se detuvo antes, con el visto bueno de la sesión que lo lanzó.
 
-## 2026-12-05 — Hallazgos de interfaz (ADR-055) — rama `fase4/ui-hallazgos`, sin fusionar
+## 2026-12-05 — Hallazgos de interfaz (ADR-055) — fusionado (PR #14, `df3c6fd`)
 
 | Verificación | Resultado |
 |---|---|

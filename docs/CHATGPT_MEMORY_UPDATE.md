@@ -4,6 +4,15 @@ Copia este bloque a tu ChatGPT para mantener contexto del proyecto.
 
 ---
 
+## Actualización 2026-12-06 — Rutas y ubicación (ADR-057, borrador)
+
+- Hoy la ETA que se muestra es «hora de recogida + 4 h» y el mapa es de demostración.
+- Waze no ofrece API de ruta/ETA (Transport SDK terminado el 2026-11-01); Google no tiene rutas de camión en Panamá; una PWA no puede rastrear en segundo plano.
+- Recomendación: enlaces Maps/Waze (hecho, apagado) → coordenadas y ETA honesta → openrouteservice camión → servidor de ubicación en vivo con piloto Traccar Client → app Android propia.
+- Nada activado, sin cuentas ni costos. La ubicación en vivo requiere decisiones del dueño y abogado.
+
+---
+
 ## Estado actual del proyecto (2026-07-13)
 
 NCI Logistics Control Tower es una plataforma SaaS multitenant de logistica
