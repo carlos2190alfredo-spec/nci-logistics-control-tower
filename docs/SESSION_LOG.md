@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-07 — Qué falta para terminar y evidencia visible (ADR-059)
+
+- Revisión del estado a petición del dueño: faltan producción real, antivirus para PDF, respaldos programados, textos legales y pruebas con sesión en la nube.
+- Con su visto bueno («Sí, empieza»): rama `fase4/ver-evidencia` desde `origin/main`; operaciones ya ve la evidencia antes de aprobar. Reproducido un 403 previo en el POD del portal (sin corregir). Publicado en un PR con OK del dueño; sin fusionar ni desplegar en Production.
+
 ## 2026-12-07 — Fusión del PR #17 (ADR-058)
 
 - Fusionado a `main` (`c521348`) con OK del dueño tras CI en verde; el contenido de `main` es idéntico a la rama probada. Production READY `dpl_A8Agdw…`, `/login` y liveness 200.

@@ -1,6 +1,8 @@
 # CURRENT STATE
 
-Fecha: 2026-12-05
+Fecha: 2026-12-07
+
+> **Rama `fase4/ver-evidencia` (2026-12-07, en un PR sin fusionar, sin migración):** (ADR-059) propietario, administrador y gerente de operaciones ven fotos, archivos y firma de la entrega desde la tarjeta del viaje, antes de aprobar. Hallazgo previo sin corregir: el POD en «Documentos autorizados» del portal responde 403.
 
 > **Fusionada a `main` (2026-12-07, PR #17, `c521348`, sin migración; Production READY `dpl_A8Agdw…`, `/login` y liveness 200):** (ADR-058) un viaje nuevo nace sin ETA (antes: hora programada + 4 h); operaciones la escribe en la tarjeta del viaje. El mapa «GPS Demo» solo aparece en empresas marcadas como demo. Viajes ya creados: en la nube solo hay empresas demo, nada que limpiar (conteo de solo lectura, repetido antes de fusionar).
 

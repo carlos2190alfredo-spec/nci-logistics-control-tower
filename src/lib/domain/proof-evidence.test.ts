@@ -4,6 +4,7 @@ import {
   EVIDENCE_DOCUMENT_VISIBILITY,
   customerReadableDocumentWhere,
   evidenceDocumentIdsToPublish,
+  isEvidenceFileReadable,
   isPodObjectKey,
 } from "@/lib/domain/proof-evidence";
 
@@ -62,5 +63,24 @@ describe("proof evidence visibility (AT-05)", () => {
       visibility: "CUSTOMER_VISIBLE",
     });
     expect(where.OR).toEqual([{ proofId: null }, { proof: { is: { status: "APPROVED" } } }]);
+  });
+});
+
+describe("isEvidenceFileReadable (ADR-059)", () => {
+  const evidence = { objectKey: "tenants/acme/trips/TR-1/evidence/a.jpg", uploadedById: "user-1" };
+
+  it("abre un archivo con adjunto solo cuando está AVAILABLE", () => {
+    expect(isEvidenceFileReadable({ ...evidence, attachmentStatus: "AVAILABLE" })).toBe(true);
+    for (const attachmentStatus of ["QUARANTINE", "PENDING_SCAN", "SCANNING", "CLEAN", "INFECTED", "REJECTED"] as const) {
+      expect(isEvidenceFileReadable({ ...evidence, attachmentStatus }), attachmentStatus).toBe(false);
+    }
+  });
+
+  it("sin adjunto falla cerrado, salvo el POD del servidor y las filas heredadas sin autor", () => {
+    expect(isEvidenceFileReadable({ ...evidence, attachmentStatus: null })).toBe(false);
+    expect(
+      isEvidenceFileReadable({ attachmentStatus: null, uploadedById: "user-1", objectKey: "tenants/acme/trips/TR-1/pod/TR-1-pod.pdf" }),
+    ).toBe(true);
+    expect(isEvidenceFileReadable({ ...evidence, attachmentStatus: null, uploadedById: null })).toBe(true);
   });
 });

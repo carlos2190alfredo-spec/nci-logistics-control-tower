@@ -1,4 +1,4 @@
-import type { DocumentVisibility, Prisma } from "@/generated/prisma";
+import type { DocumentVisibility, FileStatus, Prisma } from "@/generated/prisma";
 
 /**
  * La evidencia que sube el conductor (fotos, archivos) nace INTERNAL: operaciones
@@ -61,4 +61,18 @@ export function customerReadableDocumentWhere(input: {
     visibility: "CUSTOMER_VISIBLE",
     OR: [{ proofId: null }, { proof: { is: { status: "APPROVED" } } }],
   };
+}
+
+/**
+ * Si el centro de control puede abrir el archivo de un documento de la prueba (ADR-059). Falla cerrado:
+ * con `FileAttachment`, solo AVAILABLE; sin él, solo el POD que genera el servidor o filas heredadas sin
+ * autor (ADR-013, misma regla que el portal).
+ */
+export function isEvidenceFileReadable(input: {
+  attachmentStatus: FileStatus | null;
+  objectKey: string;
+  uploadedById: string | null;
+}): boolean {
+  if (input.attachmentStatus) return input.attachmentStatus === "AVAILABLE";
+  return isPodObjectKey(input.objectKey) || input.uploadedById === null;
 }
