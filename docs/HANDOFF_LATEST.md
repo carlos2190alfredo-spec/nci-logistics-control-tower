@@ -1,10 +1,10 @@
 # HANDOFF LATEST
 
-## 2026-12-06 — Sin ETA inventada ni mapa demo en empresas reales (ADR-058): rama `fase4/sin-datos-inventados`, sin fusionar
+## 2026-12-06 — Sin ETA inventada ni mapa demo en empresas reales (ADR-058): fusionada a `main` (PR #17, `c521348`)
 
 - Leer `docs/decisions/ADR-058-no-invented-eta-or-demo-map.md`. **Sin migración.** Parte de `origin/main` (`63cd84e`).
 - Nuevo: `src/lib/server/trip-eta-actions.ts`, `ETA_EDITABLE_TRIP_STATUSES` (state-machine), desplegable «Indicar hora de llegada» en la tarjeta de viaje. `createThrowawayTenant` admite `isDemo: false`.
-- Pendiente del dueño: fusionar (redespliega Production). La limpieza de ETA antiguas está aprobada, pero la nube solo tiene empresas demo: 0 filas afectadas, nada ejecutado.
+- Fusionada el 2026-12-07 con OK del dueño y CI en verde; Production READY `dpl_A8Agdw…`, `/login` y liveness 200. La limpieza de ETA antiguas estaba aprobada, pero la nube solo tiene empresas demo: 0 filas afectadas, nada ejecutado.
 - La rama `fase4/rutas-ubicacion` (ADR-057) no toca estos archivos; los documentos de estado sí chocarán al fusionar la segunda.
 
 ---

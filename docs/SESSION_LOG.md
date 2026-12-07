@@ -1,5 +1,9 @@
 # SESSION LOG
 
+## 2026-12-07 — Fusión del PR #17 (ADR-058)
+
+- Fusionado a `main` (`c521348`) con OK del dueño tras CI en verde; el contenido de `main` es idéntico a la rama probada. Production READY `dpl_A8Agdw…`, `/login` y liveness 200.
+
 ## 2026-12-06 — Quitar datos inventados (ADR-058)
 
 - Rama `fase4/sin-datos-inventados` desde `origin/main` (`63cd84e`): sin ETA por defecto, formulario para que operaciones la escriba, mapa simulado solo en empresas demo.

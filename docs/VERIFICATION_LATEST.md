@@ -1,5 +1,17 @@
 # VERIFICATION LATEST
 
+## 2026-12-07 — PR #17 fusionado (ADR-058)
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR en `ce6560c` | Lint/Typecheck/Test/Build, Playwright E2E, auditoría de dependencias y Vercel en verde |
+| `main` `c521348` frente a la rama | Sin diferencias |
+| Nube antes de fusionar (solo lectura) | 2 empresas demo, 16 viajes con ETA +4 h; ninguna empresa real |
+| Production | `dpl_A8Agdw…` READY; `/login`, liveness y un enlace de seguimiento inventado responden 200; sin errores de runtime en los últimos 15 min; `/api/internal/health` 503 (ya ocurría antes con el antivirus caído; causa no revisada hoy) |
+| No verificado | Las pantallas nuevas con sesión en Production |
+
+---
+
 ## 2026-12-06 — Sin ETA inventada ni mapa demo (ADR-058) — rama `fase4/sin-datos-inventados`, sin fusionar
 
 Verificado sobre `main` `63cd84e`, con `.env.local` local.

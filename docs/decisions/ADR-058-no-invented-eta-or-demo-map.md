@@ -1,6 +1,6 @@
 # ADR-058 — Sin hora de llegada inventada ni mapa de demostración en empresas reales
 
-Fecha: 2026-12-06 · Estado: **implementado en la rama `fase4/sin-datos-inventados`; sin fusionar** · Sin migración · Sin servicios nuevos ni costos. (ADR-057 es el borrador de rutas y ubicación en vivo, en otra rama.)
+Fecha: 2026-12-06 · Estado: **fusionado a `main` el 2026-12-07 (PR #17, `c521348`)** · Sin migración · Sin servicios nuevos ni costos. (ADR-057 es el borrador de rutas y ubicación en vivo, en otra rama.)
 
 ## Contexto
 Dos pantallas mostraban datos inventados a empresas y clientes reales:
