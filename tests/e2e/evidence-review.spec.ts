@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { config } from "dotenv";
 import sharp from "sharp";
+import argon2 from "argon2";
 import { DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { PrismaClient } from "../../src/generated/prisma";
 import { login } from "./helpers/auth";
@@ -22,6 +23,7 @@ const s3 = new S3Client({
 });
 const BUCKET = process.env.MINIO_BUCKET ?? "nci-logistics-local";
 const OBSERVATION = "Un sello llegó roto";
+const PORTAL_PASSWORD = "PortalE2E!2026pass";
 
 let tenant: ThrowawayTenant;
 let other: ThrowawayTenant;
@@ -30,6 +32,8 @@ let dispatcher: { email: string; password: string };
 let tripId: string;
 let proofId: string;
 let signature: string;
+let portalEmail: string;
+let strangerEmail: string;
 
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 
@@ -43,6 +47,19 @@ test.beforeAll(async () => {
   const userId = (await db.user.findUniqueOrThrow({ where: { email: driverUser.email } })).id;
   const driver = await db.driver.create({ data: { tenantId: tenant.id, userId, code: "EV-1", name: "Conductor EV", license: "LIC-EV" } });
   const customer = await db.customerAccount.create({ data: { tenantId: tenant.id, code: "CLI-EV", name: `Cliente EV ${tenant.stamp}` } });
+  const stranger = await db.customerAccount.create({ data: { tenantId: tenant.id, code: "CLI-OT", name: `Otro cliente ${tenant.stamp}` } });
+  const portalUser = async (label: string, customerAccountId: string) => {
+    const user = await db.user.create({
+      data: {
+        name: `${label} E2E`, email: `${label}-${tenant.stamp}@e2e.local`, emailVerified: true,
+        passwordHash: await argon2.hash(PORTAL_PASSWORD, { type: argon2.argon2id }),
+      },
+    });
+    await db.customerMembership.create({ data: { tenantId: tenant.id, userId: user.id, customerAccountId, role: "CUSTOMER_ADMIN" } });
+    return user.email;
+  };
+  portalEmail = await portalUser("portal", customer.id);
+  strangerEmail = await portalUser("ajeno", stranger.id);
   const serviceType = await db.serviceType.findFirstOrThrow({ where: { tenantId: tenant.id } });
   const trip = await db.trip.create({
     data: {
@@ -169,4 +186,35 @@ test("EVIDENCE-003 otra empresa, ids raros, documentos sin prueba y archivos sin
 
   await db.document.update({ where: { id: photo.id }, data: { proofId: null } });
   expect((await getRaw(page, evidenceUrl(tenant.slug, photo.id))).status()).toBe(404);
+});
+
+test("EVIDENCE-004 el cliente descarga el POD desde «Documentos autorizados»; lo demás sigue cerrado", async ({ page, browser }) => {
+  const pod = await db.document.findFirstOrThrow({ where: { tenantId: tenant.id, tripId, mimeType: "application/pdf" } });
+  const documentUrl = (documentId: string) => `/api/t/${tenant.slug}/documents/${documentId}`;
+
+  await login(page, portalEmail, PORTAL_PASSWORD);
+  await page.goto(`/t/${tenant.slug}/portal`);
+  await expect(page.locator(`a[href="${documentUrl(pod.id)}"]`).locator("visible=true").first()).toBeVisible();
+  const response = await getRaw(page, documentUrl(pod.id));
+  expect(response.status()).toBe(303);
+  const file = await page.request.get(response.headers().location);
+  expect(file.headers()["content-disposition"]).toContain("attachment");
+  expect((await file.body()).subarray(0, 4).toString()).toBe("%PDF");
+
+  // Un archivo con autor, sin registro de antivirus y que no es el POD del servidor no se entrega.
+  const unclassified = await db.document.create({
+    data: {
+      tenantId: tenant.id, customerAccountId: pod.customerAccountId, tripId, filename: "suelto.pdf", mimeType: "application/pdf",
+      sizeBytes: 10, bucket: BUCKET, objectKey: `tenants/${tenant.slug}/trips/suelto-${tenant.stamp}.pdf`,
+      visibility: "CUSTOMER_VISIBLE", uploadedById: pod.uploadedById,
+    },
+  });
+  expect((await getRaw(page, documentUrl(unclassified.id))).status()).toBe(403);
+
+  // Otro cliente de la misma empresa no ve el POD.
+  const strangerContext = await browser.newContext();
+  const strangerPage = await strangerContext.newPage();
+  await login(strangerPage, strangerEmail, PORTAL_PASSWORD);
+  expect((await getRaw(strangerPage, documentUrl(pod.id))).status()).toBe(404);
+  await strangerContext.close();
 });

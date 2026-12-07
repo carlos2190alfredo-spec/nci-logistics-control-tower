@@ -1,5 +1,20 @@
 # VERIFICATION LATEST
 
+## 2026-12-07 — POD en «Documentos autorizados» — rama `fase4/pod-portal`, PR sin fusionar
+
+Verificado sobre `origin/main` `83fdf0d`, con la base, el almacén S3 y ClamAV locales.
+
+| Verificación | Resultado |
+|---|---|
+| `EVIDENCE-004` antes del arreglo | Falla: 403 en lugar de 303 |
+| `tsc --noEmit`, `pnpm lint` | Limpios |
+| `pnpm test` / `pnpm test:db` | 2097 y 153 pruebas pasan |
+| `pnpm security:check`, `pnpm build` | Pasan |
+| E2E completa | 142 pasan y 1 intermitente (`route-driver-recommendation`, «operations insights page loads», superó los 30 s y pasó al reintento); 0 fallos, 19,4 min |
+| No verificado | CI de GitHub, Preview y Production; clic en un navegador real sobre el enlace (la prueba pide la misma URL del enlace y descarga el PDF) |
+
+---
+
 ## 2026-12-07 — PR #19 fusionado (ADR-059)
 
 | Verificación | Resultado |

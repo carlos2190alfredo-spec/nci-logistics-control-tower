@@ -18,4 +18,7 @@ La tarjeta del viaje solo mostraba el nombre de cada archivo. Quien aprobaba la 
 ## Límites
 - Solo viajes activos: el historial de viajes cerrados no ofrece la evidencia.
 - No se exige abrir los archivos para aprobar.
-- Hallazgo previo, sin corregir: en el portal, el enlace del POD dentro de «Documentos autorizados» responde 403 (el POD no tiene `FileAttachment` y sí autor); el botón «Descargar POD» funciona.
+- Hallazgo previo, corregido el 2026-12-07 (ver addendum): en el portal, el enlace del POD dentro de «Documentos autorizados» respondía 403.
+
+## Addendum 2026-12-07 — POD en «Documentos autorizados»
+La ruta del portal `documents/` bloqueaba todo archivo con autor y sin `FileAttachment`; el POD lo genera el servidor, no pasa por el antivirus y registra como autor a quien aprueba. Ahora esa ruta aplica la misma excepción que la de operaciones (`isPodObjectKey`). No cambia nada más: solo documentos `CUSTOMER_VISIBLE` de la propia cuenta con la prueba aprobada, y un archivo con `FileAttachment` sigue exigiendo `AVAILABLE`. Cubierto por `EVIDENCE-004`.

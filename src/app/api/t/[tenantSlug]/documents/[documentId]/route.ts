@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireCustomerMembership } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { safeFilename, getSignedReadUrl } from "@/lib/server/storage";
-import { customerReadableDocumentWhere } from "@/lib/domain/proof-evidence";
+import { customerReadableDocumentWhere, isPodObjectKey } from "@/lib/domain/proof-evidence";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom } from "@/lib/server/http-security";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
@@ -51,7 +51,8 @@ export async function GET(
     return new NextResponse("Archivo en proceso de verificación", { status: 403 });
   }
 
-  if (!attachment && document.uploadedById) {
+  // El POD lo genera el servidor y no pasa por el antivirus: no tiene FileAttachment.
+  if (!attachment && document.uploadedById && !isPodObjectKey(document.objectKey)) {
     return new NextResponse("Archivo pendiente de clasificación", { status: 403 });
   }
 
