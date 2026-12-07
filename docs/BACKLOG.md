@@ -34,6 +34,11 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 - Precarga excesiva de variantes de `/trips`.
 - Datos de prueba de este recorrido: viaje TR-0011 y una tarifa de 100.00 USD en Panatruck Demo (staging).
 
+## Evidencia (ADR-059, 2026-12-07)
+
+- Portal del cliente: el enlace del POD en «Documentos autorizados» responde 403 (reproducido en local); «Descargar POD» sí funciona.
+- Ofrecer la evidencia en el historial de viajes cerrados.
+
 ## Mejoras post-lanzamiento
 
 - Actualizar `@smithy/core` (3.29.1/3.29.2 marcadas como obsoletas por un fallo de ocultamiento en loggers personalizados; la app no usa logger personalizado en el cliente S3, revisar igualmente).

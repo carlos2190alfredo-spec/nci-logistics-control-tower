@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-07 — Ver la evidencia antes de aprobar (ADR-059): rama `fase4/ver-evidencia`, PR sin fusionar
+
+- Leer `docs/decisions/ADR-059-evidence-review.md`. **Sin migración.** Parte de `origin/main` (`52095c9`). El PR #18 (ADR-057) se fusionó a `main` (`5edbdae`) y se incorporó a esta rama; solo chocó este documento.
+- Nuevo: ruta `api/t/[tenantSlug]/evidence/[documentId]`, permiso `tenant.evidence.view`, `isEvidenceFileReadable`, enlaces y firma en `trip-operations-card.tsx`, `tests/e2e/evidence-review.spec.ts`.
+- Pendiente: fusionar el PR (lo decide el dueño); corregir el 403 del POD en la lista de documentos del portal; ofrecer la evidencia en el historial.
+- Trampas: en la carpeta principal `pnpm lint` revisa también `.claude/worktrees/` y falla por código ajeno (usar `--ignore-pattern '.claude/**'`); con el servidor de desarrollo en frío el primer login puede pasar de 30 s.
+
+---
+
 ## 2026-12-06 — Rutas y ubicación en vivo (ADR-057, BORRADOR): rama `fase4/rutas-ubicacion`
 
 - Leer `docs/decisions/ADR-057-routes-and-live-location.md` (recomendación, plan, costos y 6 decisiones del dueño) y `docs/ROUTES_AND_LIVE_LOCATION_RESEARCH.md` (fuentes con marca verificado / extracto / no verificado).

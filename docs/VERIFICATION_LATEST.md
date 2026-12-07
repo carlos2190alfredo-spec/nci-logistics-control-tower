@@ -1,5 +1,23 @@
 # VERIFICATION LATEST
 
+## 2026-12-07 — Ver la evidencia antes de aprobar (ADR-059) — rama `fase4/ver-evidencia`, PR sin fusionar
+
+Verificado sobre `origin/main` `52095c9`, con la base, el almacén S3 y ClamAV locales.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `eslint . --max-warnings=0 --ignore-pattern '.claude/**'` | Limpios (sin ignorar `.claude/`, el lint falla por las copias de trabajo de otras sesiones) |
+| `pnpm test` | 111 archivos, 2087 pruebas pasan |
+| `pnpm test:db` | 20 archivos, 153 pruebas pasan |
+| `pnpm security:check`, `pnpm build` | Pasan |
+| E2E completa | 141 pasan, 0 fallos, 11,6 min; incluye el nuevo `evidence-review.spec.ts` (EVIDENCE-001/002/003) |
+| Mutaciones | Quitar el filtro por empresa rompe EVIDENCE-003; abrir el permiso a `tenant.view` rompe EVIDENCE-002; código restaurado |
+| Capturas de la tarjeta | Escritorio y 375 px, sin desborde horizontal |
+| Hallazgo previo (prueba temporal, borrada) | Portal: `GET documents/<POD>` responde 403 «Archivo pendiente de clasificación»; `GET proof/<viaje>` responde 303 |
+| No verificado | CI de GitHub, Preview y Production; teléfono físico; abrir un PDF subido por el conductor como evidencia |
+
+---
+
 ## 2026-12-07 — PR #17 fusionado (ADR-058)
 
 | Verificación | Resultado |

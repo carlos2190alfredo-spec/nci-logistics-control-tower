@@ -38,6 +38,7 @@
 
 ### POD (Proof of Delivery)
 
+- Revisar la evidencia antes de aprobarla: en la tarjeta del viaje, «Ver foto» o «Descargar», la observación y la firma del receptor (propietario, administrador y gerente de operaciones).
 - Aprobar evidencia de entrega.
 - Generar PDF de prueba de entrega con fotos y firma del receptor.
 - El POD se genera automaticamente cuando la evidencia es aprobada.

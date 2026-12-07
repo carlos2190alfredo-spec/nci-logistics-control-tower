@@ -161,3 +161,11 @@ describe("seguimiento y posición del conductor (ADR-043, ADR-044)", () => {
     }
   });
 });
+
+describe("tenant.evidence.view (ADR-059)", () => {
+  it("solo el mando operativo abre fotos y firma de la entrega", () => {
+    expect(getRolesForPermission("tenant.evidence.view").sort()).toEqual(["OPERATIONS_MANAGER", "TENANT_ADMIN", "TENANT_OWNER"]);
+    // Quien aprueba o rechaza debe poder ver lo que revisa.
+    for (const role of ["TENANT_OWNER", "OPERATIONS_MANAGER"] as const) expect(hasPermission(role, "tenant.evidence.view"), role).toBe(true);
+  });
+});

@@ -16,10 +16,12 @@ import {
 } from "@/lib/server/actions";
 import { calculateRouteEstimateAction } from "@/lib/server/route-actions";
 import { generateDriverRecommendationAction } from "@/lib/server/driver-recommendation-actions";
+import { hasPermission } from "@/lib/server/tenant-permissions";
 import { fileStatusLabel, fileStatusTone, proofStatusLabel, proofStatusTone, tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDate, formatDateShort } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/button";
+import { buttonStyles } from "@/components/ui/button-styles";
 import { ActionForm } from "@/components/ui/action-form";
 import { Collapsible } from "@/components/ui/collapsible";
 import { Field, SelectField, TextArea } from "@/components/ui/field";
@@ -96,7 +98,13 @@ export function TripOperationsCard({
   const canAssign = ASSIGNABLE_TRIP_STATUSES.includes(trip.status);
   const canSetEta =
     ETA_EDITABLE_TRIP_STATUSES.includes(trip.status) && ["DISPATCHER", "TENANT_OWNER", "OPERATIONS_MANAGER"].includes(role);
-  const proofDocuments = trip.documents.filter((document) => document.proofId === trip.proof?.id);
+  const proofDocuments = trip.proof ? trip.documents.filter((document) => document.proofId === trip.proof?.id) : [];
+  const canViewEvidence = hasPermission(role, "tenant.evidence.view");
+  // La firma solo viaja en el HTML mientras hay algo que revisar; después queda dentro del POD.
+  const signatureToReview =
+    canViewEvidence && trip.proof?.status === "SUBMITTED" && trip.proof.signatureSvg.startsWith("data:image/png;base64,")
+      ? trip.proof.signatureSvg
+      : null;
   // Archivos de la evidencia que todavía no se liberaron (cuarentena, escaneo, rechazo): no tienen documento aún.
   // Los intentos rechazados o infectados solo importan si no hubo un reintento bueno (la evidencia reutiliza el mismo proofId).
   const proofFiles = trip.fileAttachments.filter((file) => file.proofId === trip.proof?.id);
@@ -442,6 +450,21 @@ export function TripOperationsCard({
             <p className="text-sm text-success-strong">
               Receptor: <span className="font-semibold">{trip.proof.receiverName}</span>
             </p>
+            {trip.proof.observation ? (
+              <p className="text-sm break-words text-success-strong">Observación: {trip.proof.observation}</p>
+            ) : null}
+            {signatureToReview ? (
+              <figure className="grid gap-1">
+                <figcaption className="text-xs font-semibold text-success-strong">Firma del receptor</figcaption>
+                {/* Data URL ya guardada en la prueba: next/image no aporta nada aquí. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  alt={`Firma de ${trip.proof.receiverName}`}
+                  className="max-h-28 w-full max-w-xs rounded-md border border-border bg-white object-contain"
+                  src={signatureToReview}
+                />
+              </figure>
+            ) : null}
             {trip.proof.status === "REJECTED" && trip.proof.rejectionReason ? (
               <p className="flex items-start gap-1.5 text-sm text-danger-strong">
                 <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -451,8 +474,20 @@ export function TripOperationsCard({
             {proofDocuments.length ? (
               <ul className="grid gap-1 text-xs text-success-strong/90">
                 {proofDocuments.map((document) => (
-                  <li className="truncate font-mono" key={document.id}>
-                    {document.filename}
+                  <li className="flex min-w-0 items-center justify-between gap-2" key={document.id}>
+                    <span className="min-w-0 truncate font-mono">{document.filename}</span>
+                    {canViewEvidence ? (
+                      // <a> y no <Link>: cada apertura queda auditada, no debe precargarse.
+                      <a
+                        aria-label={`${document.mimeType.startsWith("image/") ? "Ver foto" : "Descargar"} ${document.filename}`}
+                        className={buttonStyles({ variant: "secondary", size: "sm", className: "shrink-0" })}
+                        href={`/api/t/${tenantSlug}/evidence/${document.id}`}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        {document.mimeType.startsWith("image/") ? "Ver foto" : "Descargar"}
+                      </a>
+                    ) : null}
                   </li>
                 ))}
               </ul>

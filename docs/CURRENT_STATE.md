@@ -1,6 +1,8 @@
 # CURRENT STATE
 
-Fecha: 2026-12-05
+Fecha: 2026-12-07
+
+> **Rama `fase4/ver-evidencia` (2026-12-07, en un PR sin fusionar, sin migración):** (ADR-059) propietario, administrador y gerente de operaciones ven fotos, archivos y firma de la entrega desde la tarjeta del viaje, antes de aprobar. Hallazgo previo sin corregir: el POD en «Documentos autorizados» del portal responde 403.
 
 > **Rama `fase4/rutas-ubicacion` (2026-12-06; PR #18 hacia `main`, sin fusionar; sin migración):** ADR-057 en BORRADOR (estimación de ruta y ubicación en vivo) e investigación fechada en `ROUTES_AND_LIVE_LOCATION_RESEARCH.md`. Implementado solo el módulo `navigation_links` (**apagado**): botones «Google Maps» y «Waze» en la app del conductor, sin clave ni costo. Hallazgos de la revisión: la ETA visible era «recogida + 4 h», el mapa del centro de control y del portal era de demostración (ambos corregidos en el PR #17, ya fusionado) y el cálculo de ruta no tiene pantalla para cargar paradas. Pendiente: decisiones del dueño (ADR-057).
 
