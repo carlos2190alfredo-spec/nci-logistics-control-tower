@@ -11,7 +11,6 @@ vi.mock("@/lib/server/db", () => ({
 
 import {
   DEFAULT_ROUTE_POINTS,
-  DEFAULT_TRIP_ETA_OFFSET_MS,
   DEFAULT_TRIP_INITIAL_NOTE,
   buildDefaultRoutePoints,
   createTripFromRequest,
@@ -25,7 +24,6 @@ import {
 } from "./trip-creation";
 
 const TENANT = { id: "11111111-1111-4111-8111-111111111111", slug: "acme" };
-const HOUR = 60 * 60 * 1000;
 
 type LastNumbers = { trips?: unknown; serviceRequests?: unknown };
 
@@ -310,7 +308,7 @@ describe("createTripFromRequest: valores por defecto = confirmRequestAsTripActio
     origin: "Manzanillo International Terminal",
     destination: "Puerto de Balboa",
     scheduledAt: request.requestedDate,
-    eta: new Date(request.requestedDate.getTime() + 4 * HOUR),
+    eta: null,
     routePoints: [
       { label: "Manzanillo International Terminal", lat: 9.36, lng: -79.88 },
       { label: "Las Cumbres", lat: 9.09, lng: -79.54 },
@@ -337,9 +335,8 @@ describe("createTripFromRequest: valores por defecto = confirmRequestAsTripActio
     expect(trip).toMatchObject({ id: "trip-1", reference: "ACME-TR-0013", status: "CONFIRMED" });
   });
 
-  it("constantes publicas: nota inicial y ETA de +4 h", () => {
+  it("constante publica: nota inicial", () => {
     expect(DEFAULT_TRIP_INITIAL_NOTE).toBe("Solicitud confirmada y convertida en viaje.");
-    expect(DEFAULT_TRIP_ETA_OFFSET_MS).toBe(4 * HOUR);
   });
 
   it("orden con el bloqueo del tenant ya tomado: bloqueo -> lectura del maximo -> creacion", async () => {
@@ -408,11 +405,11 @@ describe("createTripFromRequest: parametros opcionales", () => {
     expect(events.create).not.toHaveProperty("fromStatus");
   });
 
-  it("scheduledAt propio: la ETA por defecto sale de ESA hora, no de la de la solicitud", async () => {
+  it("scheduledAt propio: tampoco inventa una ETA a partir de esa hora (ADR-058)", async () => {
     const scheduledAt = new Date("2026-12-05T09:30:00.000Z");
     const data = await create({ scheduledAt });
     expect(data.scheduledAt).toBe(scheduledAt);
-    expect(data.eta).toEqual(new Date("2026-12-05T13:30:00.000Z"));
+    expect(data.eta).toBeNull();
   });
 
   it("eta propia o nula", async () => {

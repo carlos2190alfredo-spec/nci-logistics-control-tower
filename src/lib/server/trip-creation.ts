@@ -161,9 +161,6 @@ export function buildDefaultRoutePoints(origin: string, destination: string): Ro
 /** Nota del evento inicial de un viaje convertido desde una solicitud (visible para el cliente). */
 export const DEFAULT_TRIP_INITIAL_NOTE = "Solicitud confirmada y convertida en viaje.";
 
-/** Un viaje confirmado se estima a 4 horas de su hora programada mientras no haya otra estimación. */
-export const DEFAULT_TRIP_ETA_OFFSET_MS = 4 * 60 * 60 * 1000;
-
 const MAX_POSTGRES_INT = 2_147_483_647;
 
 export type TripStopInput = {
@@ -187,7 +184,7 @@ export type CreateTripFromRequestInput = {
   initialNote?: string;
   /** Por defecto: `request.requestedDate`. */
   scheduledAt?: Date;
-  /** Por defecto: `scheduledAt` + 4 h. `null` deja el viaje sin ETA. */
+  /** Por defecto: sin ETA. Solo se guarda una hora de llegada que alguien calculó o escribió (ADR-058). */
   eta?: Date | null;
   /** Por defecto: el valor por defecto de la columna (3600 s). */
   expectedDurationSec?: number;
@@ -211,8 +208,8 @@ function assertValidStop(stop: TripStopInput, index: number): void {
 
 /**
  * Crea el viaje de una solicitud: estado `CONFIRMED`, texto de estado para el cliente, evento inicial
- * visible, ETA y ruta por defecto. Con los parámetros por defecto reproduce exactamente lo que hacía
- * `confirmRequestAsTripAction`, salvo la referencia, que ahora sale de `nextReference` y no de `count()+1`.
+ * visible y ruta por defecto, sin ETA (ADR-058: operaciones la indica después). La referencia sale de
+ * `nextReference` y no de `count()+1`.
  *
  * Solo `tx.*` y con el bloqueo del tenant ya tomado por el llamador (`lockTenantForCreate`, ver
  * `nextReference`). NO modifica la solicitud: el llamador decide su estado (reclamo optimista en la
@@ -229,7 +226,7 @@ export async function createTripFromRequest(tx: Tx, input: CreateTripFromRequest
 
   const scheduledAt = input.scheduledAt ?? request.requestedDate;
   if (Number.isNaN(scheduledAt.getTime())) throw new RangeError("La fecha programada del viaje no es válida.");
-  const eta = input.eta === undefined ? new Date(scheduledAt.getTime() + DEFAULT_TRIP_ETA_OFFSET_MS) : input.eta;
+  const eta = input.eta ?? null;
   if (eta !== null && Number.isNaN(eta.getTime())) throw new RangeError("La hora estimada de llegada no es válida.");
 
   const { expectedDurationSec } = input;

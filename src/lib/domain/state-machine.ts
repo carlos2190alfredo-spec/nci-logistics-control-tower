@@ -95,6 +95,19 @@ export const EVIDENCE_SUBMITTABLE_STATUSES: readonly TripStatus[] = [
   "EVIDENCE_SUBMITTED",
 ];
 
+/** Estados en los que tiene sentido una hora estimada de llegada: confirmado y todavía sin llegar (ADR-058). */
+export const ETA_EDITABLE_TRIP_STATUSES: readonly TripStatus[] = [
+  "CONFIRMED",
+  "SCHEDULED",
+  "ASSIGNED",
+  "DRIVER_CONFIRMED",
+  "EN_ROUTE_TO_ORIGIN",
+  "ARRIVED_AT_ORIGIN",
+  "WAITING_AT_ORIGIN",
+  "LOADING_OR_PICKUP",
+  "IN_TRANSIT",
+];
+
 /** Estados terminales: ninguna accion operativa los modifica. */
 export const TERMINAL_TRIP_STATUSES: readonly TripStatus[] = ["CLOSED", "CANCELLED"];
 

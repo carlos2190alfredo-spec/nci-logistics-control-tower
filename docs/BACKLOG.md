@@ -78,3 +78,4 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 > Rediseño responsive (ADR-056, rama `fase4/ui-premium`): quedan unificar el menú de administración con el operativo (decisión del dueño), reducir el HTML de `/trips` (1,55 MB con 34 viajes), escapar `%`/`_` en las listas con `?q=`, auditar con sesión la plataforma y llevar barra inferior/búsqueda al portal del cliente.
 
+> ETA y mapa (ADR-058): dejar de guardar los puntos de demostración en `routePoints` de viajes reales (fase de rutas); la ETA escrita no se actualiza sola.

@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-06 — Quitar datos inventados (ADR-058)
+
+- Rama `fase4/sin-datos-inventados` desde `origin/main` (`63cd84e`): sin ETA por defecto, formulario para que operaciones la escriba, mapa simulado solo en empresas demo.
+- El dueño aprobó quitar la ETA automática de viajes ya creados. Conteo de solo lectura en staging (vía `.env.staging.local`): solo empresas demo, 0 filas reales afectadas; no se modificó nada.
+
 ## 2026-12-06 — Recorrido móvil en Production y correcciones táctiles
 
 - Recorrido con la sesión del propietario en Production (escritorio, 530 px y 820 px): sin desbordes, menú «Más» y búsqueda Ctrl+K funcionan. Hallazgos: aviso PWA sobre la barra inferior y objetivos táctiles por debajo de 44 px.
