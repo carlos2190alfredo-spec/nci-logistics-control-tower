@@ -1,5 +1,9 @@
 # SESSION LOG
 
+## 2026-12-07 — POD del portal en «Documentos autorizados»
+
+- El dueño pidió «Corrige el 403 del POD en el portal». Reproducido con `EVIDENCE-004` (403), corregido en la ruta de documentos del portal (303 y PDF). Publicado en un PR con OK del dueño («si»); sin fusionar.
+
 ## 2026-12-07 — Qué falta para terminar y evidencia visible (ADR-059)
 
 - Revisión del estado a petición del dueño: faltan producción real, antivirus para PDF, respaldos programados, textos legales y pruebas con sesión en la nube.

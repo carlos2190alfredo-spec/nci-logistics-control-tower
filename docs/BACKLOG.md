@@ -36,7 +36,6 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ## Evidencia (ADR-059, 2026-12-07)
 
-- Portal del cliente: el enlace del POD en «Documentos autorizados» responde 403 (reproducido en local); «Descargar POD» sí funciona.
 - Ofrecer la evidencia en el historial de viajes cerrados.
 
 ## Mejoras post-lanzamiento
