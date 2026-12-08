@@ -1,10 +1,10 @@
 # CURRENT STATE
 
-Fecha: 2026-12-07
+Fecha: 2026-12-08
 
-> **Rama `fase4/pod-portal` (2026-12-07, en un PR sin fusionar, sin migración):** el cliente ya puede descargar el POD desde «Documentos autorizados» del portal (addendum de ADR-059).
+> **Fusionada a `main` (2026-12-08, PR #20, `64550a5`, sin migración; Production READY `dpl_BzJwdPFv…`, `/login` y liveness 200; la descarga no se probó con sesión en Production):** el cliente ya puede descargar el POD desde «Documentos autorizados» del portal (addendum de ADR-059).
 
-> **Fusionada a `main` (2026-12-07, PR #19, `4e741c7`, sin migración; Production READY `dpl_7H8naDw5…`, `/login` y liveness 200; la pantalla nueva no se vio con sesión en Production):** (ADR-059) propietario, administrador y gerente de operaciones ven fotos, archivos y firma de la entrega desde la tarjeta del viaje, antes de aprobar. Hallazgo previo: el POD en «Documentos autorizados» del portal respondía 403 (corrección en la rama `fase4/pod-portal`).
+> **Fusionada a `main` (2026-12-07, PR #19, `4e741c7`, sin migración; Production READY `dpl_7H8naDw5…`, `/login` y liveness 200; la pantalla nueva no se vio con sesión en Production):** (ADR-059) propietario, administrador y gerente de operaciones ven fotos, archivos y firma de la entrega desde la tarjeta del viaje, antes de aprobar. Hallazgo previo: el POD en «Documentos autorizados» del portal respondía 403 (corregido en el PR #20).
 
 > **Fusionada a `main` (2026-12-07, PR #18, `5edbdae`, sin migración; Production READY `dpl_6RT25SbR…`, `/login` y liveness 200; módulo apagado, no probado con sesión en Production ni en un teléfono):** ADR-057 en BORRADOR (estimación de ruta y ubicación en vivo) e investigación fechada en `ROUTES_AND_LIVE_LOCATION_RESEARCH.md`. Implementado solo el módulo `navigation_links` (**apagado**): botones «Google Maps» y «Waze» en la app del conductor, sin clave ni costo. Hallazgos de la revisión: la ETA visible era «recogida + 4 h», el mapa del centro de control y del portal era de demostración (ambos corregidos en el PR #17, ya fusionado) y el cálculo de ruta no tiene pantalla para cargar paradas. Pendiente: decisiones del dueño (ADR-057).
 

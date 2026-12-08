@@ -1,6 +1,17 @@
 # VERIFICATION LATEST
 
-## 2026-12-07 — POD en «Documentos autorizados» — rama `fase4/pod-portal`, PR sin fusionar
+## 2026-12-08 — PR #20 fusionado (POD en el portal)
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR en `96d2155` | Lint/Typecheck/Test/Build, Playwright E2E, auditoría de dependencias y Vercel en verde |
+| `main` `64550a5` frente a la rama | Sin diferencias |
+| Production | `dpl_BzJwdPFv…` READY; `/login` y liveness 200; la ruta de documentos sin sesión redirige a `/login` (307); `/api/internal/health` 503 (log `health.degraded` con `checks: "clamav"`; fallo ya conocido) |
+| No verificado | Descargar el POD con sesión de cliente en Production |
+
+---
+
+## 2026-12-07 — POD en «Documentos autorizados» — rama `fase4/pod-portal` (antes de fusionar)
 
 Verificado sobre `origin/main` `83fdf0d`, con la base, el almacén S3 y ClamAV locales.
 

@@ -1,10 +1,10 @@
 # HANDOFF LATEST
 
-## 2026-12-07 — POD descargable en «Documentos autorizados»: rama `fase4/pod-portal`, PR sin fusionar
+## 2026-12-07 — POD descargable en «Documentos autorizados»: fusionada a `main` (PR #20, `64550a5`)
 
 - Addendum de `docs/decisions/ADR-059-evidence-review.md`. **Sin migración.** Parte de `origin/main` (`83fdf0d`).
 - Cambio: una condición en `api/t/[tenantSlug]/documents/[documentId]/route.ts` y la prueba `EVIDENCE-004`.
-- Worktree: `.claude/worktrees/pod-portal` (otra sesión trabajaba en la carpeta principal). No tiene `.env.local`: exportar el de la carpeta principal antes de las pruebas.
+- Fusionada el 2026-12-08 con OK del dueño y CI en verde; Production READY `dpl_BzJwdPFv…`, `/login` y liveness 200. Pendiente: probar la descarga con sesión de cliente en Production.
 - Trampa: `security:check` exige que esa ruta contenga literalmente `status !== "AVAILABLE"`.
 
 ---

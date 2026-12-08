@@ -2,7 +2,8 @@
 
 ## 2026-12-07 — POD del portal en «Documentos autorizados»
 
-- El dueño pidió «Corrige el 403 del POD en el portal». Reproducido con `EVIDENCE-004` (403), corregido en la ruta de documentos del portal (303 y PDF). Publicado en un PR con OK del dueño («si»); sin fusionar.
+- El dueño pidió «Corrige el 403 del POD en el portal». Reproducido con `EVIDENCE-004` (403), corregido en la ruta de documentos del portal (303 y PDF). Publicado en un PR con OK del dueño («si»).
+- 2026-12-08, con OK del dueño («Revisa y fusiona»): PR #20 fusionado (`64550a5`, squash) con el CI en verde; Production READY, `/login` y liveness 200. La descarga no se probó con sesión en Production.
 
 ## 2026-12-07 — Qué falta para terminar y evidencia visible (ADR-059)
 
