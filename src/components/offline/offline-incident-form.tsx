@@ -53,7 +53,7 @@ export function OfflineIncidentFormClient({ tripId }: { tripId: string }) {
       }}
     >
       <TextArea label="Descripción interna de incidencia" name="internalDescription" required />
-      <TextArea help="El cliente vera este mensaje en su portal." label="Mensaje visible al cliente" name="customerMessage" />
+      <TextArea help="El cliente verá este mensaje en su portal." label="Mensaje visible al cliente" name="customerMessage" />
       <button className={buttonStyles({ variant: "accent", size: "lg" })} disabled={isPending} type="submit">
         {isPending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
         Reportar

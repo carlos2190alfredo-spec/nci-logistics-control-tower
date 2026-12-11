@@ -58,7 +58,7 @@ export const CONNECTOR_CATALOG: ConnectorMetadata[] = [
   {
     type: "BILLING",
     name: "Facturación Electrónica",
-    description: "Emision de facturas electronicas",
+    description: "Emisión de facturas electrónicas",
     version: "1.0.0",
     configSchema: [
       { key: "fiscalId", label: "RUC / NIT", type: "string", required: true },

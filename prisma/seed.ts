@@ -80,7 +80,7 @@ async function main() {
     console.error(
       "\n[seed] BLOQUEADO: NODE_ENV=production.\n" +
         "Este seed crea tenants demo con contraseñas publicas y NO debe\n" +
-        "ejecutarse en produccion. Para el arranque de produccion use\n" +
+        "ejecutarse en producción. Para el arranque de producción use\n" +
         "`pnpm prod:bootstrap` (planes + primer administrador de plataforma).\n" +
         "Si realmente necesita este seed, exporte ALLOW_PROD_SEED=true de\n" +
         "forma explicita.\n",
@@ -301,7 +301,7 @@ async function main() {
         where: { tenantId_reference: { tenantId: tenant.id, reference: `${tenant.slug.toUpperCase()}-TR-${String(index).padStart(4, "0")}` } },
         update: {
           status,
-          customerVisibleStatus: status === "CLOSED" ? "Servicio cerrado" : status === "IN_TRANSIT" ? "En transito" : "Servicio confirmado",
+          customerVisibleStatus: status === "CLOSED" ? "Servicio cerrado" : status === "IN_TRANSIT" ? "En tránsito" : "Servicio confirmado",
         },
         create: {
           tenantId: tenant.id,
@@ -324,7 +324,7 @@ async function main() {
           ],
           simulationStartedAt: status === "IN_TRANSIT" ? new Date(Date.now() - 30 * 60 * 1000) : null,
           expectedDuration: 7200,
-          customerVisibleStatus: status === "CLOSED" ? "Servicio cerrado" : status === "IN_TRANSIT" ? "En transito" : "Servicio confirmado",
+          customerVisibleStatus: status === "CLOSED" ? "Servicio cerrado" : status === "IN_TRANSIT" ? "En tránsito" : "Servicio confirmado",
           proofReady: status === "CLOSED",
         },
       });
@@ -356,7 +356,7 @@ async function main() {
             tenantId: tenant.id,
             tripId: trip.id,
             receiverName: "Receptor Demo",
-            observation: approved ? "Entrega demo validada." : "Entrega demo pendiente de revision.",
+            observation: approved ? "Entrega demo validada." : "Entrega demo pendiente de revisión.",
             status: approved ? "APPROVED" : "SUBMITTED",
             approvedAt: approved ? new Date() : null,
             signatureSvg: demoSignature,
@@ -393,7 +393,7 @@ async function main() {
           channel: "PORTAL",
           status: "SENT",
           subject: "Servicio confirmado",
-          body: "Notificacion demo visible en portal.",
+          body: "Notificación demo visible en portal.",
           recipient: "portal",
       },
     });

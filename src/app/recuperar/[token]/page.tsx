@@ -41,7 +41,7 @@ export default async function ResetTokenPage({ params }: { params: Promise<{ tok
             <>
               <Alert className="mt-4" tone="danger" title="Enlace no válido">
                 {validation.reason === "EXPIRED"
-                  ? "El enlace expiro. Solicite uno nuevo."
+                  ? "El enlace expiró. Solicite uno nuevo."
                   : validation.reason === "USED"
                     ? "Este enlace ya fue utilizado."
                     : "El enlace no es válido. Solicite uno nuevo."}

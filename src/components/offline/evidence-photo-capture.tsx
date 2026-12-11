@@ -127,7 +127,7 @@ export function EvidencePhotoCapture({
         const blob = new Blob([buffer], { type: prepared.mimeType });
         if (blob.size > MAX_UPLOAD_BYTES) {
           throw new PhotoTooLargeError(
-            `La foto es demasiado pesada (máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}). Tome otra foto con menor resolucion.`,
+            `La foto es demasiado pesada (máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}). Tome otra foto con menor resolución.`,
           );
         }
         const [contentHash, thumbnailDataUrl] = await Promise.all([

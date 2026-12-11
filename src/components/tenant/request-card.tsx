@@ -61,7 +61,7 @@ export function RequestCard({
                 ))}
               </SelectField>
               <TextArea
-                help="El cliente vera este mensaje en su portal."
+                help="El cliente verá este mensaje en su portal."
                 label="Mensaje para el cliente"
                 name="reason"
                 required

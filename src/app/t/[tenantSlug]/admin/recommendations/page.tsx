@@ -34,7 +34,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
 
 const typeLabel: Record<string, string> = {
-  OPTIMIZATION: "Optimizacion",
+  OPTIMIZATION: "Optimización",
   ALERT: "Alerta",
   INSIGHT: "Análisis",
   SUGGESTION: "Sugerencia",
@@ -162,7 +162,7 @@ export default async function TenantRecommendationsPage({
                   key: "type",
                   label: "Tipo",
                   options: [
-                    { value: "OPTIMIZATION", label: "Optimizacion" },
+                    { value: "OPTIMIZATION", label: "Optimización" },
                     { value: "ALERT", label: "Alerta" },
                     { value: "INSIGHT", label: "Análisis" },
                     { value: "SUGGESTION", label: "Sugerencia" },
@@ -273,7 +273,7 @@ export default async function TenantRecommendationsPage({
               <div className="mt-4 grid gap-3">
                 <p className="text-sm text-faint-foreground">
                   El motor IA analiza la operación del tenant usando reglas deterministas para
-                  generar recomendaciones de optimizacion, alertas y sugerencias. No utiliza
+                  generar recomendaciones de optimización, alertas y sugerencias. No utiliza
                   APIs externas ni modelos de IA.
                 </p>
                 <form action={toggleAiSettingAction} className="mt-2">

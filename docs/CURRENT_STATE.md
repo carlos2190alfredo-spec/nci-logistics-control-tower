@@ -1,6 +1,8 @@
 # CURRENT STATE
 
-Fecha: 2026-12-08
+Fecha: 2026-12-11
+
+> **Rama `fase4/demo-listo` (2026-12-11, en un PR sin fusionar, sin migración):** preparación de la demostración con una empresa. Se corrigieron ~40 textos visibles sin tilde (estados «En tránsito» y «Documentación disponible», insignia «Sin conexión», pantallas de administración, mensajes de error) y se añadieron `DEMO_EMPRESA_GUIDE.md` y `PRODUCTION_LAUNCH_PLAN.md`. Nada de infraestructura cambió.
 
 > **Fusionada a `main` (2026-12-08, PR #20, `64550a5`, sin migración; Production READY `dpl_BzJwdPFv…`, `/login` y liveness 200; la descarga no se probó con sesión en Production):** el cliente ya puede descargar el POD desde «Documentos autorizados» del portal (addendum de ADR-059).
 

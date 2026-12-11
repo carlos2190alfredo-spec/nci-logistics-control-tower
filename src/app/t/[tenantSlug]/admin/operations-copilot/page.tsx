@@ -218,10 +218,10 @@ function purposeLabel(purpose: string): string {
   const labels: Record<string, string> = {
     operations_summary: "Resumen operativo",
     trip_risk: "Riesgo de viaje",
-    driver_recommendation_explanation: "Explicacion de recomendación",
+    driver_recommendation_explanation: "Explicación de recomendación",
     feedback_summary: "Resumen de feedback",
     incident_summary: "Resumen de incidencias",
-    alert_explanation: "Explicacion de alerta",
+    alert_explanation: "Explicación de alerta",
     daily_digest: "Resumen diario",
   };
   return labels[purpose] ?? purpose;
