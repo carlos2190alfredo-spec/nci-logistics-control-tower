@@ -1,5 +1,21 @@
 # VERIFICATION LATEST
 
+## 2026-12-11 — Preparación de la demostración — rama `fase4/demo-listo`, PR sin fusionar
+
+Sobre `origin/main` `ceeb149`, con la base, el almacén S3, ClamAV y el correo locales.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `pnpm lint` | Limpios |
+| `pnpm test` / `pnpm test:db` | 112 y 20 archivos pasan |
+| `pnpm security:check`, `pnpm build` | Pasan |
+| E2E completa | **140 pasan, 2 intermitentes y 1 fallo** (21,2 min). El fallo, `TRK-002`, agotó 300 s al abrir la app del conductor, con el correo local sin responder (`ETIMEDOUT`) y el equipo cargado. Repetidas solas, `TRK-001` y `TRK-002` pasan (2/2). La otra intermitente es `route-driver-recommendation` (texto duplicado) |
+| Auditoría de pantallas (antes de los textos) | 136 mediciones en 4 anchos: todas 200, sin desbordes, errores de consola ni controles sin nombre |
+| Web publicada sin sesión | `/`, `/login` y liveness 200; sin credenciales de ejemplo; health 503 (antivirus); `/privacidad` 404 |
+| No verificado | Recorrido con sesión en la nube, envío real de correo, teléfono físico |
+
+---
+
 ## 2026-12-08 — PR #20 fusionado (POD en el portal)
 
 | Verificación | Resultado |

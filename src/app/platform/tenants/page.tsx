@@ -137,7 +137,7 @@ export default async function TenantsPage({
             title="Tenants registrados"
           />
           <div className="mt-4">
-            <DataTable caption="Lista de tenants con paginacion">
+            <DataTable caption="Lista de tenants con paginación">
               <TableHead>
                 <tr>
                   <TableHeaderCell>Tenant</TableHeaderCell>

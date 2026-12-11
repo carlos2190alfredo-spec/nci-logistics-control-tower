@@ -106,7 +106,7 @@ export function buildHealthAlert(summary: Pick<HealthSummary, "status" | "checks
     title: `Servicios no saludables: ${names.join(", ")}`,
     description: [
       "El chequeo de salud diario detecto servicios criticos con falla.",
-      ...failing.map((check) => `- ${check.name}: ${check.remediation ?? "sin remediacion registrada"}`),
+      ...failing.map((check) => `- ${check.name}: ${check.remediation ?? "sin remediación registrada"}`),
     ].join("\n"),
     dedupeKey: HEALTH_ALERT_DEDUPE_KEY,
     metadata: {

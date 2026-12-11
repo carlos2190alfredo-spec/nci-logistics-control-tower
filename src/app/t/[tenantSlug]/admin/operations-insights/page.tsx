@@ -132,7 +132,7 @@ export default async function OperationsInsightsPage({
   if (tripsWithoutEstimate > 0) {
     insights.push({
       title: `${tripsWithoutEstimate} viaje(s) sin estimación de ruta`,
-      description: "Calcule estimaciones para mejorar la planificacion.",
+      description: "Calcule estimaciones para mejorar la planificación.",
       tone: "warning",
       icon: <Route />,
     });
@@ -203,7 +203,7 @@ export default async function OperationsInsightsPage({
 
         <Card>
           <CardHeader
-            description="Problemas detectados que requieren atencion."
+            description="Problemas detectados que requieren atención."
             icon={<AlertTriangle />}
             title="Alertas operativas"
           />
@@ -219,7 +219,7 @@ export default async function OperationsInsightsPage({
                     <div className="flex items-center gap-2">
                       <p className="font-medium text-foreground">{insight.title}</p>
                       <StatusBadge
-                        label={insight.tone === "danger" ? "Crítico" : insight.tone === "warning" ? "Atencion" : "Info"}
+                        label={insight.tone === "danger" ? "Crítico" : insight.tone === "warning" ? "Atención" : "Info"}
                         tone={insight.tone}
                       />
                     </div>

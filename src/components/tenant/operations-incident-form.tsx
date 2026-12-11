@@ -28,7 +28,7 @@ export function OperationsIncidentForm({
       <input name="tripId" type="hidden" value={tripId} />
       <input name="category" type="hidden" value="Retraso" />
       <TextArea
-        help="El cliente vera este mensaje en su portal."
+        help="El cliente verá este mensaje en su portal."
         label="Incidencia visible al cliente"
         name="customerMessage"
       />

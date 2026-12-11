@@ -21,7 +21,7 @@ export function Pagination({ page, totalPages, hasNext, hasPrev, total, pageSize
   const pages = getVisiblePages(page, totalPages);
 
   return (
-    <nav aria-label="Paginacion" className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+    <nav aria-label="Paginación" className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
       <p className="text-sm text-muted-foreground">
         {start}–{end} de {total}
       </p>

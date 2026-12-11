@@ -42,7 +42,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
 
   const slug = "demo-logistics";
   const existing = await db.tenant.findUnique({ where: { slug } });
-  if (existing) throw new Error(`Tenant demo "${slug}" ya existe. Use la opcion de reiniciar.`);
+  if (existing) throw new Error(`Tenant demo "${slug}" ya existe. Use la opción de reiniciar.`);
 
   const tenant = await db.tenant.create({
     data: {
@@ -56,7 +56,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
       contactName: "Carlos Demo",
       contactEmail: "demo@nci.local",
       contactPhone: "+507-000-0000",
-      internalNotes: "Tenant de demostracion. Datos ficticios para evaluacion del sistema.",
+      internalNotes: "Tenant de demostración. Datos ficticios para evaluación del sistema.",
       activatedAt: new Date(),
     },
   });
@@ -68,7 +68,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
       primary: "#1e40af",
       secondary: "#3b82f6",
       accent: "#f59e0b",
-      footerText: "Demostracion — NCI Automation",
+      footerText: "Demostración — NCI Automation",
       supportMail: "soporte@demo.nci.local",
     },
   });
@@ -263,7 +263,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
       origin: "Puerto Balboa, Panama",
       destination: "Almacen Sur, Via Tocumen",
       scheduledAt: nextWeek,
-      customerVisibleStatus: "Container 40ft importacion",
+      customerVisibleStatus: "Container 40ft importación",
     },
   });
 

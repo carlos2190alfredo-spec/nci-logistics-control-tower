@@ -33,7 +33,7 @@ export default async function TenantActivityPage({
           ]}
           description={
             notifications.length === 0
-              ? "Aun no se han emitido notificaciones."
+              ? "Aún no se han emitido notificaciones."
               : `${notifications.length} notificación(es) recientes.`
           }
           title="Actividad reciente"

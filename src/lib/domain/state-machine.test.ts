@@ -31,8 +31,8 @@ describe("trip state machine", () => {
   });
 
   it("maps internal statuses to customer-safe labels", () => {
-    expect(customerVisibleStatus.IN_TRANSIT).toBe("En transito");
-    expect(customerVisibleStatus.EVIDENCE_APPROVED).toBe("Documentacion disponible");
+    expect(customerVisibleStatus.IN_TRANSIT).toBe("En tránsito");
+    expect(customerVisibleStatus.EVIDENCE_APPROVED).toBe("Documentación disponible");
   });
 
   it("provides a natural-language next step for every status", () => {

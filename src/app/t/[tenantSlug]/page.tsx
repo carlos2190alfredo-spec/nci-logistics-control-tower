@@ -162,7 +162,7 @@ export default async function TenantControlTowerPage({
             value={pendingProofs}
           />
           <MetricCard
-            hint={openIncidentCount > 0 ? "Atencion requerida" : "Operación sin novedades"}
+            hint={openIncidentCount > 0 ? "Atención requerida" : "Operación sin novedades"}
             href={`${base}/incidents`}
             icon={<TriangleAlert />}
             label="Incidencias abiertas"

@@ -102,7 +102,7 @@ export default async function SystemStatusPage() {
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell className="text-right">Latencia</TableHeaderCell>
                   <TableHeaderCell>Mensaje</TableHeaderCell>
-                  <TableHeaderCell>Remediacion</TableHeaderCell>
+                  <TableHeaderCell>Remediación</TableHeaderCell>
                 </tr>
               </TableHead>
               <TableBody>
@@ -182,7 +182,7 @@ export default async function SystemStatusPage() {
         {/* Alertas activas */}
         {alerts.length > 0 && (
           <Card>
-            <CardHeader icon={<AlertTriangle />} title="Alertas activas" description="Eventos que requieren atencion." />
+            <CardHeader icon={<AlertTriangle />} title="Alertas activas" description="Eventos que requieren atención." />
             <div className="mt-4">
               <DataTable caption="Alertas activas del sistema">
                 <TableHead>

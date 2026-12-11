@@ -31,7 +31,7 @@ export const tripStatusLabel: Record<TripStatus, string> = {
   ARRIVED_AT_ORIGIN: "En origen",
   WAITING_AT_ORIGIN: "Espera en origen",
   LOADING_OR_PICKUP: "Cargando",
-  IN_TRANSIT: "En transito",
+  IN_TRANSIT: "En tránsito",
   ARRIVED_AT_DESTINATION: "En destino",
   DELIVERY_IN_PROGRESS: "Entrega en curso",
   DELIVERY_FAILED: "Entrega fallida",

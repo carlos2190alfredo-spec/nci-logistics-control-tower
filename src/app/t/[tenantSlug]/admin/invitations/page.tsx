@@ -93,7 +93,7 @@ export default async function TenantInvitationsPage({
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)]">
           <Card>
-            <CardHeader description="Invitaciones pendientes de aceptacion." icon={<Mail />} title="Pendientes" />
+            <CardHeader description="Invitaciones pendientes de aceptación." icon={<Mail />} title="Pendientes" />
             <div className="mt-4">
               <DataTable caption="Invitaciones pendientes">
                 <TableHead>

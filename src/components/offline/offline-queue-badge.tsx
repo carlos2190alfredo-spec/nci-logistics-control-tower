@@ -18,8 +18,8 @@ export function OfflineQueueBadge() {
   if (online && pending === 0) return null;
 
   const label = !online
-    ? `Sin conexion${pending > 0 ? ` · ${pending} pendiente${pending === 1 ? "" : "s"}` : ""}`
-    : `${pending} accion${pending === 1 ? "" : "es"} por sincronizar`;
+    ? `Sin conexión${pending > 0 ? ` · ${pending} pendiente${pending === 1 ? "" : "s"}` : ""}`
+    : `${pending} acción${pending === 1 ? "" : "es"} por sincronizar`;
 
   return (
     <button

@@ -92,7 +92,7 @@ export default async function TenantSecurityPage({
         />
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard icon={<ShieldCheck />} label="Adopcion MFA" tone="primary" value={`${mfaPercent}%`} />
+          <MetricCard icon={<ShieldCheck />} label="Adopción MFA" tone="primary" value={`${mfaPercent}%`} />
           <MetricCard icon={<KeyRound />} label="Usuarios con MFA" value={`${mfaCount} / ${totalMembers}`} />
           <MetricCard icon={<Lock />} label="Eventos de auditoria" value={auditCount} />
         </div>

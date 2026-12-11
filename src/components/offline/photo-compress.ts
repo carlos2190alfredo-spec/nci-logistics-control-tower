@@ -69,7 +69,7 @@ export function replaceExtension(filename: string, extension: string): string {
 
 function tooLargeImageError() {
   return new PhotoTooLargeError(
-    `La foto es demasiado pesada y no se pudo reducir a ${formatMegabytes(MAX_UPLOAD_BYTES)}. Tome otra foto con menor resolucion.`,
+    `La foto es demasiado pesada y no se pudo reducir a ${formatMegabytes(MAX_UPLOAD_BYTES)}. Tome otra foto con menor resolución.`,
   );
 }
 

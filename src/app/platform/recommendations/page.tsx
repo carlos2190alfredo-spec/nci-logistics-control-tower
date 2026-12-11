@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
 
 const typeBadge: Record<string, { label: string; tone: StatusTone }> = {
-  OPTIMIZATION: { label: "Optimizacion", tone: "info" },
+  OPTIMIZATION: { label: "Optimización", tone: "info" },
   ALERT: { label: "Alerta", tone: "danger" },
   INSIGHT: { label: "Insight", tone: "neutral" },
   SUGGESTION: { label: "Sugerencia", tone: "success" },

@@ -99,7 +99,7 @@ export default async function NewTenantPage() {
 
             <label className="flex items-center gap-2 text-sm text-foreground">
               <input className="size-4 rounded border-border accent-primary" name="isDemo" type="checkbox" />
-              Marcar como tenant de demostracion
+              Marcar como tenant de demostración
             </label>
 
             <SubmitButton>Crear tenant</SubmitButton>
