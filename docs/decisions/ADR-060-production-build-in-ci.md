@@ -1,6 +1,6 @@
 # ADR-060 — Lo que se prueba es lo que se despliega: build de producción, Next 16.5.1 y dependencias vigiladas
 
-Fecha: 2026-12-11 · Estado: **en revisión (rama `fase5/lote1-build-produccion`; E2E local contra el build: 143 pasan en UTC)** · Sin migración · Sin servicios nuevos ni costos.
+Fecha: 2026-12-11 · Estado: **fusionado a `main` (PR #22, `0104cd5`, 2026-12-11; E2E local contra el build: 143 pasan en UTC; CI en verde; Production READY)** · Sin migración · Sin servicios nuevos ni costos.
 
 ## Contexto
 Una auditoría local sobre `main` (`ceeb149`) mostró que la E2E de CI corría contra `next dev`, no contra el build que se despliega. Contra `next build` + `next start` en UTC (como Vercel):

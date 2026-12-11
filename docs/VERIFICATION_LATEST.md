@@ -11,7 +11,9 @@ Sobre `origin/main` `3b7610c`, con la base, el almacén S3, ClamAV y el correo l
 | `pnpm build` sin el parche de certificados | Pasa (la fuente ya no se descarga) |
 | E2E completa contra `next start` con `TZ=UTC` | **143 pasan, 0 fallan, 0 intermitentes** (6,7 min). Antes, contra el build de 16.2.10: 12 fallaron y 29 no se ejecutaron |
 | `pnpm security:audit` (pnpm 9 y 11) | 10 avisos HIGH/CRITICAL, todos con excepción vigente; 0 sin excepción |
-| No verificado | Vercel, staging, el job de auditoría en GitHub (se ve en el PR) |
+| CI del PR #22 | Lint/Typecheck/Test/Build (1 min 46 s), auditoría de dependencias (25 s), Playwright E2E sobre `next start` (9 min 9 s) y Vercel en verde |
+| Production tras fusionar (`0104cd5`) | `dpl_6AtnDicZ…` READY; `/login` 200 e `/api/internal/liveness` 200; `/api/internal/health` 503 (antivirus, fallo ya conocido); el HTML de `/login` no referencia fuentes de Google |
+| No verificado | Pantallas con sesión en Production (repintado tras guardar) y staging |
 
 ---
 

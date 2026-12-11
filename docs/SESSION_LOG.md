@@ -3,6 +3,7 @@
 ## 2026-12-11 — Build de producción en CI (ADR-060)
 
 - El dueño aprobó el lote 1 del plan de arreglos («Aprobado») y luego el commit y el PR («Si»). Dependencias al día, E2E contra el build, auditoría estricta, workflows fijados, fuente local y cinco pruebas con localizador ambiguo corregidas.
+- Con OK del dueño («Si»): PR #22 fusionado (`0104cd5`, squash) con el CI en verde; Production READY.
 - Intento de `pnpm db:reset`: Prisma pidió consentimiento explícito y no se forzó; se usó `db:seed` en la base local.
 
 ## 2026-12-11 — Preparar la demostración

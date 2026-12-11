@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-11
 
-> **En revisión (rama `fase5/lote1-build-produccion`, sin migración, sin servicios nuevos) — ADR-060:** Next 16.5.1 (la pantalla del build de producción se repinta al guardar), sharp 0.35.6, nodemailer 10.6.6 y zod 4.6.7; la E2E de CI corre contra `next start` en UTC; `pnpm security:audit` falla ante HIGH/CRITICAL sin excepción vigente; workflows con `permissions` y acciones fijadas por SHA; fuente Archivo alojada en el repositorio. Verificado solo en local; nada en Vercel ni staging.
+> **Fusionada a `main` (2026-12-11, PR #22, `0104cd5`, sin migración; Production READY `dpl_6AtnDicZ…`, `/login` y liveness 200, sin fuentes de Google en el HTML; el repintado no se probó con sesión en Production) — ADR-060:** Next 16.5.1 (la pantalla del build de producción se repinta al guardar), sharp 0.35.6, nodemailer 10.6.6 y zod 4.6.7; la E2E de CI corre contra `next start` en UTC; `pnpm security:audit` falla ante HIGH/CRITICAL sin excepción vigente; workflows con `permissions` y acciones fijadas por SHA; fuente Archivo alojada en el repositorio. CI del PR en verde (incluida la E2E contra `next start`).
 
 > **Fusionada a `main` (2026-12-11, PR #21, `9d3777d`, sin migración; Production READY `dpl_CUJ939XS…`, `/login` y liveness 200; textos no revisados con sesión en Production):** preparación de la demostración con una empresa. Se corrigieron ~40 textos visibles sin tilde (estados «En tránsito» y «Documentación disponible», insignia «Sin conexión», pantallas de administración, mensajes de error) y se añadieron `DEMO_EMPRESA_GUIDE.md` y `PRODUCTION_LAUNCH_PLAN.md`. Nada de infraestructura cambió.
 
