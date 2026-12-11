@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-11 — Lo que se prueba es lo que se despliega (ADR-060): rama `fase5/lote1-build-produccion`
+
+- Leer `docs/decisions/ADR-060-production-build-in-ci.md`. **Sin migración.** Parte de `origin/main` (`3b7610c`).
+- Con Next 16.2.10 el build de producción tardaba ~45 s en reflejar lo guardado; con 16.5.1, 0,3 s. CI probaba `next dev`, por eso no lo veía. Ahora la E2E de CI usa `next start` con `TZ=UTC`; local: `pnpm test:e2e:prod`.
+- `pnpm security:audit` es estricto; las 10 excepciones (motivo y vencimiento 2027-03-11) están en `docs/dependency-audit-exceptions.json`. Renovarlas exige releer el motivo.
+- No verificado: Vercel ni staging (solo local); el job de auditoría estricta en GitHub corre por primera vez en el PR.
+
+---
+
 ## 2026-12-11 — Demostración con una empresa: fusionada a `main` (PR #21, `9d3777d`)
 
 - Leer `docs/DEMO_EMPRESA_GUIDE.md` (guion, preparación y límites) y `docs/PRODUCTION_LAUNCH_PLAN.md` (sección 0: la demostración usa lo que ya existe, sin costo nuevo). **Sin migración.** Parte de `origin/main` (`ceeb149`).

@@ -311,6 +311,8 @@ export function parseCoordinate(raw: string | number): number | "empty" | "inval
 function coordinateField(s: Subject, min: number, max: number, example: string) {
   return z
     .unknown()
+    // zod ≥ 4.6 exige la clave en objetos cuando el esquema es `unknown().transform`; la coordenada ausente es `null`.
+    .optional()
     .transform((raw, ctx): number | null => {
       if (raw == null) return null;
       if (typeof raw !== "string" && typeof raw !== "number") {

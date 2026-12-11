@@ -1,0 +1,62 @@
+[
+  {
+    "id": "GHSA-38f7-945m-qr2g",
+    "module": "effect",
+    "reason": "Solo lo carga el CLI de Prisma (migrate/generate), nunca el servidor ni el bundle.",
+    "expires": "2027-03-11"
+  },
+  {
+    "id": "GHSA-7589-6fvf-x4pw",
+    "module": "effect",
+    "reason": "Solo lo carga el CLI de Prisma (migrate/generate), nunca el servidor ni el bundle.",
+    "expires": "2027-03-11"
+  },
+  {
+    "id": "GHSA-ggr8-5vv4-36mx",
+    "module": "deepmerge-ts",
+    "reason": "Dependencia de @prisma/config: solo CLI de Prisma, sin grafos de objetos recursivos de usuarios.",
+    "expires": "2027-03-11"
+  },
+  {
+    "id": "GHSA-c83g-rgw3-j3cx",
+    "module": "browserslist",
+    "reason": "Herramienta de compilación de Next (styled-jsx/babel): se ejecuta en el build, no en el servidor.",
+    "expires": "2027-03-11"
+  },
+  {
+    "id": "GHSA-73wf-gq98-2v4g",
+    "module": "browserslist",
+    "reason": "Herramienta de compilación de Next (styled-jsx/babel): se ejecuta en el build, no en el servidor.",
+    "expires": "2027-03-11"
+  },
+  {
+    "id": "GHSA-68fv-2mgg-jv7q",
+    "module": "source-map-js",
+    "reason": "Parte de postcss durante `next build`; ninguna entrada de usuarios llega ahí.",
+    "expires": "2027-03-11"
+  },
+  {
+    "id": "GHSA-37g9-w4hg-h9qr",
+    "module": "ws",
+    "reason": "Solo lo usa el modo realtime del SDK openai; la app usa únicamente el cliente de chat HTTP (DeepSeek).",
+    "expires": "2027-03-11"
+  },
+  {
+    "id": "GHSA-ghv9-86vm-4v8m",
+    "module": "cross-spawn",
+    "reason": "Vía argon2>cross-env, solo en la instalación y solo en Windows; el servidor corre en Linux.",
+    "expires": "2027-03-11"
+  },
+  {
+    "id": "GHSA-m6qr-m48x-3xhh",
+    "module": "cross-spawn",
+    "reason": "Vía argon2>cross-env, solo en la instalación y solo en Windows; el servidor corre en Linux.",
+    "expires": "2027-03-11"
+  },
+  {
+    "id": "GHSA-w3gc-668g-rf8f",
+    "module": "cross-spawn",
+    "reason": "Vía argon2>cross-env, solo en la instalación y solo en Windows; el servidor corre en Linux.",
+    "expires": "2027-03-11"
+  }
+]

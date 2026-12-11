@@ -55,14 +55,15 @@ export class ImageCdrError extends Error {
 
 export type CdrResult = { buffer: Buffer; mimeType: CdrImageMime; width: number; height: number; engine: string };
 
-type SharpModule = typeof import("sharp");
+// sharp 0.35 publica tipos ESM: la función vive en `default`; en ejecución `loadSharp` acepta ambas formas.
+type SharpModule = typeof import("sharp").default;
 let sharpModule: Promise<SharpModule> | null = null;
 
 async function loadSharp(): Promise<SharpModule> {
   if (!sharpModule) {
     sharpModule = import("sharp")
       .then((mod) => {
-        const loaded = ((mod as unknown as { default?: SharpModule }).default ?? mod) as SharpModule;
+        const loaded = ((mod as unknown as { default?: SharpModule }).default ?? (mod as unknown)) as SharpModule;
         // Sin caché de operaciones: cada subida es distinta y la caché solo retendría memoria entre peticiones.
         loaded.cache(false);
         return loaded;

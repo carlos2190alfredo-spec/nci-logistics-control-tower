@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-11 — Build de producción en CI (ADR-060)
+
+- El dueño aprobó el lote 1 del plan de arreglos («Aprobado») y luego el commit y el PR («Si»). Dependencias al día, E2E contra el build, auditoría estricta, workflows fijados, fuente local y cinco pruebas con localizador ambiguo corregidas.
+- Intento de `pnpm db:reset`: Prisma pidió consentimiento explícito y no se forzó; se usó `db:seed` en la base local.
+
 ## 2026-12-11 — Preparar la demostración
 
 - El dueño dijo «Sí, prepárala, pero asegúrate de que todas las funciones funcionen a la perfección». Auditoría de pantallas (136 mediciones, sin errores), búsqueda del botón «Avanzar» lento (no reproducido) y barrido de textos sin tilde. Guía de la demostración y plan de producción.

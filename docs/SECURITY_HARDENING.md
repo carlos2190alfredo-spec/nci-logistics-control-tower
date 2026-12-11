@@ -83,4 +83,4 @@ Base de comparación: commit `0242abf`.
 
 - `pnpm security:check` — comprobaciones estáticas (grep + configuración): sin `queryRawUnsafe`, sin `dangerouslySetInnerHTML`, sin `.env` versionados, sin secretos aparentes, headers de seguridad, cookies seguras, SW seguro, Origin en endpoints mutables, magic bytes en uploads, TypeScript sin errores.
 - `pnpm security:test` — corre la suite `offline-sync` (idempotencia, Origin, IDOR, headers).
-- `pnpm security:audit` — `pnpm audit --prod` (no-fail; documenta y consulta manualmente).
+- `pnpm security:audit` — `pnpm audit --prod`; falla ante avisos HIGH/CRITICAL que no estén en `docs/dependency-audit-exceptions.json` (motivo y vencimiento por aviso; ADR-060).
