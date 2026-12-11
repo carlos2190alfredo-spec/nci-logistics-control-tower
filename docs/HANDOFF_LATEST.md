@@ -1,6 +1,6 @@
 # HANDOFF LATEST
 
-## 2026-12-11 — Demostración con una empresa: rama `fase4/demo-listo`, PR sin fusionar
+## 2026-12-11 — Demostración con una empresa: fusionada a `main` (PR #21, `9d3777d`)
 
 - Leer `docs/DEMO_EMPRESA_GUIDE.md` (guion, preparación y límites) y `docs/PRODUCTION_LAUNCH_PLAN.md` (sección 0: la demostración usa lo que ya existe, sin costo nuevo). **Sin migración.** Parte de `origin/main` (`ceeb149`).
 - Código: solo textos. Barrido de tildes con un script que edita únicamente cadenas y texto JSX (no identificadores, rutas, valores en mayúsculas ni cabeceras CSV). Las cabeceras de `export/[kind]` siguen sin tilde a propósito (consumidores externos).

@@ -1,6 +1,17 @@
 # VERIFICATION LATEST
 
-## 2026-12-11 — Preparación de la demostración — rama `fase4/demo-listo`, PR sin fusionar
+## 2026-12-11 — PR #21 fusionado (preparación de la demostración)
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR en `7d3922a` | Lint/Typecheck/Test/Build, Playwright E2E, auditoría de dependencias y Vercel en verde |
+| `main` `9d3777d` frente a la rama | Sin diferencias |
+| Production | `dpl_CUJ939XS…` READY; `/login` y liveness 200; `/api/internal/health` 503 (log `health.degraded` con `checks: "clamav"`; fallo ya conocido) |
+| No verificado | Pantallas con sesión en Production, correo real y teléfono físico |
+
+---
+
+## 2026-12-11 — Preparación de la demostración — rama `fase4/demo-listo` (antes de fusionar)
 
 Sobre `origin/main` `ceeb149`, con la base, el almacén S3, ClamAV y el correo locales.
 

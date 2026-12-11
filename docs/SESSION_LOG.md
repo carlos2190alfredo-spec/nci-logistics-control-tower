@@ -4,6 +4,7 @@
 
 - El dueño dijo «Sí, prepárala, pero asegúrate de que todas las funciones funcionen a la perfección». Auditoría de pantallas (136 mediciones, sin errores), búsqueda del botón «Avanzar» lento (no reproducido) y barrido de textos sin tilde. Guía de la demostración y plan de producción.
 - Docker estaba apagado al empezar; se encendió.
+- Con OK del dueño («Revisa y fusiona»): PR #21 fusionado (`9d3777d`, squash) con el CI en verde; Production READY, `/login` y liveness 200.
 
 ## 2026-12-07 — POD del portal en «Documentos autorizados»
 
