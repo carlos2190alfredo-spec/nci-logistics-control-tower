@@ -212,7 +212,8 @@ describe("confirmRequestAsTripAction", () => {
       tenantId: "tenant-1",
       customerAccountId: "cust-1",
       channel: "EMAIL",
-      recipient: "operaciones@nci.local",
+      // INT-11: sin correo de soporte configurado ya no se usa una dirección de relleno.
+      recipient: "",
       subject: "Viaje ACME-TR-0013 creado",
       body: "La solicitud ACME-SR-0005 fue confirmada y convertida en viaje.",
     });

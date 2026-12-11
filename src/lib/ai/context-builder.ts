@@ -44,7 +44,7 @@ export async function buildTenantContext(tenantId: string): Promise<TenantContex
     db.trip.count({ where: { tenantId, status: "DELIVERED", updatedAt: { gte: d7 } } }),
     db.trip.count({ where: { tenantId, status: "CANCELLED", updatedAt: { gte: d7 } } }),
     db.customerAccount.count({ where: { tenantId, active: true } }),
-    db.operationalAlert.count({ where: { status: "ACTIVE" } }),
+    db.operationalAlert.count({ where: { status: "ACTIVE", tenantId } }),
     db.fileAttachment.count({ where: { tenantId, createdAt: { lt: d30 } } }),
     db.fileAttachment.count({ where: { tenantId } }),
   ]);

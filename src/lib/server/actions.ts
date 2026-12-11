@@ -1,6 +1,5 @@
 "use server";
 
-import { newTenantModuleFeatureRows } from "@/lib/modules";
 import { safeNextPath } from "@/lib/server/next-path";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -33,7 +32,6 @@ import { audit } from "@/lib/server/audit";
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import {
   requireCustomerMembership,
-  requirePlatformRole,
   requireTenantMembership,
   requireTenantRole,
   requiresMfaForRole,
@@ -45,7 +43,10 @@ import { tenantHomePath } from "@/lib/server/tenant-permissions";
 import { getDb } from "@/lib/server/db";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { lockTenantForCreate, nextReference } from "@/lib/server/trip-creation";
-import { enforceRateLimit } from "@/lib/server/rate-limit";
+import { headers } from "next/headers";
+import { keyedHash } from "@/lib/server/crypto";
+import { clientIpFromHeaders } from "@/lib/server/http-security";
+import { enforceRateLimit, isRateLimited } from "@/lib/server/rate-limit";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
 import { generateProofOfDeliveryPdf } from "@/lib/server/pod-pdf";
@@ -65,6 +66,11 @@ const loginSchema = z.object({
 });
 
 const LOGIN_DELAY_MS = 250;
+/** Intentos fallidos por cuenta en la ventana larga antes de pedir esperar (SEG-04). */
+const LOGIN_MAX_FAILURES = 10;
+const LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60;
+/** Intentos (buenos o malos) por IP y minuto. */
+const LOGIN_IP_LIMIT_PER_MINUTE = 120;
 
 async function constantDelay() {
   await new Promise((resolve) => setTimeout(resolve, LOGIN_DELAY_MS));
@@ -82,20 +88,37 @@ export async function loginAction(_: unknown, formData: FormData) {
   }
 
   const email = parsed.data.email.toLowerCase();
+  const ip = clientIpFromHeaders(await headers());
   const rate = await enforceRateLimit({
     scope: "auth.login",
     key: email,
     limit: 30,
     windowSeconds: 60,
   });
-  if (!rate.allowed) {
-    logger.warn("login rate limited", { email });
+  // SEG-04: el límite por correo no frena a quien prueba una contraseña común contra muchos correos. Este cuenta
+  // todos los intentos de una misma IP (holgado para una oficina detrás de un NAT) y el de fallos frena el
+  // relleno de credenciales contra una cuenta aunque cambie de IP.
+  const ipRate = await enforceRateLimit({ scope: "auth.login.ip", key: ip, limit: LOGIN_IP_LIMIT_PER_MINUTE, windowSeconds: 60 });
+  const lockedByFailures = await isRateLimited({ scope: "auth.login.fail", key: email, limit: LOGIN_MAX_FAILURES });
+  if (!rate.allowed || !ipRate.allowed || lockedByFailures) {
+    logger.warn("login rate limited", { emailHash: keyedHash(email, "login-email"), byIp: !ipRate.allowed, byFailures: lockedByFailures });
     await constantDelay();
-    return { message: "Demasiados intentos. Reintente en unos segundos." };
+    return {
+      message: lockedByFailures
+        ? "Demasiados intentos fallidos. Espere unos minutos o restablezca su contraseña."
+        : "Demasiados intentos. Reintente en unos segundos.",
+    };
   }
 
   const result = await signIn(email, parsed.data.password);
   if (!result.ok) {
+    await enforceRateLimit({
+      scope: "auth.login.fail",
+      key: email,
+      limit: LOGIN_MAX_FAILURES,
+      windowSeconds: LOGIN_FAILURE_WINDOW_SECONDS,
+    });
+    logger.security("login failed", { service: "auth", outcome: "INVALID_CREDENTIALS", emailHash: keyedHash(email, "login-email") });
     await constantDelay();
     return { message: result.message };
   }
@@ -142,82 +165,8 @@ export async function logoutAction() {
   redirect("/login");
 }
 
-const tenantSchema = z.object({
-  name: z.string().min(2),
-  legalName: z.string().min(2),
-  slug: z.string().min(3).regex(/^[a-z0-9-]+$/),
-  planCode: z.enum(["DEMO", "STARTER", "PROFESSIONAL", "ENTERPRISE"]),
-});
-
-export async function createTenantAction(formData: FormData) {
-  const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
-  const parsed = tenantSchema.parse({
-    name: formData.get("name"),
-    legalName: formData.get("legalName"),
-    slug: formData.get("slug"),
-    planCode: formData.get("planCode"),
-  });
-
-  const db = getDb();
-  const plan = await db.tenantPlan.findUniqueOrThrow({ where: { code: parsed.planCode } });
-  const tenant = await db.tenant.create({
-    data: {
-      name: parsed.name,
-      legalName: parsed.legalName,
-      slug: parsed.slug,
-      planId: plan.id,
-      status: "ACTIVE",
-      subscriptionStatus: "TRIAL",
-      activatedAt: new Date(),
-      branding: { create: { wordmark: parsed.name } },
-      settings: { create: {} },
-      features: {
-        create: [
-          { key: "portal", enabled: plan.portalEnabled },
-          { key: "driver_app", enabled: plan.driverAppEnabled },
-          { key: "notifications", enabled: plan.notificationsEnabled },
-          { key: "reports", enabled: plan.reportsEnabled },
-          { key: "integrations", enabled: plan.integrationsEnabled },
-          ...newTenantModuleFeatureRows(),
-        ],
-      },
-    },
-  });
-
-  await audit({
-    actorId: user.id,
-    actorRole: user.platformRole,
-    action: "tenant.create",
-    entity: "Tenant",
-    entityId: tenant.id,
-    after: parsed,
-  });
-  revalidatePath("/platform");
-}
-
-export async function startSupportModeAction(formData: FormData) {
-  const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
-  const tenantId = String(formData.get("tenantId") ?? "");
-  const reason = String(formData.get("reason") ?? "").trim();
-  if (!tenantId || reason.length < 8) return;
-
-  const db = getDb();
-  const support = await db.tenantSupportSession.create({
-    data: { tenantId, userId: user.id, reason },
-    include: { tenant: true },
-  });
-  await audit({
-    tenantId,
-    actorId: user.id,
-    actorRole: user.platformRole,
-    supportSessionId: support.id,
-    action: "support.enter",
-    entity: "Tenant",
-    entityId: tenantId,
-    after: { reason },
-  });
-  redirect(`/t/${support.tenant.slug}`);
-}
+// (AUTZ-05) `createTenantAction` y `startSupportModeAction` se retiraron: el alta de empresas vive en tenant-actions.ts
+// y las sesiones de soporte, con caducidad, en support-actions.ts.
 
 /**
  * Fecha requerida del portal (`datetime-local`): hora de pared de Panamá, no la zona del proceso
@@ -404,7 +353,7 @@ export async function createServiceRequestAction(tenantSlug: string, formData: F
     tenantId: tenant.id,
     customerAccountId: customerAccount.id,
     channel: "EMAIL",
-    recipient: tenant.branding?.supportMail ?? "operaciones@nci.local",
+    recipient: tenant.branding?.supportMail ?? "",
     subject: `Solicitud ${request.reference} enviada`,
     body: `${customerAccount.name} envio una solicitud ${request.priority} para ${request.origin} -> ${request.destination}.`,
   });
@@ -679,7 +628,7 @@ export async function assignTripAction(
     tenantId: tenant.id,
     customerAccountId: trip.customerAccountId,
     channel: "EMAIL",
-    recipient: tenant.branding?.supportMail ?? "operaciones@nci.local",
+    recipient: tenant.branding?.supportMail ?? "",
     subject: `Asignación ${trip.reference}`,
     body: `Asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.`,
   });
@@ -1140,7 +1089,7 @@ export async function approveProofAction(
     tenantId: tenant.id,
     customerAccountId: trip.customerAccountId,
     channel: "EMAIL",
-    recipient: tenant.branding?.supportMail ?? "operaciones@nci.local",
+    recipient: tenant.branding?.supportMail ?? "",
     subject: `POD generado ${trip.reference}`,
     body: `La evidencia de ${trip.reference} fue aprobada y el POD está disponible.`,
   });

@@ -13,6 +13,7 @@ import {
   summarizeIncidents,
 } from "@/lib/ai/copilot-actions";
 import { getDeepSeekHealthStatus } from "@/lib/ai/deepseek-health";
+import { hasExternalAiConsent } from "@/lib/ai/external-consent";
 import { sanitizeAiInput } from "@/lib/ai/prompt-safety";
 
 async function logInvocation(
@@ -92,6 +93,7 @@ export async function generateOperationsSummaryAction(formData: FormData) {
   const db = getDb();
   const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
   const aiEnabled = aiSetting?.enabled ?? false;
+  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
 
   const requestId = crypto.randomUUID();
   const { result, completion } = await generateTenantOperationsSummary({
@@ -99,6 +101,7 @@ export async function generateOperationsSummaryAction(formData: FormData) {
     userId: user.id,
     requestId,
     tenantAiEnabled: aiEnabled,
+    externalAiConsent,
   });
 
   await logInvocation(
@@ -131,6 +134,7 @@ export async function analyzeTripRiskAction(formData: FormData) {
   const db = getDb();
   const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
   const aiEnabled = aiSetting?.enabled ?? false;
+  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
 
   const requestId = crypto.randomUUID();
   const { result, completion } = await analyzeTripRisk({
@@ -138,6 +142,7 @@ export async function analyzeTripRiskAction(formData: FormData) {
     userId: user.id,
     requestId,
     tenantAiEnabled: aiEnabled,
+    externalAiConsent,
     tripId,
   });
 
@@ -171,6 +176,7 @@ export async function explainRecommendationAction(formData: FormData) {
   const db = getDb();
   const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
   const aiEnabled = aiSetting?.enabled ?? false;
+  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
 
   const rec = await db.driverAssignmentRecommendation.findFirst({
     where: { tenantId: tenant.id, tripId },
@@ -194,6 +200,7 @@ export async function explainRecommendationAction(formData: FormData) {
     userId: user.id,
     requestId,
     tenantAiEnabled: aiEnabled,
+    externalAiConsent,
     recommendationContext: recContext,
   });
 
@@ -226,6 +233,7 @@ export async function summarizeFeedbackAction(formData: FormData) {
   const db = getDb();
   const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
   const aiEnabled = aiSetting?.enabled ?? false;
+  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
 
   const requestId = crypto.randomUUID();
   const { result, completion } = await summarizeTenantFeedback({
@@ -233,6 +241,7 @@ export async function summarizeFeedbackAction(formData: FormData) {
     userId: user.id,
     requestId,
     tenantAiEnabled: aiEnabled,
+    externalAiConsent,
   });
 
   await logInvocation(
@@ -264,6 +273,7 @@ export async function summarizeIncidentsAction(formData: FormData) {
   const db = getDb();
   const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
   const aiEnabled = aiSetting?.enabled ?? false;
+  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
 
   const requestId = crypto.randomUUID();
   const { result, completion } = await summarizeIncidents({
@@ -271,6 +281,7 @@ export async function summarizeIncidentsAction(formData: FormData) {
     userId: user.id,
     requestId,
     tenantAiEnabled: aiEnabled,
+    externalAiConsent,
   });
 
   await logInvocation(
@@ -301,7 +312,8 @@ export async function getCopilotStatusAction(tenantSlug: string) {
   const db = getDb();
   const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
   const aiEnabled = aiSetting?.enabled ?? false;
-  const health = getDeepSeekHealthStatus(aiEnabled);
+  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
+  const health = getDeepSeekHealthStatus(aiEnabled, externalAiConsent);
 
   // Clave diaria (@db.Date) por día de la EMPRESA: el cupo del día no se reinicia a las 19:00 de Panamá.
   const today = tenantCalendarDate(new Date()) ?? new Date();

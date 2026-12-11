@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-11 — Lote 2 del plan de arreglos: cuentas y consentimiento (ADR-061)
+
+- El dueño pidió «Primero revisa y registra la fusión y luego el lote 2». Se registró la fusión del PR #22 (commit de docs) y se implementó el lote 2 en la rama `fase5/lote2-cuentas`.
+- Hecho: SEG-01, SEG-02, SEG-04, SEG-05 (activar MFA cierra otras sesiones), SEG-06, SEG-07 (canje atómico del código de recuperación), CR-07, INT-02, INT-06, INT-11, AUTZ-05. Sin hacer: AUTZ-04/06/07, el resto de SEG-07, SEG-08, y la mitad de SEG-05 que exige MFA verificado en `requireTenantMembership`.
+- Nada de nube: sin despliegues, migraciones ni cambios de variables. Pruebas solo contra la base local.
+- `pnpm db:reset` no se forzó (Prisma pide consentimiento explícito); se usó `db:seed` en local.
+
 ## 2026-12-11 — Build de producción en CI (ADR-060)
 
 - El dueño aprobó el lote 1 del plan de arreglos («Aprobado») y luego el commit y el PR («Si»). Dependencias al día, E2E contra el build, auditoría estricta, workflows fijados, fuente local y cinco pruebas con localizador ambiguo corregidas.

@@ -13,7 +13,7 @@ test.beforeEach(async () => {
   const db = new PrismaClient();
   try {
     await db.rateLimitBucket.deleteMany({
-      where: { scope: { in: ["mfa.verify", "auth.mfa.verify", "auth.login", "login"] } },
+      where: { scope: { in: ["mfa.verify", "auth.mfa.verify", "auth.login", "auth.login.fail", "auth.login.ip", "login"] } },
     });
   } finally {
     await db.$disconnect();

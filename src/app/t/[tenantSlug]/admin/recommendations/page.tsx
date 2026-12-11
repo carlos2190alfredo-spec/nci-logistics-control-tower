@@ -23,8 +23,14 @@ import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination
 import {
   changeRecommendationStatusAction,
   generateRecommendationsAction,
+  setExternalAiConsentAction,
   toggleAiSettingAction,
 } from "@/lib/server/ai-actions";
+import {
+  EXTERNAL_AI_PROVIDER,
+  EXTERNAL_AI_PROVIDER_COUNTRY,
+  readExternalAiConsent,
+} from "@/lib/ai/external-consent";
 import type { StatusTone } from "@/lib/ui/status";
 import type { Prisma } from "@/generated/prisma";
 import { AiRecommendationStatus, AiRecommendationType } from "@/generated/prisma";
@@ -68,7 +74,7 @@ export default async function TenantRecommendationsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant } = await requireTenantRole(tenantSlug, [
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
   ]);
   const pg = parsePagination(await searchParams, {
@@ -108,6 +114,8 @@ export default async function TenantRecommendationsPage({
   const result = paginatedResult(recommendations, total, pg);
   const basePath = `/t/${tenantSlug}/admin/recommendations`;
   const aiEnabled = aiSetting?.enabled ?? false;
+  const externalConsent = readExternalAiConsent(aiSetting?.config);
+  const isOwner = membership.role === "TENANT_OWNER";
 
   return (
     <AppShell
@@ -272,9 +280,9 @@ export default async function TenantRecommendationsPage({
               <CardHeader description="Configura el motor de recomendaciones." icon={<Sparkles />} title="Motor IA" />
               <div className="mt-4 grid gap-3">
                 <p className="text-sm text-faint-foreground">
-                  El motor IA analiza la operación del tenant usando reglas deterministas para
-                  generar recomendaciones de optimización, alertas y sugerencias. No utiliza
-                  APIs externas ni modelos de IA.
+                  El motor IA analiza la operación de la empresa con reglas calculadas en este sistema para generar
+                  recomendaciones, alertas y sugerencias. Activarlo NO envía datos a ningún tercero: el envío a un
+                  proveedor de IA externo es un permiso aparte, más abajo.
                 </p>
                 <form action={toggleAiSettingAction} className="mt-2">
                   <input type="hidden" name="tenantSlug" value={tenantSlug} />
@@ -282,6 +290,55 @@ export default async function TenantRecommendationsPage({
                     {aiEnabled ? "Desactivar motor IA" : "Activar motor IA"}
                   </SubmitButton>
                 </form>
+              </div>
+            </Card>
+
+            <Card>
+              <CardHeader
+                description="Permiso aparte para enviar datos a un tercero."
+                icon={<Brain />}
+                title="IA de un proveedor externo"
+              />
+              <div className="mt-4 grid gap-3">
+                <p className="text-sm text-faint-foreground">
+                  El copiloto de operaciones puede usar un modelo de {EXTERNAL_AI_PROVIDER} (empresa con sede en{" "}
+                  {EXTERNAL_AI_PROVIDER_COUNTRY}). Para escribir un resumen se le enviarían: el nombre de la empresa,
+                  totales de viajes, vehículos, conductores e incidencias de los últimos 30 días y los{" "}
+                  <strong>nombres de sus conductores</strong>. Es una transferencia de datos personales fuera de
+                  Panamá. Sin este permiso el copiloto trabaja solo con las reglas locales.
+                </p>
+                {externalConsent ? (
+                  <>
+                    <StatusBadge label="Permiso concedido" tone="warning" />
+                    <p className="text-xs text-faint-foreground">
+                      Concedido el {formatDay(new Date(externalConsent.grantedAt))}. Solo el propietario puede retirarlo.
+                    </p>
+                    {isOwner ? (
+                      <form action={setExternalAiConsentAction}>
+                        <input type="hidden" name="tenantSlug" value={tenantSlug} />
+                        <input type="hidden" name="grant" value="no" />
+                        <SubmitButton>Retirar el permiso</SubmitButton>
+                      </form>
+                    ) : null}
+                  </>
+                ) : isOwner ? (
+                  <form action={setExternalAiConsentAction} className="grid gap-3">
+                    <input type="hidden" name="tenantSlug" value={tenantSlug} />
+                    <input type="hidden" name="grant" value="yes" />
+                    <label className="flex items-start gap-2 text-sm">
+                      <input className="mt-1" name="understood" required type="checkbox" />
+                      <span>
+                        Entiendo que se enviarán esos datos a {EXTERNAL_AI_PROVIDER} y autorizo a mi empresa a hacerlo.
+                      </span>
+                    </label>
+                    <SubmitButton>Conceder el permiso</SubmitButton>
+                  </form>
+                ) : (
+                  <>
+                    <StatusBadge label="Sin permiso" tone="neutral" />
+                    <p className="text-xs text-faint-foreground">Solo el propietario puede concederlo.</p>
+                  </>
+                )}
               </div>
             </Card>
 

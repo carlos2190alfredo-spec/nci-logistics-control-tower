@@ -56,7 +56,9 @@ export async function startSupportSessionAction(formData: FormData) {
 
   revalidatePath(`/platform/tenants/${parsed.tenantId}`);
   revalidatePath(`/t/${tenant!.slug}`);
-  redirect(`/t/${tenant!.slug}`);
+  // La sesión de soporte es una constancia, no una membresía: un usuario de plataforma no entra al espacio de la
+  // empresa (rebotaba al login), así que vuelve a la ficha de la empresa (AUTZ-05).
+  redirect(`/platform/tenants/${parsed.tenantId}`);
 }
 
 const endSchema = z.object({
@@ -78,6 +80,10 @@ export async function endSupportSessionAction(formData: FormData) {
   });
   if (!existing) redirect("/platform/tenants");
   if (existing.endedAt) redirect(`/platform/tenants/${existing.tenantId}`);
+  // Solo quien la abrió o un super administrador la cierra: soporte no cierra la sesión de otra persona.
+  if (existing.userId !== user.id && user.platformRole !== "PLATFORM_SUPER_ADMIN") {
+    redirect(`/platform/tenants/${existing.tenantId}?error=support_session_not_yours`);
+  }
 
   await db.tenantSupportSession.update({
     where: { id: parsed.sessionId },

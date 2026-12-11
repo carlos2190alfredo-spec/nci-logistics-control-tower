@@ -63,8 +63,12 @@ export function requireJsonContentType(request: Request): OriginCheckResult {
   return { ok: true };
 }
 
+export function clientIpFromHeaders(headers: { get(name: string): string | null }) {
+  const xff = headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0]?.trim() || "unknown";
+  return headers.get("x-real-ip") ?? "local";
+}
+
 export function clientIpFrom(request: Request) {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0]?.trim() ?? "unknown";
-  return request.headers.get("x-real-ip") ?? "local";
+  return clientIpFromHeaders(request.headers);
 }

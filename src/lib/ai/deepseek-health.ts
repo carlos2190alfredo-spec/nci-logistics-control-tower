@@ -13,9 +13,9 @@ export interface DeepSeekHealthStatus {
   maxOutputTokens: number | null;
 }
 
-export function getDeepSeekHealthStatus(tenantAiEnabled = true): DeepSeekHealthStatus {
+export function getDeepSeekHealthStatus(tenantAiEnabled = true, externalAiConsent = false): DeepSeekHealthStatus {
   const config = getDeepSeekConfig();
-  const provider = createAiProvider(tenantAiEnabled);
+  const provider = createAiProvider(tenantAiEnabled, externalAiConsent);
   const status = provider.getStatus();
 
   return {

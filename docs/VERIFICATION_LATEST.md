@@ -1,5 +1,21 @@
 # VERIFICATION LATEST
 
+## 2026-12-11 — Lote 2: cuentas, alta de empresa y consentimiento (ADR-061) — rama `fase5/lote2-cuentas`
+
+Sobre `origin/main` `0104cd5`, con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm lint`, `tsc --noEmit` | Limpios |
+| `pnpm test` | 117 archivos y 2123 pruebas pasan |
+| `pnpm test:db` | 22 archivos y 159 pruebas pasan (incluye el ataque SEG-01 y los límites de login) |
+| `pnpm build` | Pasa |
+| E2E completa contra `next start` con `TZ=UTC` | **143 pasan, 0 fallan** (6,7 min; registro en `docs/audit/evidence/lote2/e2e-prod-utc.log`, sin versionar) |
+| `pnpm security:audit` / `pnpm security:check` | 10 avisos aceptados con excepción vigente, 0 sin excepción; verificaciones locales pasan |
+| No verificado | Pantallas nuevas (consentimiento de IA, correo de soporte en Configuración, aviso de propietario rechazado) solo por E2E existente y tipos: no se recorrieron a mano ni hay prueba E2E propia; CI del PR; nube (staging y Production) |
+
+---
+
 ## 2026-12-11 — Build de producción en CI (ADR-060) — rama `fase5/lote1-build-produccion`
 
 Sobre `origin/main` `3b7610c`, con la base, el almacén S3, ClamAV y el correo locales.

@@ -12,6 +12,7 @@ import {
   Route,
   TriangleAlert,
 } from "lucide-react";
+import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 import { ManifestProgress } from "@/components/brand/manifest-progress";
 import { AppShell } from "@/components/shell/app-shell";
 import type { ShellNavGroup } from "@/components/shell/shell-chrome";
@@ -722,7 +723,7 @@ export default async function CustomerPortalPage({
               {tenant.branding?.footerText ??
                 "Tecnología desarrollada por NCI Automation"}
             </p>
-            {tenant.branding?.supportMail ? (
+            {tenant.branding?.supportMail && !isUnconfiguredSupportMail(tenant.branding.supportMail) ? (
               <p>
                 Soporte:{" "}
                 <span className="font-mono">{tenant.branding.supportMail}</span>

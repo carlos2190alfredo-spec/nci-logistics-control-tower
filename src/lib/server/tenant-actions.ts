@@ -6,11 +6,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { TenantPlanCode, TenantStatus } from "@/generated/prisma";
+import { resetUnclaimedAccount } from "@/lib/server/account-claim";
+import { planOwnerAccount } from "@/lib/server/account-claim-rules";
 import { audit } from "@/lib/server/audit";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { hashPassword } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
 import { generateUnusablePassword } from "@/lib/server/password-reset";
+import { initialSupportMail } from "@/lib/server/support-mail-rules";
 import { sendOwnerWelcomeMail } from "@/lib/server/welcome-mail";
 
 const createTenantSchema = z.object({
@@ -59,6 +62,21 @@ export async function createTenantFullAction(formData: FormData) {
   const passwordHash = await hashPassword(generateUnusablePassword());
   const ownerEmailNorm = parsed.ownerEmail.toLowerCase().trim();
 
+  // SEG-01: una cuenta que ya existe solo se hace propietaria si la persona ya la reclamó (verificó su correo). Una
+  // cuenta sin reclamar pudo ser creada por otra empresa con una contraseña elegida por ella: se anula antes.
+  const existingOwner = await db.user.findUnique({
+    where: { email: ownerEmailNorm },
+    select: { id: true, emailVerified: true, active: true, platformRole: true },
+  });
+  const ownerPlan = planOwnerAccount(
+    existingOwner
+      ? { emailVerified: existingOwner.emailVerified, active: existingOwner.active, isPlatformStaff: existingOwner.platformRole !== null }
+      : null,
+  );
+  if (ownerPlan.action === "REFUSE") {
+    redirect(`/platform/tenants/new?error=${ownerPlan.reason === "PLATFORM_STAFF" ? "owner_platform_staff" : "owner_inactive"}`);
+  }
+
   const { tenant, ownerUser, ownerIsNew } = await db.$transaction(async (tx) => {
     const t = await tx.tenant.create({
       data: {
@@ -77,7 +95,7 @@ export async function createTenantFullAction(formData: FormData) {
         taxId: parsed.taxId || null,
         internalNotes: parsed.internalNotes || null,
         activatedAt: new Date(),
-        branding: { create: { wordmark: parsed.name } },
+        branding: { create: { wordmark: parsed.name, supportMail: initialSupportMail({ contactEmail: parsed.contactEmail, ownerEmail: ownerEmailNorm }) } },
         settings: { create: {} },
         features: {
           create: [
@@ -97,6 +115,9 @@ export async function createTenantFullAction(formData: FormData) {
 
     let ou = await tx.user.findUnique({ where: { email: ownerEmailNorm } });
     const isNew = !ou;
+    if (ou && ownerPlan.action === "LINK_AFTER_RESET") {
+      ou = await resetUnclaimedAccount(tx, ou.id, passwordHash);
+    }
     if (!ou) {
       ou = await tx.user.create({
         data: {
@@ -123,7 +144,7 @@ export async function createTenantFullAction(formData: FormData) {
     action: "tenant.create",
     entity: "Tenant",
     entityId: tenant.id,
-    after: { ...parsed, ownerUserId: ownerUser.id },
+    after: { ...parsed, ownerUserId: ownerUser.id, ownerAccountPlan: ownerPlan.action },
   });
 
   const welcome = await sendOwnerWelcomeMail({
@@ -132,7 +153,8 @@ export async function createTenantFullAction(formData: FormData) {
     userId: ownerUser.id,
     to: ownerEmailNorm,
     ownerName: parsed.ownerName,
-    isNewUser: ownerIsNew,
+    // Una cuenta anulada (LINK_AFTER_RESET) recibe, como una nueva, el enlace para definir su contraseña.
+    isNewUser: ownerIsNew || ownerPlan.action === "LINK_AFTER_RESET",
     emailVerified: ownerUser.emailVerified,
   });
   if (!welcome.ok) {

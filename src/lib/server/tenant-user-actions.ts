@@ -15,6 +15,7 @@ import {
   evaluateMembershipChange,
   type MembershipDenialCode,
 } from "@/lib/server/membership-rules";
+import { canAdminCreateUserDirectly } from "@/lib/server/account-claim-rules";
 import { generateUnusablePassword } from "@/lib/server/password-reset";
 import { consumeOnboardingMailQuota, sendMemberWelcomeMail } from "@/lib/server/welcome-mail";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -57,9 +58,6 @@ async function denyMembershipChange(args: {
 const createUserSchema = z.object({
   name: z.string().min(2).max(100),
   email: z.string().email().max(200),
-  // Opcional y NUNCA se envia por correo. Si se omite, la cuenta nueva nace con una
-  // contrasena aleatoria y la persona define la suya con un enlace de un solo uso.
-  password: z.string().min(8).max(100).optional(),
   role: z.enum(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
 });
 
@@ -68,7 +66,6 @@ export async function createTenantUserAction(tenantSlug: string, formData: FormD
   const parsed = createUserSchema.parse({
     name: formData.get("name"),
     email: formData.get("email"),
-    password: formData.get("password") || undefined,
     role: formData.get("role"),
   });
   const role: TenantRole = parsed.role;
@@ -107,37 +104,41 @@ export async function createTenantUserAction(tenantSlug: string, formData: FormD
     if (alreadyMember) redirect(`${usersPath(tenantSlug)}?error=already_member`);
   }
 
-  if (!alreadyExists && !(await consumeOnboardingMailQuota(tenant.id))) {
+  // D6 / SEG-01: un correo que ya tiene cuenta (de esta u otra empresa, o de la plataforma) NUNCA se vincula desde
+  // aquí: la persona acepta una invitación con su propia sesión. Así una empresa no puede tocar la identidad de otra
+  // ni revelar quién tiene cuenta.
+  if (!canAdminCreateUserDirectly({ exists: Boolean(alreadyExists) })) {
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "user.create_denied_account_exists",
+      entity: "User",
+      entityId: null,
+    });
+    redirect(`${usersPath(tenantSlug)}?error=account_exists`);
+  }
+
+  if (!(await consumeOnboardingMailQuota(tenant.id))) {
     redirect(`${usersPath(tenantSlug)}?error=rate_limited`);
   }
 
-  const passwordHash = await hashPassword(parsed.password ?? generateUnusablePassword());
+  // El administrador nunca elige la contraseña de otra persona: la cuenta nace con una aleatoria que nadie conoce y
+  // la persona define la suya con un enlace de un solo uso.
+  const passwordHash = await hashPassword(generateUnusablePassword());
 
-  const { account, isNewUser } = await db.$transaction(async (tx) => {
-    let found = await tx.user.findUnique({ where: { email: normalizedEmail } });
-    let created = false;
-    if (!found) {
-      found = await tx.user.create({
-        data: {
-          name: parsed.name,
-          email: normalizedEmail,
-          passwordHash,
-          emailVerified: false,
-        },
-      });
-      created = true;
-    }
-
-    const existingMembership = await tx.tenantMembership.findFirst({
-      where: { tenantId: tenant.id, userId: found.id, role },
+  const created = await db.$transaction(async (tx) => {
+    // Revalida dentro de la transacción: otro alta con el mismo correo pudo ganar la carrera.
+    if (await tx.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } })) return null;
+    const account = await tx.user.create({
+      data: { name: parsed.name, email: normalizedEmail, passwordHash, emailVerified: false },
     });
-    if (!existingMembership) {
-      await tx.tenantMembership.create({
-        data: { tenantId: tenant.id, userId: found.id, role },
-      });
-    }
-    return { account: found, isNewUser: created };
+    await tx.tenantMembership.create({ data: { tenantId: tenant.id, userId: account.id, role } });
+    return account;
   });
+  if (!created) redirect(`${usersPath(tenantSlug)}?error=account_exists`);
+  const account = created;
+  const isNewUser = true;
 
   // La auditoria va ANTES del correo: la cuenta ya existe y debe quedar registrada
   // aunque el envio falle o la funcion se corte por tiempo.

@@ -23,7 +23,7 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeEach(async () => {
   await db.rateLimitBucket.deleteMany({
-    where: { scope: { in: ["mfa.verify", "auth.mfa.verify", "auth.login", "login"] } },
+    where: { scope: { in: ["mfa.verify", "auth.mfa.verify", "auth.login", "auth.login.fail", "auth.login.ip", "login"] } },
   });
 });
 

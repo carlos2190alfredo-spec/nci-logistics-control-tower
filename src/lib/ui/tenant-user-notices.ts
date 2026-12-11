@@ -12,6 +12,8 @@ const ERRORS: Record<string, string> = {
   actor_not_allowed: "Su rol no permite administrar usuarios.",
   rate_limited: "Se alcanzo el límite de correos de alta por hora. Intente de nuevo mas tarde.",
   already_member: "Ese correo ya es miembro de este tenant. Use la edición para cambiar su rol.",
+  account_exists:
+    "Ese correo ya tiene una cuenta. Por seguridad no se vincula desde aquí: envíe una invitación y la persona la acepta con su propia sesión.",
 };
 
 const WARNINGS: Record<string, string> = {
