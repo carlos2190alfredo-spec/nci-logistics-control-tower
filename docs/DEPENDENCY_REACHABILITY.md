@@ -61,7 +61,7 @@ Sin proxy delante (localhost, dev, single-node), el valor por defecto `"local"` 
 ## Herramientas de seguimiento
 
 - `pnpm audit --prod` — ejecutar tras cada `pnpm install` o cambio de dependencias.
-- `pnpm security:audit` — alias que agrega `|| true` para no fallar el CI local.
+- `pnpm security:audit` — falla ante HIGH/CRITICAL sin excepción vigente en `docs/dependency-audit-exceptions.json` (ADR-060).
 - Revisión trimestral de este documento; actualizar tras cada fase.
 
 ## Historial
@@ -70,3 +70,14 @@ Sin proxy delante (localhost, dev, single-node), el valor por defecto `"local"` 
 |---|---|
 | 2026-07-09 | Fase offline+hardening: `nodemailer` 7 → 9.0.3 (cerró 4 advisories). |
 | 2026-07-10 | Auditoría independiente + remediación: `@aws-sdk/client-s3` 3.946.0 → 3.1083.0 (cerró 7 advisories `fast-xml-parser`). Restantes: 2 no alcanzables. |
+
+## Actualización 2026-12-11 (ADR-060)
+
+Next 16.5.1, sharp 0.35.6, nodemailer 10.6.6 y zod 4.6.7 cierran los avisos de esas librerías. Quedan 10 avisos HIGH/CRITICAL transitivos, todos NO ALCANZABLES, ahora enumerados uno a uno con motivo y vencimiento (2027-03-11) en `docs/dependency-audit-exceptions.json`; `pnpm security:audit` falla ante cualquier otro y ante una excepción vencida:
+
+- `effect` (2) y `deepmerge-ts`: solo los carga el CLI de Prisma (`migrate`, `generate`), nunca el servidor ni el bundle.
+- `browserslist` (2) y `source-map-js`: herramientas del build de Next (babel, postcss); ninguna entrada de usuarios llega ahí.
+- `ws`: lo trae el SDK `openai` para su modo realtime; la app solo usa el cliente de chat por HTTP (DeepSeek).
+- `cross-spawn` (3, uno crítico): vía `argon2 > cross-env`, solo en la instalación y solo en Windows; el servidor corre en Linux.
+
+Condición para reevaluar: cualquiera de esas rutas pasa a ejecutarse en el servidor, o Prisma/openai/argon2 publican versiones sin la dependencia.

@@ -54,7 +54,7 @@ Controles activos y referencia rápida. Detalle en:
 ```bash
 pnpm security:check    # verificaciones estáticas locales
 pnpm security:test     # suite Playwright de idempotencia + Origin + IDOR
-pnpm security:audit    # pnpm audit --prod (no-fail; documenta)
+pnpm security:audit    # pnpm audit --prod; falla ante HIGH/CRITICAL sin excepción vigente (ADR-060)
 ```
 
 ### Backups cifrados

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
-import { Archivo } from "next/font/google";
+import localFont from "next/font/local";
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -15,11 +15,13 @@ import {
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import "./globals.css";
 
-// Display de ancho variable para titulares tipo estampado (Google Fonts, OFL).
-const archivo = Archivo({
-  subsets: ["latin"],
+// Display de ancho variable para titulares tipo estampado. El archivo vive en el repositorio (subconjunto latino de
+// Archivo, licencia OFL en ./fonts/ARCHIVO-OFL.txt): `next build` ya no descarga nada de Google Fonts, así que el
+// build no depende de la red ni de la salida a internet del servidor de CI (ADR-060).
+const archivo = localFont({
+  src: "./fonts/archivo-latin-wdth-normal.woff2",
   variable: "--font-archivo",
-  axes: ["wdth"],
+  weight: "100 900",
   display: "swap",
 });
 

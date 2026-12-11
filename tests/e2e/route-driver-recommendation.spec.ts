@@ -23,7 +23,7 @@ test.describe.serial("Route Estimation & Driver Recommendation", () => {
     await login(page, ...users.operations);
     await page.goto("/t/panatruck-demo/admin/operations-insights");
     await expect(page.getByRole("heading", { name: "Operaciones e Inteligencia" })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("Sin conductor", { exact: true })).toBeVisible();
+    await expect(page.getByText("Sin conductor", { exact: true }).filter({ visible: true })).toBeVisible();
   });
 
   test("driver schedule page loads with weekly grid", async ({ page }) => {
@@ -72,8 +72,8 @@ test.describe.serial("Route Estimation & Driver Recommendation", () => {
   test("operations insights shows metrics cards", async ({ page }) => {
     await login(page, ...users.operations);
     await page.goto("/t/panatruck-demo/admin/operations-insights");
-    await expect(page.getByText("Sin conductor", { exact: true })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("Sin ETA", { exact: true })).toBeVisible();
-    await expect(page.getByText("Viajes activos", { exact: true })).toBeVisible();
+    await expect(page.getByText("Sin conductor", { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Sin ETA", { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Viajes activos", { exact: true }).filter({ visible: true })).toBeVisible();
   });
 });

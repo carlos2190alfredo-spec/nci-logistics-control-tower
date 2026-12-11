@@ -24,7 +24,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev",
+    // `E2E_SERVER=start` prueba el build de producción (CI y `pnpm test:e2e:prod`, ADR-060). Por defecto `next dev`.
+    command: process.env.E2E_SERVER === "start" ? "pnpm start" : "pnpm dev",
     url: "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 120_000,

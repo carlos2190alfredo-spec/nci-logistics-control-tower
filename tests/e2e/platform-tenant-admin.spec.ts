@@ -124,13 +124,14 @@ test("TENANT-ADMIN-E2E-001: tenant owner sees users page", async ({ page }) => {
   await loginWithMfa(page, tenantOwnerEmail, tenantOwnerPass);
   await page.goto(`/t/${tenantSlug}/admin/users`);
   await expect(page.getByRole("heading", { name: "Usuarios del Tenant" })).toBeVisible();
-  await expect(page.getByText(tenantOwnerEmail)).toBeVisible();
+  // `visible: true`: mientras Next revela la página puede quedar una copia oculta del texto (ADR-060).
+  await expect(page.getByText(tenantOwnerEmail).filter({ visible: true })).toBeVisible();
 });
 
 test("TENANT-ADMIN-E2E-002: tenant owner sees drivers page", async ({ page }) => {
   await loginWithMfa(page, tenantOwnerEmail, tenantOwnerPass);
   await page.goto(`/t/${tenantSlug}/admin/drivers`);
-  await expect(page.locator("h1").filter({ hasText: "Conductores" })).toBeVisible();
+  await expect(page.locator("h1").filter({ hasText: "Conductores" }).filter({ visible: true })).toBeVisible();
 });
 
 test("TENANT-ADMIN-E2E-003: dispatcher cannot access admin dashboard", async ({ page }) => {
@@ -189,10 +190,14 @@ test("FEEDBACK-E2E-001: tenant owner can submit feedback", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Feedback", exact: true })).toBeVisible();
   // `:visible`: durante el streaming puede existir una copia oculta del formulario.
   await page.locator("select[name='type']:visible").selectOption("BUG");
-  await page.locator("input[name='title']").fill("E2E Test Bug Report");
-  await page.locator("textarea[name='description']").fill("This is an automated E2E test feedback submission.");
-  await page.getByRole("button", { name: "Enviar feedback" }).click();
+  const feedbackTitle = `E2E Test Bug Report ${Date.now()}`;
+  await page.locator("input[name='title']:visible").fill(feedbackTitle);
+  await page.locator("textarea[name='description']:visible").fill("This is an automated E2E test feedback submission.");
+  await page.getByRole("button", { name: "Enviar feedback" }).filter({ visible: true }).click();
   await page.waitForLoadState("networkidle");
+  // Regresión de AUD-01 (ADR-060): con Next 16.2.10 en producción la pantalla tardaba ~45 s en reflejar lo guardado
+  // (o nunca). El historial debe mostrar el envío sin recargar y en pocos segundos.
+  await expect(page.getByRole("link", { name: feedbackTitle }).filter({ visible: true })).toBeVisible({ timeout: 10_000 });
 });
 
 test("FEEDBACK-E2E-002: platform sees tenant feedback", async ({ page }) => {
