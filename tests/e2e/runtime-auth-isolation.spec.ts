@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "../../src/generated/prisma";
 import { login } from "./helpers/auth";
+import { gotoSettled } from "./helpers/streaming";
 
 const db = new PrismaClient();
 
@@ -81,7 +82,7 @@ test("customer users are routed to their portal and cannot cross tenants", async
 
 test("driver sees assigned trips only", async ({ page }) => {
   await login(page, ...users.panatruckDriver);
-  await page.goto("/t/panatruck-demo/driver");
+  await gotoSettled(page, "/t/panatruck-demo/driver");
   await expect(page.getByRole("heading", { name: "Panatruck Demo - App Conductor" })).toBeVisible();
   await expect(page.getByText("PANATRUCK-DEMO-TR-0001")).toBeVisible();
   await expect(page.getByText("PANATRUCK-DEMO-TR-0006")).toBeVisible();

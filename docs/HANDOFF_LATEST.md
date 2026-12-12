@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-12 — Duplicados intermitentes en la E2E: era el streaming (rama `fix/driver-duplicate-render`)
+
+- **Causa (reproducida contra `next start`):** `src/app/t/[tenantSlug]/loading.tsx` hace que Next envíe primero el esqueleto y después la página real en `<div hidden id="S:0">`. Mientras React 19.2 la revela hay, ~50 ms y a veces pasado el evento `load`, dos `#contenido-principal` en el DOM (en 120 cargas del conductor: 40 con dos copias en algún instante; 2 de 80 aún al volver `page.goto`). La copia extra siempre está dentro de `[hidden]`: el usuario no ve duplicado. Un locator de Playwright sí la cuenta y `strict mode` falla sin reintentar.
+- **Arreglo (solo pruebas):** `tests/e2e/helpers/streaming.ts` (`waitForStreamSettled`, `gotoSettled`), usado en `runtime-auth-isolation` y `service-workflow`; nueva `streaming-duplicates.spec.ts` (STREAM-DUP-001). No cambió código de la app.
+- Latente: otros specs hacen `page.goto` a páginas del tenant con locators estrictos sin esperar (p. ej. `pwa-photo-sync`, `navigation-links`, `tracking-position`); usar `gotoSettled` si alguno aparece intermitente.
+- Pruebas: ver `VERIFICATION_LATEST.md`.
+
+---
+
 ## 2026-12-11 — Lo que se prueba es lo que se despliega (ADR-060): rama `fase5/lote1-build-produccion`
 
 - Leer `docs/decisions/ADR-060-production-build-in-ci.md`. **Sin migración.** Parte de `origin/main` (`3b7610c`).
