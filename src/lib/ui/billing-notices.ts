@@ -5,3 +5,8 @@ export const billingNotices: PageNoticeMessages = {
   facturado: { tone: "success", message: "Viaje marcado como facturado. Su monto quedó congelado y ya no aparece en «Listos para facturar»." },
   "ya-facturado": { tone: "info", message: "Ese viaje ya estaba marcado como facturado." },
 };
+
+/** Avisos de las líneas financieras (`?aviso=`, ADR-063). */
+export const financeLineNotices: PageNoticeMessages = {
+  anulada: { tone: "success", message: "Línea anulada. Ya no suma en los totales, el PDF ni el CSV." },
+};

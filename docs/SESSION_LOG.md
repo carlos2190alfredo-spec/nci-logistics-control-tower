@@ -1,5 +1,9 @@
 # SESSION LOG
 
+## 2026-12-12 — Lote 4 (parte): dinero y facturación (ADR-063)
+
+- El dueño aprobó el lote 4 (relayado por la sesión coordinadora): FIN-01, FIN-02 y FIN-03, en su rama y PR, sin tocar staging ni Production y sin fusionar. FIN-02 necesitó una migración aditiva, aplicada solo en la base local y avisada antes de abrir el PR.
+
 ## 2026-12-12 — Registro de la fusión del PR #25
 
 - PR #25 fusionado en `main` (`9fb6ecc`) a pedido del dueño, con 5/5 checks en verde. Verificación de Production en solo lectura. No se empezó el lote 4.

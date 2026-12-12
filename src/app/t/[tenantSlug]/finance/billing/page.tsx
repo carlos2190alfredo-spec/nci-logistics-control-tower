@@ -2,9 +2,10 @@ import { Download, Receipt } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import { MarkBilledForm, RateCardForm } from "@/components/finance/billing-forms";
 import {
-  Alert, Card, CardHeader, ConfirmSubmit, DataTable, EmptyState, PageHeader, PageNotice, StatusBadge,
+  Alert, Card, CardHeader, ConfirmSubmit, DataTable, EmptyState, PageHeader, PageNotice, Pagination, StatusBadge,
   TableBody, TableCell, TableHead, TableHeaderCell, TableRow, buttonStyles,
 } from "@/components/ui";
+import { parsePagination } from "@/lib/pagination/parse";
 import { BILLING_CURRENCY, ITBMS_BASIS_POINTS, formatMinor } from "@/lib/finance/billing";
 import { markTripBilledAction, saveRateCardAction, setRateCardActiveAction } from "@/lib/server/billing-actions";
 import { getBillingBoard, getRateCards } from "@/lib/server/billing-data";
@@ -39,12 +40,11 @@ export default async function BillingPage({
   const canManage = hasPermission(membership.role, "tenant.finance.manage");
   const db = getDb();
   const [board, rates, customers, services] = await Promise.all([
-    getBillingBoard(tenant.id),
+    getBillingBoard(tenant.id, { page: parsePagination(sp).page }),
     getRateCards(tenant.id),
     db.customerAccount.findMany({ where: { tenantId: tenant.id, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.serviceType.findMany({ where: { tenantId: tenant.id, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
-  const readyTotal = board.ready.reduce((sum, trip) => sum + trip.amountMinor, 0);
   const base = `/t/${tenantSlug}`;
 
   return (
@@ -57,7 +57,7 @@ export default async function BillingPage({
       <div className="anim-page grid gap-6 [&>*]:min-w-0">
         <PageHeader
           actions={
-            board.ready.length > 0 ? (
+            board.readyCount > 0 ? (
               <a className={buttonStyles({ size: "md", variant: "outline" })} data-testid="billing-csv" href={`/api/t/${tenantSlug}/export/billing`}>
                 <Download aria-hidden className="size-4" />
                 Descargar CSV
@@ -77,7 +77,7 @@ export default async function BillingPage({
 
         <Card>
           <CardHeader
-            description={`${board.ready.length} viaje(s) · ${formatMinor(readyTotal)} ${BILLING_CURRENCY} sin ITBMS${board.billedCount ? ` · ${board.billedCount} ya facturado(s)` : ""}`}
+            description={`${board.readyCount} viaje(s) · ${formatMinor(board.readyTotalMinor)} ${BILLING_CURRENCY} sin ITBMS${board.billedCount ? ` · ${board.billedCount} ya facturado(s)` : ""}`}
             icon={<Receipt />}
             title="Listos para facturar"
           />
@@ -118,7 +118,17 @@ export default async function BillingPage({
             </DataTable>
             </div>
           )}
-          {board.truncated ? <p className="mt-2 text-xs text-muted-foreground">Se evalúan los 500 viajes cerrados más recientes.</p> : null}
+          <div className="mt-4">
+            <Pagination
+              buildUrl={(page) => `${base}/finance/billing?page=${page}`}
+              hasNext={board.page < board.pageCount}
+              hasPrev={board.page > 1}
+              page={board.page}
+              pageSize={board.pageSize}
+              total={board.readyCount}
+              totalPages={board.pageCount}
+            />
+          </div>
         </Card>
 
         {board.missingRate.length > 0 ? (
@@ -133,6 +143,9 @@ export default async function BillingPage({
                 </li>
               ))}
             </ul>
+            {board.missingCount > board.missingRate.length ? (
+              <p className="mt-2 text-xs text-muted-foreground">Y {board.missingCount - board.missingRate.length} más sin tarifa.</p>
+            ) : null}
           </Card>
         ) : null}
 

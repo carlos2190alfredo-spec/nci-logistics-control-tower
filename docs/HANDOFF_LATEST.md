@@ -1,5 +1,13 @@
 # HANDOFF LATEST
 
+## 2026-12-12 — Lote 4 (parte): dinero y facturación (ADR-063) — rama `fase5/lote4-dinero`, sin fusionar
+
+- Leer `docs/decisions/ADR-063-money-and-billing.md`.
+- **No fusionar antes de migrar:** `main` se despliega solo y el código lee `voided_at`. Orden: aplicar `20261212170000_financial_entry_void` en staging y en Production (con aprobación del dueño) y después fusionar. Solo se aplicó en la base local.
+- Pendiente del lote 4: FIN-06, FIN-07, FIN-08, FIN-09, FIN-10, FIN-11, FIN-13 y DB-15.
+
+---
+
 ## 2026-12-12 — PR #25 (lote 3, parte) fusionado y en Production
 
 - `main` = `9fb6ecc`; Production `dpl_4qkxkVbNExgXvfMoVztXDsrvnPe8` READY. Sin migración ni cambios de variables. Fusionado a pedido del dueño.

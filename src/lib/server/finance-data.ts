@@ -130,7 +130,7 @@ export async function getTenantProfitability(
   const entries: Awaited<ReturnType<typeof readPage>> = [];
   async function readPage(take: number, afterId: string | null) {
     return getDb().tripFinancialEntry.findMany({
-      where: { tenantId, ...(range ? { trip: { scheduledAt: range } } : {}), ...(afterId ? { id: { gt: afterId } } : {}) },
+      where: { tenantId, voidedAt: null, ...(range ? { trip: { scheduledAt: range } } : {}), ...(afterId ? { id: { gt: afterId } } : {}) },
       orderBy: { id: "asc" },
       take,
       include: lineInclude,
@@ -248,4 +248,41 @@ export async function getTenantProfitability(
   );
 
   return { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment, truncated };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Líneas registradas (vigentes y anuladas), las más recientes primero (ADR-063). Siempre acotado por `tenantId`. */
+export async function getFinancialLines(tenantId: string, options: { tripId?: string; skip: number; take: number }) {
+  const db = getDb();
+  // `tripId` viene de la URL: si no es un id válido se ignora el filtro.
+  const where = { tenantId, ...(options.tripId && UUID.test(options.tripId) ? { tripId: options.tripId } : {}) };
+  const [rows, total] = await Promise.all([
+    db.tripFinancialEntry.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: options.skip,
+      take: options.take,
+      include: { trip: { select: { reference: true } } },
+    }),
+    db.tripFinancialEntry.count({ where }),
+  ]);
+  const voiders = await db.user.findMany({
+    where: { id: { in: rows.flatMap((row) => (row.voidedById ? [row.voidedById] : [])) } },
+    select: { id: true, name: true },
+  });
+  const names = new Map(voiders.map((user) => [user.id, user.name]));
+  const lines = rows.map((row) => ({
+    id: row.id,
+    reference: row.trip.reference,
+    kind: row.kind,
+    category: row.category,
+    amount: Number(row.amount),
+    notes: row.notes,
+    createdAt: row.createdAt,
+    voidedAt: row.voidedAt,
+    voidReason: row.voidReason,
+    voidedByName: row.voidedById ? (names.get(row.voidedById) ?? "Usuario eliminado") : null,
+  }));
+  return { lines, total };
 }

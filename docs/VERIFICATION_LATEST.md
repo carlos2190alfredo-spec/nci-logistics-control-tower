@@ -1,5 +1,20 @@
 # VERIFICATION LATEST
 
+## 2026-12-12 — Lote 4 (parte): dinero y facturación (ADR-063) — rama `fase5/lote4-dinero`
+
+Con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm lint`, `tsc --noEmit`, `pnpm build` | Pasan |
+| `pnpm test` / `pnpm test:db` | 2143 y 163 pruebas pasan |
+| Migración `20261212170000_financial_entry_void` | Aplicada con `prisma migrate deploy` en la base local |
+| E2E completa contra `next start` con `TZ=UTC` | **146 pasan, 0 fallan** (7,7 min) |
+| Rojo antes del arreglo | FIN-01: E2E MONEY-001 falla sin `step` y pasa con él. FIN-03: la prueba de BD devolvía `[]` en lugar del viaje pendiente. FIN-02 es función nueva |
+| No verificado | Paginación de «Listos para facturar» y rechazo 422 del CSV en navegador; contenido del PDF tras anular (sale de la misma consulta que la pantalla); CI del PR; staging y Production |
+
+---
+
 ## 2026-12-12 — PR #25 fusionado (`9fb6ecc`) — solo lectura
 
 | Verificación | Resultado |
