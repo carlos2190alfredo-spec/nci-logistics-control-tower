@@ -7,6 +7,7 @@ import {
   promoteSessionToMfaVerified,
   requireAuthenticatedUser,
   requiresMfaForRole,
+  revokeOtherSessions,
 } from "@/lib/server/auth";
 import {
   createMfaChallenge,
@@ -147,6 +148,14 @@ export async function activateMfaAction(_: { error: string } | { recoveryCodes: 
     if (result.error === "INVALID_CODE") return { error: "Código incorrecto. Intente de nuevo." };
     if (result.error === "MFA_ALREADY_ACTIVE") return { error: "MFA ya está activado." };
     return { error: "Error al activar MFA." };
+  }
+
+  // SEG-05: quien entró antes de que se activara el segundo factor (justo el motivo habitual para activarlo) queda
+  // fuera; la sesión actual pasa a MFA verificado porque acaba de demostrar el código.
+  const session = await getPartialSession();
+  if (session) {
+    await revokeOtherSessions(user.id, session.id);
+    await promoteSessionToMfaVerified(session.id);
   }
 
   return { recoveryCodes: result.recoveryCodes };

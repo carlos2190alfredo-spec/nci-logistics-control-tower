@@ -72,6 +72,8 @@ interface CopilotOptions {
   userId: string;
   requestId: string;
   tenantAiEnabled?: boolean;
+  /** Consentimiento separado para enviar datos a un proveedor externo (INT-02). Por omisión, NO. */
+  externalAiConsent?: boolean;
 }
 
 async function safeComplete(
@@ -95,7 +97,7 @@ async function safeComplete(
     return { result: null, completion: { ...completion, content: fallbackContent } };
   }
 
-  const provider = createAiProvider(opts.tenantAiEnabled ?? true);
+  const provider = createAiProvider(opts.tenantAiEnabled ?? true, opts.externalAiConsent ?? false);
 
   let completion: AiCompletionResult;
   try {

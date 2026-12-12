@@ -60,9 +60,11 @@ vi.mock("@/lib/server/mfa", () => ({
 }));
 vi.mock("@/lib/server/rate-limit", () => ({
   enforceRateLimit: (...a: unknown[]) => rateLimit.enforceRateLimit(...a),
+  isRateLimited: async () => false,
 }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/server/logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), security: vi.fn() },
 }));
 vi.mock("@/lib/providers/notifications", () => ({
   sendLocalNotification: vi.fn(),

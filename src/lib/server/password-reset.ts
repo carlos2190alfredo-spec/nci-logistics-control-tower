@@ -6,7 +6,6 @@ import { hashPassword, hashToken, keyedHash } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
 import { describeMailError, sendMail } from "@/lib/server/mail";
-import { revokeAllUserSessions } from "@/lib/server/auth";
 
 const TOKEN_TTL_MINUTES = 20;
 /** Vigencia del enlace de "establecer contrasena" de cuentas nuevas (igual que la verificacion de correo). */
@@ -181,12 +180,25 @@ export async function consumeResetToken(
     });
     if (updated.count === 0) return { ok: false as const, reason: "USED" as const };
 
-    await tx.user.update({ where: { id: record.userId }, data: { passwordHash, failedLoginAttempts: 0 } });
+    // Restablecer por el enlace del correo prueba que la persona controla el buzón: la cuenta queda reclamada.
+    await tx.user.update({
+      where: { id: record.userId },
+      data: { passwordHash, failedLoginAttempts: 0, emailVerified: true },
+    });
+    // CR-07: la revocación va en la MISMA transacción: si falla, ni la contraseña cambia ni el enlace se consume.
+    await tx.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: now } });
     return { ok: true as const, userId: record.userId };
   });
 
   if (outcome.ok) {
-    await revokeAllUserSessions(outcome.userId, "password-reset");
+    await audit({
+      actorId: outcome.userId,
+      actorRole: "USER",
+      action: "auth.sessions.revoke_all",
+      entity: "User",
+      entityId: outcome.userId,
+      after: { reason: "password-reset" },
+    });
     await audit({
       actorId: outcome.userId,
       actorRole: "USER",

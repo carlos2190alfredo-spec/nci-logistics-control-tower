@@ -101,7 +101,7 @@ export async function confirmRequestAsTripAction(
     tenantId: tenant.id,
     customerAccountId: request.customerAccountId,
     channel: "EMAIL",
-    recipient: tenant.branding?.supportMail ?? "operaciones@nci.local",
+    recipient: tenant.branding?.supportMail ?? "",
     subject: `Viaje ${trip.reference} creado`,
     body: `La solicitud ${request.reference} fue confirmada y convertida en viaje.`,
   });

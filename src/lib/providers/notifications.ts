@@ -3,6 +3,7 @@ import type { NotificationChannel } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
 import { trySendMail } from "@/lib/server/mail";
+import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 
 type NotificationInput = {
   tenantId: string;
@@ -52,7 +53,12 @@ export async function sendLocalNotification(input: NotificationInput) {
   }
 
   let failure: { code: string; message: string } | null = null;
-  if (input.channel === "EMAIL") {
+  if (input.channel === "EMAIL" && isUnconfiguredSupportMail(input.recipient)) {
+    // INT-11: la empresa no configuró su correo de operaciones. No se envía a una dirección de relleno: la fila queda
+    // FAILED con el motivo y el log lo dice, en vez de perderse en silencio.
+    failure = { code: "NO_RECIPIENT", message: "La empresa no tiene configurado su correo de soporte." };
+    logger.warn("notification.no_recipient", { service: "notifications", tenantId: input.tenantId, outcome: "FAILED" });
+  } else if (input.channel === "EMAIL") {
     const result = await trySendMail(
       { to: input.recipient, subject: input.subject, text: input.body },
       {

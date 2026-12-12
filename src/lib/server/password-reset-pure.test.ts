@@ -30,8 +30,10 @@ describe("password-reset (static contract)", () => {
     expect(source).toContain("usedAt: now");
   });
 
-  it("revoca todas las sesiones tras reset exitoso", () => {
-    expect(source).toContain("revokeAllUserSessions(outcome.userId");
+  it("revoca todas las sesiones DENTRO de la misma transacción que cambia la contraseña (CR-07)", () => {
+    const tx = source.slice(source.indexOf("db.$transaction"), source.indexOf("if (outcome.ok)"));
+    expect(tx).toContain("tx.user.update");
+    expect(tx).toContain("tx.session.updateMany");
   });
 
   it("responde silenciosamente si el usuario no existe (sin filtracion)", () => {

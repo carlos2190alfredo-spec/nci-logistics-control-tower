@@ -28,7 +28,7 @@ import {
   TextArea,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
-import { startSupportModeAction } from "@/lib/server/actions";
+import { startSupportSessionAction } from "@/lib/server/support-actions";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { tenantStatusLabel, tenantStatusTone } from "@/lib/ui/status";
@@ -162,7 +162,7 @@ export default async function PlatformPage() {
                 icon={<LifeBuoy />}
                 title="Modo soporte auditado"
               />
-              <form action={startSupportModeAction} className="mt-4 grid gap-3.5">
+              <form action={startSupportSessionAction} className="mt-4 grid gap-3.5">
                 <SelectField label="Tenant" name="tenantId">
                   {tenants.map((tenant) => (
                     <option key={tenant.id} value={tenant.id}>
@@ -176,7 +176,16 @@ export default async function PlatformPage() {
                   name="reason"
                   required
                 />
-                <Alert tone="warning">Toda acción durante la sesión de soporte queda auditada.</Alert>
+                <SelectField help="La sesión se cierra sola al vencer." label="Duración" name="durationMinutes">
+                  <option value="30">30 minutos</option>
+                  <option value="60">1 hora</option>
+                  <option value="120">2 horas</option>
+                  <option value="240">4 horas</option>
+                </SelectField>
+                <Alert tone="warning">
+                  Deja constancia visible para la empresa y queda auditada. No da acceso a sus datos: las pantallas de
+                  plataforma ya leen la ficha, la auditoría y el feedback de cada empresa.
+                </Alert>
                 <SubmitButton variant="accent">Entrar en soporte</SubmitButton>
               </form>
             </Card>

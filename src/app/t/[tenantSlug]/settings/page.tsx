@@ -14,7 +14,9 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import type { ShellNavGroup } from "@/components/shell/shell-chrome";
-import { Badge, Card, CardHeader, PageHeader } from "@/components/ui";
+import { Badge, Card, CardHeader, Field, PageHeader, ServerForm, SubmitButton } from "@/components/ui";
+import { updateSupportMailAction } from "@/lib/server/settings-actions";
+import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 import { requireTenantRole } from "@/lib/server/auth";
 import { ModulesCard } from "@/components/tenant/modules-card";
 import { resolveEnabledModules } from "@/lib/modules";
@@ -144,11 +146,21 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
                   <dt className="text-muted-foreground">Pie de página</dt>
                   <dd className="font-medium text-foreground">{fullTenant.branding?.footerText}</dd>
                 </div>
-                <div className="flex flex-wrap justify-between gap-2">
-                  <dt className="text-muted-foreground">Correo de soporte</dt>
-                  <dd className="font-mono text-xs font-medium text-foreground">{fullTenant.branding?.supportMail}</dd>
-                </div>
               </dl>
+              <ServerForm action={updateSupportMailAction.bind(null, tenantSlug)} className="grid gap-2" resetOnSuccess={false}>
+                <Field
+                  defaultValue={isUnconfiguredSupportMail(fullTenant.branding?.supportMail) ? "" : fullTenant.branding?.supportMail}
+                  help="A este correo llegan los avisos de solicitudes, asignaciones y entregas, y es el contacto que ven sus clientes en el portal."
+                  label="Correo de soporte y operaciones"
+                  name="supportMail"
+                  placeholder="operaciones@suempresa.com"
+                  type="email"
+                />
+                {isUnconfiguredSupportMail(fullTenant.branding?.supportMail) ? (
+                  <p className="text-sm text-warning-strong">Aún no está configurado: sin él, los avisos por correo no se envían.</p>
+                ) : null}
+                <SubmitButton>Guardar correo</SubmitButton>
+              </ServerForm>
             </div>
           </Card>
 

@@ -1,5 +1,8 @@
-"use server";
-
+/**
+ * Lógica de dominio del MFA. SIN "use server" (SEG-02): un módulo "use server" publica cada export como endpoint que
+ * recibe `userId` sin comprobar sesión. Las acciones públicas, con sesión, están en `mfa-actions.ts`; una prueba
+ * estática mantiene esa regla (`use-server-surface.test.ts`).
+ */
 import { getDb } from "@/lib/server/db";
 import { audit } from "@/lib/server/audit";
 import {
@@ -105,10 +108,16 @@ export async function verifyRecoveryCode(userId: string, code: string): Promise<
     return { valid: false, remainingCodes: remaining };
   }
 
-  await db.mfaRecoveryCode.update({
-    where: { id: existing.id },
+  // SEG-07: canje atómico. Con dos peticiones simultáneas solo una cambia la fila (`usedAt` sigue nulo en la
+  // condición); la otra recibe 0 filas y se rechaza.
+  const claimed = await db.mfaRecoveryCode.updateMany({
+    where: { id: existing.id, usedAt: null },
     data: { usedAt: new Date() },
   });
+  if (claimed.count === 0) {
+    const remaining = await db.mfaRecoveryCode.count({ where: { userId, usedAt: null } });
+    return { valid: false, remainingCodes: remaining };
+  }
 
   await audit({
     actorId: userId,

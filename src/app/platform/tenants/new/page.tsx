@@ -1,5 +1,6 @@
 import { AppShell } from "@/components/shell/app-shell";
 import {
+  Alert,
   Card,
   CardHeader,
   Field,
@@ -16,8 +17,19 @@ import { createTenantFullAction } from "@/lib/server/tenant-actions";
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
 
-export default async function NewTenantPage() {
+const OWNER_ERRORS: Record<string, string> = {
+  owner_platform_staff: "Ese correo es de una cuenta del personal de la plataforma y no puede ser propietario de una empresa. Use otro correo.",
+  owner_inactive: "Ese correo pertenece a una cuenta desactivada. Use otro correo o reactive la cuenta primero.",
+};
+
+export default async function NewTenantPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
+  const rawError = (await searchParams).error;
+  const ownerError = OWNER_ERRORS[(Array.isArray(rawError) ? rawError[0] : rawError) ?? ""];
 
   return (
     <AppShell
@@ -36,6 +48,8 @@ export default async function NewTenantPage() {
           description="Alta de una nueva empresa logística en la plataforma."
           title="Crear tenant"
         />
+
+        {ownerError ? <Alert tone="danger">{ownerError}</Alert> : null}
 
         <Card className="max-w-2xl">
           <CardHeader

@@ -53,12 +53,9 @@ export default async function NewTenantUserPage({
           <form action={boundAction} className="mt-4 grid gap-4">
             <Field label="Nombre completo" name="name" placeholder="Juan Perez" />
             <Field label="Correo electrónico" name="email" placeholder="usuario@empresa.com" type="email" />
-            <Field
-              help="Mínimo 8 caracteres."
-              label="Contraseña"
-              name="password"
-              type="password"
-            />
+            <p className="text-sm text-muted-foreground">
+              La persona recibe un correo con un enlace para definir su propia contraseña. Si ya tiene una cuenta, use una invitación.
+            </p>
             <SelectField help={ROLE_HELP} label="Rol" name="role">
               <RoleOptions />
             </SelectField>

@@ -12,7 +12,11 @@ function getAiProviderMode(): AiProviderMode {
   return "auto";
 }
 
-export function createAiProvider(tenantAiEnabled = true): IAiProvider {
+/**
+ * `externalAiConsent`: la empresa autorizó por separado el envío de datos a un tercero (INT-02). Sin él, aunque el
+ * motor esté activo y haya clave configurada, nunca se instancia el proveedor externo: se usan las reglas locales.
+ */
+export function createAiProvider(tenantAiEnabled = true, externalAiConsent = false): IAiProvider {
   if (process.env.NODE_ENV === "test") {
     return new RulesBasedAiProvider();
   }
@@ -24,6 +28,10 @@ export function createAiProvider(tenantAiEnabled = true): IAiProvider {
   }
 
   if (mode === "rules") {
+    return new RulesBasedAiProvider();
+  }
+
+  if (!externalAiConsent) {
     return new RulesBasedAiProvider();
   }
 
@@ -41,7 +49,7 @@ export function createAiProvider(tenantAiEnabled = true): IAiProvider {
   return new RulesBasedAiProvider();
 }
 
-export function getProviderStatus(tenantAiEnabled = true) {
-  const provider = createAiProvider(tenantAiEnabled);
+export function getProviderStatus(tenantAiEnabled = true, externalAiConsent = false) {
+  const provider = createAiProvider(tenantAiEnabled, externalAiConsent);
   return provider.getStatus();
 }

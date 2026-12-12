@@ -92,7 +92,7 @@ test.beforeAll(async () => {
 });
 
 test.beforeEach(async () => {
-  await db.rateLimitBucket.deleteMany({ where: { scope: { in: ["auth.login", "login"] } } });
+  await db.rateLimitBucket.deleteMany({ where: { scope: { in: ["auth.login", "auth.login.fail", "auth.login.ip", "login"] } } });
 });
 
 test.afterAll(async () => {

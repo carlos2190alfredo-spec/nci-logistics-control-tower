@@ -1,11 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { AiRecommendationStatus } from "@/generated/prisma";
+import type { AiRecommendationStatus, Prisma } from "@/generated/prisma";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { buildTenantContext } from "@/lib/ai/context-builder";
+import {
+  EXTERNAL_AI_PROVIDER,
+  hasExternalAiConsent,
+  withExternalAiConsent,
+  withoutExternalAiConsent,
+} from "@/lib/ai/external-consent";
 import { RulesBasedRecommendationEngine } from "@/lib/ai/recommendations";
 
 export async function changeRecommendationStatusAction(formData: FormData) {
@@ -111,6 +117,45 @@ export async function generateRecommendationsAction(formData: FormData) {
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/recommendations`);
+}
+
+/**
+ * Consentimiento SEPARADO para enviar datos a un proveedor externo de IA (INT-02). Solo el propietario, porque es una
+ * transferencia de datos personales a un tercero fuera del país. Activar el «Motor IA» no lo concede.
+ */
+export async function setExternalAiConsentAction(formData: FormData) {
+  const tenantSlug = String(formData.get("tenantSlug") ?? "");
+  const grant = formData.get("grant") === "yes";
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER"]);
+  // Sin la casilla de comprensión marcada no se concede (la página la exige; el servidor no se fía de ella).
+  if (grant && formData.get("understood") !== "on") {
+    revalidatePath(`/t/${tenantSlug}/admin/recommendations`);
+    return;
+  }
+
+  const db = getDb();
+  const existing = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
+  const before = hasExternalAiConsent(existing?.config);
+  const nextConfig = grant ? withExternalAiConsent(existing?.config, user.id) : withoutExternalAiConsent(existing?.config);
+
+  await db.tenantAiSetting.upsert({
+    where: { tenantId: tenant.id },
+    update: { config: nextConfig as Prisma.InputJsonValue },
+    create: { tenantId: tenant.id, enabled: false, config: nextConfig as Prisma.InputJsonValue },
+  });
+
+  await audit({
+    tenantId: tenant.id,
+    actorId: user.id,
+    actorRole: membership.role,
+    action: grant ? "ai.external_consent.grant" : "ai.external_consent.revoke",
+    entity: "TenantAiSetting",
+    before: { externalAiConsent: before },
+    after: { externalAiConsent: grant, provider: EXTERNAL_AI_PROVIDER },
+  });
+
+  revalidatePath(`/t/${tenantSlug}/admin/recommendations`);
+  revalidatePath(`/t/${tenantSlug}/admin/operations-copilot`);
 }
 
 export async function toggleAiSettingAction(formData: FormData) {

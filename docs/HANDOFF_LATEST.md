@@ -1,5 +1,17 @@
 # HANDOFF LATEST
 
+## 2026-12-11 — Lote 2: cuentas, alta de empresa y consentimiento (ADR-061) — rama `fase5/lote2-cuentas`, sin fusionar
+
+- Leer `docs/decisions/ADR-061-accounts-and-consent.md`. **Sin migración.** Parte de `origin/main` `0104cd5`. No se tocó la nube.
+- Reglas puras y probadas en `account-claim-rules.ts`, `support-mail-rules.ts` y `ai/external-consent.ts`; el consentimiento de IA vive en `TenantAiSetting.config`.
+- **Antes de desplegar:** (1) las empresas con `soporte@nci.local` dejan de enviar correos de operaciones hasta configurar el suyo (Configuración); (2) las que tenían el «Motor IA» activo dejan de usar DeepSeek hasta que su propietario lo consienta; (3) las sesiones de soporte abiertas sin caducidad en la nube necesitan un `UPDATE` aprobado; (4) revisar en solo lectura, con permiso, membresías inesperadas creadas por el hueco SEG-01.
+- Decisiones del dueño: D6 aplicada según la recomendación (correo con cuenta existente solo por invitación). **D7 (IA externa: conservar o retirar) sin decidir**; la recomendación del plan es retirarla hasta una revisión legal.
+- Fuera del lote y pendiente: AUTZ-04, AUTZ-06, AUTZ-07, SEG-07 (columna para TOTP), SEG-08.
+
+---
+
+## 2026-12-11 — Lo que se prueba es lo que se despliega (ADR-060): fusionada a `main` (PR #22, `0104cd5`)
+
 ## 2026-12-12 — Duplicados intermitentes en la E2E: era el streaming (rama `fix/driver-duplicate-render`)
 
 - **Causa (reproducida contra `next start`):** `src/app/t/[tenantSlug]/loading.tsx` hace que Next envíe primero el esqueleto y después la página real en `<div hidden id="S:0">`. Mientras React 19.2 la revela hay, ~50 ms y a veces pasado el evento `load`, dos `#contenido-principal` en el DOM (en 120 cargas del conductor: 40 con dos copias en algún instante; 2 de 80 aún al volver `page.goto`). La copia extra siempre está dentro de `[hidden]`: el usuario no ve duplicado. Un locator de Playwright sí la cuenta y `strict mode` falla sin reintentar.
@@ -14,7 +26,7 @@
 - Leer `docs/decisions/ADR-060-production-build-in-ci.md`. **Sin migración.** Parte de `origin/main` (`3b7610c`).
 - Con Next 16.2.10 el build de producción tardaba ~45 s en reflejar lo guardado; con 16.5.1, 0,3 s. CI probaba `next dev`, por eso no lo veía. Ahora la E2E de CI usa `next start` con `TZ=UTC`; local: `pnpm test:e2e:prod`.
 - `pnpm security:audit` es estricto; las 10 excepciones (motivo y vencimiento 2027-03-11) están en `docs/dependency-audit-exceptions.json`. Renovarlas exige releer el motivo.
-- No verificado: Vercel ni staging (solo local); el job de auditoría estricta en GitHub corre por primera vez en el PR.
+- El CI del PR pasó completo (auditoría estricta y E2E sobre `next start` incluidas). Production READY; el repintado con sesión no se probó en la nube (no se teclean credenciales en `vercel.app`).
 
 ---
 
@@ -96,7 +108,6 @@
 - Fusionada y desplegada en Production (2026-12-06). Pendiente: descarga de la evidencia desde el centro de control. Una sesión aparte trabaja el rediseño premium; parte de esta rama.
 - Trampa de pruebas: nunca dos corridas E2E a la vez (se pisan en la base compartida y dan tiempos agotados falsos); `pgrep` debe buscar `@playwright/test/cli.js`.
 
-
 ## 2026-12-05 — Reconstrucción de imágenes sin antivirus (ADR-054): fusionada a `main` (PR #13, `836bab1`)
 
 - Leer `docs/decisions/ADR-054-image-cdr-release.md`. **Sin migración.** Alternativa gratuita a ClamAV para las fotos (las firmas no pasan por el pipeline): sharp decodifica y re-codifica cada imagen al subirla (siempre) y, solo con `IMAGE_CDR_RELEASE_WITHOUT_AV=true`, una imagen se libera sin antivirus reconstruyéndola otra vez en el momento de liberarla. PDF: sin cambios (fail closed).
@@ -122,7 +133,6 @@
 
 ---
 
-
 ## 2026-12-05 — Rentabilidad sin cifras parciales silenciosas (ADR-050): fusionada a `main` (PR #9, `f656010`)
 
 - Leer `docs/decisions/ADR-050-profitability-line-cap.md`. **Sin migración.** Las líneas financieras se leen por páginas hasta 50 000 (pantalla) o 20 000 (PDF/CSV). Si hay más: la pantalla avisa que las cifras son parciales y el PDF/CSV responden 422 pidiendo acotar el periodo. Antes se cortaba en 10 000 sin avisar.
@@ -130,7 +140,6 @@
 - Pendiente (necesita aprobación del dueño): índice `(tenantId, scheduledAt)` en `Trip` (migración sobre la base compartida); agregación en SQL para quitar el tope.
 
 ---
-
 
 ## 2026-12-05 — Órdenes antiguas con código libre (ADR-049): fusionada a `main` (PR #8, `8b4fd3c`)
 
@@ -140,7 +149,6 @@
 
 ---
 
-
 ## 2026-12-04 — Código de activo validado contra la flota (ADR-048): fusionada a `main` (PR #7, `12bdb8e`)
 
 - Leer `docs/decisions/ADR-048-maintenance-asset-validation.md`. **Sin migración.** Registrar una orden de mantenimiento exige que el código exista en la flota del tenant (vehículo o equipo; en vehículos sirve también la placa) y se guarda el código canónico, de modo que la guarda de asignación (comparación exacta) y la rentabilidad siempre encuentren la orden. Antes una orden con «vh-1» o un código inexistente no bloqueaba nada. Además la casilla «Bloquea el equipo» desmarcada ahora sí funciona.
@@ -149,7 +157,6 @@
 
 ---
 
-
 ## 2026-12-04 — Rentabilidad por periodo (ADR-047): fusionada a `main` (PR #6, `b5f1efe`)
 
 - Leer `docs/decisions/ADR-047-profitability-period.md`. **Sin migración.** La pantalla Rentabilidad y sus descargas (PDF y CSV) aceptan `?periodo=` (`todo`, `mes`, `mes_anterior`, `30d`, `90d`, `anio`, `personalizado` + `desde`/`hasta`). Días de Panamá; viajes por fecha programada, mantenimiento por fecha de finalización. En pantalla un valor inválido avisa y muestra todo el historial; en descargas responde 400.
@@ -157,7 +164,6 @@
 - Decisiones abiertas del dueño (opcionales): avisar por kilometraje (odómetro periódico + migración); validar el código de la orden de mantenimiento contra la flota al crearla.
 
 ---
-
 
 ## 2026-12-04 — Rentabilidad por activo (ADR-046): fusionada a `main` (PR #5, `214f6cc`)
 
@@ -172,7 +178,6 @@
 - Leer `docs/decisions/ADR-045-services-due.md`. **Sin migración.** Aviso por fecha (vencido / por vencer a 30 días) a partir de la última orden completada con «próximo servicio»; se ve en `/maintenance` y en la bandeja del Resumen (solo con el módulo `maintenance` encendido y rol con `tenant.maintenance.view`). El km solo se muestra como dato: no hay odómetro en vivo.
 - Verificado en local (ver `VERIFICATION_LATEST.md`). Fusionada con OK del dueño; el despliegue de Production quedó READY y `/login` responde 200 (no se probó con datos reales de una flota). Decisión opcional del dueño: avisar por kilometraje exigiría registrar el odómetro de forma periódica (campo nuevo + migración).
 
-
 ## 2026-12-04 — Seguimiento para el cliente final y posición del conductor (ADR-043/044): rama `feat/fase3-seguimiento-posicion`, sin fusionar
 
 - **Fusionado a `main` el 2026-12-04 con el OK del dueño («Sí, fusionar»):** PR #3, squash `9b96382`. Production `dpl_FTAX6cXx…` READY; `/api/internal/liveness` 200; `/seguimiento/<token inventado>` responde «Enlace no válido o vencido» con `Permissions-Policy geolocation=(self)`, `Referrer-Policy no-referrer` y `X-Robots-Tag noindex`; sin errores/avisos de runtime. No verificado en la nube: crear un enlace real con sesión, correo real, teléfono real.
@@ -184,7 +189,6 @@
 - **Pendiente legal:** el texto de consentimiento (`LOCATION_CONSENT_PARAGRAPHS`) es un borrador; no activar `driver_position` en una empresa real sin revisión legal. `Permissions-Policy` ahora permite `geolocation=(self)`.
 - Verificado: ver `VERIFICATION_LATEST.md` (tsc, eslint, 1969 unitarias, 90 BD, build, E2E 117 + 4 intermitentes + 1 fallo ajeno que pasa en aislado).
 - Trampa de entorno: el puerto 3000 lo toma a veces un render de Remotion de otro proyecto; no matarlo, esperar y arrancar `pnpm dev` propio antes de Playwright.
-
 
 ## 2026-12-04 — CI de E2E en verde en la rama (ADR-041)
 
@@ -260,7 +264,6 @@
 - Programar `pnpm backup:postgres` y `backup:minio` en un equipo autorizado (nada corre solo).
 - No está en el código y requiere decisión: CSP sin `unsafe-inline`, FK compuestas, imagen social.
 
-
 ## 2026-11-13 — Staging en la nube y rediseño (ADR-036)
 
 - Leer `docs/STAGING_DEPLOYMENT.md` (runbook) y `docs/decisions/ADR-036-cloud-staging.md`.
@@ -273,7 +276,6 @@
   - proyecto Vercel con variables;
   - clave S3 de Supabase y API key de Resend (las pega el dueño en Vercel);
   - verificación end-to-end en staging.
-
 
 Fecha: 2026-11-12
 Agente: Claude Opus 5.5 (auditoría + remediación P0 del núcleo operativo)

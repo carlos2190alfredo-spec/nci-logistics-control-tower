@@ -1,5 +1,19 @@
 # VERIFICATION LATEST
 
+## 2026-12-11 — Lote 2: cuentas, alta de empresa y consentimiento (ADR-061) — rama `fase5/lote2-cuentas`
+
+Sobre `origin/main` `0104cd5`, con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm lint`, `tsc --noEmit` | Limpios |
+| `pnpm test` | 117 archivos y 2123 pruebas pasan |
+| `pnpm test:db` | 22 archivos y 159 pruebas pasan (incluye el ataque SEG-01 y los límites de login) |
+| `pnpm build` | Pasa |
+| E2E completa contra `next start` con `TZ=UTC` | **143 pasan, 0 fallan** (6,7 min; registro en `docs/audit/evidence/lote2/e2e-prod-utc.log`, sin versionar) |
+| `pnpm security:audit` / `pnpm security:check` | 10 avisos aceptados con excepción vigente, 0 sin excepción; verificaciones locales pasan |
+| No verificado | Pantallas nuevas (consentimiento de IA, correo de soporte en Configuración, aviso de propietario rechazado) solo por E2E existente y tipos: no se recorrieron a mano ni hay prueba E2E propia; CI del PR; nube (staging y Production) |
+
 ## 2026-12-12 — Duplicados intermitentes de la E2E (rama `fix/driver-duplicate-render`)
 
 Sobre `origin/main` `0104cd5`, base, almacén S3 y correo locales; `next start` con `TZ=UTC`, `APP_ENV=local`.
@@ -25,7 +39,9 @@ Sobre `origin/main` `3b7610c`, con la base, el almacén S3, ClamAV y el correo l
 | `pnpm build` sin el parche de certificados | Pasa (la fuente ya no se descarga) |
 | E2E completa contra `next start` con `TZ=UTC` | **143 pasan, 0 fallan, 0 intermitentes** (6,7 min). Antes, contra el build de 16.2.10: 12 fallaron y 29 no se ejecutaron |
 | `pnpm security:audit` (pnpm 9 y 11) | 10 avisos HIGH/CRITICAL, todos con excepción vigente; 0 sin excepción |
-| No verificado | Vercel, staging, el job de auditoría en GitHub (se ve en el PR) |
+| CI del PR #22 | Lint/Typecheck/Test/Build (1 min 46 s), auditoría de dependencias (25 s), Playwright E2E sobre `next start` (9 min 9 s) y Vercel en verde |
+| Production tras fusionar (`0104cd5`) | `dpl_6AtnDicZ…` READY; `/login` 200 e `/api/internal/liveness` 200; `/api/internal/health` 503 (antivirus, fallo ya conocido); el HTML de `/login` no referencia fuentes de Google |
+| No verificado | Pantallas con sesión en Production (repintado tras guardar) y staging |
 
 ---
 
@@ -214,7 +230,6 @@ Nota: la primera E2E se lanzó sin cargar `.env.local` y falló en `global-setup
 
 Nota: una primera tanda de E2E se invalidó porque dos corridas se solaparon contra la misma base; los resultados de arriba son de una corrida única posterior.
 
-
 ## 2026-12-05 — Reconstrucción de imágenes (ADR-054) — fusionada (PR #13, `836bab1`)
 
 | Verificación | Resultado |
@@ -280,7 +295,6 @@ Datos de prueba que quedaron en staging (tenant Panatruck Demo): viaje `PANATRUC
 
 ---
 
-
 ## 2026-12-05 — Rentabilidad: páginas y aviso de cifras parciales (ADR-050) — fusionada (PR #9, `f656010`)
 
 | Verificación | Resultado |
@@ -296,7 +310,6 @@ Datos de prueba que quedaron en staging (tenant Panatruck Demo): viaje `PANATRUC
 
 ---
 
-
 ## 2026-12-05 — Órdenes antiguas con código libre (ADR-049) — fusionada (PR #8, `8b4fd3c`)
 
 | Verificación | Resultado |
@@ -310,7 +323,6 @@ Datos de prueba que quedaron en staging (tenant Panatruck Demo): viaje `PANATRUC
 | No verificado | Con datos reales de una flota; en la nube (no desplegado) |
 
 ---
-
 
 ## 2026-12-04 — Código de activo validado contra la flota (ADR-048) — fusionada (PR #7, `12bdb8e`)
 
@@ -329,7 +341,6 @@ Datos de prueba que quedaron en staging (tenant Panatruck Demo): viaje `PANATRUC
 
 ---
 
-
 ## 2026-12-04 — Rentabilidad por periodo (ADR-047) — rama `feat/fase4-rentabilidad-periodo`
 
 | Verificación | Resultado |
@@ -345,7 +356,6 @@ Datos de prueba que quedaron en staging (tenant Panatruck Demo): viaje `PANATRUC
 | No verificado | Con datos reales de una flota; en la nube (no desplegado); rendimiento con muchos miles de líneas |
 
 ---
-
 
 ## 2026-12-04 — Rentabilidad por activo (ADR-046) — rama `feat/fase4-rentabilidad-equipo-conductor`
 
@@ -377,7 +387,6 @@ Datos de prueba que quedaron en staging (tenant Panatruck Demo): viaje `PANATRUC
 | Sin migración | No hay cambios de esquema |
 | No verificado | Con datos reales de una flota; en la nube (no desplegado); aviso por km (no existe odómetro en vivo, ver ADR-045) |
 
-
 ## 2026-12-04 — Enlace de seguimiento y posición del conductor (ADR-043, ADR-044) — rama `feat/fase3-seguimiento-posicion`
 
 | Verificación | Resultado |
@@ -398,7 +407,6 @@ Datos de prueba que quedaron en staging (tenant Panatruck Demo): viaje `PANATRUC
 | Production tras fusionar (`9b96382`, 2026-12-04) | `dpl_FTAX6cXx…` READY; liveness 200; `/seguimiento/<token inventado>` 200 con «Enlace no válido o vencido» y cabeceras `no-referrer`, `noindex`, `no-store`; sin errores/avisos en los logs de runtime |
 | No verificado | Pantallas nuevas con sesión en la nube; geolocalización en teléfono real; envío con el proveedor de correo real; texto de consentimiento (borrador sin revisión legal)|
 
-
 ## 2026-12-03 — Tarifario y «Listo para facturar» (ADR-042)
 
 | Verificación | Resultado |
@@ -413,7 +421,6 @@ Datos de prueba que quedaron en staging (tenant Panatruck Demo): viaje `PANATRUC
 | Staging (2026-12-04, OK del dueño) | Respaldo cifrado `2026-12-04_01-51-54` verificado y restaurado en Postgres local (70 tablas; users 8, tenants 2, trips 15); `db:deploy` aplicó `20261204011333` (`--status`: up to date); RLS 72/72 tablas, `rate_cards`/`trip_billing_marks` con RLS, 0 privilegios `anon`/`authenticated` |
 | Preview (commit 8698030, READY) | liveness 200; `/invitacion/<token inventado>` lee de la BD («Enlace no válido»); sin errores en logs de runtime; `health` 503 UNHEALTHY (causa no confirmada; esperado por ClamAV/Fly) |
 | No verificado | `/finance/billing` con sesión en la nube, uso real del CSV por un contador, causa exacta del 503 de health |
-
 
 ## 2026-12-03 — Tablero de despacho en columnas (ADR-039, punto 15)
 
@@ -460,7 +467,6 @@ Datos de prueba que quedaron en staging (tenant Panatruck Demo): viaje `PANATRUC
 | Navegador local (demo, operaciones) | Menú de seis secciones; con `hazmat`/`finance` apagados desaparecen del menú, `/hazmat` y `/export/hazmat` dan 404, `/export/containers` 200. Filas temporales borradas |
 | E2E Playwright (selectivas, tras instalar Chromium con OK del dueño) | **20 de 20 pasan en 2,7 min** (`panama-modules`, `runtime-auth-isolation`, `catalog-access`, `onboarding-journey`). La suite E2E completa NO se corrió. Aviso preexistente en consola de `useOfflineQueue` (getServerSnapshot sin caché), ajeno a este corte |
 | Production health | 503 UNHEALTHY por `clamav` (Fly.io: «trial has ended») |
-
 
 Fecha: 2026-11-16 (Fase 1 de simplificación — ADR-038)
 
@@ -515,7 +521,6 @@ Fecha: 2026-11-16 (Fase 1 de simplificación — ADR-038)
 
 ---
 
-
 Fecha: 2026-11-13 (Auditoría de producción y endurecimiento — ADR-037)
 
 ## Auditoría y correcciones
@@ -547,7 +552,6 @@ Fecha: 2026-11-13 (Auditoría de producción y endurecimiento — ADR-037)
 - Envío real de correo desde la app y subida real de evidencia en el sitio desplegado: necesitan una sesión, y no se escriben credenciales en una URL que no es un entorno de pruebas.
 
 ---
-
 
 Fecha: 2026-11-13 (Staging en la nube — ADR-036 — y rediseño "Manifiesto del istmo")
 
@@ -671,7 +675,6 @@ Fecha: 2026-11-13 (Staging en la nube — ADR-036 — y rediseño "Manifiesto de
 | Prisma migrations | 23 |
 | ADRs | 35 |
 
-
 ## 2026-12-05 — E2E de la guarda con orden antigua y estabilización de `panama-modules` (PR #11 fusionado, `68f270e`, sin código de producción)
 
 | Comprobación | Resultado |
@@ -681,7 +684,6 @@ Fecha: 2026-11-13 (Staging en la nube — ADR-036 — y rediseño "Manifiesto de
 | `panama-modules` endurecida: aserciones con `locator("visible=true").first()` por la copia oculta del streaming de Next | 28/28 PASS con `--repeat-each=2 --retries=0` (panama-modules, legacy-guard, orphan-orders, asset-code) |
 | `tsc --noEmit`, eslint de los dos specs | Sin errores |
 | CI de GitHub del PR #11 | 5/5 verde (incluye Playwright E2E completo, 10 min); Production `dpl_AaJbRhgC…` READY, `/login` y liveness 200 |
-
 
 ## 2026-12-05 — Aviso por kilometraje (ADR-053) — PR #12 fusionado (`ae14012`)
 

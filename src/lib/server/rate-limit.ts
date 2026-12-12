@@ -115,6 +115,23 @@ export async function enforceRateLimit(input: { scope: string; key: string; limi
   return provider.consume(input);
 }
 
+/**
+ * ¿Ya se agotó el cupo de este bucket? Solo lee (no cuenta): sirve para frenar antes de gastar trabajo caro, cuando
+ * lo que se cuenta son los fallos (p. ej. contraseñas incorrectas). Falla cerrado en los scopes `auth.*`.
+ */
+export async function isRateLimited(input: { scope: string; key: string; limit: number }): Promise<boolean> {
+  try {
+    const bucket = await getDb().rateLimitBucket.findUnique({
+      where: { scope_key: { scope: input.scope, key: input.key } },
+      select: { count: true, windowEnd: true },
+    });
+    return Boolean(bucket && bucket.windowEnd > new Date() && bucket.count >= input.limit);
+  } catch (error) {
+    logger.error("rate-limit peek failure", { scope: input.scope, error: error instanceof Error ? error.message : "unknown" });
+    return input.scope.startsWith("auth.");
+  }
+}
+
 /** Elimina buckets vencidos. Lo llama el cron diario de mantenimiento. Devuelve cuantos borro. */
 export async function pruneExpiredRateLimits(): Promise<number> {
   const { count } = await getDb().rateLimitBucket.deleteMany({ where: { windowEnd: { lt: new Date() } } });

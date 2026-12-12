@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { CustomerRole, PlatformRole, TenantMembership, TenantRole } from "@/generated/prisma";
-import { createOpaqueToken, hashToken, keyedHash, verifyPassword } from "@/lib/server/crypto";
+import { createOpaqueToken, hashPassword, hashToken, keyedHash, verifyPassword } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
 import { audit } from "@/lib/server/audit";
 import { logger } from "@/lib/server/logger";
@@ -53,6 +53,12 @@ async function collectRequestMetadata() {
  * crea una nueva sesión con userAgent + ipHash truncados. Nunca revela si el
  * usuario existe: el llamador aplica delay constante.
  */
+let dummyPasswordHash: Promise<string> | null = null;
+function getDummyPasswordHash(): Promise<string> {
+  if (!dummyPasswordHash) dummyPasswordHash = hashPassword(createOpaqueToken());
+  return dummyPasswordHash;
+}
+
 export async function signIn(email: string, password: string): Promise<{ ok: true; mfaRequired: boolean } | { ok: false; message: string }> {
   const db = getDb();
   const user = await db.user.findUnique({
@@ -60,7 +66,11 @@ export async function signIn(email: string, password: string): Promise<{ ok: tru
     include: { mfaSecret: true },
   });
 
-  if (!user || !user.active) return { ok: false, message: "Credenciales invalidas." };
+  if (!user || !user.active) {
+    // SEG-06: misma carga de trabajo que con una cuenta real, para que el tiempo no revele si el correo existe.
+    await verifyPassword(await getDummyPasswordHash(), password);
+    return { ok: false, message: "Credenciales invalidas." };
+  }
 
   const valid = await verifyPassword(user.passwordHash, password);
   if (!valid) {
