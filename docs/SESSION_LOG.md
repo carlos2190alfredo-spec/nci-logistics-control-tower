@@ -1,5 +1,11 @@
 # SESSION LOG
 
+## 2026-12-12 — Fusión del PR #26 registrada
+
+- El dueño pidió fusionar; `main` = `4d35ae7`, 5 checks en verde, despliegue de Vercel completado. Registro en commit local, para que viaje con el próximo lote. No se empezó otro lote.
+
+---
+
 ## 2026-12-12 — Migración de ADR-063 en la nube
 
 - El dueño la aprobó. Respaldo cifrado → verificación → restauración local de prueba → `db:deploy` → comprobación en solo lectura. Sin fusionar y sin desplegar código.

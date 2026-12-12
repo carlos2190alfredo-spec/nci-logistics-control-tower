@@ -1,5 +1,19 @@
 # VERIFICATION LATEST
 
+## 2026-12-12 — Fusión del PR #26 y Production
+
+| Verificación | Resultado |
+|---|---|
+| Checks del PR #26 | 5 de 5 en `SUCCESS` (lint/tipos/unitarias/build, E2E, auditoría de dependencias, Vercel, comentarios) |
+| Fusión | `4d35ae7089bdfcec1a62214d9b01c81b0d471d23`, 2026-12-12 21:38 UTC |
+| Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
+| Production, solo lectura | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
+| Migración en la nube | Aplicada y comprobada antes de la fusión (sección siguiente) |
+| CI y E2E de `main` sobre `4d35ae7` | En curso al registrar; resultado no verificado |
+| No verificado | Con sesión en Production: montos con centavos, anulación, «Listos para facturar», exportación CSV y PDF |
+
+---
+
 ## 2026-12-12 — Migración `20261212170000_financial_entry_void` en Supabase (aprobada por el dueño)
 
 | Verificación | Resultado |

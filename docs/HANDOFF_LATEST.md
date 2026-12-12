@@ -1,5 +1,13 @@
 # HANDOFF LATEST
 
+## 2026-12-12 — PR #26 (lote 4, parte) fusionado y desplegado
+
+- `main` = `4d35ae7`; el estado de Vercel de ese commit es «Deployment has completed». Fusionado a pedido del dueño, con la migración `20261212170000_financial_entry_void` ya aplicada en la nube.
+- Los montos con centavos, la anulación de líneas y la paginación de «Listos para facturar» ya están en Production. No se han comprobado allí con sesión iniciada.
+- Pendiente: FIN-06–11, FIN-13, DB-15 (lote 4) y COD-09/10, CR-02/03, SEG-03, AUTZ-01/02/03, DB-11 (lote 3). **No empezar otro lote sin decisión del dueño.**
+
+---
+
 ## 2026-12-12 — Migración de ADR-063 aplicada en la base de la nube
 
 - `20261212170000_financial_entry_void` aplicada con aprobación del dueño («Sí, aplíquela»). `db:deploy --status` al día. El PR #26 ya se puede fusionar (lo decide el dueño). `harden.sql` no se corrió: no hay tablas nuevas.
