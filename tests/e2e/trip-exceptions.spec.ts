@@ -289,12 +289,16 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
       .toBe("UNDER_REVIEW");
     const answered = await db.serviceRequest.findUniqueOrThrow({ where: { id: request.id } });
     expect(answered.customerNotes).toContain("Sello ABC-12345");
+    expect(answered.customerNotes).toContain("Indique el numero de sello del contenedor");
 
     await page.context().clearCookies();
     await login(page, ...OPERATIONS);
     await page.goto(`/t/${fx.tenantSlug}/requests`);
     await page.waitForLoadState("networkidle");
     card = page.getByTestId(`request-card-${request.id}`);
+    // COD-03: operaciones ve la pregunta que hizo y la respuesta del cliente.
+    await expect(card.getByTestId(`request-customer-notes-${request.id}`)).toContainText("Sello ABC-12345");
+    await expect(card.getByTestId(`request-customer-notes-${request.id}`)).toContainText("Indique el numero de sello del contenedor");
     await card.getByText("Pedir información o rechazar").click();
     await card.getByLabel("Acción").selectOption("reject");
     await card.getByLabel("Mensaje para el cliente").fill("Sin capacidad de chasis para esa fecha");

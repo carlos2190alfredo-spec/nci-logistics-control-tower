@@ -246,7 +246,12 @@ async function applyRequestTransition(input: {
   const transition = requestTransitions[input.action];
   const customerReply =
     input.action === "provide_info" && input.reason
-      ? [request.customerNotes, `[Respuesta del cliente ${new Date().toISOString().slice(0, 10)}] ${input.reason}`]
+      ? [
+          request.customerNotes,
+          // La pregunta de operaciones se borra de `statusReason` al responder: se conserva junto a la respuesta.
+          request.statusReason ? `[Pregunta de operaciones] ${request.statusReason}` : null,
+          `[Respuesta del cliente ${new Date().toISOString().slice(0, 10)}] ${input.reason}`,
+        ]
           .filter(Boolean)
           .join("\n")
       : undefined;

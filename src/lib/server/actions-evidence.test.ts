@@ -8,7 +8,8 @@ const tx = {
   tripEvent: { create: vi.fn() },
   tripAssignment: { updateMany: vi.fn() },
   proofOfDelivery: { updateMany: vi.fn(), findUniqueOrThrow: vi.fn() },
-  document: { updateMany: vi.fn(), create: vi.fn() },
+  document: { updateMany: vi.fn(), create: vi.fn(), findMany: vi.fn(async () => [{ objectKey: "tenants/acme/evidence/vieja.jpg" }]) },
+  fileAttachment: { updateMany: vi.fn() },
   // Sin `count`: la referencia sale del maximo del sufijo bajo el bloqueo del tenant (ADR-038);
   // un `count()` accidental fallaria aqui con "is not a function".
   serviceRequest: { create: vi.fn() },
@@ -79,6 +80,7 @@ vi.mock("@/lib/server/file-pipeline", () => ({
     fileAttachmentId: "fa-1",
   })),
 }));
+vi.mock("@/lib/server/signature-ink", () => ({ signatureHasInk: async () => true }));
 vi.mock("@/lib/server/storage", () => ({
   getStorageBucket: () => "bucket",
   isValidSignaturePng: () => true,
@@ -262,6 +264,8 @@ describe("evidence visibility (AT-05)", () => {
       }),
     );
     expect(result.status).toBe("success");
+    // CR-01: solo se ligan fotos de ESTE viaje y que operaciones no haya rechazado.
+    expect(db.fileAttachment.findMany.mock.calls[0][0].where).toMatchObject({ tripId: expect.any(String), rejectedAt: null });
     expect(db.document.create.mock.calls[0][0].data).toMatchObject({
       proofId: PROOF_ID,
       visibility: "INTERNAL",
@@ -361,6 +365,10 @@ describe("evidence visibility (AT-05)", () => {
       NOT: { objectKey: { contains: "/pod/" } },
     });
     expect(revoke.data).toEqual({ visibility: "INTERNAL", proofId: null });
+    // CR-01: los archivos de la evidencia rechazada quedan marcados para no volver a ligarse.
+    const marked = tx.fileAttachment.updateMany.mock.calls[0][0];
+    expect(marked.where.OR).toContainEqual({ objectKey: { in: ["tenants/acme/evidence/vieja.jpg"] } });
+    expect(marked.data.rejectedAt).toBeInstanceOf(Date);
   });
 });
 

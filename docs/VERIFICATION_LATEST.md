@@ -1,5 +1,29 @@
 # VERIFICATION LATEST
 
+## 2026-12-12 — Lote 3 (parte): conductor y prueba de entrega (ADR-062) — rama `fase5/lote3-conductor`
+
+Sobre `origin/main` `c1a251a`, con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm lint`, `tsc --noEmit`, `pnpm build` | Pasan |
+| `pnpm test` / `pnpm test:db` | 2141 y 159 pruebas pasan |
+| E2E completa contra `next start` con `TZ=UTC` | **144 pasan, 0 fallan** (6,9 min). La primera corrida: 140 pasan y 1 falla (formulario vaciado tras un rechazo), corregido |
+| Cobertura E2E nueva | COD-01 (dos toques seguidos), COD-04 (sin firma se rechaza y se conserva lo escrito) y COD-03 (pregunta y respuesta visibles) |
+| No verificado | COD-05 y CR-01 solo con pruebas unitarias (no E2E); el botón «Reintentar» no se vio en navegador; CI del PR; nube |
+
+---
+
+## 2026-12-12 — PR #23 (lote 2) y #24 fusionados: Production en solo lectura
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR #23 en `6f99ca1` (tras fusionar `main`) | 5/5 en verde: Lint/Typecheck/Test/Build, Playwright E2E, Dependency audit, Vercel, Vercel Preview Comments |
+| Production tras fusionar (`c1a251a`) | `dpl_Dq4Rv7X6eQTfv6ETnwWpTeXgnLyX` READY; `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
+| No verificado | Pantallas nuevas con sesión en Production (consentimiento de IA, correo de soporte); staging |
+
+---
+
 ## 2026-12-11 — Lote 2: cuentas, alta de empresa y consentimiento (ADR-061) — rama `fase5/lote2-cuentas`
 
 Sobre `origin/main` `0104cd5`, con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.

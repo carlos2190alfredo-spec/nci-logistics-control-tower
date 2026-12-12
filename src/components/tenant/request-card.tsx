@@ -42,6 +42,13 @@ export function RequestCard({
       {request.status === "INFORMATION_REQUIRED" && request.statusReason ? (
         <p className="mt-2 text-xs text-warning-strong">Esperando al cliente: {request.statusReason}</p>
       ) : null}
+      {request.customerNotes ? (
+        // COD-03: instrucciones del cliente y sus respuestas a «Pedir información».
+        <p className="mt-2 whitespace-pre-line rounded-md border border-border bg-surface px-2.5 py-2 text-xs text-foreground" data-testid={`request-customer-notes-${request.id}`}>
+          <span className="block font-semibold uppercase tracking-wide text-muted-foreground">Instrucciones y respuestas del cliente</span>
+          {request.customerNotes}
+        </p>
+      ) : null}
       {canConvert ? (
         <ActionForm action={confirmRequestAsTripAction.bind(null, tenantSlug)} className="mt-3 grid gap-2">
           <input name="requestId" type="hidden" value={request.id} />

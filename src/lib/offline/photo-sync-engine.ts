@@ -16,6 +16,8 @@ const BASE_BACKOFF_MS = 1_000;
 const MAX_BACKOFF_MS = 16_000;
 const QUARANTINE_POLL_MS = 10_000;
 const AVAILABLE_CLEANUP_MS = 24 * 60 * 60 * 1000;
+/** Una foto en UPLOADING más de este tiempo se quedó así porque la app se cerró a mitad de subida (COD-05). */
+const UPLOADING_STUCK_MS = 2 * 60 * 1000;
 
 export type PhotoSyncEvent =
   | { type: "upload_start"; localPhotoId: string }
@@ -45,6 +47,7 @@ export async function runPhotoSyncCycle(
   }
 
   const key = ownerKey(owner);
+  await recoverStuckUploads(key);
   const pending = await listPendingPhotos(key);
   if (pending.length === 0) {
     await cleanupAvailablePhotos(key, listener);
@@ -127,6 +130,7 @@ async function uploadSinglePhoto(
     if (response.status === 429) {
       await updatePhoto(photo.localPhotoId, {
         status: "READY_TO_UPLOAD",
+        attempts: photo.attempts,
         errorDetail: "Demasiadas solicitudes",
       });
       listener?.({ type: "upload_failed", localPhotoId: photo.localPhotoId, error: "Rate limited", retriable: true });
@@ -145,8 +149,10 @@ async function uploadSinglePhoto(
     }
 
     if (!response.ok) {
+      // Un fallo del servidor o de la red no gasta un intento: la señal mala no debe agotar los 5 en 3 minutos.
       await updatePhoto(photo.localPhotoId, {
         status: "READY_TO_UPLOAD",
+        attempts: response.status >= 500 ? photo.attempts : photo.attempts + 1,
         errorDetail: `HTTP ${response.status}`,
       });
       listener?.({ type: "upload_failed", localPhotoId: photo.localPhotoId, error: `HTTP ${response.status}`, retriable: true });
@@ -158,6 +164,19 @@ async function uploadSinglePhoto(
       fileAttachmentId?: string;
       fileStatus?: string;
     };
+
+    if (
+      (body.receipt === "DUPLICATE" || body.receipt === "ACCEPTED" || body.receipt === "COMPLETE") &&
+      !body.fileAttachmentId
+    ) {
+      // COD-05: «duplicada» sin adjunto no es una subida hecha. Se deja para reintentar.
+      await updatePhoto(photo.localPhotoId, {
+        status: "READY_TO_UPLOAD",
+        errorDetail: "El servidor no confirmó la foto. Se reintentará.",
+      });
+      listener?.({ type: "upload_failed", localPhotoId: photo.localPhotoId, error: "Recibo sin adjunto", retriable: true });
+      return false;
+    }
 
     if (body.receipt === "DUPLICATE" || body.receipt === "ACCEPTED" || body.receipt === "COMPLETE") {
       const newStatus: PhotoStatus = body.fileStatus === "AVAILABLE" || body.fileStatus === "CLEAN"
@@ -207,6 +226,7 @@ async function uploadSinglePhoto(
   } catch (error) {
     await updatePhoto(photo.localPhotoId, {
       status: "READY_TO_UPLOAD",
+      attempts: photo.attempts,
       errorDetail: error instanceof Error ? error.message : "Error de red",
     });
     listener?.({
@@ -217,6 +237,22 @@ async function uploadSinglePhoto(
     });
     return false;
   }
+}
+
+/** Recupera fotos que quedaron «UPLOADING» porque la app se cerró durante la subida (COD-05). */
+async function recoverStuckUploads(key: string): Promise<void> {
+  const all = await listPhotosForOwner(key);
+  const now = Date.now();
+  for (const photo of all) {
+    if (photo.status === "UPLOADING" && (!photo.lastAttemptAt || now - photo.lastAttemptAt > UPLOADING_STUCK_MS)) {
+      await updatePhoto(photo.localPhotoId, { status: "READY_TO_UPLOAD" });
+    }
+  }
+}
+
+/** «Reintentar» manual: vuelve a poner la foto en cola con los intentos a cero (COD-05). */
+export async function retryPhotoUpload(localPhotoId: string): Promise<void> {
+  await updatePhoto(localPhotoId, { status: "READY_TO_UPLOAD", attempts: 0, lastAttemptAt: undefined, errorDetail: undefined });
 }
 
 async function pollQuarantinePhotos(
