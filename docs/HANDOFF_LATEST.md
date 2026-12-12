@@ -1,8 +1,8 @@
 # HANDOFF LATEST
 
-## 2026-12-11 — Lote 2: cuentas, alta de empresa y consentimiento (ADR-061) — rama `fase5/lote2-cuentas`, sin fusionar
+## 2026-12-11 — Lote 2: cuentas, alta de empresa y consentimiento (ADR-061) — fusionada a `main` (PR #23, `c1a251a`)
 
-- Leer `docs/decisions/ADR-061-accounts-and-consent.md`. **Sin migración.** Parte de `origin/main` `0104cd5`. No se tocó la nube.
+- Leer `docs/decisions/ADR-061-accounts-and-consent.md`. **Sin migración.** Fusionada el 2026-12-12 con los 5 checks en verde; Production READY (`dpl_Dq4Rv7X6…`), `/login` y liveness 200. El E2E del PR falló una vez por la duplicación del streaming de `loading.tsx` en las pruebas (arreglada en el PR #24, `41139cb`, solo pruebas). Lo de «Antes de desplegar» sigue vigente: ya está desplegado, así que las empresas con `soporte@nci.local` no envían correos de operaciones hasta configurar el suyo y la IA externa pide consentimiento.
 - Reglas puras y probadas en `account-claim-rules.ts`, `support-mail-rules.ts` y `ai/external-consent.ts`; el consentimiento de IA vive en `TenantAiSetting.config`.
 - **Antes de desplegar:** (1) las empresas con `soporte@nci.local` dejan de enviar correos de operaciones hasta configurar el suyo (Configuración); (2) las que tenían el «Motor IA» activo dejan de usar DeepSeek hasta que su propietario lo consienta; (3) las sesiones de soporte abiertas sin caducidad en la nube necesitan un `UPDATE` aprobado; (4) revisar en solo lectura, con permiso, membresías inesperadas creadas por el hueco SEG-01.
 - Decisiones del dueño: D6 aplicada según la recomendación (correo con cuenta existente solo por invitación). **D7 (IA externa: conservar o retirar) sin decidir**; la recomendación del plan es retirarla hasta una revisión legal.

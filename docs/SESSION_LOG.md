@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-12 — Fusión de los PR #23 y #24 y arranque del lote 3
+
+- PR #24 (`41139cb`, solo pruebas) y PR #23 (`c1a251a`, lote 2) fusionados en `main` por la sesión coordinadora, con los 5 checks en verde. Production READY (`dpl_Dq4Rv7X6…`); en solo lectura: `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido).
+- Se arrancó el lote 3 (conductor y prueba de entrega) en la rama `fase5/lote3-conductor`.
+
 ## 2026-12-11 — Lote 2 del plan de arreglos: cuentas y consentimiento (ADR-061)
 
 - El dueño pidió «Primero revisa y registra la fusión y luego el lote 2». Se registró la fusión del PR #22 (commit de docs) y se implementó el lote 2 en la rama `fase5/lote2-cuentas`.
