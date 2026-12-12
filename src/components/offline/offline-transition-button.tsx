@@ -8,6 +8,7 @@ import { buttonStyles } from "@/components/ui/button-styles";
 import { tripStatusLabel } from "@/lib/ui/status";
 import type { TripStatus } from "@/generated/prisma";
 import { DRIVER_ALLOWED_TRANSITIONS } from "@/lib/offline/protocol";
+import { effectiveNextStatus } from "@/lib/offline/effective-next-status";
 
 /**
  * Selector + botón de avance que:
@@ -59,7 +60,9 @@ export function OfflineTransitionButton({
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const filtered = options.filter((status) => (DRIVER_ALLOWED_TRANSITIONS as readonly string[]).includes(status));
-  const [nextStatus, setNextStatus] = useState<TripStatus | "">(filtered[0] ?? "");
+  const [selectedStatus, setSelectedStatus] = useState<TripStatus | "">(filtered[0] ?? "");
+  // COD-01: el valor enviado sale SIEMPRE de las opciones vigentes, no del estado guardado en el primer render.
+  const nextStatus = effectiveNextStatus(selectedStatus, filtered);
 
   if (filtered.length === 0) return null;
 
@@ -82,7 +85,7 @@ export function OfflineTransitionButton({
               });
               const outcome = await sync();
               if (outcome.synced > 0) {
-                setFeedback("Acción confirmada por el servidor.");
+                setFeedback(`Acción confirmada por el servidor: «${tripStatusLabel[nextStatus as TripStatus]}».`);
                 router.refresh();
               } else if (outcome.unauthenticated) {
                 setFeedback("Su sesión caduco. Inicie sesión para continuar.");
@@ -107,7 +110,7 @@ export function OfflineTransitionButton({
           className="min-h-14 w-full rounded-lg border border-border bg-surface px-3 text-base font-semibold text-foreground shadow-xs transition-colors hover:border-border-strong focus:border-primary"
           name="nextStatus"
           value={nextStatus}
-          onChange={(event) => setNextStatus(event.target.value as TripStatus)}
+          onChange={(event) => setSelectedStatus(event.target.value as TripStatus)}
         >
           {filtered.map((status) => (
             <option key={status} value={status}>

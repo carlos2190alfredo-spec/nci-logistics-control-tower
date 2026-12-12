@@ -1,5 +1,13 @@
 # HANDOFF LATEST
 
+## 2026-12-12 — Lote 3 (parte): conductor y prueba de entrega (ADR-062) — rama `fase5/lote3-conductor`, sin fusionar
+
+- Leer `docs/decisions/ADR-062-driver-and-proof-of-delivery.md`. **Sin migración.** Parte de `origin/main` `c1a251a`. No se tocó la nube.
+- Al desplegar, el conductor ya no puede enviar la evidencia sin firmar. Antes de usar en real conviene revisar (solo lectura, con permiso) los POD ya emitidos sin firma.
+- Pendiente del lote 3 del plan: COD-09, COD-10, CR-02, CR-03, SEG-03, AUTZ-01, AUTZ-02, AUTZ-03, DB-11.
+
+---
+
 ## 2026-12-11 — Lote 2: cuentas, alta de empresa y consentimiento (ADR-061) — fusionada a `main` (PR #23, `c1a251a`)
 
 - Leer `docs/decisions/ADR-061-accounts-and-consent.md`. **Sin migración.** Fusionada el 2026-12-12 con los 5 checks en verde; Production READY (`dpl_Dq4Rv7X6…`), `/login` y liveness 200. El E2E del PR falló una vez por la duplicación del streaming de `loading.tsx` en las pruebas (arreglada en el PR #24, `41139cb`, solo pruebas). Lo de «Antes de desplegar» sigue vigente: ya está desplegado, así que las empresas con `soporte@nci.local` no envían correos de operaciones hasta configurar el suyo y la IA externa pide consentimiento.

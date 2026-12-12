@@ -40,7 +40,7 @@ export type OperationsTrip = Prisma.TripGetPayload<{
     vehicle: true;
     equipment: true;
     serviceType: { select: { name: true; code: true; requiresEquipment: true } };
-    serviceRequest: { select: { cargoDetails: true; priority: true; source: true; internalNotes: true } };
+    serviceRequest: { select: { cargoDetails: true; priority: true; source: true; internalNotes: true; customerNotes: true } };
     proof: true;
     documents: true;
     fileAttachments: { select: { id: true; filename: true; status: true; proofId: true } };
@@ -161,6 +161,13 @@ export function TripOperationsCard({
           <ArrowRight aria-hidden className="size-4 shrink-0 text-faint-foreground" />
           <span className="min-w-0 break-words">{trip.destination}</span>
         </div>
+        {trip.serviceRequest?.customerNotes ? (
+          // COD-03: lo que el cliente pidió o respondió debe verlo quien despacha.
+          <p className="mt-3 whitespace-pre-line rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground" data-testid={`trip-customer-notes-${trip.id}`}>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Instrucciones del cliente</span>
+            {trip.serviceRequest.customerNotes}
+          </p>
+        ) : null}
         <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
           <div className="flex justify-between gap-2 sm:block">
             <dt className="text-muted-foreground">Programado</dt>

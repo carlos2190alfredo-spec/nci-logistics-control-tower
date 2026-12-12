@@ -28,6 +28,7 @@ import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
 import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
 import { hasActiveException } from "@/lib/compliance/exceptions";
+import { signatureHasInk } from "@/lib/server/signature-ink";
 import { audit } from "@/lib/server/audit";
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import {
@@ -816,7 +817,10 @@ export async function submitProofAction(
   }
   if (trip.proof?.status === "APPROVED") return actionError("La evidencia de este viaje ya fue aprobada.");
   if (!receiverName) return actionError("Escriba el nombre de quien recibe la carga.");
-  if (!isValidSignaturePng(signatureData)) return actionError("Capture la firma del receptor antes de enviar.");
+  if (receiverName.length < 2) return actionError("Escriba el nombre completo de quien recibe la carga.");
+  if (!isValidSignaturePng(signatureData) || !(await signatureHasInk(signatureData))) {
+    return actionError("El receptor debe firmar en el recuadro antes de enviar la evidencia.");
+  }
   if (!(evidenceFile instanceof File) || evidenceFile.size === 0) {
     return actionError("Adjunte una fotografía o documento de evidencia.");
   }
@@ -892,7 +896,10 @@ export async function submitProofAction(
       where: {
         id: { in: availablePhotoIds },
         tenantId: tenant.id,
+        tripId: trip.id,
         status: "AVAILABLE",
+        // CR-01: una foto que operaciones ya rechazó no vuelve a ligarse aunque el teléfono la siga enviando.
+        rejectedAt: null,
       },
       select: { objectKey: true },
     });
@@ -1139,6 +1146,24 @@ export async function rejectProofAction(
       // La evidencia rechazada no debe quedar expuesta ni re-publicarse en una
       // aprobacion posterior (la nueva captura reutiliza la misma prueba): vuelve
       // a INTERNAL y se desliga de la prueba, conservandose en el viaje.
+      // CR-01: se marcan los archivos de la evidencia rechazada para que no vuelvan a ligarse al reenviar.
+      const rejectedDocuments = await tx.document.findMany({
+        where: {
+          tenantId: tenant.id,
+          tripId: trip.id,
+          proofId: trip.proof!.id,
+          NOT: { objectKey: { contains: POD_OBJECT_KEY_SEGMENT } },
+        },
+        select: { objectKey: true },
+      });
+      await tx.fileAttachment.updateMany({
+        where: {
+          tenantId: tenant.id,
+          tripId: trip.id,
+          OR: [{ proofId: trip.proof!.id }, { objectKey: { in: rejectedDocuments.map((d) => d.objectKey) } }],
+        },
+        data: { rejectedAt: new Date() },
+      });
       await tx.document.updateMany({
         where: {
           tenantId: tenant.id,

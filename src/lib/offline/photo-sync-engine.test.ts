@@ -59,3 +59,41 @@ describe("runPhotoSyncCycle — rechazo del servidor (ADR-054)", () => {
     expect(listener).toHaveBeenCalledWith(expect.objectContaining({ type: "upload_failed", retriable: true }));
   });
 });
+
+describe("runPhotoSyncCycle — reintentos de la foto (COD-05)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("navigator", { onLine: true });
+    updatePhoto.mockClear();
+    listPendingPhotos.mockReset().mockResolvedValueOnce([photo]).mockResolvedValue([]);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("«DUPLICATE» sin adjunto NO se da por subida: la foto queda para reintentar", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(200, { receipt: "DUPLICATE", fileStatus: "FAILED" })));
+    const listener = vi.fn();
+    await runPhotoSyncCycle(owner as never, listener);
+    expect(updatePhoto).toHaveBeenCalledWith("p1", expect.objectContaining({ status: "READY_TO_UPLOAD" }));
+    expect(updatePhoto).not.toHaveBeenCalledWith("p1", expect.objectContaining({ status: "UPLOADED_QUARANTINE" }));
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ type: "upload_failed", retriable: true }));
+  });
+
+  it("un 500 del servidor no gasta un intento", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(500, { error: "UPLOAD_FAILED" })));
+    await runPhotoSyncCycle(owner as never);
+    expect(updatePhoto).toHaveBeenCalledWith("p1", expect.objectContaining({ status: "READY_TO_UPLOAD", attempts: 0 }));
+  });
+
+  it("un fallo de red tampoco gasta un intento", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("Failed to fetch"); }));
+    await runPhotoSyncCycle(owner as never);
+    expect(updatePhoto).toHaveBeenCalledWith("p1", expect.objectContaining({ status: "READY_TO_UPLOAD", attempts: 0 }));
+  });
+
+  it("con adjunto confirmado y disponible sí queda lista", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(200, { receipt: "ACCEPTED", fileAttachmentId: "f1", fileStatus: "AVAILABLE" })));
+    await runPhotoSyncCycle(owner as never);
+    expect(updatePhoto).toHaveBeenCalledWith("p1", expect.objectContaining({ status: "AVAILABLE", fileAttachmentId: "f1" }));
+  });
+});

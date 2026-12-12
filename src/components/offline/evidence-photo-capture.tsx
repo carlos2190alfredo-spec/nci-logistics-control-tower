@@ -19,6 +19,7 @@ import {
   createThumbnailDataUrl,
   type OfflinePhoto,
 } from "@/lib/offline/photo-store";
+import { retryPhotoUpload } from "@/lib/offline/photo-sync-engine";
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -163,6 +164,14 @@ export function EvidencePhotoCapture({
     [ownerKey, tripId, refresh],
   );
 
+  const handleRetry = useCallback(
+    async (localPhotoId: string) => {
+      await retryPhotoUpload(localPhotoId);
+      await refresh();
+    },
+    [refresh],
+  );
+
   const handleRemove = useCallback(
     async (localPhotoId: string) => {
       await removePhoto(localPhotoId);
@@ -198,6 +207,15 @@ export function EvidencePhotoCapture({
                 </div>
               )}
               <PhotoStatusBadge status={photo.status} />
+              {(photo.status === "FAILED" || (photo.status === "READY_TO_UPLOAD" && photo.attempts >= 5)) && (
+                <button
+                  className="absolute left-0.5 top-0.5 rounded bg-danger px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                  onClick={() => handleRetry(photo.localPhotoId)}
+                  type="button"
+                >
+                  Reintentar
+                </button>
+              )}
               {["READY_TO_UPLOAD", "FAILED", "LOCAL_PENDING"].includes(photo.status) && (
                 <button
                   aria-label="Eliminar foto"

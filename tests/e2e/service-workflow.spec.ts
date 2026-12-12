@@ -175,9 +175,18 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await login(page, ...users.driver);
     await gotoSettled(page, "/t/panatruck-demo/driver");
     await expect(driverTripCard(page, tripId).getByText(uniqueOrigin).locator("visible=true").first()).toBeVisible();
+    // COD-01: dos toques seguidos SIN elegir nada en el selector ni recargar. El segundo debe avanzar el viaje (antes
+    // reenviaba «confirmado», el servidor respondía DUPLICATE y la pantalla decía «confirmada» sin que nada cambiara).
+    await waitForStreamSettled(page);
+    await driverTripCard(page, tripId).getByRole("button", { name: "Confirmar acción" }).click();
+    await expect.poll(async () => (await db.trip.findUnique({ where: { id: tripId }, select: { status: true } }))?.status).toBe("DRIVER_CONFIRMED");
+    await page.waitForLoadState("networkidle");
+    await waitForStreamSettled(page);
+    await expect(driverTripCard(page, tripId).getByText(/Acción confirmada por el servidor: «/)).toBeVisible();
+    await driverTripCard(page, tripId).getByRole("button", { name: "Confirmar acción" }).click();
+    await expect.poll(async () => (await db.trip.findUnique({ where: { id: tripId }, select: { status: true } }))?.status).toBe("EN_ROUTE_TO_ORIGIN");
+    await page.waitForLoadState("networkidle");
     for (const status of [
-      "DRIVER_CONFIRMED",
-      "EN_ROUTE_TO_ORIGIN",
       "ARRIVED_AT_ORIGIN",
       "WAITING_AT_ORIGIN",
       "LOADING_OR_PICKUP",
@@ -199,7 +208,24 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await refreshedDriverCard.getByLabel("Nombre del receptor").fill("Receptor E2E");
     await refreshedDriverCard.getByLabel("Observación de entrega").fill("Entrega E2E sin novedades finales.");
     await refreshedDriverCard.getByLabel("Fotografía o documento de evidencia").setInputFiles(evidencePath);
+    // COD-04: sin receptor precargado y sin firma no se registra la evidencia.
+    await expect(refreshedDriverCard.getByLabel("Nombre del receptor")).toHaveValue("Receptor E2E");
     await refreshedDriverCard.getByRole("button", { name: "Registrar evidencia y firma" }).click();
+    await expect(refreshedDriverCard.getByText("El receptor debe firmar en el recuadro")).toBeVisible();
+    expect(await db.trip.findUnique({ where: { id: tripId }, select: { status: true } })).toMatchObject({ status: "EVIDENCE_PENDING" });
+    // Lo escrito y el archivo se conservan tras el rechazo: solo falta firmar.
+    await expect(refreshedDriverCard.getByLabel("Nombre del receptor")).toHaveValue("Receptor E2E");
+    await expect(refreshedDriverCard.getByLabel("Observación de entrega")).toHaveValue("Entrega E2E sin novedades finales.");
+    const pad = refreshedDriverCard.locator("canvas");
+    await pad.scrollIntoViewIfNeeded();
+    const box = (await pad.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 120, box.y + 70, { steps: 8 });
+    await page.mouse.move(box.x + 200, box.y + 35, { steps: 8 });
+    await page.mouse.up();
+    await refreshedDriverCard.getByRole("button", { name: "Registrar evidencia y firma" }).click();
+    await expect.poll(async () => (await db.trip.findUnique({ where: { id: tripId }, select: { status: true } }))?.status).toBe("EVIDENCE_SUBMITTED");
     await page.waitForLoadState("networkidle");
     await logout(page);
 

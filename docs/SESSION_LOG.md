@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-12 — Lote 3 (parte): conductor y prueba de entrega (ADR-062)
+
+- Pedido por la sesión coordinadora: COD-01, COD-03, COD-04, COD-05 y CR-01, en su rama y PR, sin migrar ni desplegar. Hecho sin migración (CR-01 usa la columna `rejectedAt` existente).
+- La primera E2E completa falló en 1 prueba: el formulario de evidencia se vaciaba tras un rechazo. Corregido (`ServerForm`) y repetida: 144 pasan.
+
 ## 2026-12-12 — Fusión de los PR #23 y #24 y arranque del lote 3
 
 - PR #24 (`41139cb`, solo pruebas) y PR #23 (`c1a251a`, lote 2) fusionados en `main` por la sesión coordinadora, con los 5 checks en verde. Production READY (`dpl_Dq4Rv7X6…`); en solo lectura: `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido).

@@ -10,7 +10,7 @@ import {
   prepareEvidenceFile,
 } from "@/components/offline/photo-compress";
 import { SignaturePad } from "@/components/signature-pad";
-import { ActionForm, Alert, Field, SubmitButton, TextArea } from "@/components/ui";
+import { Alert, Field, ServerForm, SubmitButton, TextArea } from "@/components/ui";
 import { submitProofAction } from "@/lib/server/actions";
 import type { OfflinePhoto } from "@/lib/offline/photo-store";
 
@@ -99,10 +99,11 @@ export function EvidenceForm({
           </span>
         </div>
       )}
-      <ActionForm action={submitProofAction.bind(null, tenantSlug)} className="grid gap-3">
+      {/* ServerForm y no ActionForm: si el envío se rechaza (p. ej. falta la firma) NO se vacían el nombre, la nota ni la foto. */}
+      <ServerForm action={submitProofAction.bind(null, tenantSlug)} className="grid gap-3">
         <input name="tripId" type="hidden" value={tripId} />
         <input name="availablePhotoIds" type="hidden" value={availableIds.join(",")} />
-        <Field defaultValue="Receptor Demo" label="Nombre del receptor" name="receiverName" />
+        <Field label="Nombre del receptor" name="receiverName" required />
         <TextArea label="Observación de entrega" name="observation" />
         <EvidencePhotoCapture
           ownerKey={ownerKey}
@@ -126,7 +127,7 @@ export function EvidenceForm({
             Registrar evidencia y firma
           </SubmitButton>
         </fieldset>
-      </ActionForm>
+      </ServerForm>
     </div>
   );
 }

@@ -4,29 +4,27 @@ import { useEffect, useRef, useState } from "react";
 import { Eraser, PenLine } from "lucide-react";
 
 /**
- * Captura de firma del receptor. Inicia con un timestamp digital (nunca
- * está vacía) que sirve como marca de captura auditable si el receptor
- * no dibujó nada. Cada trazo real actualiza el data URL en el input oculto.
+ * Captura de firma del receptor. El recuadro empieza EN BLANCO y el campo oculto va vacío hasta que haya un trazo
+ * real (COD-04): antes se pintaba un sello con fecha y se enviaba como «firma» aunque nadie firmara. El servidor lo
+ * vuelve a comprobar contando píxeles de trazo.
  */
 export function SignaturePad({ name = "signatureData" }: { name?: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [dataUrl, setDataUrl] = useState("");
   const [hasStrokes, setHasStrokes] = useState(false);
   const drawing = useRef(false);
+  const strokesRef = useRef(false);
 
   function persist() {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    setDataUrl(canvas.toDataURL("image/png"));
+    // Sin trazos no se envía nada: el servidor rechaza la evidencia sin firma.
+    setDataUrl(strokesRef.current ? canvas.toDataURL("image/png") : "");
   }
 
   function paintStamp(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    // Marca digital de captura discreta al pie, siempre presente.
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "9px monospace";
-    ctx.fillText(`Firma capturada — ${new Date().toISOString()}`, 8, canvas.height - 6);
     ctx.strokeStyle = "#10233b";
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
@@ -37,6 +35,7 @@ export function SignaturePad({ name = "signatureData" }: { name?: string }) {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     paintStamp(ctx, canvas);
+    strokesRef.current = false;
     setHasStrokes(false);
     persist();
   }
@@ -67,6 +66,7 @@ export function SignaturePad({ name = "signatureData" }: { name?: string }) {
           aria-label="Firma del receptor"
           onPointerDown={(event) => {
             drawing.current = true;
+            strokesRef.current = true;
             setHasStrokes(true);
             const ctx = event.currentTarget.getContext("2d");
             if (!ctx) return;

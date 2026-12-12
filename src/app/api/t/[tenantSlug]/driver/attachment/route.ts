@@ -6,6 +6,7 @@ import { logger } from "@/lib/server/logger";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom, verifyMutationOrigin } from "@/lib/server/http-security";
 import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
+import { decideExistingReceipt } from "@/lib/server/attachment-receipt";
 import { EVIDENCE_DOCUMENT_VISIBILITY } from "@/lib/domain/proof-evidence";
 import {
   MAX_UPLOAD_FILE_BYTES,
@@ -80,7 +81,6 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
 
   const idempotencyKey = formData.get("idempotencyKey");
   const tripId = formData.get("tripId");
-  const contentHash = formData.get("contentHash");
   const file = formData.get("file");
 
   if (typeof idempotencyKey !== "string" || !idempotencyKey) {
@@ -114,36 +114,43 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
     },
   });
 
-  if (existingReceipt) {
-    if (existingReceipt.status === "COMPLETE" && typeof contentHash === "string" && existingReceipt.fileAttachmentId) {
-      const attachment = await db.fileAttachment.findUnique({
-        where: { id: existingReceipt.fileAttachmentId },
-        select: { id: true, status: true },
-      });
-      return NextResponse.json({
-        receipt: "DUPLICATE",
-        fileAttachmentId: existingReceipt.fileAttachmentId,
-        fileStatus: attachment?.status ?? "UNKNOWN",
-      });
-    }
-    if (existingReceipt.status === "PROCESSING") {
-      return NextResponse.json({ receipt: "PROCESSING", fileAttachmentId: existingReceipt.fileAttachmentId });
-    }
+  let receipt: { id: string };
+  const decision = existingReceipt ? decideExistingReceipt(existingReceipt) : null;
+  if (existingReceipt && decision === "REPLAY") {
+    const attachment = await db.fileAttachment.findUnique({
+      where: { id: existingReceipt.fileAttachmentId! },
+      select: { id: true, status: true },
+    });
+    return NextResponse.json({
+      receipt: "DUPLICATE",
+      fileAttachmentId: existingReceipt.fileAttachmentId,
+      fileStatus: attachment?.status ?? "UNKNOWN",
+    });
+  }
+  if (existingReceipt && decision === "IN_PROGRESS") {
+    return NextResponse.json({ receipt: "PROCESSING", fileAttachmentId: existingReceipt.fileAttachmentId });
+  }
+  if (existingReceipt && decision === "FINAL") {
     return NextResponse.json({
       receipt: "DUPLICATE",
       fileAttachmentId: existingReceipt.fileAttachmentId,
       fileStatus: existingReceipt.status,
     });
   }
-
-  const receipt = await db.attachmentReceipt.create({
-    data: {
-      tenantId: tenant.id,
-      userId: user.id,
-      idempotencyKey,
-      status: "PROCESSING",
-    },
-  });
+  if (existingReceipt) {
+    // COD-05: recibo fallido o atascado. Se reclama de forma atómica (solo una petición lo reprocesa) y se vuelve a
+    // procesar con el archivo de este reintento.
+    const claimed = await db.attachmentReceipt.updateMany({
+      where: { id: existingReceipt.id, status: existingReceipt.status, createdAt: existingReceipt.createdAt },
+      data: { status: "PROCESSING", createdAt: new Date(), fileAttachmentId: null },
+    });
+    if (claimed.count === 0) return NextResponse.json({ receipt: "PROCESSING", fileAttachmentId: null });
+    receipt = { id: existingReceipt.id };
+  } else {
+    receipt = await db.attachmentReceipt.create({
+      data: { tenantId: tenant.id, userId: user.id, idempotencyKey, status: "PROCESSING" },
+    });
+  }
 
   try {
     // Mismo control que la evidencia por formulario: MIME permitido, extension coherente y
