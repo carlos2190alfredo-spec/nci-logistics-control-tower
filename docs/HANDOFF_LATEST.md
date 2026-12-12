@@ -3,7 +3,7 @@
 ## 2026-12-12 — Lote 4 (parte): dinero y facturación (ADR-063) — rama `fase5/lote4-dinero`, sin fusionar
 
 - Leer `docs/decisions/ADR-063-money-and-billing.md`.
-- **No fusionar antes de migrar:** `main` se despliega solo y el código lee `voided_at`. Orden: aplicar `20261212170000_financial_entry_void` en staging y en Production (con aprobación del dueño) y después fusionar. Solo se aplicó en la base local.
+- **No fusionar antes de migrar:** `main` se despliega solo y el código lee `voided_at`. Orden: aplicar `20261212170000_financial_entry_void` en la base de Supabase, la única en la nube (con aprobación del dueño; pasos en el ADR), y después fusionar. Solo se aplicó en la base local.
 - Pendiente del lote 4: FIN-06, FIN-07, FIN-08, FIN-09, FIN-10, FIN-11, FIN-13 y DB-15.
 
 ---

@@ -28,9 +28,30 @@ podía desaparecer.
 
 ## Despliegue
 
-**Aplicar la migración en staging y en Production ANTES de fusionar:** `main` se despliega solo y el código nuevo lee
-`voided_at`; sin la columna fallan Rentabilidad, su PDF y sus CSV. La migración no afecta al código anterior.
-**Reversión:** el código anterior ignora las columnas y volvería a sumar lo anulado; revertir solo si no hay anulaciones.
+**Aplicar la migración en la base de Supabase ANTES de fusionar.** Hoy hay una sola base en la nube (la del proyecto de
+staging) y la usan tanto Production como las Preview: es **una** migración, no dos. `main` se despliega solo y el código
+nuevo lee `voided_at`; sin la columna fallan Rentabilidad, su PDF y sus CSV. La migración no afecta al código anterior.
+
+Con aprobación del dueño, desde un equipo autorizado, en una sola terminal `bash` y desde esta rama:
+
+```bash
+set -a; . "<carpeta principal>/.env.staging.local"; set +a
+export DATABASE_URL="postgresql://nci_app.khedaunvwzjduxmlufun:${STAGING_DB_PASSWORD}@aws-1-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require"
+export BACKUP_DATABASE_URL="$DATABASE_URL" BACKUP_PG_TOOLS=docker CONFIRM_DB_HOST=aws-1-us-east-1.pooler.supabase.com
+
+pnpm backup:postgres                       # sin BACKUP_DATABASE_URL respaldaría la base LOCAL sin avisar
+pnpm backup:verify backups/<sello>         # en manifest.json, el host debe ser el de Supabase
+pnpm backup:restore:postgres backups/<sello>   # restaura en un Postgres local desechable
+pnpm db:deploy --status                    # solo debe faltar 20261212170000_financial_entry_void
+pnpm db:deploy
+pnpm db:deploy --status                    # sin pendientes
+```
+
+Después, en solo lectura: las tres columnas existen, RLS sigue activo y `anon`/`authenticated` no tienen privilegios.
+`harden.sql` no hace falta (no hay tablas nuevas). Luego se fusiona y se comprueban `/login`, liveness y Rentabilidad.
+
+**Reversión:** Instant Rollback en Vercel. El código anterior ignora las columnas y volvería a sumar lo anulado: revertir
+solo si no hay anulaciones.
 
 ## Límites
 

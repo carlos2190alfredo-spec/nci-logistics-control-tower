@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-12
 
-> **Rama `fase5/lote4-dinero` (ADR-063, SIN fusionar ni desplegar; con una migración aditiva):** montos con centavos (FIN-01), anulación auditada de líneas financieras (FIN-02) y «Listos para facturar» sin viajes ocultos (FIN-03). **La migración `20261212170000_financial_entry_void` hay que aplicarla en staging y Production ANTES de fusionar.** Del lote 4 quedan FIN-06 a FIN-11, FIN-13 y DB-15.
+> **Rama `fase5/lote4-dinero` (ADR-063, SIN fusionar ni desplegar; con una migración aditiva):** montos con centavos (FIN-01), anulación auditada de líneas financieras (FIN-02) y «Listos para facturar» sin viajes ocultos (FIN-03). **La migración `20261212170000_financial_entry_void` hay que aplicarla en la base de Supabase (la única en la nube; la usan Production y las Preview) ANTES de fusionar.** Del lote 4 quedan FIN-06 a FIN-11, FIN-13 y DB-15.
 
 > **PR #25 fusionado en `main` (`9fb6ecc`, 2026-12-12) y en Production (ADR-062, sin migración):** parte del lote 3 del plan de arreglos. El botón del conductor ya no reenvía el estado anterior (COD-01); no se registra evidencia sin firma con trazos ni con receptor precargado (COD-04); operaciones ve las instrucciones y respuestas del cliente (COD-03); un fallo temporal al subir una foto se reintenta en vez de perderse (COD-05); una foto rechazada no vuelve a publicarse (CR-01). Del lote 3 quedan COD-09, COD-10, CR-02, CR-03, SEG-03, AUTZ-01/02/03 y DB-11. El lote 4 no se ha empezado: lo decide el dueño.
 
