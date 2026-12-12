@@ -86,3 +86,16 @@ export function blockingDocumentsNow<T extends BlockingCandidate>(
   }
   return out;
 }
+
+/**
+ * Documentos que bloquearían si venciesen y siguen sin verificar (PENDIENTE o EN_REVISION). Avisan, no bloquean (D5):
+ * una vez vencidos pasan a `blockingDocumentsNow`.
+ */
+export function unverifiedDocumentsNow<T extends BlockingCandidate>(docs: T[], now: Date): T[] {
+  return docs.filter((doc) => {
+    if (!doc.blocksDispatch) return false;
+    const { derived } = computeExpiry({ expiresAt: doc.expiresAt, alertDaysBefore: doc.alertDaysBefore, now });
+    const effective = reconcileStatus(doc.status, derived);
+    return effective === "PENDIENTE" || effective === "EN_REVISION";
+  });
+}

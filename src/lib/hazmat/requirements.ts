@@ -36,7 +36,7 @@ function entityDocState(
   );
   return {
     present: matching.length > 0,
-    valid: matching.some((d) => d.effectiveStatus === "VIGENTE"),
+    valid: matching.some((d) => d.effectiveStatus === "VIGENTE" || d.effectiveStatus === "PROXIMO_A_VENCER"),
   };
 }
 

@@ -1,74 +1,38 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { DayOfWeek, AvailabilityExceptionType } from "@/generated/prisma";
+import type { AvailabilityExceptionType } from "@/generated/prisma";
+import { parseWeeklySchedule } from "@/lib/drivers/schedule";
+import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 
-const VALID_DAYS: DayOfWeek[] = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
 const VALID_EXCEPTION_TYPES: AvailabilityExceptionType[] = ["DAY_OFF", "VACATION", "SICK_LEAVE", "EXTRA_SHIFT", "CUSTOM_UNAVAILABLE"];
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"] as const;
 
-export async function saveDriverScheduleAction(formData: FormData) {
-  const tenantSlug = String(formData.get("tenantSlug") ?? "");
+export async function saveDriverScheduleAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const driverId = String(formData.get("driverId") ?? "");
-  const schedulesJson = String(formData.get("schedules") ?? "[]");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
-
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...ROLES]);
   const db = getDb();
 
-  const driver = await db.driver.findFirstOrThrow({
-    where: { id: driverId, tenantId: tenant.id },
-  });
+  const driver = await db.driver.findFirst({ where: { id: driverId, tenantId: tenant.id } });
+  if (!driver) return actionError("El conductor no existe.");
 
-  let schedules: Array<{
-    dayOfWeek: DayOfWeek;
-    startTimeLocal: string;
-    endTimeLocal: string;
-    breakStartLocal?: string;
-    breakEndLocal?: string;
-    isActive: boolean;
-  }>;
+  const parsed = parseWeeklySchedule(formData);
+  if ("error" in parsed) return actionError(parsed.error);
 
-  try {
-    schedules = JSON.parse(schedulesJson);
-  } catch {
-    return;
-  }
-
-  if (!Array.isArray(schedules)) {
-    return;
-  }
-
-  for (const s of schedules) {
-    if (!VALID_DAYS.includes(s.dayOfWeek)) return;
-    if (!TIME_REGEX.test(s.startTimeLocal)) return;
-    if (!TIME_REGEX.test(s.endTimeLocal)) return;
-    if (s.breakStartLocal && !TIME_REGEX.test(s.breakStartLocal)) return;
-    if (s.breakEndLocal && !TIME_REGEX.test(s.breakEndLocal)) return;
-  }
-
-  await db.driverWorkSchedule.deleteMany({
-    where: { tenantId: tenant.id, driverId: driver.id },
-  });
-
-  if (schedules.length > 0) {
-    await db.driverWorkSchedule.createMany({
-      data: schedules.map((s) => ({
-        tenantId: tenant.id,
-        driverId: driver.id,
-        dayOfWeek: s.dayOfWeek,
-        startTimeLocal: s.startTimeLocal,
-        endTimeLocal: s.endTimeLocal,
-        breakStartLocal: s.breakStartLocal ?? null,
-        breakEndLocal: s.breakEndLocal ?? null,
-        isActive: s.isActive,
-      })),
-    });
-  }
+  await db.$transaction([
+    db.driverWorkSchedule.deleteMany({ where: { tenantId: tenant.id, driverId: driver.id } }),
+    db.driverWorkSchedule.createMany({
+      data: parsed.schedules.map((entry) => ({ tenantId: tenant.id, driverId: driver.id, ...entry })),
+    }),
+  ]);
 
   await audit({
     tenantId: tenant.id,
@@ -77,50 +41,44 @@ export async function saveDriverScheduleAction(formData: FormData) {
     action: "driver.schedule.saved",
     entity: "Driver",
     entityId: driver.id,
-    after: { scheduleCount: schedules.length },
+    after: { scheduleCount: parsed.schedules.length },
   });
 
-  revalidatePath(`/t/${tenantSlug}/admin/drivers/${driverId}/schedule`);
-  return;
+  revalidatePath(`/t/${tenantSlug}/admin/drivers/${driver.id}/schedule`);
+  return actionOk("Horario guardado.");
 }
 
-export async function addAvailabilityExceptionAction(formData: FormData) {
-  const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const driverId = String(formData.get("driverId") ?? "");
-  const dateStr = String(formData.get("date") ?? "");
-  const type = String(formData.get("type") ?? "") as AvailabilityExceptionType;
-  const reason = formData.get("reason") ? String(formData.get("reason")) : null;
-  const startTimeLocal = formData.get("startTimeLocal") ? String(formData.get("startTimeLocal")) : null;
-  const endTimeLocal = formData.get("endTimeLocal") ? String(formData.get("endTimeLocal")) : null;
+export async function addAvailabilityExceptionAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const read = (key: string) => String(formData.get(key) ?? "").trim();
+  const driverId = read("driverId");
+  const dateStr = read("date");
+  const type = read("type") as AvailabilityExceptionType;
+  const reason = read("reason") || null;
+  const startTimeLocal = read("startTimeLocal") || null;
+  const endTimeLocal = read("endTimeLocal") || null;
 
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...ROLES]);
 
-  if (!VALID_EXCEPTION_TYPES.includes(type)) {
-    return;
+  if (!VALID_EXCEPTION_TYPES.includes(type)) return actionError("Elija el tipo de excepción.");
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? new Date(`${dateStr}T00:00:00.000Z`) : null;
+  if (!date || Number.isNaN(date.getTime())) return actionError("Escriba una fecha válida.");
+  if (Boolean(startTimeLocal) !== Boolean(endTimeLocal)) {
+    return actionError("Escriba la hora de inicio y la de fin, o ninguna (todo el día).");
   }
-
-  if (!dateStr) {
-    return;
+  if (startTimeLocal && (!TIME_REGEX.test(startTimeLocal) || !TIME_REGEX.test(endTimeLocal!) || startTimeLocal === endTimeLocal)) {
+    return actionError("Las horas no son válidas.");
   }
 
   const db = getDb();
-
-  const driver = await db.driver.findFirstOrThrow({
-    where: { id: driverId, tenantId: tenant.id },
-  });
+  const driver = await db.driver.findFirst({ where: { id: driverId, tenantId: tenant.id } });
+  if (!driver) return actionError("El conductor no existe.");
 
   const exception = await db.driverAvailabilityException.create({
-    data: {
-      tenantId: tenant.id,
-      driverId: driver.id,
-      date: new Date(dateStr),
-      type,
-      reason,
-      startTimeLocal,
-      endTimeLocal,
-    },
+    data: { tenantId: tenant.id, driverId: driver.id, date, type, reason, startTimeLocal, endTimeLocal },
   });
 
   await audit({
@@ -133,8 +91,8 @@ export async function addAvailabilityExceptionAction(formData: FormData) {
     after: { type, date: dateStr },
   });
 
-  revalidatePath(`/t/${tenantSlug}/admin/drivers/${driverId}/schedule`);
-  return;
+  revalidatePath(`/t/${tenantSlug}/admin/drivers/${driver.id}/schedule`);
+  return actionOk("Excepción agregada.");
 }
 
 export async function deleteAvailabilityExceptionAction(formData: FormData) {
@@ -162,6 +120,6 @@ export async function deleteAvailabilityExceptionAction(formData: FormData) {
     entityId: exception.id,
   });
 
-  revalidatePath(`/t/${tenantSlug}/admin/drivers`);
+  revalidatePath(`/t/${tenantSlug}/admin/drivers/${exception.driverId}/schedule`);
   return;
 }

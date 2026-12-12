@@ -222,3 +222,19 @@ export function tenantCalendarDate(date: Date, tz: string = PANAMA_TZ): Date | n
   return day === "" ? null : new Date(`${day}T00:00:00.000Z`);
 }
 
+
+/**
+ * Día de calendario `YYYY-MM-DD` de un valor guardado; `""` si no es una fecha. Un campo de solo fecha se guarda a
+ * medianoche UTC y su día es el de UTC (leído en hora de Panamá caería el día anterior); cualquier otro instante se
+ * lee en la zona de la empresa.
+ */
+export function eventDay(date: Date, tz: string = PANAMA_TZ): string {
+  const time = date.getTime();
+  if (Number.isNaN(time)) return "";
+  return time % DAY_MS === 0 ? date.toISOString().slice(0, 10) : tenantLocalDate(date, tz);
+}
+
+/** Días de calendario entre dos días `YYYY-MM-DD` (negativo si `to` es anterior). */
+export function daysFromTo(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}

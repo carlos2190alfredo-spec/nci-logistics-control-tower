@@ -4,8 +4,11 @@ import { AppShell } from "@/components/shell/app-shell";
 import {
   Card,
   CardHeader,
+  Collapsible,
+  Field,
   PageHeader,
   SelectField,
+  ServerForm,
   StatusBadge,
   SubmitButton,
 } from "@/components/ui";
@@ -16,9 +19,10 @@ import {
   approveHazmatDispatchAction,
   refreshHazmatComplianceAction,
   transitionHazmatAction,
+  updateHazmatShipmentAction,
 } from "@/lib/server/hazmat-actions";
 import { hasPermission } from "@/lib/server/tenant-permissions";
-import { nextHazmatStatuses } from "@/lib/hazmat/lifecycle";
+import { canApproveHazmat, hazmatEditable, nextHazmatStatuses } from "@/lib/hazmat/lifecycle";
 import { hazmatAllowsDispatch } from "@/lib/hazmat/readiness";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -102,6 +106,40 @@ export default async function HazmatDetailPage({
                   </div>
                 ))}
               </dl>
+              {canManage && hazmatEditable(shipment.status) ? (
+                <Collapsible className="mt-4" summary="Editar orden" tone="default">
+                  <ServerForm
+                    action={updateHazmatShipmentAction.bind(null, tenantSlug)}
+                    className="grid gap-3 sm:grid-cols-2"
+                    resetOnSuccess={false}
+                  >
+                    <input name="shipmentId" type="hidden" value={shipment.id} />
+                    {(
+                      [
+                        ["Conductor (código)", "driverCode"],
+                        ["Cabezal (código)", "vehicleCode"],
+                        ["Cisterna (código)", "tankCode"],
+                        ["Hoja de seguridad", "safetyDataSheetRef"],
+                        ["Ruta autorizada", "authorizedRoute"],
+                        ["Horario autorizado", "authorizedSchedule"],
+                        ["Plan de contingencia", "contingencyPlanRef"],
+                        ["Punto de carga", "loadPoint"],
+                        ["Punto de entrega", "deliveryPoint"],
+                      ] as const
+                    ).map(([label, name]) => (
+                      <Field defaultValue={shipment[name] ?? ""} key={`${name}:${shipment[name] ?? ""}`} label={label} name={name} required={false} />
+                    ))}
+                    {shipment.approvedAt ? (
+                      <p className="text-sm text-warning-foreground sm:col-span-2">
+                        Guardar cambios retira la aprobación: habrá que aprobar de nuevo.
+                      </p>
+                    ) : null}
+                    <div className="sm:col-span-2">
+                      <SubmitButton>Guardar cambios</SubmitButton>
+                    </div>
+                  </ServerForm>
+                </Collapsible>
+              ) : null}
             </Card>
 
             <Card>
@@ -157,19 +195,23 @@ export default async function HazmatDetailPage({
               </div>
               {shipment.approvedAt ? (
                 <p className="mt-3 text-sm text-success">Despacho aprobado {formatDate(shipment.approvedAt)}.</p>
-              ) : canApprove ? (
-                hazmatAllowsDispatch(readiness.state) ? (
-                  <form action={approveHazmatDispatchAction.bind(null, tenantSlug)} className="mt-4">
-                    <input name="shipmentId" type="hidden" value={shipment.id} />
-                    <SubmitButton>Aprobar despacho</SubmitButton>
-                  </form>
-                ) : (
-                  <p className="mt-3 text-sm text-danger">
-                    No cumple los requisitos bloqueantes. Resuelva la documentación antes de aprobar.
-                  </p>
-                )
-              ) : (
+              ) : !canApprove ? (
                 <p className="mt-3 text-sm text-muted-foreground">Requiere rol de seguridad/administración.</p>
+              ) : !canApproveHazmat(shipment.status, shipment.approvedAt) ? (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  {nextStates.length
+                    ? `La aprobación se habilita en «${hazmatStatusLabel.ELEGIBILIDAD_CALCULADA}».`
+                    : "Expediente en estado final."}
+                </p>
+              ) : hazmatAllowsDispatch(readiness.state) ? (
+                <ServerForm action={approveHazmatDispatchAction.bind(null, tenantSlug)} className="mt-4">
+                  <input name="shipmentId" type="hidden" value={shipment.id} />
+                  <SubmitButton>Aprobar despacho</SubmitButton>
+                </ServerForm>
+              ) : (
+                <p className="mt-3 text-sm text-danger">
+                  No cumple los requisitos bloqueantes. Resuelva la documentación antes de aprobar.
+                </p>
               )}
             </Card>
 
@@ -179,9 +221,10 @@ export default async function HazmatDetailPage({
                 <StatusBadge label={hazmatStatusLabel[shipment.status]} tone={hazmatStatusTone[shipment.status]} />
               </div>
               {canManage && nextStates.length ? (
-                <form action={transitionHazmatAction.bind(null, tenantSlug)} className="mt-4 grid gap-2.5">
+                <ServerForm action={transitionHazmatAction.bind(null, tenantSlug)} className="mt-4 grid gap-2.5">
                   <input name="shipmentId" type="hidden" value={shipment.id} />
-                  <SelectField label="Siguiente estado" name="nextStatus">
+                  {/* La clave recrea el desplegable al cambiar de estado: si no, el navegador se quedaría en «Cancelada». */}
+                  <SelectField key={shipment.status} label="Siguiente estado" name="nextStatus">
                     {nextStates.map((s) => (
                       <option key={s} value={s}>
                         {hazmatStatusLabel[s]}
@@ -189,7 +232,7 @@ export default async function HazmatDetailPage({
                     ))}
                   </SelectField>
                   <SubmitButton>Avanzar estado</SubmitButton>
-                </form>
+                </ServerForm>
               ) : (
                 <p className="mt-3 text-sm text-muted-foreground">
                   {nextStates.length ? "Solo lectura para su rol." : "Expediente en estado final."}

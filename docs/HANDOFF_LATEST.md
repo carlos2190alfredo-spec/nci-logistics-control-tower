@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-12 — Lote 5: cumplimiento, contenedores y fechas (ADR-064) — rama `fase5/lote5-cumplimiento`, PR en borrador
+
+- Leer `docs/decisions/ADR-064-compliance-containers-dates.md`.
+- **Orden antes de fusionar** (cada paso en la nube necesita aprobación del dueño): 1) `pnpm exec tsx scripts/list-pending-documents.ts` contra la base de la nube (solo lectura); 2) respaldo y `db:deploy` de `20261212200000_container_free_days`; 3) fusionar. Solo se aplicó en la base local, que no tiene documentos sin verificar.
+- Por confirmar con el dueño: regla «el día del evento es el día 1» (terminal y naviera), roles que verifican documentos, y que hazmat siga exigiendo documentos verificados.
+- Sigue en pie: no empezar otro lote sin decisión del dueño.
+
+---
+
 ## 2026-12-12 — PR #26 (lote 4, parte) fusionado y desplegado
 
 - `main` = `4d35ae7`; el estado de Vercel de ese commit es «Deployment has completed». Fusionado a pedido del dueño, con la migración `20261212170000_financial_entry_void` ya aplicada en la nube.

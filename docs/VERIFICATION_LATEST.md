@@ -1,5 +1,22 @@
 # VERIFICATION LATEST
 
+## 2026-12-12 — Lote 5: cumplimiento, contenedores y fechas (ADR-064) — rama `fase5/lote5-cumplimiento`
+
+Con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas nuevas contra el código anterior | Las 7 de navegador fallan; las unitarias nuevas fallan o no tienen módulo que importar |
+| `pnpm lint`, `tsc --noEmit`, `pnpm build` | Pasan (el build da 2 avisos de Turbopack, igual que antes del cambio) |
+| `pnpm test` / `pnpm test:db` | 2163 y 163 pruebas pasan |
+| `pnpm security:audit` / `pnpm security:check` | Pasan |
+| Migración `20261212200000_container_free_days` | Aplicada con `prisma migrate deploy` en la base local; esquema sin diferencias |
+| E2E completa contra `next start` con `TZ=UTC` | **153 pasan, 0 fallan** (8,1 min) |
+| `scripts/list-pending-documents.ts` en la base local | 0 documentos sin verificar |
+| No verificado | La nube (documentos sin verificar, migración, pantallas); regla de conteo de días con terminal y naviera; teléfono real |
+
+---
+
 ## 2026-12-12 — Fusión del PR #26 y Production
 
 | Verificación | Resultado |
@@ -9,7 +26,7 @@
 | Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
 | Production, solo lectura | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
 | Migración en la nube | Aplicada y comprobada antes de la fusión (sección siguiente) |
-| CI y E2E de `main` sobre `4d35ae7` | En curso al registrar; resultado no verificado |
+| CI y E2E de `main` sobre `4d35ae7` | `success` (comprobado el 2026-12-12 al trabajar el lote 5) |
 | No verificado | Con sesión en Production: montos con centavos, anulación, «Listos para facturar», exportación CSV y PDF |
 
 ---

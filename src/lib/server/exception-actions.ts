@@ -6,17 +6,12 @@ import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { parseTenantLocal } from "@/lib/datetime";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 
 const GATES = ["COMPLIANCE", "MAINTENANCE"] as const;
 const SCOPES = ["TRIP", "ASSET"] as const;
 const APPROVE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER"] as const;
-
-function parseDate(v?: string | null): Date | null {
-  if (!v) return null;
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
 
 const createSchema = z.object({
   gate: z.enum(GATES),
@@ -24,7 +19,8 @@ const createSchema = z.object({
   targetKey: z.string().min(1).max(120),
   justification: z.string().min(4).max(1000),
   evidenceRef: z.string().max(200).optional(),
-  expiresAt: z.string().optional(),
+  // Hora de pared de Panamá. Un valor ilegible se rechaza: guardarlo vacío dejaría la excepción sin vencimiento.
+  expiresAt: z.string().refine((value) => parseTenantLocal(value) !== null, "Fecha de vencimiento no válida.").optional(),
 });
 
 export async function approveComplianceExceptionAction(tenantSlug: string, formData: FormData) {
@@ -49,7 +45,7 @@ export async function approveComplianceExceptionAction(tenantSlug: string, formD
       targetKey: parsed.targetKey,
       justification: parsed.justification,
       evidenceRef: parsed.evidenceRef ?? null,
-      expiresAt: parseDate(parsed.expiresAt),
+      expiresAt: parsed.expiresAt ? parseTenantLocal(parsed.expiresAt) : null,
       approverId: user.id,
     },
   });

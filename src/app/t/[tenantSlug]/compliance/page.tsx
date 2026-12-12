@@ -9,6 +9,7 @@ import {
   Field,
   PageHeader,
   SelectField,
+  ServerForm,
   StatusBadge,
   SubmitButton,
   TableBody,
@@ -21,7 +22,10 @@ import {
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getComplianceOverview } from "@/lib/server/compliance-data";
-import { createComplianceDocumentAction } from "@/lib/server/compliance-actions";
+import {
+  createComplianceDocumentAction,
+  verifyComplianceDocumentAction,
+} from "@/lib/server/compliance-actions";
 import {
   approveComplianceExceptionAction,
   revokeComplianceExceptionAction,
@@ -39,7 +43,7 @@ import {
   complianceStatusLabel,
   complianceStatusTone,
 } from "@/lib/ui/compliance";
-import { formatDateShort } from "@/lib/utils";
+import { formatDateShort, formatEventDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +72,30 @@ export default async function CompliancePage({
     take: 50,
   });
   const overview = await getComplianceOverview(tenant.id);
+  const canVerify = hasPermission(membership.role, "tenant.compliance.verify");
+  const unverified = overview.documents.filter(
+    (doc) => doc.effectiveStatus === "PENDIENTE" || doc.effectiveStatus === "EN_REVISION",
+  );
+  const sameKey = (doc: (typeof overview.documents)[number]) =>
+    `${doc.entityType}:${doc.entityId}:${doc.documentType}`.toLowerCase();
+  // Entidad y tipo que ya tienen un documento verificado y sin vencer: los anteriores pueden darse por reemplazados.
+  const replaced = new Set(
+    overview.documents
+      .filter((doc) => doc.status === "VIGENTE" && doc.effectiveStatus !== "VENCIDO")
+      .map(sameKey),
+  );
+  const decisionsFor = (doc: (typeof overview.documents)[number]) => {
+    if (doc.status === "REEMPLAZADO" || doc.status === "NO_APLICABLE") return [];
+    const out: { value: string; label: string }[] = [];
+    const expired = doc.daysUntilExpiry !== null && doc.daysUntilExpiry < 0;
+    if (doc.status !== "VIGENTE" && !expired) out.push({ value: "VIGENTE", label: "Verificar" });
+    if (doc.status === "PENDIENTE" || doc.status === "EN_REVISION") out.push({ value: "RECHAZADO", label: "Rechazar" });
+    if (doc.status === "VIGENTE") out.push({ value: "SUSPENDIDO", label: "Suspender" });
+    if (replaced.has(sameKey(doc)) && (doc.status !== "VIGENTE" || expired)) {
+      out.push({ value: "REEMPLAZADO", label: "Reemplazado" });
+    }
+    return out;
+  };
 
   return (
     <AppShell
@@ -113,7 +141,7 @@ export default async function CompliancePage({
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <Card>
             <CardHeader icon={<FileWarning />} title="Vencidos" />
             <p className="mt-2 text-3xl font-bold text-foreground">{overview.counts.VENCIDO}</p>
@@ -129,6 +157,11 @@ export default async function CompliancePage({
           <Card>
             <CardHeader icon={<TriangleAlert />} title="Bloquean despacho" />
             <p className="mt-2 text-3xl font-bold text-foreground">{overview.blockingCount}</p>
+          </Card>
+          <Card>
+            <CardHeader icon={<FileWarning />} title="Sin verificar" />
+            <p className="mt-2 text-3xl font-bold text-foreground">{unverified.length}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Avisan al asignar; bloquean cuando vencen.</p>
           </Card>
         </div>
 
@@ -187,6 +220,7 @@ export default async function CompliancePage({
                     <TableHeaderCell>Vence</TableHeaderCell>
                     <TableHeaderCell>Criticidad</TableHeaderCell>
                     <TableHeaderCell>Despacho</TableHeaderCell>
+                    {canVerify ? <TableHeaderCell>Acciones</TableHeaderCell> : null}
                   </tr>
                 </TableHead>
                 <TableBody>
@@ -209,12 +243,14 @@ export default async function CompliancePage({
                       <TableCell>
                         {doc.expiresAt ? (
                           <>
-                            <span className="tabular-nums">{formatDateShort(doc.expiresAt)}</span>
+                            <span className="tabular-nums">{formatEventDay(doc.expiresAt)}</span>
                             {doc.daysUntilExpiry !== null ? (
                               <span className="block text-xs text-muted-foreground">
-                                {doc.daysUntilExpiry <= 0
-                                  ? `hace ${Math.abs(doc.daysUntilExpiry)} d`
-                                  : `en ${doc.daysUntilExpiry} d`}
+                                {doc.daysUntilExpiry === 0
+                                  ? "vence hoy"
+                                  : doc.daysUntilExpiry < 0
+                                    ? `hace ${Math.abs(doc.daysUntilExpiry)} d`
+                                    : `en ${doc.daysUntilExpiry} d`}
                               </span>
                             ) : null}
                           </>
@@ -229,6 +265,32 @@ export default async function CompliancePage({
                         />
                       </TableCell>
                       <TableCell>{doc.blocksDispatch ? "Sí" : "No"}</TableCell>
+                      {canVerify ? (
+                        <TableCell>
+                          {decisionsFor(doc).length ? (
+                            <ServerForm
+                              action={verifyComplianceDocumentAction.bind(null, tenantSlug)}
+                              className="flex flex-wrap gap-1.5"
+                              resetOnSuccess={false}
+                            >
+                              <input name="documentId" type="hidden" value={doc.id} />
+                              {decisionsFor(doc).map((decision) => (
+                                <button
+                                  className="rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-foreground hover:bg-muted"
+                                  key={decision.value}
+                                  name="decision"
+                                  type="submit"
+                                  value={decision.value}
+                                >
+                                  {decision.label}
+                                </button>
+                              ))}
+                            </ServerForm>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                      ) : null}
                     </TableRow>
                   ))}
                 </TableBody>

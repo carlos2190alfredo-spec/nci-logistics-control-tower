@@ -10,6 +10,7 @@ import {
   Field,
   PageHeader,
   SelectField,
+  ServerForm,
   StatusBadge,
   SubmitButton,
   TableBody,
@@ -24,6 +25,8 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { getContainerDetail } from "@/lib/server/container-data";
 import {
   addContainerChargeAction,
+  closeContainerChargeAction,
+  saveContainerDatesAction,
   setContainerReleaseAction,
   transitionContainerAction,
 } from "@/lib/server/container-actions";
@@ -41,7 +44,9 @@ import {
   freeTimeRiskLabel,
   freeTimeRiskTone,
 } from "@/lib/ui/containers";
-import { formatDate, formatDateShort } from "@/lib/utils";
+import { chargeTime } from "@/lib/containers/clocks";
+import { eventDay } from "@/lib/datetime";
+import { formatEventDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +70,13 @@ export default async function ContainerDetailPage({
 
   const canManage = hasPermission(membership.role, "tenant.containers.manage");
   const nextStates = nextContainerStatuses(container.status);
+  const now = new Date();
+  const day = (date: Date | null) => (date ? eventDay(date) : "");
+  const money = (amount: number) => amount.toLocaleString("es-PA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const clocks = [
+    { key: "demurrage", title: "Demora (terminal)", clock: container.clocks.demurrage, missing: "Falta la fecha de disponible o los días libres." },
+    { key: "detention", title: "Detención (equipo)", clock: container.clocks.detention, missing: "Empieza con la salida (gate-out) y sus días libres." },
+  ];
 
   return (
     <AppShell
@@ -97,11 +109,11 @@ export default async function ContainerDetailPage({
                   ["Booking", container.booking],
                   ["BL", container.billOfLading],
                   ["Sello", container.sealNumber],
-                  ["Días libres", container.freeDays != null ? String(container.freeDays) : null],
-                  ["Gate-in", container.gateInAt ? formatDate(container.gateInAt) : null],
-                  ["Gate-out", container.gateOutAt ? formatDate(container.gateOutAt) : null],
-                  ["Vacío devuelto", container.emptyReturnedAt ? formatDate(container.emptyReturnedAt) : null],
-                  ["Devolución límite", container.returnDeadline ? formatDate(container.returnDeadline) : null],
+                  ["Disponible en terminal", container.availableAt ? formatEventDay(container.availableAt) : null],
+                  ["Gate-in", container.gateInAt ? formatEventDay(container.gateInAt) : null],
+                  ["Gate-out", container.gateOutAt ? formatEventDay(container.gateOutAt) : null],
+                  ["Vacío devuelto", container.emptyReturnedAt ? formatEventDay(container.emptyReturnedAt) : null],
+                  ["Devolución límite", container.returnDeadline ? formatEventDay(container.returnDeadline) : null],
                 ].map(([label, value]) => (
                   <div className="flex justify-between gap-2 border-b border-border py-1.5 sm:block sm:border-0" key={label}>
                     <dt className="text-muted-foreground">{label}</dt>
@@ -109,15 +121,67 @@ export default async function ContainerDetailPage({
                   </div>
                 ))}
               </dl>
-              {container.freeTime ? (
-                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-surface-sunken/70 px-3 py-2.5 text-sm">
-                  <StatusBadge label={freeTimeRiskLabel[container.freeTime.risk]} tone={freeTimeRiskTone[container.freeTime.risk]} />
-                  <span className="text-muted-foreground">
-                    {container.freeTime.chargeableDays > 0
-                      ? `${container.freeTime.chargeableDays} día(s) facturable(s)`
-                      : `${container.freeTime.freeDaysRemaining} día(s) libre(s) restantes`}
-                  </span>
-                </div>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                {clocks.map(({ key, title, clock, missing }) => (
+                  <div className="rounded-lg bg-surface-sunken/70 px-3 py-2.5 text-sm" data-testid={`clock-${key}`} key={key}>
+                    <p className="font-semibold text-foreground">
+                      {title}
+                      {clock.freeDays != null ? ` · ${clock.freeDays} día(s) libres` : ""}
+                    </p>
+                    {clock.result ? (
+                      <p className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground">
+                        <StatusBadge label={freeTimeRiskLabel[clock.result.risk]} tone={freeTimeRiskTone[clock.result.risk]} />
+                        <span>
+                          {clock.result.chargeableDays > 0
+                            ? `${clock.result.chargeableDays} día(s) facturable(s)`
+                            : `${clock.result.freeDaysRemaining} día(s) libre(s) restantes`}
+                        </span>
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-muted-foreground">
+                        {container.status === "CANCELADO" ? "Operación cancelada." : missing}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Días de calendario de Panamá; el día en que empieza cuenta como día 1. Confirme la regla con su terminal y naviera.
+              </p>
+              {canManage ? (
+                <Collapsible className="mt-4" defaultOpen icon={<Plus />} summary="Fechas y días libres" tone="default">
+                  <ServerForm
+                    action={saveContainerDatesAction.bind(null, tenantSlug)}
+                    className="grid gap-3 sm:grid-cols-3"
+                    resetOnSuccess={false}
+                  >
+                    <input name="containerId" type="hidden" value={container.id} />
+                    <Field defaultValue={day(container.availableAt)} key={`availableAt:${day(container.availableAt)}`} label="Disponible en terminal" name="availableAt" required={false} type="date" />
+                    <Field defaultValue={day(container.gateOutAt)} key={`gateOutAt:${day(container.gateOutAt)}`} label="Salida de terminal (gate-out)" name="gateOutAt" required={false} type="date" />
+                    <Field defaultValue={day(container.emptyReturnedAt)} key={`emptyReturnedAt:${day(container.emptyReturnedAt)}`} label="Devolución del vacío" name="emptyReturnedAt" required={false} type="date" />
+                    <Field
+                      defaultValue={String(container.demurrageFreeDays ?? container.freeDays ?? "")}
+                      key={`demurrageFreeDays:${container.demurrageFreeDays ?? container.freeDays ?? ""}`}
+                      label="Días libres de demora"
+                      min="0"
+                      name="demurrageFreeDays"
+                      required={false}
+                      type="number"
+                    />
+                    <Field
+                      defaultValue={String(container.detentionFreeDays ?? container.freeDays ?? "")}
+                      key={`detentionFreeDays:${container.detentionFreeDays ?? container.freeDays ?? ""}`}
+                      label="Días libres de detención"
+                      min="0"
+                      name="detentionFreeDays"
+                      required={false}
+                      type="number"
+                    />
+                    <div className="sm:col-span-3">
+                      <SubmitButton>Guardar fechas</SubmitButton>
+                    </div>
+                  </ServerForm>
+                </Collapsible>
               ) : null}
             </Card>
 
@@ -133,18 +197,54 @@ export default async function ContainerDetailPage({
                         <TableHeaderCell>Tarifa/día</TableHeaderCell>
                         <TableHeaderCell>Facturable</TableHeaderCell>
                         <TableHeaderCell>Inicio</TableHeaderCell>
+                        <TableHeaderCell>Monto</TableHeaderCell>
                       </tr>
                     </TableHead>
                     <TableBody>
-                      {container.charges.map((ch) => (
-                        <TableRow key={ch.id}>
-                          <TableCell>{containerChargeLabel[ch.type]}</TableCell>
-                          <TableCell numeric>{ch.freeDays}</TableCell>
-                          <TableCell numeric>{ch.ratePerDay ? `${ch.currency} ${ch.ratePerDay}` : "—"}</TableCell>
-                          <TableCell>{ch.billable ? "Sí" : "No"}</TableCell>
-                          <TableCell numeric>{ch.startAt ? formatDateShort(ch.startAt) : "—"}</TableCell>
-                        </TableRow>
-                      ))}
+                      {container.charges.map((ch) => {
+                        const time = chargeTime(
+                          { ...ch, ratePerDay: ch.ratePerDay === null ? null : Number(ch.ratePerDay) },
+                          container,
+                          now,
+                        );
+                        const open = ch.status === "PROYECTADO" || ch.status === "EN_CURSO";
+                        const start = ch.startAt ?? (ch.type === "DEMURRAGE" ? container.availableAt : ch.type === "DETENTION" ? container.gateOutAt : null);
+                        return (
+                          <TableRow data-testid="container-charge" key={ch.id}>
+                            <TableCell>{containerChargeLabel[ch.type]}</TableCell>
+                            <TableCell numeric>{ch.freeDays}</TableCell>
+                            <TableCell numeric>{ch.ratePerDay ? `${ch.currency} ${ch.ratePerDay}` : "—"}</TableCell>
+                            <TableCell>{ch.billable ? "Sí" : "No"}</TableCell>
+                            <TableCell numeric>{start ? formatEventDay(start) : "—"}</TableCell>
+                            <TableCell numeric>
+                              {open ? (
+                                <>
+                                  <span className="block">
+                                    {time?.amount != null ? `${ch.currency} ${money(time.amount)} · ${time.chargeableDays} d (proyectado)` : "—"}
+                                  </span>
+                                  {canManage ? (
+                                    <ServerForm action={closeContainerChargeAction.bind(null, tenantSlug)} className="mt-1 flex flex-wrap items-center gap-1.5">
+                                      <input name="chargeId" type="hidden" value={ch.id} />
+                                      <input
+                                        aria-label="Monto real (opcional)"
+                                        className="w-28 rounded-md border border-border bg-surface px-2 py-1 text-xs"
+                                        inputMode="decimal"
+                                        name="actualAmount"
+                                        placeholder="Monto real"
+                                      />
+                                      <button className="rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium hover:bg-muted" type="submit">
+                                        Cerrar cargo
+                                      </button>
+                                    </ServerForm>
+                                  ) : null}
+                                </>
+                              ) : (
+                                `${ch.currency} ${money(Number(ch.actualAmount ?? 0))} · cerrado`
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </DataTable>
                 ) : (
@@ -168,10 +268,10 @@ export default async function ContainerDetailPage({
                       <option value="RETENCION">Retención</option>
                       <option value="TERCEROS">Cargos de terceros</option>
                     </SelectField>
-                    <Field label="Días libres" name="freeDays" required={false} type="number" />
+                    <Field help="Vacío: los del contenedor (demora o detención)." label="Días libres" min="0" name="freeDays" required={false} type="number" />
                     <Field inputMode="decimal" label="Tarifa por día" min="0" name="ratePerDay" placeholder="150.00" required={false} step="0.01" type="number" />
                     <Field label="Moneda" name="currency" placeholder="USD" required={false} />
-                    <Field label="Inicio del conteo" name="startAt" required={false} type="date" />
+                    <Field help="Vacío: disponible (demora) o gate-out (detención)." label="Inicio del conteo" name="startAt" required={false} type="date" />
                     <label className="flex items-center gap-2 self-end text-sm text-foreground">
                       <input className="size-4 rounded border-border accent-primary" defaultChecked name="billable" type="checkbox" />
                       Facturable al cliente

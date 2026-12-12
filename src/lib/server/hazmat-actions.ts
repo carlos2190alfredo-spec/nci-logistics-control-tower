@@ -9,7 +9,14 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { computeHazmatReadiness } from "@/lib/server/hazmat-data";
-import { HAZMAT_DISPATCH_STATUS, canTransitionHazmat } from "@/lib/hazmat/lifecycle";
+import {
+  HAZMAT_DISPATCH_STATUS,
+  canApproveHazmat,
+  canTransitionHazmat,
+  hazmatEditable,
+  hazmatNeedsApproval,
+} from "@/lib/hazmat/lifecycle";
+import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { hazmatAllowsDispatch } from "@/lib/hazmat/readiness";
 import type { HazmatStatus } from "@/generated/prisma";
 
@@ -153,51 +160,57 @@ export async function refreshHazmatComplianceAction(tenantSlug: string, formData
 }
 
 // ---------------------------------------------------------------------------
-// Aprobar el despacho. Requiere rol hazmat.approve y aptitud que lo permita.
+// Aprobar el despacho. Requiere rol hazmat.approve, haber terminado las validaciones y aptitud que lo permita.
 // La IA NUNCA aprueba: esto es una decisión humana registrada y auditada.
 // ---------------------------------------------------------------------------
-export async function approveHazmatDispatchAction(tenantSlug: string, formData: FormData) {
+export async function approveHazmatDispatchAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER",
   ]);
   await requireModuleEnabled(tenant.id, "hazmat");
-  if (!hasPermission(membership.role, "tenant.hazmat.approve")) {
-    redirect(`/t/${tenantSlug}/hazmat`);
+  if (!hasPermission(membership.role, "tenant.hazmat.approve")) return actionError("Su rol no puede aprobar despachos.");
+  const input = idSchema.safeParse({ shipmentId: formData.get("shipmentId") });
+  if (!input.success) return actionError("Solicitud no válida.");
+
+  const db = getDb();
+  const shipment = await db.hazmatShipment.findFirst({ where: { id: input.data.shipmentId, tenantId: tenant.id } });
+  if (!shipment) return actionError("La orden no existe.");
+  if (!canApproveHazmat(shipment.status, shipment.approvedAt)) {
+    return actionError("La orden no está en un estado que admita aprobación: termine antes las validaciones.");
   }
-  const { shipmentId } = idSchema.parse({ shipmentId: formData.get("shipmentId") });
 
-  const shipment = await getDb().hazmatShipment.findFirst({ where: { id: shipmentId, tenantId: tenant.id } });
-  if (!shipment) redirect(`/t/${tenantSlug}/hazmat`);
-
-  const readiness = await computeHazmatReadiness(tenant.id, shipment!);
+  const readiness = await computeHazmatReadiness(tenant.id, shipment);
 
   if (!hazmatAllowsDispatch(readiness.state)) {
     // No cumple: se registra el estado pero NO se aprueba.
-    await getDb().hazmatShipment.update({
-      where: { id: shipmentId },
-      data: { complianceState: readiness.state },
-    });
+    await db.hazmatShipment.update({ where: { id: shipment.id }, data: { complianceState: readiness.state } });
     await audit({
       tenantId: tenant.id,
       actorId: user.id,
       actorRole: membership.role,
       action: "hazmat.approve.blocked",
       entity: "HazmatShipment",
-      entityId: shipmentId,
+      entityId: shipment.id,
       after: { complianceState: readiness.state, blocking: readiness.blockingIssues.map((i) => i.key) },
     });
-    redirect(`/t/${tenantSlug}/hazmat/${shipmentId}`);
+    revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
+    return actionError("No cumple los requisitos bloqueantes. Resuelva la documentación antes de aprobar.");
   }
 
-  await getDb().hazmatShipment.update({
-    where: { id: shipmentId },
+  const approved = await db.hazmatShipment.updateMany({
+    where: { id: shipment.id, tenantId: tenant.id, status: shipment.status, approvedAt: null },
     data: {
       complianceState: readiness.state,
       approvedById: user.id,
       approvedAt: new Date(),
-      status: "APROBACION_OPERACIONAL",
+      ...(shipment.status === "ELEGIBILIDAD_CALCULADA" ? { status: "APROBACION_OPERACIONAL" as const } : {}),
     },
   });
+  if (approved.count === 0) return actionError("La orden cambió mientras la revisaba. Recargue la página.");
 
   await audit({
     tenantId: tenant.id,
@@ -205,12 +218,12 @@ export async function approveHazmatDispatchAction(tenantSlug: string, formData: 
     actorRole: membership.role,
     action: "hazmat.approve",
     entity: "HazmatShipment",
-    entityId: shipmentId,
+    entityId: shipment.id,
     after: { complianceState: readiness.state, approved: true },
   });
 
-  revalidatePath(`/t/${tenantSlug}/hazmat/${shipmentId}`);
-  redirect(`/t/${tenantSlug}/hazmat/${shipmentId}`);
+  revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
+  return actionOk("Despacho aprobado.");
 }
 
 // ---------------------------------------------------------------------------
@@ -221,34 +234,56 @@ const transitionSchema = z.object({
   nextStatus: z.string().min(2).max(40),
 });
 
-export async function transitionHazmatAction(tenantSlug: string, formData: FormData) {
+export async function transitionHazmatAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
   await requireModuleEnabled(tenant.id, "hazmat");
-  if (!hasPermission(membership.role, "tenant.hazmat.manage")) {
-    redirect(`/t/${tenantSlug}/hazmat`);
-  }
-  const parsed = transitionSchema.parse({
+  if (!hasPermission(membership.role, "tenant.hazmat.manage")) return actionError("Su rol no puede avanzar la orden.");
+  const input = transitionSchema.safeParse({
     shipmentId: formData.get("shipmentId"),
     nextStatus: formData.get("nextStatus"),
   });
-  const nextStatus = parsed.nextStatus as HazmatStatus;
+  if (!input.success) return actionError("Solicitud no válida.");
+  const nextStatus = input.data.nextStatus as HazmatStatus;
 
-  const shipment = await getDb().hazmatShipment.findFirst({ where: { id: parsed.shipmentId, tenantId: tenant.id } });
-  if (!shipment) redirect(`/t/${tenantSlug}/hazmat`);
+  const db = getDb();
+  const shipment = await db.hazmatShipment.findFirst({ where: { id: input.data.shipmentId, tenantId: tenant.id } });
+  if (!shipment) return actionError("La orden no existe.");
+  if (!canTransitionHazmat(shipment.status, nextStatus)) return actionError("Ese cambio de estado no está permitido.");
 
-  if (!canTransitionHazmat(shipment!.status, nextStatus)) {
-    redirect(`/t/${tenantSlug}/hazmat/${parsed.shipmentId}`);
+  // Guarda dura: no se avanza sin aprobación registrada.
+  if (hazmatNeedsApproval(nextStatus) && !shipment.approvedAt) {
+    return actionError("Falta la aprobación del despacho.");
+  }
+  // Al despachar se vuelve a comprobar: un documento pudo vencer desde la aprobación.
+  if (nextStatus === HAZMAT_DISPATCH_STATUS) {
+    const readiness = await computeHazmatReadiness(tenant.id, shipment);
+    if (!hazmatAllowsDispatch(readiness.state)) {
+      await db.hazmatShipment.update({ where: { id: shipment.id }, data: { complianceState: readiness.state } });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "hazmat.dispatch.blocked",
+        entity: "HazmatShipment",
+        entityId: shipment.id,
+        after: { complianceState: readiness.state, blocking: readiness.blockingIssues.map((i) => i.key) },
+      });
+      revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
+      return actionError(
+        `No se puede despachar: ${readiness.blockingIssues.map((issue) => issue.label).join(", ")}.`,
+      );
+    }
   }
 
-  // Guarda dura: no se puede despachar sin aprobación registrada.
-  if (nextStatus === HAZMAT_DISPATCH_STATUS && !shipment!.approvedAt) {
-    redirect(`/t/${tenantSlug}/hazmat/${parsed.shipmentId}`);
-  }
-
-  await getDb().hazmatShipment.update({
-    where: { id: parsed.shipmentId },
+  const moved = await db.hazmatShipment.updateMany({
+    where: { id: shipment.id, tenantId: tenant.id, status: shipment.status },
     data: { status: nextStatus },
   });
+  if (moved.count === 0) return actionError("La orden cambió mientras la revisaba. Recargue la página.");
 
   await audit({
     tenantId: tenant.id,
@@ -256,11 +291,72 @@ export async function transitionHazmatAction(tenantSlug: string, formData: FormD
     actorRole: membership.role,
     action: "hazmat.transition",
     entity: "HazmatShipment",
-    entityId: parsed.shipmentId,
-    before: { status: shipment!.status },
+    entityId: shipment.id,
+    before: { status: shipment.status },
     after: { status: nextStatus },
   });
 
-  revalidatePath(`/t/${tenantSlug}/hazmat/${parsed.shipmentId}`);
-  redirect(`/t/${tenantSlug}/hazmat/${parsed.shipmentId}`);
+  revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
+  return actionOk("Estado actualizado.");
+}
+
+// ---------------------------------------------------------------------------
+// Corregir la orden antes del despacho. Cambiar datos retira la aprobación.
+// ---------------------------------------------------------------------------
+const EDITABLE_TEXT = [
+  "driverCode", "vehicleCode", "tankCode", "safetyDataSheetRef", "authorizedRoute",
+  "authorizedSchedule", "contingencyPlanRef", "loadPoint", "deliveryPoint",
+] as const;
+
+export async function updateHazmatShipmentAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "hazmat");
+  if (!hasPermission(membership.role, "tenant.hazmat.manage")) return actionError("Su rol no puede editar la orden.");
+  const input = idSchema.safeParse({ shipmentId: formData.get("shipmentId") });
+  if (!input.success) return actionError("Solicitud no válida.");
+
+  const db = getDb();
+  const shipment = await db.hazmatShipment.findFirst({ where: { id: input.data.shipmentId, tenantId: tenant.id } });
+  if (!shipment) return actionError("La orden no existe.");
+  if (!hazmatEditable(shipment.status)) return actionError("La orden ya se despachó o está cerrada: no admite cambios.");
+
+  const read = (key: (typeof EDITABLE_TEXT)[number]) => String(formData.get(key) ?? "").trim().slice(0, 200) || null;
+  const data = Object.fromEntries(EDITABLE_TEXT.map((key) => [key, read(key)])) as Record<
+    (typeof EDITABLE_TEXT)[number],
+    string | null
+  >;
+  const changed = EDITABLE_TEXT.filter((key) => data[key] !== shipment[key]);
+  if (changed.length === 0) return actionOk("No había cambios.");
+
+  const readiness = await computeHazmatReadiness(tenant.id, { ...shipment, ...data });
+  const withdraw = Boolean(shipment.approvedAt);
+  const revertStatus = withdraw || hazmatNeedsApproval(shipment.status) || shipment.status === "APROBACION_OPERACIONAL";
+  const saved = await db.hazmatShipment.updateMany({
+    where: { id: shipment.id, tenantId: tenant.id, status: shipment.status },
+    data: {
+      ...data,
+      complianceState: readiness.state,
+      ...(withdraw ? { approvedAt: null, approvedById: null } : {}),
+      ...(revertStatus ? { status: "ELEGIBILIDAD_CALCULADA" as const } : {}),
+    },
+  });
+  if (saved.count === 0) return actionError("La orden cambió mientras la revisaba. Recargue la página.");
+
+  await audit({
+    tenantId: tenant.id,
+    actorId: user.id,
+    actorRole: membership.role,
+    action: "hazmat.update",
+    entity: "HazmatShipment",
+    entityId: shipment.id,
+    before: Object.fromEntries(changed.map((key) => [key, shipment[key]])),
+    after: { ...Object.fromEntries(changed.map((key) => [key, data[key]])), approvalWithdrawn: withdraw },
+  });
+
+  revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
+  return actionOk(withdraw ? "Orden actualizada. La aprobación se retiró: debe aprobarse de nuevo." : "Orden actualizada.");
 }

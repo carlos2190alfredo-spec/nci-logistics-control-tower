@@ -7,6 +7,7 @@ import {
   Field,
   PageHeader,
   SelectField,
+  ServerForm,
   StatusBadge,
   SubmitButton,
   TextArea,
@@ -16,7 +17,6 @@ import {
   TableRow,
   TableHeaderCell,
   TableCell,
-  Alert,
 } from "@/components/ui";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { requireTenantRole } from "@/lib/server/auth";
@@ -28,18 +28,7 @@ import {
   deleteAvailabilityExceptionAction,
 } from "@/lib/server/driver-schedule-actions";
 import { Collapsible } from "@/components/ui/collapsible";
-
-const DAY_LABELS: Record<string, string> = {
-  MONDAY: "Lunes",
-  TUESDAY: "Martes",
-  WEDNESDAY: "Miercoles",
-  THURSDAY: "Jueves",
-  FRIDAY: "Viernes",
-  SATURDAY: "Sabado",
-  SUNDAY: "Domingo",
-};
-
-const DAYS_ORDER = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const;
+import { DAY_LABELS, WEEK_DAYS } from "@/lib/drivers/schedule";
 
 const EXCEPTION_TYPE_LABELS: Record<string, string> = {
   DAY_OFF: "Día libre",
@@ -137,12 +126,11 @@ export default async function DriverSchedulePage({
             icon={<Clock />}
             title="Horario semanal"
           />
-          <form action={saveDriverScheduleAction} className="mt-4">
-            <input name="tenantSlug" type="hidden" value={tenantSlug} />
+          <ServerForm action={saveDriverScheduleAction.bind(null, tenantSlug)} className="mt-4" resetOnSuccess={false}>
             <input name="driverId" type="hidden" value={driver.id} />
 
             <div className="grid gap-3">
-              {DAYS_ORDER.map((day) => {
+              {WEEK_DAYS.map((day) => {
                 const existing = scheduleMap.get(day);
                 return (
                   <div
@@ -154,12 +142,14 @@ export default async function DriverSchedulePage({
                       defaultValue={existing?.startTimeLocal ?? "08:00"}
                       label="Inicio"
                       name={`${day}_start`}
+                      required={false}
                       type="time"
                     />
                     <Field
                       defaultValue={existing?.endTimeLocal ?? "17:00"}
                       label="Fin"
                       name={`${day}_end`}
+                      required={false}
                       type="time"
                     />
                     <Field
@@ -190,21 +180,14 @@ export default async function DriverSchedulePage({
               })}
             </div>
 
-            <input
-              name="schedules"
-              type="hidden"
-              value="__PLACEHOLDER__"
-            />
-
-            <Alert className="mt-4" tone="info">
-              Para guardar los horarios, use el formulario interactivo del componente cliente. Esta vista muestra la
-              configuración actual.
-            </Alert>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Un fin anterior al inicio es un turno que cruza medianoche.
+            </p>
 
             <div className="mt-4 flex justify-end">
               <SubmitButton>Guardar horario</SubmitButton>
             </div>
-          </form>
+          </ServerForm>
         </Card>
 
         <Card>
@@ -215,8 +198,7 @@ export default async function DriverSchedulePage({
           />
 
           <Collapsible icon={<Plus />} summary="Agregar excepción">
-            <form action={addAvailabilityExceptionAction} className="grid gap-3 sm:grid-cols-2">
-              <input name="tenantSlug" type="hidden" value={tenantSlug} />
+            <ServerForm action={addAvailabilityExceptionAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2">
               <input name="driverId" type="hidden" value={driver.id} />
               <Field label="Fecha" name="date" type="date" />
               <SelectField label="Tipo" name="type">
@@ -234,7 +216,7 @@ export default async function DriverSchedulePage({
               <div className="sm:col-span-2 flex justify-end">
                 <SubmitButton>Agregar excepción</SubmitButton>
               </div>
-            </form>
+            </ServerForm>
           </Collapsible>
 
           <div className="mt-4">

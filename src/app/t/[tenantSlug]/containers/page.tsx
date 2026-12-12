@@ -36,7 +36,7 @@ import {
   freeTimeRiskLabel,
   freeTimeRiskTone,
 } from "@/lib/ui/containers";
-import { formatDateShort } from "@/lib/utils";
+import { formatEventDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -134,7 +134,8 @@ export default async function ContainersPage({
               <Field label="Terminal" name="terminal" placeholder="MIT" required={false} />
               <Field label="Booking" name="booking" required={false} />
               <Field label="Sello" name="sealNumber" required={false} />
-              <Field help="Días libres pactados para demurrage/detention." label="Días libres" name="freeDays" required={false} type="number" />
+              <Field help="En terminal, desde que está disponible." label="Días libres de demora" min="0" name="demurrageFreeDays" required={false} type="number" />
+              <Field help="Con el equipo, desde el gate-out." label="Días libres de detención" min="0" name="detentionFreeDays" required={false} type="number" />
               <Field label="Fecha límite de devolución" name="returnDeadline" required={false} type="date" />
               <div className="sm:col-span-2">
                 <TextArea label="Observaciones" name="notes" />
@@ -190,6 +191,7 @@ export default async function ContainersPage({
                               tone={freeTimeRiskTone[c.freeTime.risk]}
                             />
                             <span className="mt-0.5 block text-xs text-muted-foreground">
+                              {c.clocks.current === c.clocks.detention ? "Detención: " : "Demora: "}
                               {c.freeTime.chargeableDays > 0
                                 ? `${c.freeTime.chargeableDays} d facturable(s)`
                                 : `${c.freeTime.freeDaysRemaining} d libres`}
@@ -200,7 +202,7 @@ export default async function ContainersPage({
                         )}
                       </TableCell>
                       <TableCell numeric>
-                        {c.returnDeadline ? formatDateShort(c.returnDeadline) : "—"}
+                        {c.returnDeadline ? formatEventDay(c.returnDeadline) : "—"}
                       </TableCell>
                     </TableRow>
                   ))}

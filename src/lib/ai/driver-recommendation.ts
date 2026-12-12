@@ -1,5 +1,6 @@
 import { PANAMA_TZ, tenantLocalDate, tenantLocalTime, tenantLocalWeekday } from "@/lib/datetime";
-import type { DayOfWeek } from "@/generated/prisma";
+import { resourceConflict } from "@/lib/domain/resource-conflict";
+import type { DayOfWeek, TripStatus } from "@/generated/prisma";
 
 export interface DriverCandidate {
   id: string;
@@ -8,6 +9,8 @@ export interface DriverCandidate {
   status: string;
   vehicleType?: string;
   tenantId: string;
+  /** Motivo por el que la asignación lo rechazaría (documento vencido, servicio no autorizado). */
+  blockReason?: string;
 }
 
 export interface DriverWorkScheduleEntry {
@@ -56,6 +59,8 @@ export interface RecommendationInput {
   assignedTrips: AssignedTrip[];
   driverStats: DriverStats[];
   estimatedDurationSeconds?: number;
+  /** Instante de la evaluación; por defecto, ahora. */
+  now?: Date;
 }
 
 export interface ScoredDriver {
@@ -121,9 +126,10 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
   const dayOfWeek = weekday === null ? undefined : DAY_MAP[weekday];
   const timeLocal = tenantLocalTime(plannedStartAt, tz);
   const dateStr = tenantLocalDate(plannedStartAt, tz);
-  const estimatedEnd = estimatedDurationSeconds
-    ? new Date(plannedStartAt.getTime() + estimatedDurationSeconds * 1000)
-    : new Date(plannedStartAt.getTime() + 3600_000);
+  const durationSeconds = estimatedDurationSeconds || 3600;
+  const now = input.now ?? new Date();
+  // Un turno nocturno empieza el día anterior: la madrugada del martes pertenece al horario del lunes.
+  const previousDay = weekday === null ? undefined : DAY_MAP[(weekday + 6) % 7];
 
   const statsMap = new Map(driverStats.map((s) => [s.driverId, s]));
 
@@ -137,13 +143,24 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
       disqualificationReason = `Conductor inactivo (estado: ${driver.status})`;
       score -= 20;
     }
+    if (driver.blockReason) disqualificationReason = driver.blockReason;
 
-    const schedule = workSchedules.find(
-      (ws) => ws.driverId === driver.id && ws.dayOfWeek === dayOfWeek && ws.isActive,
-    );
+    const scheduleOf = (day: DayOfWeek | undefined) =>
+      workSchedules.find((ws) => ws.driverId === driver.id && ws.dayOfWeek === day && ws.isActive);
+    const overnight = scheduleOf(previousDay);
+    const fromYesterday =
+      overnight && overnight.endTimeLocal < overnight.startTimeLocal && timeLocal <= overnight.endTimeLocal
+        ? overnight
+        : undefined;
+    const schedule = fromYesterday ?? scheduleOf(dayOfWeek);
 
     if (schedule) {
-      if (isTimeInRange(timeLocal, schedule.startTimeLocal, schedule.endTimeLocal)) {
+      const onShift = fromYesterday
+        ? true
+        : schedule.endTimeLocal < schedule.startTimeLocal
+          ? timeLocal >= schedule.startTimeLocal
+          : isTimeInRange(timeLocal, schedule.startTimeLocal, schedule.endTimeLocal);
+      if (onShift) {
         score += 30;
         reasons.push("Dentro de horario laboral");
       } else {
@@ -152,7 +169,7 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
       }
 
       if (schedule.breakStartLocal && schedule.breakEndLocal) {
-        if (isTimeInRange(timeLocal, schedule.breakStartLocal, schedule.breakEndLocal)) {
+        if (isTimeInWindow(timeLocal, schedule.breakStartLocal, schedule.breakEndLocal)) {
           score -= 10;
           warnings.push("En horario de descanso");
         }
@@ -162,25 +179,32 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
       warnings.push("Sin horario configurado para este día");
     }
 
-    const exception = availabilityExceptions.find(
-      (e) => e.driverId === driver.id && e.date.toISOString().slice(0, 10) === dateStr,
+    // Todas las del día; las que traen horas solo cuentan dentro de ellas.
+    const exceptions = availabilityExceptions.filter(
+      (e) =>
+        e.driverId === driver.id &&
+        e.date.toISOString().slice(0, 10) === dateStr &&
+        (!e.startTimeLocal || !e.endTimeLocal || isTimeInWindow(timeLocal, e.startTimeLocal, e.endTimeLocal)),
     );
-
-    if (exception) {
-      if (exception.type === "EXTRA_SHIFT") {
-        score += 5;
-        reasons.push("Turno extra registrado");
-      } else {
-        disqualificationReason = `No disponible: ${exceptionTypeLabel(exception.type)}`;
-        score -= 40;
-      }
+    const absence = exceptions.find((e) => e.type !== "EXTRA_SHIFT");
+    if (absence) {
+      disqualificationReason = `No disponible: ${exceptionTypeLabel(absence.type)}`;
+      score -= 40;
+    } else if (exceptions.length > 0) {
+      score += 5;
+      reasons.push("Turno extra registrado");
     }
 
     const conflictingTrips = assignedTrips.filter((t) => {
-      if (t.driverId !== driver.id) return false;
+      // El propio viaje no es un conflicto: su conductor actual puede seguir siendo el recomendado.
+      if (t.driverId !== driver.id || t.tripId === input.tripId) return false;
       if (t.status === "CANCELLED" || t.status === "CLOSED") return false;
-      const tripEnd = t.estimatedEndAt ?? new Date(t.scheduledAt.getTime() + 3600_000);
-      return plannedStartAt < tripEnd && estimatedEnd > t.scheduledAt;
+      const expected = t.estimatedEndAt ? (t.estimatedEndAt.getTime() - t.scheduledAt.getTime()) / 1000 : 3600;
+      return resourceConflict(
+        { start: plannedStartAt, durationSeconds },
+        { scheduledAt: t.scheduledAt, expectedDuration: expected, status: t.status as TripStatus },
+        now,
+      );
     });
 
     if (conflictingTrips.length > 0) {
@@ -286,6 +310,11 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
 
 function isTimeInRange(time: string, start: string, end: string): boolean {
   return time >= start && time <= end;
+}
+
+/** Ventana horaria que puede cruzar medianoche. */
+function isTimeInWindow(time: string, start: string, end: string): boolean {
+  return end < start ? time >= start || time <= end : isTimeInRange(time, start, end);
 }
 
 function exceptionTypeLabel(type: string): string {

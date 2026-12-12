@@ -126,7 +126,9 @@ export async function generateCompliancePdf(input: CompliancePdfInput): Promise<
     const daysNote =
       d.daysUntilExpiry === null
         ? ""
-        : d.daysUntilExpiry <= 0
+        : d.daysUntilExpiry === 0
+          ? " (vence hoy)"
+          : d.daysUntilExpiry < 0
           ? ` (hace ${Math.abs(d.daysUntilExpiry)} d)`
           : ` (en ${d.daysUntilExpiry} d)`;
     doc.text(complianceEntityLabel[d.entityType] ?? d.entityType, cols[0].x, rowY, { width: cols[0].w });

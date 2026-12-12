@@ -424,3 +424,10 @@
 - Perfil de plataforma no auditado con sesión (MFA en la cuenta demo).
 
 - Cierre: se detuvo el `pnpm dev` de la carpeta principal (puerto 3000, con visto bueno de la sesión que lo lanzó) y se corrió la E2E completa una sola vez desde el worktree: 134 pasan + 2 intermitentes, 0 fallos (14,5 min). Primer intento sin `.env.local` cargado falló en `global-setup` (sin `DATABASE_URL`); no cuenta. Resto de verificaciones repetidas tras el rebase sobre `main` `df3c6fd`: tsc, lint, 2073 unitarias, 153 de BD, security:check, build.
+
+## 2026-12-12 — Lote 5 del plan de arreglos (ADR-064)
+
+- Sesión derivada; rama `fase5/lote5-cumplimiento` desde `origin/main` `4d35ae7`, con el registro del PR #26 como primer commit.
+- Pruebas primero: unitarias y 7 de navegador fallaron contra el código anterior antes de corregir.
+- Al probar la aprobación hazmat apareció un defecto del propio cambio: el desplegable de estado quedaba en «Cancelada»; corregido y cubierto por HAZ-001.
+- Migración aditiva aplicada solo en la base local. Sin cambios en la nube ni fusiones.

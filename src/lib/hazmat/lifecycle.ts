@@ -41,6 +41,26 @@ const TERMINAL: ReadonlySet<HazmatStatus> = new Set(["EXPEDIENTE_CERRADO", "CANC
  */
 export const HAZMAT_DISPATCH_STATUS: HazmatStatus = "UNIDAD_DESPACHADA";
 
+const step = (status: HazmatStatus) => HAZMAT_SEQUENCE.indexOf(status);
+
+/**
+ * La aprobación se firma al terminar las validaciones y antes de despachar (ADR-064). Los estados posteriores a
+ * «Aprobación operacional» sin firma solo existen en órdenes anteriores.
+ */
+export function canApproveHazmat(status: HazmatStatus, approvedAt: Date | null): boolean {
+  return !approvedAt && step(status) >= step("ELEGIBILIDAD_CALCULADA") && step(status) < step(HAZMAT_DISPATCH_STATUS);
+}
+
+/** Pasar de «Aprobación operacional» exige la firma. */
+export function hazmatNeedsApproval(next: HazmatStatus): boolean {
+  return step(next) > step("APROBACION_OPERACIONAL");
+}
+
+/** La orden puede corregirse mientras la unidad no haya salido. */
+export function hazmatEditable(status: HazmatStatus): boolean {
+  return step(status) >= 0 && step(status) < step(HAZMAT_DISPATCH_STATUS);
+}
+
 export function nextHazmatStatuses(current: HazmatStatus): HazmatStatus[] {
   if (TERMINAL.has(current)) return [];
   const idx = HAZMAT_SEQUENCE.indexOf(current);

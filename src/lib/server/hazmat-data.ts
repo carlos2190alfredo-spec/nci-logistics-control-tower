@@ -40,7 +40,7 @@ export async function computeHazmatReadiness(
     const docs = await getDb().complianceDocument.findMany({
       where: {
         tenantId,
-        OR: refs.map((r) => ({ entityType: r.entityType, entityId: r.entityId })),
+        OR: refs.map((r) => ({ entityType: r.entityType, entityId: { equals: r.entityId.trim(), mode: "insensitive" as const } })),
       },
       take: 500,
     });

@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { eventDay } from "@/lib/datetime";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -62,4 +63,9 @@ export function formatTime(date: Date | string | null | undefined) {
     minute: "2-digit",
     timeZone: "America/Panama",
   }).format(new Date(date));
+}
+
+/** Fecha de calendario de un valor guardado: un campo de solo fecha no se corre al día anterior de Panamá. */
+export function formatEventDay(date: Date | null | undefined) {
+  return date ? formatCalendarDate(new Date(`${eventDay(date)}T00:00:00Z`)) : "Sin fecha";
 }

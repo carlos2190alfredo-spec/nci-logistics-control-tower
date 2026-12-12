@@ -1,21 +1,17 @@
 import { getDb } from "@/lib/server/db";
-import { computeFreeTime, type FreeTimeResult } from "@/lib/containers/free-time";
+import type { FreeTimeResult } from "@/lib/containers/free-time";
+import { containerClocks, type ContainerClocks } from "@/lib/containers/clocks";
 import type { Container } from "@/generated/prisma";
 
-export type ContainerWithFreeTime = Container & { freeTime: FreeTimeResult | null };
+export type ContainerWithFreeTime = Container & { clocks: ContainerClocks; freeTime: FreeTimeResult | null };
 
-/**
- * Fecha de inicio del conteo de tiempo libre relevante:
- * - Si ya hizo gate-out (contenedor en poder del transportista) → detention
- *   cuenta desde gate-out.
- * - En otro caso, si está disponible en terminal → demurrage/almacenaje cuenta
- *   desde la disponibilidad.
- */
-function freeTimeStart(c: Container): Date | null {
-  return c.gateOutAt ?? c.availableAt ?? null;
+/** Cada contenedor con sus relojes de demora y detención; `freeTime` es el que hay que mirar hoy. */
+function withClocks<T extends Container>(container: T, now: Date) {
+  const clocks = containerClocks(container, now);
+  return { ...container, clocks, freeTime: clocks.current?.result ?? null };
 }
 
-/** Lista los contenedores del tenant con su free-time calculado (determinista). */
+/** Lista los contenedores del tenant con sus relojes calculados (determinista). */
 export async function getContainers(
   tenantId: string,
   now: Date = new Date(),
@@ -25,42 +21,16 @@ export async function getContainers(
     orderBy: [{ returnDeadline: "asc" }, { createdAt: "desc" }],
     take: 1000,
   });
-
-  return containers.map((c) => {
-    const start = freeTimeStart(c);
-    const freeTime =
-      c.freeDays != null && start
-        ? computeFreeTime({
-            startAt: start,
-            endAt: c.emptyReturnedAt ?? undefined,
-            freeDays: c.freeDays,
-            ratePerDay: null,
-            now,
-          })
-        : null;
-    return { ...c, freeTime };
-  });
+  return containers.map((c) => withClocks(c, now));
 }
 
-/** Detalle de un contenedor con sus cargos y free-time calculado. */
+/** Detalle de un contenedor con sus cargos y relojes. */
 export async function getContainerDetail(tenantId: string, id: string, now: Date = new Date()) {
   const container = await getDb().container.findFirst({
     where: { id, tenantId },
     include: { charges: { orderBy: { createdAt: "desc" } } },
   });
-  if (!container) return null;
-  const start = freeTimeStart(container);
-  const freeTime =
-    container.freeDays != null && start
-      ? computeFreeTime({
-          startAt: start,
-          endAt: container.emptyReturnedAt ?? undefined,
-          freeDays: container.freeDays,
-          ratePerDay: null,
-          now,
-        })
-      : null;
-  return { ...container, freeTime };
+  return container ? withClocks(container, now) : null;
 }
 
 export type ContainerCounts = {
@@ -76,7 +46,8 @@ export function summarizeContainers(rows: ContainerWithFreeTime[]): ContainerCou
   let atRisk = 0;
   let accruing = 0;
   for (const c of rows) {
-    if (c.status !== "EXPEDIENTE_CERRADO" && c.status !== "CANCELADO") active += 1;
+    if (c.status === "EXPEDIENTE_CERRADO" || c.status === "CANCELADO") continue;
+    active += 1;
     const risk = c.freeTime?.risk;
     if (risk === "RIESGO_PROXIMO" || risk === "RIESGO_ALTO") atRisk += 1;
     if (risk === "CARGO_ACUMULANDOSE") accruing += 1;

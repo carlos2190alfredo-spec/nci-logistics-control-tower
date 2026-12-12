@@ -1,4 +1,5 @@
 import type { ComplianceDocStatus } from "@/generated/prisma";
+import { daysFromTo, eventDay, tenantLocalDate } from "@/lib/datetime";
 
 /**
  * Panama Logistics Compliance Layer — cómputo determinista de vencimiento.
@@ -25,17 +26,15 @@ export type ExpiryResult = {
   crossedThreshold: number | null;
 };
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-/** Días calendario (redondeo hacia arriba) entre `now` y `target`. */
+/** Días de calendario de Panamá que faltan desde `now` hasta el día de `target` (0 = hoy). */
 export function daysBetween(now: Date, target: Date): number {
-  return Math.ceil((target.getTime() - now.getTime()) / MS_PER_DAY);
+  return daysFromTo(tenantLocalDate(now), eventDay(target));
 }
 
 /**
  * Calcula el estado de vencimiento derivado de un documento.
  * - Sin `expiresAt` → SIN_VENCIMIENTO.
- * - `now` >= `expiresAt` → VENCIDO.
+ * - El día de vencimiento (hora de Panamá) todavía vale; desde el día siguiente → VENCIDO.
  * - `daysUntilExpiry` dentro de la mayor ventana de alerta → PROXIMO_A_VENCER.
  * - En otro caso → VIGENTE.
  */
@@ -53,7 +52,7 @@ export function computeExpiry(input: {
 
   const days = daysBetween(now, expiresAt);
 
-  if (days <= 0) {
+  if (days < 0) {
     return { derived: "VENCIDO", daysUntilExpiry: days, crossedThreshold: null };
   }
 
@@ -84,6 +83,7 @@ const MANUAL_OVERRIDES: ReadonlySet<ComplianceDocStatus> = new Set([
 
 /**
  * Reconcilia el estado guardado con el derivado por fechas.
+ * Un documento sin verificar (PENDIENTE, EN_REVISION) cuya fecha ya pasó es VENCIDO (ADR-064).
  * Si el estado manual es un override terminal, se respeta. Si es un estado
  * "vigente/vencido/proximo" (o desconocido), la derivación por fechas manda.
  */
@@ -91,6 +91,7 @@ export function reconcileStatus(
   manual: ComplianceDocStatus,
   derived: DerivedExpiry,
 ): ComplianceDocStatus {
+  if (derived === "VENCIDO" && (manual === "PENDIENTE" || manual === "EN_REVISION")) return "VENCIDO";
   if (MANUAL_OVERRIDES.has(manual)) return manual;
   switch (derived) {
     case "VENCIDO":

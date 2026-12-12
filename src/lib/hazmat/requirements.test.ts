@@ -63,3 +63,10 @@ describe("hazmat requirements assembly", () => {
     expect(driverReq?.valid).toBe(true);
   });
 });
+
+describe("hazmat: documento por vencer (COD-15)", () => {
+  it("un documento próximo a vencer sigue siendo válido", () => {
+    const docs = validDocs.map((d) => ({ ...d, effectiveStatus: "PROXIMO_A_VENCER" as const }));
+    expect(evaluateHazmatReadiness(assembleHazmatRequirements(base, docs)).state).toBe("CUMPLE");
+  });
+});

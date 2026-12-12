@@ -1067,6 +1067,8 @@ model Container {
   pickupDeadline     DateTime?               @map("pickup_deadline")
   returnDeadline     DateTime?               @map("return_deadline")
   freeDays           Int?                    @map("free_days")
+  demurrageFreeDays  Int?                    @map("demurrage_free_days")
+  detentionFreeDays  Int?                    @map("detention_free_days")
   gateInAt           DateTime?               @map("gate_in_at")
   gateOutAt          DateTime?               @map("gate_out_at")
   emptyReturnedAt    DateTime?               @map("empty_returned_at")
