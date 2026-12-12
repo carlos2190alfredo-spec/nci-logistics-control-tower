@@ -7,6 +7,10 @@
 - Nada de nube: sin despliegues, migraciones ni cambios de variables. Pruebas solo contra la base local.
 - `pnpm db:reset` no se forzó (Prisma pide consentimiento explícito); se usó `db:seed` en local.
 
+## 2026-12-12 — Duplicados intermitentes de la E2E
+
+- Sesión lanzada por la de auditoría para investigar «strict mode violation» en la app del conductor. Causa: copia oculta del streaming de `loading.tsx`; arreglo solo en pruebas. Se leyeron los logs de CI de `main` y del PR #23.
+
 ## 2026-12-11 — Build de producción en CI (ADR-060)
 
 - El dueño aprobó el lote 1 del plan de arreglos («Aprobado») y luego el commit y el PR («Si»). Dependencias al día, E2E contra el build, auditoría estricta, workflows fijados, fuente local y cinco pruebas con localizador ambiguo corregidas.
@@ -250,7 +254,6 @@
 - E2E nuevas de roles, aislamiento entre empresas y límites de plan (4 pruebas, 4 mutaciones detectadas). E2E completa de regresión: 114 pasan + 3 flaky preexistentes, 0 fallos.
 - BIZ-08 corregido: el motor de recomendación de conductores, el contexto de IA, operations-insights y el cupo diario del copiloto leían día/hora de la zona del servidor; ahora usan Panamá (helpers en `datetime.ts`). Pruebas con 5 zonas de proceso y con BD real.
 - Verificado: tsc, eslint, 1887 tests (UTC y Panamá), `test:db` 62/62, `security:check`, `pnpm build`.
-
 
 ## 2026-11-16 — Despliegue de la Fase 1 a staging (ADR-038)
 

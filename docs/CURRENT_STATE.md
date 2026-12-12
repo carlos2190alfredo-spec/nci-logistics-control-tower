@@ -6,6 +6,10 @@ Fecha: 2026-12-11
 
 > **Fusionada a `main` (2026-12-11, PR #22, `0104cd5`, sin migración; Production READY `dpl_6AtnDicZ…`, `/login` y liveness 200, sin fuentes de Google en el HTML; el repintado no se probó con sesión en Production) — ADR-060:** Next 16.5.1 (la pantalla del build de producción se repinta al guardar), sharp 0.35.6, nodemailer 10.6.6 y zod 4.6.7; la E2E de CI corre contra `next start` en UTC; `pnpm security:audit` falla ante HIGH/CRITICAL sin excepción vigente; workflows con `permissions` y acciones fijadas por SHA; fuente Archivo alojada en el repositorio. CI del PR en verde (incluida la E2E contra `next start`).
 
+> **En revisión (rama `fix/driver-duplicate-render`, solo pruebas, sin migración):** causa de los «strict mode violation» intermitentes de la E2E (`driver sees assigned trips only`, `E2E-FLOW-001`, «Sin conductor»): durante el streaming de `loading.tsx` el DOM contiene unas decenas de ms una copia oculta de la página (`<div hidden id="S:0">`); el usuario nunca la ve. Se espera a que termine el streaming en las pruebas (`tests/e2e/helpers/streaming.ts`) y `STREAM-DUP-001` fija que no hay copia visible. La app no cambió.
+
+> **En revisión (rama `fase5/lote1-build-produccion`, sin migración, sin servicios nuevos) — ADR-060:** Next 16.5.1 (la pantalla del build de producción se repinta al guardar), sharp 0.35.6, nodemailer 10.6.6 y zod 4.6.7; la E2E de CI corre contra `next start` en UTC; `pnpm security:audit` falla ante HIGH/CRITICAL sin excepción vigente; workflows con `permissions` y acciones fijadas por SHA; fuente Archivo alojada en el repositorio. Verificado solo en local; nada en Vercel ni staging.
+
 > **Fusionada a `main` (2026-12-11, PR #21, `9d3777d`, sin migración; Production READY `dpl_CUJ939XS…`, `/login` y liveness 200; textos no revisados con sesión en Production):** preparación de la demostración con una empresa. Se corrigieron ~40 textos visibles sin tilde (estados «En tránsito» y «Documentación disponible», insignia «Sin conexión», pantallas de administración, mensajes de error) y se añadieron `DEMO_EMPRESA_GUIDE.md` y `PRODUCTION_LAUNCH_PLAN.md`. Nada de infraestructura cambió.
 
 > **Fusionada a `main` (2026-12-08, PR #20, `64550a5`, sin migración; Production READY `dpl_BzJwdPFv…`, `/login` y liveness 200; la descarga no se probó con sesión en Production):** el cliente ya puede descargar el POD desde «Documentos autorizados» del portal (addendum de ADR-059).
@@ -38,7 +42,6 @@ Fecha: 2026-12-11
 
 ---
 
-
 > **Fusionada a `main` (2026-12-04, PR #5, `214f6cc`, sin migración; Production READY):** rentabilidad por activo (ADR-046): conductor agrupado por id, nueva tabla «Por remolque o chasis» y margen neto de vehículo/remolque con el mantenimiento completado descontado; códigos sin activo marcados. El dueño aprobó la fusión; `/login` responde 200 en Production.
 
 > **Fusionada a `main` (2026-12-04, PR #4, `4f6bc56`, sin migración; Production READY):** «Servicios por vencer» (ADR-045): aviso de mantenimiento preventivo por fecha (vencido / por vencer a 30 días) en `/maintenance` y en la bandeja del Resumen, solo con el módulo `maintenance` encendido y rol con acceso. El dueño aprobó la fusión; `/login` responde 200 en Production.
@@ -54,7 +57,6 @@ Tarifario por cliente × servicio, lista «Listo para facturar» (viajes CLOSED 
 ## Fase 2 (cortes 1 y 2, 2026-12-03, fusionada a `main` el 2026-12-04 — ADR-039)
 
 Corte 2: las acciones de servidor de los módulos apagados también quedan bloqueadas; el Resumen muestra las fases de despacho con conteos y la bandeja «Requiere su atención» (reglas puras, sin IA); `/trips?fase=` filtra por fase; al invitar usuarios se ofrecen tres perfiles (Despachador, Conductor, Administrador) con «Avanzado» aparte; Resumen sin desborde en móvil. E2E completa 115 + 4 intermitentes, 0 fallos. ADR-040 (Fase 3) es solo propuesta.
-
 
 Menú único en seis secciones y módulos opcionales por tenant (contenedores, hazmat, mantenimiento, cumplimiento, rentabilidad) con interruptor en Configuración → Módulos. Sin migración. E2E completa local 120 + 1 intermitente, 0 fallos. Sin antivirus en la nube las subidas quedan en cuarentena («Esperando escaneo») hasta que haya uno (ADR-036).
 
@@ -111,7 +113,6 @@ ninguno crítico) se corrigió y se revisó con revisores independientes:
   - desplegar Vercel y Fly;
   - credenciales S3 y SMTP (Resend) cargadas por el dueño;
   - verificación en staging.
-
 
 ## Datos locales y E2E (2026-11-12, tras ADR-035)
 

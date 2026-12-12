@@ -6,6 +6,7 @@ import { config } from "dotenv";
 import { PrismaClient } from "../../src/generated/prisma";
 import { hashPassword } from "../../src/lib/server/crypto";
 import { login } from "./helpers/auth";
+import { gotoSettled, waitForStreamSettled } from "./helpers/streaming";
 
 config({ path: ".env.local" });
 
@@ -40,6 +41,7 @@ function driverTripCard(page: Page, tripId: string) {
 }
 
 async function advanceDriver(page: Page, tripId: string, status: string) {
+  await waitForStreamSettled(page);
   const card = driverTripCard(page, tripId);
   await card.locator('select[name="nextStatus"]').selectOption(status);
   await card.getByRole("button", { name: "Confirmar acción" }).click();
@@ -155,7 +157,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     const trip = await db.trip.findFirstOrThrow({ where: { serviceRequestId: request.id } });
     tripId = trip.id;
     tripReference = trip.reference;
-    await page.goto("/t/panatruck-demo/trips");
+    await gotoSettled(page, "/t/panatruck-demo/trips");
 
     const operationsTripCard = page.getByTestId(`trip-card-${tripId}`);
     // El listado de conductores puede tener uno de offline-testing (Juan
@@ -171,7 +173,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await logout(page);
 
     await login(page, ...users.driver);
-    await page.goto("/t/panatruck-demo/driver");
+    await gotoSettled(page, "/t/panatruck-demo/driver");
     await expect(driverTripCard(page, tripId).getByText(uniqueOrigin).locator("visible=true").first()).toBeVisible();
     for (const status of [
       "DRIVER_CONFIRMED",
@@ -202,7 +204,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await logout(page);
 
     await login(page, ...users.operations);
-    await page.goto("/t/panatruck-demo/trips");
+    await gotoSettled(page, "/t/panatruck-demo/trips");
     const proofCard = page.getByTestId(`trip-card-${tripId}`);
     await proofCard.getByRole("button", { name: "Aprobar evidencia y generar POD" }).click();
     await page.waitForLoadState("networkidle");
@@ -210,7 +212,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
       const approved = await db.trip.findUnique({ where: { id: tripId }, select: { status: true, proofReady: true } });
       return approved?.proofReady ? approved.status : "POD_PENDING";
     }).toBe("EVIDENCE_APPROVED");
-    await page.goto("/t/panatruck-demo/trips");
+    await gotoSettled(page, "/t/panatruck-demo/trips");
     const closeCard = page.getByTestId(`trip-card-${tripId}`);
     await closeCard.locator('select[name="nextStatus"]').selectOption("CLOSED");
     await closeCard.getByRole("button", { name: "Avanzar" }).click();
@@ -255,7 +257,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
 
   test("E2E-FLOW-004 unassigned driver cannot see created trip", async ({ page }) => {
     await login(page, ...users.panDriverTwo);
-    await page.goto("/t/panatruck-demo/driver");
+    await gotoSettled(page, "/t/panatruck-demo/driver");
     await expect(page.getByText(uniqueOrigin)).toHaveCount(0);
     await expect(page.getByText(tripReference)).toHaveCount(0);
   });
