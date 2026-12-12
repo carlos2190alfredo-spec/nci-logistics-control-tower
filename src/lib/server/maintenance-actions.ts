@@ -1,5 +1,6 @@
 "use server";
 
+import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -23,12 +24,6 @@ function parseDate(v?: string | null): Date | null {
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
 }
-function num(v?: string | null): number | null {
-  if (!v) return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
-
 const createSchema = z.object({
   assetType: z.enum(ASSET_TYPES),
   assetCode: z.string().min(1, "Escriba el código del activo.").max(40),
@@ -82,6 +77,9 @@ export async function createMaintenanceOrderAction(
   }
   if (Object.keys(kmErrors).length) return actionError("Revise los kilómetros.", { fieldErrors: kmErrors });
 
+  const cost = input.cost ? parseAmount(input.cost) : null;
+  if (input.cost && cost === null) return actionError("Revise el costo.", { fieldErrors: { cost: AMOUNT_MESSAGE } });
+
   const created = await db.maintenanceOrder.create({
     data: {
       tenantId: tenant.id,
@@ -90,7 +88,7 @@ export async function createMaintenanceOrderAction(
       type: input.type,
       description: input.description,
       provider: input.provider ?? null,
-      cost: num(input.cost),
+      cost,
       scheduledAt: parseDate(input.scheduledAt),
       odometerKm: parseKm(input.odometerKm),
       nextServiceKm: parseKm(input.nextServiceKm),

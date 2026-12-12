@@ -235,7 +235,7 @@ export default async function MaintenancePage({
               </SelectField>
               <Field label="Proveedor" name="provider" required={false} />
               <Field label="Fecha programada" name="scheduledAt" required={false} type="date" />
-              <Field label="Costo" name="cost" required={false} type="number" />
+              <Field inputMode="decimal" label="Costo" min="0" name="cost" required={false} step="0.01" type="number" />
               <Field label="Odómetro (km)" name="odometerKm" required={false} type="number" />
               <Field label="Próximo servicio (km)" name="nextServiceKm" required={false} type="number" />
               <Field label="Próximo servicio (fecha)" name="nextServiceAt" required={false} type="date" />

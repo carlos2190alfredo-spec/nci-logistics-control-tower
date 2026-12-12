@@ -1,5 +1,6 @@
 "use server";
 
+import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -208,7 +209,7 @@ const chargeSchema = z.object({
   containerId: z.string().uuid(),
   type: z.enum(CHARGE_TYPES),
   freeDays: z.string().optional(),
-  ratePerDay: z.string().optional(),
+  ratePerDay: z.string().refine((value) => parseAmount(value) !== null, AMOUNT_MESSAGE).optional(),
   currency: z.string().max(3).default("USD"),
   startAt: z.string().optional(),
   billable: z.boolean().default(true),
@@ -238,14 +239,13 @@ export async function addContainerChargeAction(tenantSlug: string, formData: For
   });
   if (!container) redirect(`/t/${tenantSlug}/containers`);
 
-  const rate = parsed.ratePerDay ? Number(parsed.ratePerDay) : null;
   const created = await getDb().containerCharge.create({
     data: {
       tenantId: tenant.id,
       containerId: parsed.containerId,
       type: parsed.type,
       freeDays: parseInt0(parsed.freeDays) ?? 0,
-      ratePerDay: rate != null && Number.isFinite(rate) ? rate : null,
+      ratePerDay: parseAmount(parsed.ratePerDay),
       currency: parsed.currency,
       startAt: parseDate(parsed.startAt),
       billable: parsed.billable,

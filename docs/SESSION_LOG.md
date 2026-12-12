@@ -1,5 +1,17 @@
 # SESSION LOG
 
+## 2026-12-12 — Migración de ADR-063 en la nube
+
+- El dueño la aprobó. Respaldo cifrado → verificación → restauración local de prueba → `db:deploy` → comprobación en solo lectura. Sin fusionar y sin desplegar código.
+
+## 2026-12-12 — Lote 4 (parte): dinero y facturación (ADR-063)
+
+- El dueño aprobó el lote 4 (relayado por la sesión coordinadora): FIN-01, FIN-02 y FIN-03, en su rama y PR, sin tocar staging ni Production y sin fusionar. FIN-02 necesitó una migración aditiva, aplicada solo en la base local y avisada antes de abrir el PR.
+
+## 2026-12-12 — Registro de la fusión del PR #25
+
+- PR #25 fusionado en `main` (`9fb6ecc`) a pedido del dueño, con 5/5 checks en verde. Verificación de Production en solo lectura. No se empezó el lote 4.
+
 ## 2026-12-12 — Lote 3 (parte): conductor y prueba de entrega (ADR-062)
 
 - Pedido por la sesión coordinadora: COD-01, COD-03, COD-04, COD-05 y CR-01, en su rama y PR, sin migrar ni desplegar. Hecho sin migración (CR-01 usa la columna `rejectedAt` existente).

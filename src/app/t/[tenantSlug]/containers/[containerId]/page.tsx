@@ -169,7 +169,7 @@ export default async function ContainerDetailPage({
                       <option value="TERCEROS">Cargos de terceros</option>
                     </SelectField>
                     <Field label="Días libres" name="freeDays" required={false} type="number" />
-                    <Field label="Tarifa por día" name="ratePerDay" placeholder="150.00" required={false} type="number" />
+                    <Field inputMode="decimal" label="Tarifa por día" min="0" name="ratePerDay" placeholder="150.00" required={false} step="0.01" type="number" />
                     <Field label="Moneda" name="currency" placeholder="USD" required={false} />
                     <Field label="Inicio del conteo" name="startAt" required={false} type="date" />
                     <label className="flex items-center gap-2 self-end text-sm text-foreground">

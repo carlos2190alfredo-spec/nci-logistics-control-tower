@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DollarSign, TrendingUp, TrendingDown, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
@@ -153,7 +154,7 @@ export default async function FinancePage({
                   ))}
                 </optgroup>
               </SelectField>
-              <Field label="Monto" name="amount" placeholder="0.00" required type="number" />
+              <Field inputMode="decimal" label="Monto" min="0" name="amount" placeholder="0.00" required step="0.01" type="number" />
               <Field label="Moneda" name="currency" placeholder="USD" required={false} />
               <label className="flex items-center gap-2 self-end text-sm text-foreground">
                 <input className="size-4 rounded border-border accent-primary" defaultChecked name="billable" type="checkbox" />
@@ -187,7 +188,11 @@ export default async function FinancePage({
                 <TableBody>
                   {trips.map((t) => (
                     <TableRow key={t.tripId}>
-                      <TableCell className="font-mono font-semibold text-foreground">{t.reference}</TableCell>
+                      <TableCell className="font-mono font-semibold text-foreground">
+                        <Link className="underline" href={`/t/${tenantSlug}/finance/lines?viaje=${t.tripId}`} title="Ver las líneas de este viaje">
+                          {t.reference}
+                        </Link>
+                      </TableCell>
                       <TableCell>{t.customerName}</TableCell>
                       <TableCell numeric>{money(t.summary.revenue)}</TableCell>
                       <TableCell numeric>{money(t.summary.cost)}</TableCell>
@@ -301,6 +306,12 @@ export default async function FinancePage({
         </div>
 
         <div className="flex flex-wrap justify-end gap-2">
+          <Link
+            className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+            href={`/t/${tenantSlug}/finance/lines`}
+          >
+            Ver y anular líneas
+          </Link>
           <a
             className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
             download

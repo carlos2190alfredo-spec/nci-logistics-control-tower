@@ -25,7 +25,7 @@ import {
 } from "@/lib/ui/hazmat";
 import { getTenantProfitability, MAX_DOWNLOAD_LINES } from "@/lib/server/finance-data";
 import { resolvePeriod } from "@/lib/finance/period";
-import { getBillingBoard } from "@/lib/server/billing-data";
+import { getBillingBoard, MAX_BILLING_EXPORT } from "@/lib/server/billing-data";
 import { itbmsMinor, minorToPlain } from "@/lib/finance/billing";
 
 const EXPORTABLE = ["trips", "incidents", "containers", "hazmat", "finance", "billing"] as const;
@@ -176,7 +176,9 @@ export async function GET(
     filename = `${tenant.slug}-rentabilidad.csv`;
   } else if (kind === "billing") {
     // Viajes cerrados con tarifa y sin marca de facturado (ADR-042). Referencial: no es una factura.
-    const { ready } = await getBillingBoard(tenant.id);
+    const { ready, readyCount } = await getBillingBoard(tenant.id, { pageSize: MAX_BILLING_EXPORT });
+    // Cifras parciales no se entregan como completas (ADR-063).
+    if (readyCount > ready.length) return new NextResponse(`Hay más de ${MAX_BILLING_EXPORT} viajes por facturar: el archivo saldría incompleto. Marque los ya facturados e intente de nuevo.`, { status: 422 });
     const columns: CsvColumn<(typeof ready)[number]>[] = [
       { header: "Referencia", value: (t) => t.reference },
       { header: "Cierre", value: (t) => t.closedAt },

@@ -36,3 +36,13 @@ export function MarkBilledForm({ action, reference }: { action: Action; referenc
     </ServerForm>
   );
 }
+
+/** Anula una línea financiera con su motivo (ADR-063). No se puede deshacer: se registra una línea nueva. */
+export function VoidLineForm({ action, label }: { action: Action; label: string }) {
+  return (
+    <ServerForm action={action} className="flex flex-wrap items-end gap-2" label={`Anular ${label}`} testId="void-line-form">
+      <Field className="w-52" label="Motivo" maxLength={300} name="reason" />
+      <SubmitButton size="sm" variant="outline">Anular línea</SubmitButton>
+    </ServerForm>
+  );
+}

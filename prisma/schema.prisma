@@ -1274,6 +1274,10 @@ model TripFinancialEntry {
   createdById String?           @map("created_by_id") @db.Uuid
   createdAt  DateTime           @default(now()) @map("created_at")
   updatedAt  DateTime           @updatedAt @map("updated_at")
+  /// Anulada (ADR-063): no suma en ningun total; la fila se conserva con quien, cuando y por que.
+  voidedAt   DateTime?          @map("voided_at")
+  voidedById String?            @map("voided_by_id") @db.Uuid
+  voidReason String?            @map("void_reason") @db.VarChar(300)
   tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   trip       Trip               @relation(fields: [tripId], references: [id], onDelete: Cascade)
 

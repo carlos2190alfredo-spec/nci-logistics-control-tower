@@ -97,7 +97,7 @@ describe("«Listo para facturar» (BD real)", () => {
       expect(board.ready[0]).toMatchObject({ id: ready.id, amountMinor: 50000, itbmsMinor: 3500, totalMinor: 53500, customerName: "Cliente base" });
       expect(board.missingRate.map((x) => x.id)).toEqual([noRate.id]);
       expect(board.billedCount).toBe(1);
-      expect(board.truncated).toBe(false);
+      expect(board).toMatchObject({ readyCount: 1, readyTotalMinor: 50000, missingCount: 1, pageCount: 1 });
     } finally {
       await destroyTestTenant(db, t.id);
     }

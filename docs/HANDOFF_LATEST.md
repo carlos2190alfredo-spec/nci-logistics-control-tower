@@ -1,5 +1,28 @@
 # HANDOFF LATEST
 
+## 2026-12-12 — Migración de ADR-063 aplicada en la base de la nube
+
+- `20261212170000_financial_entry_void` aplicada con aprobación del dueño («Sí, aplíquela»). `db:deploy --status` al día. El PR #26 ya se puede fusionar (lo decide el dueño). `harden.sql` no se corrió: no hay tablas nuevas.
+- Respaldo previo cifrado, verificado y restaurado: `backups/2026-12-12_17-44-15` (carpeta principal, ignorada por git).
+
+---
+
+## 2026-12-12 — Lote 4 (parte): dinero y facturación (ADR-063) — rama `fase5/lote4-dinero`, sin fusionar
+
+- Leer `docs/decisions/ADR-063-money-and-billing.md`.
+- **No fusionar antes de migrar:** `main` se despliega solo y el código lee `voided_at`. Orden: aplicar `20261212170000_financial_entry_void` en la base de Supabase, la única en la nube (con aprobación del dueño; pasos en el ADR), y después fusionar. Solo se aplicó en la base local.
+- Pendiente del lote 4: FIN-06, FIN-07, FIN-08, FIN-09, FIN-10, FIN-11, FIN-13 y DB-15.
+
+---
+
+## 2026-12-12 — PR #25 (lote 3, parte) fusionado y en Production
+
+- `main` = `9fb6ecc`; Production `dpl_4qkxkVbNExgXvfMoVztXDsrvnPe8` READY. Sin migración ni cambios de variables. Fusionado a pedido del dueño.
+- Desde ahora el conductor no puede enviar la evidencia sin firmar. Los POD emitidos antes no se han revisado (haría falta permiso, solo lectura).
+- Siguiente: esperar la decisión del dueño sobre el lote 4 y el resto del lote 3.
+
+---
+
 ## 2026-12-12 — Lote 3 (parte): conductor y prueba de entrega (ADR-062) — rama `fase5/lote3-conductor`, sin fusionar
 
 - Leer `docs/decisions/ADR-062-driver-and-proof-of-delivery.md`. **Sin migración.** Parte de `origin/main` `c1a251a`. No se tocó la nube.
