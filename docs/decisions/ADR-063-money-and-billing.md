@@ -1,6 +1,6 @@
 # ADR-063 — Dinero y facturación: centavos, anulación de líneas y «Listo para facturar» completo
 
-- Estado: **en revisión** (rama `fase5/lote4-dinero`, sin desplegar)
+- Estado: **en revisión** (rama `fase5/lote4-dinero`, código sin desplegar; la migración ya está en la nube desde el 2026-12-12)
 - Fecha: 2026-12-12
 - Alcance: FIN-01, FIN-02 y FIN-03 de la auditoría (parte del lote 4 del plan de arreglos)
 - **Migración: sí, una, aditiva** (`20261212170000_financial_entry_void`)
@@ -27,6 +27,8 @@ podía desaparecer.
   422 en lugar de entregar una parte.
 
 ## Despliegue
+
+**Hecho el 2026-12-12 con aprobación del dueño:** la migración se aplicó en la base de Supabase siguiendo estos pasos (respaldo `backups/2026-12-12_17-44-15`). Ya se puede fusionar.
 
 **Aplicar la migración en la base de Supabase ANTES de fusionar.** Hoy hay una sola base en la nube (la del proyecto de
 staging) y la usan tanto Production como las Preview: es **una** migración, no dos. `main` se despliega solo y el código

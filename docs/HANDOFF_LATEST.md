@@ -1,5 +1,12 @@
 # HANDOFF LATEST
 
+## 2026-12-12 — Migración de ADR-063 aplicada en la base de la nube
+
+- `20261212170000_financial_entry_void` aplicada con aprobación del dueño («Sí, aplíquela»). `db:deploy --status` al día. El PR #26 ya se puede fusionar (lo decide el dueño). `harden.sql` no se corrió: no hay tablas nuevas.
+- Respaldo previo cifrado, verificado y restaurado: `backups/2026-12-12_17-44-15` (carpeta principal, ignorada por git).
+
+---
+
 ## 2026-12-12 — Lote 4 (parte): dinero y facturación (ADR-063) — rama `fase5/lote4-dinero`, sin fusionar
 
 - Leer `docs/decisions/ADR-063-money-and-billing.md`.

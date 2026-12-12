@@ -1,5 +1,9 @@
 # SESSION LOG
 
+## 2026-12-12 — Migración de ADR-063 en la nube
+
+- El dueño la aprobó. Respaldo cifrado → verificación → restauración local de prueba → `db:deploy` → comprobación en solo lectura. Sin fusionar y sin desplegar código.
+
 ## 2026-12-12 — Lote 4 (parte): dinero y facturación (ADR-063)
 
 - El dueño aprobó el lote 4 (relayado por la sesión coordinadora): FIN-01, FIN-02 y FIN-03, en su rama y PR, sin tocar staging ni Production y sin fusionar. FIN-02 necesitó una migración aditiva, aplicada solo en la base local y avisada antes de abrir el PR.

@@ -1,5 +1,19 @@
 # VERIFICATION LATEST
 
+## 2026-12-12 — Migración `20261212170000_financial_entry_void` en Supabase (aprobada por el dueño)
+
+| Verificación | Resultado |
+|---|---|
+| Respaldo (`pg_dump`, origen `aws-1-us-east-1.pooler.supabase.com`) | 303,6 KB cifrado; `backup:verify` correcto |
+| Restauración de prueba en Postgres local desechable | 76 tablas; users 8, tenants 2, trips 16 |
+| `db:deploy --status` antes | Solo faltaba `20261212170000_financial_entry_void` |
+| `db:deploy` y `--status` después | Aplicada; «Database schema is up to date!» |
+| Solo lectura después | 3 columnas nuevas, anulables; RLS 75/75 tablas (sin `_prisma_migrations`); 0 privilegios `anon`/`authenticated`; 30 líneas financieras, 0 anuladas |
+| Production después (código anterior) | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
+| No verificado | Rentabilidad con sesión en Production; el PR #26 sin fusionar |
+
+---
+
 ## 2026-12-12 — Lote 4 (parte): dinero y facturación (ADR-063) — rama `fase5/lote4-dinero`
 
 Con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
