@@ -1,5 +1,46 @@
 # VERIFICATION LATEST
 
+## 2026-12-12 — Migración `20261212170000_financial_entry_void` en Supabase (aprobada por el dueño)
+
+| Verificación | Resultado |
+|---|---|
+| Respaldo (`pg_dump`, origen `aws-1-us-east-1.pooler.supabase.com`) | 303,6 KB cifrado; `backup:verify` correcto |
+| Restauración de prueba en Postgres local desechable | 76 tablas; users 8, tenants 2, trips 16 |
+| `db:deploy --status` antes | Solo faltaba `20261212170000_financial_entry_void` |
+| `db:deploy` y `--status` después | Aplicada; «Database schema is up to date!» |
+| Solo lectura después | 3 columnas nuevas, anulables; RLS 75/75 tablas (sin `_prisma_migrations`); 0 privilegios `anon`/`authenticated`; 30 líneas financieras, 0 anuladas |
+| Production después (código anterior) | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
+| No verificado | Rentabilidad con sesión en Production; el PR #26 sin fusionar |
+
+---
+
+## 2026-12-12 — Lote 4 (parte): dinero y facturación (ADR-063) — rama `fase5/lote4-dinero`
+
+Con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm lint`, `tsc --noEmit`, `pnpm build` | Pasan |
+| `pnpm test` / `pnpm test:db` | 2143 y 163 pruebas pasan |
+| Migración `20261212170000_financial_entry_void` | Aplicada con `prisma migrate deploy` en la base local |
+| E2E completa contra `next start` con `TZ=UTC` | **146 pasan, 0 fallan** (7,7 min) |
+| Rojo antes del arreglo | FIN-01: E2E MONEY-001 falla sin `step` y pasa con él. FIN-03: la prueba de BD devolvía `[]` en lugar del viaje pendiente. FIN-02 es función nueva |
+| No verificado | Paginación de «Listos para facturar» y rechazo 422 del CSV en navegador; contenido del PDF tras anular (sale de la misma consulta que la pantalla); CI del PR; staging y Production |
+
+---
+
+## 2026-12-12 — PR #25 fusionado (`9fb6ecc`) — solo lectura
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR #25 (`86ed75a`) | 5/5 en verde: Lint/Typecheck/Test/Build, Playwright E2E, Dependency audit, Vercel, Vercel Preview Comments |
+| CI y E2E de `main` en `9fb6ecc` | Los dos en verde |
+| Despliegue de Production | `dpl_4qkxkVbNExgXvfMoVztXDsrvnPe8` READY, commit `9fb6ecc` |
+| Production, sin sesión | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
+| No verificado | Las correcciones de ADR-062 usadas en Production con sesión (botón del conductor, firma, fotos); staging |
+
+---
+
 ## 2026-12-12 — Lote 3 (parte): conductor y prueba de entrega (ADR-062) — rama `fase5/lote3-conductor`
 
 Sobre `origin/main` `c1a251a`, con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
