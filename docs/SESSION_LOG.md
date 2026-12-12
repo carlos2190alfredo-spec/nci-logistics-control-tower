@@ -1,5 +1,9 @@
 # SESSION LOG
 
+## 2026-12-12 — Duplicados intermitentes de la E2E
+
+- Sesión lanzada por la de auditoría para investigar «strict mode violation» en la app del conductor. Causa: copia oculta del streaming de `loading.tsx`; arreglo solo en pruebas. Se leyeron los logs de CI de `main` y del PR #23.
+
 ## 2026-12-11 — Build de producción en CI (ADR-060)
 
 - El dueño aprobó el lote 1 del plan de arreglos («Aprobado») y luego el commit y el PR («Si»). Dependencias al día, E2E contra el build, auditoría estricta, workflows fijados, fuente local y cinco pruebas con localizador ambiguo corregidas.

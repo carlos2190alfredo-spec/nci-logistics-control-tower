@@ -1,5 +1,19 @@
 # VERIFICATION LATEST
 
+## 2026-12-12 — Duplicados intermitentes de la E2E (rama `fix/driver-duplicate-render`)
+
+Sobre `origin/main` `0104cd5`, base, almacén S3 y correo locales; `next start` con `TZ=UTC`, `APP_ENV=local`.
+
+| Verificación | Resultado |
+|---|---|
+| Reproducción (60 a 120 cargas de `/driver` con un observador desde el primer byte) | Dos `#contenido-principal` en 16/60 y 40/120 ejecuciones; ninguna con dos copias **visibles** |
+| `pnpm lint`, `pnpm typecheck`, `pnpm security:check` | Limpios |
+| `pnpm test` / `pnpm test:db` | 2104 pruebas (113 archivos) / 153 pruebas (20 archivos) pasan |
+| E2E completa contra `next start` | **144 pasan, 0 fallan, 0 intermitentes** (7,2 min); incluye `STREAM-DUP-001` |
+| No verificado | Que el arreglo elimine el fallo en CI (era intermitente); otros specs sin la espera |
+
+---
+
 ## 2026-12-11 — Build de producción en CI (ADR-060) — rama `fase5/lote1-build-produccion`
 
 Sobre `origin/main` `3b7610c`, con la base, el almacén S3, ClamAV y el correo locales.
