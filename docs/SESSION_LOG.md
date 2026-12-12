@@ -1,5 +1,9 @@
 # SESSION LOG
 
+## 2026-12-12 — Registro de la fusión del PR #25
+
+- PR #25 fusionado en `main` (`9fb6ecc`) a pedido del dueño, con 5/5 checks en verde. Verificación de Production en solo lectura. No se empezó el lote 4.
+
 ## 2026-12-12 — Lote 3 (parte): conductor y prueba de entrega (ADR-062)
 
 - Pedido por la sesión coordinadora: COD-01, COD-03, COD-04, COD-05 y CR-01, en su rama y PR, sin migrar ni desplegar. Hecho sin migración (CR-01 usa la columna `rejectedAt` existente).

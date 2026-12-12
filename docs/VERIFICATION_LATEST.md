@@ -1,5 +1,17 @@
 # VERIFICATION LATEST
 
+## 2026-12-12 — PR #25 fusionado (`9fb6ecc`) — solo lectura
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR #25 (`86ed75a`) | 5/5 en verde: Lint/Typecheck/Test/Build, Playwright E2E, Dependency audit, Vercel, Vercel Preview Comments |
+| CI y E2E de `main` en `9fb6ecc` | Los dos en verde |
+| Despliegue de Production | `dpl_4qkxkVbNExgXvfMoVztXDsrvnPe8` READY, commit `9fb6ecc` |
+| Production, sin sesión | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
+| No verificado | Las correcciones de ADR-062 usadas en Production con sesión (botón del conductor, firma, fotos); staging |
+
+---
+
 ## 2026-12-12 — Lote 3 (parte): conductor y prueba de entrega (ADR-062) — rama `fase5/lote3-conductor`
 
 Sobre `origin/main` `c1a251a`, con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.

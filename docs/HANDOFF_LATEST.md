@@ -1,5 +1,13 @@
 # HANDOFF LATEST
 
+## 2026-12-12 — PR #25 (lote 3, parte) fusionado y en Production
+
+- `main` = `9fb6ecc`; Production `dpl_4qkxkVbNExgXvfMoVztXDsrvnPe8` READY. Sin migración ni cambios de variables. Fusionado a pedido del dueño.
+- Desde ahora el conductor no puede enviar la evidencia sin firmar. Los POD emitidos antes no se han revisado (haría falta permiso, solo lectura).
+- Siguiente: esperar la decisión del dueño sobre el lote 4 y el resto del lote 3.
+
+---
+
 ## 2026-12-12 — Lote 3 (parte): conductor y prueba de entrega (ADR-062) — rama `fase5/lote3-conductor`, sin fusionar
 
 - Leer `docs/decisions/ADR-062-driver-and-proof-of-delivery.md`. **Sin migración.** Parte de `origin/main` `c1a251a`. No se tocó la nube.
