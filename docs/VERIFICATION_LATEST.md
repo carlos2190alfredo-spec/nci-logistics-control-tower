@@ -13,7 +13,8 @@ Con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
 | Migración `20261212200000_container_free_days` | Aplicada con `prisma migrate deploy` en la base local; esquema sin diferencias |
 | E2E completa contra `next start` con `TZ=UTC` | **153 pasan, 0 fallan** (8,1 min) |
 | `scripts/list-pending-documents.ts` en la base local | 0 documentos sin verificar |
-| No verificado | La nube (documentos sin verificar, migración, pantallas); regla de conteo de días con terminal y naviera; teléfono real |
+| Documentos en la nube (2026-12-13, transacción de solo lectura, ejecutada por la sesión principal con autorización del dueño) | 12, solo en empresas demo; 0 «Pendiente»; 2 vencidos que bloquean; 2 vencidos sin bloqueo; 8 vigentes |
+| No verificado | La migración y las pantallas en la nube; regla de conteo de días con terminal y naviera; teléfono real |
 
 ---
 
