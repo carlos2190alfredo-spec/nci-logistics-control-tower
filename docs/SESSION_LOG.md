@@ -474,3 +474,9 @@
 - El dueño respondió (relayado por la sesión principal): copia externa gratuita, correo y monitor gratuitos, firmas antiguas se conservan, y autorizó solo contar duplicados en la nube (lo hizo la sesión principal: 0). Se añadieron la copia externa, el aviso de respaldo atrasado, `health?scope=core` y la guía.
 - Ensayo de copia externa contra el MinIO local: subir, bajar, restaurar la base (76 tablas) y 51 archivos.
 - No se creó ninguna cuenta ni se programó o tocó nada en la nube desde esta sesión.
+
+## 2026-12-13 — PR #30 fusionado y desplegado
+
+- El primer commit del PR dejó `ci.yml` y `e2e.yml` ilegibles (nombre de paso sin comillas): la CI no corrió hasta `a61adad`.
+- El dueño autorizó contar en la nube en solo lectura: `db:precheck` dio 0 en las 20 comprobaciones.
+- El dueño pidió migrar y fusionar en la sesión principal, que respaldó, migró y fusionó (`9a15d67`). Esta sesión solo registró el resultado. No se empezó otro lote.

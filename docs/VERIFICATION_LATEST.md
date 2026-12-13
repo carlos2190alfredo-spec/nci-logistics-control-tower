@@ -1,5 +1,28 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Fusión del PR #30, migración y despliegue
+
+Comprobado por esta sesión en GitHub:
+
+| Verificación | Resultado |
+|---|---|
+| CI, E2E y auditoría de dependencias del PR sobre `a61adad` | En verde |
+| Fusión | `9a15d6793712077b487feb8a5f1f1b8024ef74e3`, 2026-12-13 22:44 UTC |
+| CI y E2E de `main` sobre `9a15d67` | En curso al registrar: sin resultado |
+
+Informado por la sesión principal, que lo ejecutó (no repetido aquí):
+
+| Verificación | Resultado |
+|---|---|
+| Respaldo previo `backups/2026-12-13_22-42-50` | Cifrado, verificado y restaurado en local: 76 tablas |
+| Migración en la nube | Aplicada: 2 índices únicos, 4 disparadores, 4 restricciones; sin pendientes |
+| RLS y privilegios | 76/76 tablas con RLS; 0 privilegios de `anon`/`authenticated` |
+| Production | Vercel `success`; `/login`, `liveness` y `health?scope=core` 200; `health` 503 (antivirus); CSP con clave por petición |
+| Service worker | Registrado en Chromium sin errores (caché `nci-lct-v5`) |
+| No verificado | Acceso con MFA en Production (lo prueba el dueño) |
+
+---
+
 ## 2026-12-13 — Lote 8: operación en la nube y defensa en profundidad (ADR-067), rama `fase5/lote8-operacion`
 
 Todo en local (base `nci_audit`), sin tocar la nube.

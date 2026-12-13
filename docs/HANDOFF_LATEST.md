@@ -1,5 +1,15 @@
 # HANDOFF LATEST
 
+## 2026-12-13 — PR #30 (lote 8) fusionado, migrado y desplegado
+
+- `main` = `9a15d67`. La sesión principal respaldó (`backups/2026-12-13_22-42-50`: cifrado, verificado y restaurado en local, 76 tablas), aplicó `20261214000000_tenant_integrity_and_rls` y fusionó, con la respuesta del dueño («Sí, migra y fusiona»).
+- **Pendiente del dueño:** probar un acceso con MFA; activar el respaldo diario y las alertas (`docs/OPERATIONS_BACKUP_AND_ALERTS.md`).
+- `health?scope=core` responde 200 en Production: ya sirve para el monitor. `health` completo sigue en 503 por el antivirus (D2 sin decidir).
+- Este registro y la nota del conteo previo (`e2aaf66`) están en commits locales de `fase5/lote8-operacion`: llevarlos en el PR del próximo lote.
+- **No empezar otro lote sin decisión del dueño.**
+
+---
+
 ## 2026-12-13 — Lote 8: operación en la nube y defensa en profundidad (ADR-067) — rama `fase5/lote8-operacion`, PR en borrador
 
 - Leer `docs/decisions/ADR-067-cloud-operations-and-defense-in-depth.md`.
