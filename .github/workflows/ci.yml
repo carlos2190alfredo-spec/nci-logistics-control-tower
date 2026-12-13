@@ -62,7 +62,7 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - name: Claves efímeras de esta corrida (SEG-10: ninguna clave escrita en el repositorio)
+      - name: "Claves efímeras de esta corrida (SEG-10: ninguna clave escrita en el repositorio)"
         run: |
           echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"

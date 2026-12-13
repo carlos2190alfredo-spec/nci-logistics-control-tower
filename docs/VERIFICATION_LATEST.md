@@ -23,6 +23,8 @@ Todo en local (base `nci_audit`), sin tocar la nube.
 | E2E completa contra `next start` en UTC, última corrida | 179: 178 a la primera y 1 con reintento (copia oculta del streaming en una prueba del PDF financiero; estabilizada después, su archivo 10 de 10) |
 | E2E completa, corrida anterior | `STREAM-DUP-001` superó los 30 s con la máquina muy cargada; después pasó 3 de 3 sola y en la última corrida. Con la misma carga, el build sin la CSP nueva tarda lo mismo (23,7–24,7 s frente a 24,1–25,5 s) |
 | Ensayo de copia externa contra el MinIO local | Subir, releer, bajar, base restaurada (76 tablas) y 51 archivos |
+| CI del commit `e4cd3f8` | **No corrió**: `ci.yml` y `e2e.yml` no se podían leer (un nombre de paso con «: » sin comillas). Corregido y vigilado por `scripts/lib/workflows.test.ts` (fallaba en los dos) |
+| Pasos de CI en copia limpia, sin `.env.local` y con base vacía | Migración, lint, tipos, 2244 unitarias, `security:check`, build, `security:audit` y semilla dos veces: correctos |
 | No verificado | R2 real, correo real de alertas, monitor externo, tarea `launchd`, restaurar sobre un proyecto nuevo, clave MFA de Vercel, nada en staging ni Production |
 
 ---
