@@ -447,3 +447,7 @@
 ## 2026-12-13 — Migración de ADR-065 en la nube
 
 - El dueño la aprobó. Respaldo cifrado → verificación → restauración local de prueba → `db:deploy` → comprobación en solo lectura. Sin fusionar y sin desplegar código.
+
+## 2026-12-13 — Fusión del PR #28 registrada
+
+- El dueño pidió migrar y fusionar en la sesión principal; la migración ya estaba aplicada desde esta sesión y no se repitió. La sesión principal fusionó (`641ad3a`); 5 checks en verde y despliegue de Vercel completado. Registro en commit local, para que viaje con el próximo lote. No se empezó otro lote.

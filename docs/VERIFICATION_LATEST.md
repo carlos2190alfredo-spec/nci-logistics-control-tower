@@ -1,5 +1,25 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Fusión del PR #28 y despliegue
+
+Comprobado por esta sesión en GitHub:
+
+| Verificación | Resultado |
+|---|---|
+| Checks del PR #28 sobre `2e9992b` | 5 de 5 pasan |
+| Fusión | `641ad3ae2ec8e6e527594fccda18a69827ae1f4e`, 2026-12-13 12:06 UTC; mismo contenido que la rama |
+| Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
+| CI y E2E de `main` sobre `641ad3a` | En curso al registrar; resultado no verificado |
+
+Informado por la sesión principal (no repetido aquí):
+
+| Verificación | Resultado |
+|---|---|
+| Production después | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
+| No verificado | Pantallas del lote con sesión en Production; teléfono real |
+
+---
+
 ## 2026-12-13 — Migración de ADR-065 en la nube (PR #28, sin fusionar)
 
 Aprobada por el dueño en el chat («Sí, aplíquela»). Ejecutada por esta sesión contra la única base en la nube.
