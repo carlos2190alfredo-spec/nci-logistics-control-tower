@@ -222,8 +222,8 @@ async function main() {
       createdTypes.push(
         await prisma.serviceType.upsert({
           where: { tenantId_code: { tenantId: tenant.id, code } },
-          update: { name, active: true },
-          create: { tenantId: tenant.id, code, name, optionalFields: {}, requiredDocs: ["orden", "evidencia"] },
+          update: { name, active: true, requiresContainerData: code === "CONTAINER" },
+          create: { tenantId: tenant.id, code, name, optionalFields: {}, requiredDocs: ["orden", "evidencia"], requiresContainerData: code === "CONTAINER" },
         }),
       );
     }

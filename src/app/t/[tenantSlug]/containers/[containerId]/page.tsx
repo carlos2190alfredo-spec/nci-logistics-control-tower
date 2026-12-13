@@ -253,7 +253,7 @@ export default async function ContainerDetailPage({
               </div>
               {canManage ? (
                 <Collapsible className="mt-4" icon={<Plus />} summary="Registrar cargo" tone="default">
-                  <form action={addContainerChargeAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2">
+                  <ServerForm action={addContainerChargeAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2">
                     <input name="containerId" type="hidden" value={container.id} />
                     <SelectField label="Tipo de cargo" name="type">
                       <option value="DEMURRAGE">Demurrage</option>
@@ -282,7 +282,7 @@ export default async function ContainerDetailPage({
                     <div className="sm:col-span-2">
                       <SubmitButton>Registrar cargo</SubmitButton>
                     </div>
-                  </form>
+                  </ServerForm>
                 </Collapsible>
               ) : null}
             </Card>

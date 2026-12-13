@@ -1,5 +1,5 @@
 import { Link2 } from "lucide-react";
-import { Collapsible } from "@/components/ui";
+import { Collapsible, ConfirmSubmit } from "@/components/ui";
 import { ActionForm } from "@/components/ui/action-form";
 import { TrackingLinkForm } from "@/components/operations/tracking-link-form";
 import type { TripTrackingLinkRow } from "@/lib/server/tracking-data";
@@ -30,9 +30,12 @@ export function TrackingPanel({
                 </span>
                 <ActionForm action={revoke} className="shrink-0">
                   <input name="linkId" type="hidden" value={link.id} />
-                  <button className="rounded-md border border-border px-2.5 py-1 font-semibold text-foreground hover:bg-muted" type="submit">
-                    Revocar
-                  </button>
+                  <ConfirmSubmit
+                    confirmLabel="Sí, revocar"
+                    label="Revocar"
+                    message="¿Revocar el enlace? Quien lo tenga dejará de ver el seguimiento; no se puede recuperar."
+                    size="sm"
+                  />
                 </ActionForm>
               </li>
             ))}

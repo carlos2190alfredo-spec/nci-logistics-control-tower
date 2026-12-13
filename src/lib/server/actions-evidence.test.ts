@@ -155,6 +155,8 @@ beforeEach(() => {
   tx.document.updateMany.mockResolvedValue({ count: 1 });
 });
 
+const IDLE = { status: "idle" } as const;
+
 describe("transitionTripAction (AT-06)", () => {
   it.each(["EVIDENCE_SUBMITTED", "EVIDENCE_APPROVED"])(
     "rechaza %s como cambio de estado generico para cualquier rol, sin escribir",
@@ -402,7 +404,7 @@ describe("createServiceRequestAction (AT-07)", () => {
       customerAccount: { id: "account-1", name: "Cliente" },
     });
     db.serviceRequest.findFirst.mockResolvedValue(null);
-    db.serviceType.findFirst.mockResolvedValue({ id: fields.serviceTypeId });
+    db.serviceType.findFirst.mockResolvedValue({ id: fields.serviceTypeId, requiresContainerData: true });
     txOrder = [];
     lastReferenceNumber = 0;
     // `$queryRaw` se invoca como plantilla etiquetada: (strings, ...values). Se distingue por el SQL.
@@ -439,21 +441,51 @@ describe("createServiceRequestAction (AT-07)", () => {
   it("rechaza un serviceTypeId que no es un tipo activo de este tenant, sin crear nada", async () => {
     db.serviceType.findFirst.mockResolvedValue(null);
     await expect(
-      createServiceRequestAction("acme", form(fields)),
-    ).rejects.toThrow("Tipo de servicio inválido");
+      createServiceRequestAction("acme", IDLE, form(fields)),
+    ).resolves.toMatchObject({ status: "error", fieldErrors: { serviceTypeId: expect.stringContaining("no está disponible") } });
     expect(db.serviceType.findFirst).toHaveBeenCalledWith({
       where: { id: fields.serviceTypeId, tenantId: "tenant-1", active: true },
-      select: { id: true },
+      select: { id: true, requiresContainerData: true },
     });
     expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.serviceRequest.create).not.toHaveBeenCalled();
+  });
+
+  // COD-17 (ADR-065): los datos de contenedor solo se exigen cuando el tipo de servicio los pide.
+  const sinContenedor = {
+    serviceTypeId: fields.serviceTypeId,
+    origin: fields.origin,
+    destination: fields.destination,
+    requestedDate: fields.requestedDate,
+    contactName: fields.contactName,
+    contactPhone: fields.contactPhone,
+  };
+
+  it("un tipo sin contenedor se pide sin datos de contenedor y no los inventa", async () => {
+    db.serviceType.findFirst.mockResolvedValue({ id: fields.serviceTypeId, requiresContainerData: false });
+    await expect(createServiceRequestAction("acme", IDLE, form(sinContenedor))).resolves.toMatchObject({ status: "success" });
+    expect(tx.serviceRequest.create.mock.calls[0][0].data.cargoDetails).toEqual({ contact: { name: "Ana", phone: "5551234" } });
+  });
+
+  it("un tipo sin contenedor ignora lo que quede escrito en los campos ocultos", async () => {
+    db.serviceType.findFirst.mockResolvedValue({ id: fields.serviceTypeId, requiresContainerData: false });
+    await expect(createServiceRequestAction("acme", IDLE, form(fields))).resolves.toMatchObject({ status: "success" });
+    expect(tx.serviceRequest.create.mock.calls[0][0].data.cargoDetails).not.toHaveProperty("container");
+  });
+
+  it("un tipo con contenedor sigue exigiéndolos", async () => {
+    await expect(createServiceRequestAction("acme", IDLE, form(sinContenedor))).resolves.toMatchObject({
+      status: "error",
+      fieldErrors: { containerNumber: expect.any(String), bookingReference: expect.any(String) },
+    });
     expect(tx.serviceRequest.create).not.toHaveBeenCalled();
   });
 
   it("crea la solicitud con el tipo de servicio validado del tenant", async () => {
     db.serviceType.findFirst.mockResolvedValue({ id: fields.serviceTypeId });
     await expect(
-      createServiceRequestAction("acme", form(fields)),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+      createServiceRequestAction("acme", IDLE, form(fields)),
+    ).resolves.toMatchObject({ status: "success" });
     expect(tx.serviceRequest.create.mock.calls[0][0].data).toMatchObject({
       tenantId: "tenant-1",
       serviceTypeId: fields.serviceTypeId,
@@ -464,9 +496,10 @@ describe("createServiceRequestAction (AT-07)", () => {
     await expect(
       createServiceRequestAction(
         "acme",
+        IDLE,
         form({ ...fields, tenantId: "tenant-ajeno", customerAccountId: "cuenta-ajena" }),
       ),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+    ).resolves.toMatchObject({ status: "success" });
     expect(auth.requireCustomerMembership).toHaveBeenCalledWith("acme", [
       "CUSTOMER_ADMIN",
     ]);
@@ -480,8 +513,8 @@ describe("createServiceRequestAction (AT-07)", () => {
   it("bloquea el tenant, lee el maximo de referencias y solo despues crea, todo con tx", async () => {
     lastReferenceNumber = 41; // hay huecos y borrados: no importa cuantas filas haya, sino el mayor numero
     await expect(
-      createServiceRequestAction("acme", form(fields)),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+      createServiceRequestAction("acme", IDLE, form(fields)),
+    ).resolves.toMatchObject({ status: "success" });
 
     expect(txOrder).toEqual(["lock", "max", "create"]);
     expect(db.$transaction).toHaveBeenCalledTimes(1);
@@ -501,8 +534,8 @@ describe("createServiceRequestAction (AT-07)", () => {
       throw uniqueViolation(["tenant_id", "reference"]); // fuerza un segundo intento
     });
     await expect(
-      createServiceRequestAction("acme", form(fields)),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+      createServiceRequestAction("acme", IDLE, form(fields)),
+    ).resolves.toMatchObject({ status: "success" });
     // Prisma cancela por defecto a los 5 s: cada intento debe llevar su propio margen, no solo el primero.
     expect(db.$transaction).toHaveBeenCalledTimes(2);
     for (const [, options] of db.$transaction.mock.calls) {
@@ -513,8 +546,8 @@ describe("createServiceRequestAction (AT-07)", () => {
   it("la numeracion sigue despues del 9999 sin truncar", async () => {
     lastReferenceNumber = 9999;
     await expect(
-      createServiceRequestAction("acme", form(fields)),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+      createServiceRequestAction("acme", IDLE, form(fields)),
+    ).resolves.toMatchObject({ status: "success" });
     expect(tx.serviceRequest.create.mock.calls[0][0].data.reference).toBe(
       "ACME-SR-10000",
     );
@@ -522,8 +555,8 @@ describe("createServiceRequestAction (AT-07)", () => {
 
   it("interpreta la fecha requerida como hora de Panama (UTC-5), no como la zona del servidor", async () => {
     await expect(
-      createServiceRequestAction("acme", form(fields)),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+      createServiceRequestAction("acme", IDLE, form(fields)),
+    ).resolves.toMatchObject({ status: "success" });
     const { requestedDate } = tx.serviceRequest.create.mock.calls[0][0].data;
     expect(requestedDate).toBeInstanceOf(Date);
     expect(requestedDate.toISOString()).toBe("2026-12-01T15:00:00.000Z");
@@ -533,9 +566,10 @@ describe("createServiceRequestAction (AT-07)", () => {
     await expect(
       createServiceRequestAction(
         "acme",
+        IDLE,
         form({ ...fields, requestedDate: "2026-12-01" }),
       ),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+    ).resolves.toMatchObject({ status: "success" });
     expect(
       tx.serviceRequest.create.mock.calls[0][0].data.requestedDate.toISOString(),
     ).toBe("2026-12-01T05:00:00.000Z");
@@ -548,11 +582,10 @@ describe("createServiceRequestAction (AT-07)", () => {
     ["una fecha con desfase", "2026-12-01T10:00:00-05:00"],
     ["un anio de dos digitos mal tecleado", "0026-12-01T10:00"],
     ["texto que no es una fecha", "no-es-una-fecha"],
-  ])("rechaza %s sin llegar a la base de datos", async (_caso, requestedDate) => {
+  ])("rechaza %s sin escribir nada", async (_caso, requestedDate) => {
     await expect(
-      createServiceRequestAction("acme", form({ ...fields, requestedDate })),
-    ).rejects.toThrow("La fecha requerida no es válida.");
-    expect(db.serviceType.findFirst).not.toHaveBeenCalled();
+      createServiceRequestAction("acme", IDLE, form({ ...fields, requestedDate })),
+    ).resolves.toMatchObject({ status: "error", fieldErrors: { requestedDate: "La fecha requerida no es válida." } });
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(tx.serviceRequest.create).not.toHaveBeenCalled();
   });
@@ -564,8 +597,8 @@ describe("createServiceRequestAction (AT-07)", () => {
       throw uniqueViolation(["tenant_id", "reference"]);
     });
     await expect(
-      createServiceRequestAction("acme", form(fields)),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+      createServiceRequestAction("acme", IDLE, form(fields)),
+    ).resolves.toMatchObject({ status: "success" });
 
     expect(db.$transaction).toHaveBeenCalledTimes(2);
     expect(txOrder).toEqual(["lock", "max", "create", "lock", "max", "create"]);
@@ -581,7 +614,7 @@ describe("createServiceRequestAction (AT-07)", () => {
       throw uniqueViolation(["tenant_id", "reference"]);
     });
     await expect(
-      createServiceRequestAction("acme", form(fields)),
+      createServiceRequestAction("acme", IDLE, form(fields)),
     ).rejects.toMatchObject({ code: "P2002" });
     expect(db.$transaction).toHaveBeenCalledTimes(3);
     expect(audit).not.toHaveBeenCalled();
@@ -595,8 +628,8 @@ describe("createServiceRequestAction (AT-07)", () => {
       });
     });
     await expect(
-      createServiceRequestAction("acme", form(fields)),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+      createServiceRequestAction("acme", IDLE, form(fields)),
+    ).resolves.toMatchObject({ status: "success" });
     expect(db.$transaction).toHaveBeenCalledTimes(2);
   });
 
@@ -611,9 +644,10 @@ describe("createServiceRequestAction (AT-07)", () => {
     await expect(
       createServiceRequestAction(
         "acme",
+        IDLE,
         form({ ...fields, idempotencyKey: "clave-de-envio-0001" }),
       ),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+    ).resolves.toMatchObject({ status: "success" });
     expect(db.$transaction).toHaveBeenCalledTimes(1);
     expect(db.serviceRequest.findFirst).toHaveBeenLastCalledWith({
       where: {
@@ -647,9 +681,10 @@ describe("createServiceRequestAction (AT-07)", () => {
       await expect(
         createServiceRequestAction(
           "acme",
+          IDLE,
           form({ ...fields, idempotencyKey: "clave-de-envio-0001" }),
         ),
-      ).rejects.toThrow("REDIRECT:/t/acme/portal");
+      ).resolves.toMatchObject({ status: "success" });
       expect(db.$transaction).toHaveBeenCalledTimes(1);
       expect(audit).not.toHaveBeenCalled();
       expect(sendLocalNotification).not.toHaveBeenCalled();
@@ -665,6 +700,7 @@ describe("createServiceRequestAction (AT-07)", () => {
     await expect(
       createServiceRequestAction(
         "acme",
+        IDLE,
         form({ ...fields, idempotencyKey: "clave-de-otro-cliente" }),
       ),
     ).rejects.toMatchObject({ code: "P2002" });
@@ -678,9 +714,10 @@ describe("createServiceRequestAction (AT-07)", () => {
     await expect(
       createServiceRequestAction(
         "acme",
+        IDLE,
         form({ ...fields, idempotencyKey: "clave-de-envio-0001" }),
       ),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+    ).resolves.toMatchObject({ status: "success" });
     expect(db.serviceRequest.findFirst).toHaveBeenCalledWith({
       where: {
         tenantId: "tenant-1",
@@ -696,7 +733,7 @@ describe("createServiceRequestAction (AT-07)", () => {
       throw new Error("conexion perdida");
     });
     await expect(
-      createServiceRequestAction("acme", form(fields)),
+      createServiceRequestAction("acme", IDLE, form(fields)),
     ).rejects.toThrow("conexion perdida");
     expect(db.$transaction).toHaveBeenCalledTimes(1);
   });
@@ -704,8 +741,8 @@ describe("createServiceRequestAction (AT-07)", () => {
   it("audita y notifica una sola vez, con la referencia creada", async () => {
     lastReferenceNumber = 6;
     await expect(
-      createServiceRequestAction("acme", form(fields)),
-    ).rejects.toThrow("REDIRECT:/t/acme/portal");
+      createServiceRequestAction("acme", IDLE, form(fields)),
+    ).resolves.toMatchObject({ status: "success" });
     expect(audit).toHaveBeenCalledTimes(1);
     expect(vi.mocked(audit).mock.calls[0][0]).toMatchObject({
       tenantId: "tenant-1",

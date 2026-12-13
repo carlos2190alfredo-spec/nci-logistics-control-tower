@@ -8,6 +8,7 @@ import {
   PageHeader,
   SubmitButton,
   TextArea,
+  ServerForm,
 } from "@/components/ui";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -56,7 +57,7 @@ export default async function EditTenantPage({
             icon={<Edit />}
             title="Datos del tenant"
           />
-          <form action={boundAction} className="mt-4 grid gap-4">
+          <ServerForm action={boundAction} className="mt-4 grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field defaultValue={tenant.name} label="Nombre comercial" name="name" required />
               <Field defaultValue={tenant.legalName} label="Nombre legal" name="legalName" required />
@@ -87,7 +88,7 @@ export default async function EditTenantPage({
             />
 
             <SubmitButton>Guardar cambios</SubmitButton>
-          </form>
+          </ServerForm>
         </Card>
       </div>
     </AppShell>

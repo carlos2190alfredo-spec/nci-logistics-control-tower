@@ -1,5 +1,25 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Lote 6: portal y operación diaria (ADR-065) — rama `fase5/lote6-portal`
+
+Con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas nuevas contra el código anterior | Fallan: 6 de navegador de la primera parte y 5 de la segunda; las unitarias nuevas fallan o no tienen módulo que importar |
+| `pnpm lint`, `tsc --noEmit`, `pnpm build` | Pasan (el build da 2 avisos de Turbopack, igual que antes del cambio) |
+| `pnpm test` / `pnpm test:db` | 2214 y 163 pruebas pasan |
+| `pnpm security:audit` / `pnpm security:check` | Pasan |
+| Migración `20261213000000_service_type_container_data` | Aplicada con `prisma migrate deploy` en la base local; esquema sin diferencias |
+| E2E completa contra `next start` con `TZ=UTC` | **166 pasan, 0 fallan, 0 intermitentes** (9,9 min) |
+| Corridas completas anteriores de este lote (sin las cuatro partes) | 1.ª: 158 pasan, `TRK-001` falla, 1 intermitente; 2.ª: 161 pasan |
+| Pantallas nuevas | Vistas en capturas locales: incidencia, reprogramar, confirmación de cancelar y portal sin contenedor |
+| No verificado | La migración y las pantallas en la nube; teléfono real |
+
+`TRK-001` falló una vez en la primera corrida (tras «Sí, revocar» no se envió el formulario). No se reprodujo en 6 repeticiones sola ni en las dos corridas completas siguientes; la causa no está determinada.
+
+---
+
 ## 2026-12-13 — Migración, fusión del PR #27 y Production
 
 Comprobado por esta sesión en GitHub:

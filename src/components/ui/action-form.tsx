@@ -1,30 +1,22 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
-import { Alert } from "@/components/ui/alert";
-import { idleActionResult, type ActionResult } from "@/lib/server/action-result";
+import type { ReactNode } from "react";
+import type { FormAction } from "@/components/ui/form-submit";
+import { ServerForm } from "@/components/ui/server-form";
 
 /**
- * Formulario para server actions que devuelven `ActionResult`.
- * Muestra debajo del contenido el mensaje de exito o el motivo exacto del
- * bloqueo (cumplimiento, mantenimiento, conflicto de agenda, estado cambiado).
+ * Formulario de las tarjetas de operación (viajes, solicitudes, seguimiento) para acciones que devuelven
+ * `ActionResult`: muestra el mensaje de éxito o el motivo exacto del bloqueo (cumplimiento, mantenimiento,
+ * conflicto de agenda, estado cambiado).
+ *
+ * Es un `ServerForm` (ADR-065): un rechazo no borra lo escrito y un fallo inesperado se avisa aquí mismo.
+ * No resetea tras un éxito: los selectores ya muestran lo que se acaba de guardar, y un reset inmediato
+ * los devolvería al valor anterior antes de que llegue la página actualizada.
  */
-export function ActionForm({
-  action,
-  children,
-  className,
-}: {
-  action: (previous: ActionResult, formData: FormData) => Promise<ActionResult>;
-  children: ReactNode;
-  className?: string;
-}) {
-  const [state, formAction] = useActionState(action, idleActionResult);
-
+export function ActionForm({ action, children, className }: { action: FormAction; children: ReactNode; className?: string }) {
   return (
-    <form action={formAction} className={className}>
+    <ServerForm action={action} className={className} resetOnSuccess={false}>
       {children}
-      {state.status === "error" ? <Alert tone="danger">{state.message}</Alert> : null}
-      {state.status === "success" ? <Alert tone="success">{state.message}</Alert> : null}
-    </form>
+    </ServerForm>
   );
 }

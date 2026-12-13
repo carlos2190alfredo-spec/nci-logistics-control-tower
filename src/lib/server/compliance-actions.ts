@@ -1,7 +1,8 @@
 "use server";
 
+import { parseForm } from "@/lib/catalog/form";
+import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
@@ -20,18 +21,18 @@ const ENTITY_TYPES = [
 const SEVERITIES = ["INFO", "BAJA", "MEDIA", "ALTA", "CRITICA"] as const;
 
 const createSchema = z.object({
-  entityType: z.enum(ENTITY_TYPES),
-  entityId: z.string().trim().min(1).max(120),
-  documentType: z.string().min(2).max(80),
-  name: z.string().min(2).max(160),
-  number: z.string().max(80).optional(),
-  issuingAuthority: z.string().max(120).optional(),
-  holder: z.string().max(120).optional(),
+  entityType: choice(ENTITY_TYPES, "el tipo de entidad"),
+  entityId: requiredText("la entidad", 1, 120),
+  documentType: requiredText("el tipo de documento", 2, 80),
+  name: requiredText("el nombre del documento", 2, 160),
+  number: optionalText("el número", 80),
+  issuingAuthority: optionalText("la autoridad emisora", 120),
+  holder: optionalText("el titular", 120),
   issuedAt: z.string().optional(),
   expiresAt: z.string().optional(),
   criticality: z.enum(SEVERITIES).default("MEDIA"),
   blocksDispatch: z.boolean().default(false),
-  notes: z.string().max(1000).optional(),
+  notes: optionalText("las observaciones", 1000),
 });
 
 function parseDate(v?: string): Date | null {
@@ -43,27 +44,20 @@ function parseDate(v?: string): Date | null {
 const ALLOWED_MANAGE = ["TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER"] as const;
 const ALLOWED_VERIFY = ["TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER"] as const;
 
-export async function createComplianceDocumentAction(tenantSlug: string, formData: FormData) {
+export async function createComplianceDocumentAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...ALLOWED_MANAGE]);
   await requireModuleEnabled(tenant.id, "compliance");
   if (!hasPermission(membership.role, "tenant.compliance.manage")) {
-    redirect(`/t/${tenantSlug}/compliance`);
+    return actionError("Su rol no puede registrar documentos.");
   }
 
-  const parsed = createSchema.parse({
-    entityType: formData.get("entityType"),
-    entityId: formData.get("entityId"),
-    documentType: formData.get("documentType"),
-    name: formData.get("name"),
-    number: formData.get("number")?.toString()?.trim() || undefined,
-    issuingAuthority: formData.get("issuingAuthority")?.toString()?.trim() || undefined,
-    holder: formData.get("holder")?.toString()?.trim() || undefined,
-    issuedAt: formData.get("issuedAt")?.toString() || undefined,
-    expiresAt: formData.get("expiresAt")?.toString() || undefined,
-    criticality: formData.get("criticality") || "MEDIA",
-    blocksDispatch: formData.get("blocksDispatch") === "on",
-    notes: formData.get("notes")?.toString()?.trim() || undefined,
-  });
+  const form = parseForm(createSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
 
   const created = await getDb().complianceDocument.create({
     data: {
@@ -95,7 +89,7 @@ export async function createComplianceDocumentAction(tenantSlug: string, formDat
   });
 
   revalidatePath(`/t/${tenantSlug}/compliance`);
-  redirect(`/t/${tenantSlug}/compliance`);
+  return actionOk("Documento registrado.");
 }
 
 const verifySchema = z.object({

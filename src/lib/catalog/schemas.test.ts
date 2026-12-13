@@ -431,6 +431,7 @@ describe("serviceTypeInputSchema", () => {
     expect(parseOk(serviceTypeInputSchema, { name: "  Carga   refrigerada ", requiresEquipment: false })).toEqual({
       name: "Carga refrigerada",
       requiresEquipment: false,
+      requiresContainerData: false,
     });
     expect(parseOk(serviceTypeInputSchema, { name: "Carga", requiresEquipment: true }).requiresEquipment).toBe(true);
   });
@@ -831,7 +832,7 @@ describe("buildCargoDetails", () => {
   });
 
   it("el estado de carga usa los mismos valores que valida el portal", () => {
-    expect(portalSource).toMatch(/loadStatus:\s*z\.enum\(\[\s*"LOADED",\s*"EMPTY"\s*\]\)/);
+    expect(portalSource).toMatch(/loadStatus:\s*z\.enum\(\[\s*"LOADED",\s*"EMPTY"\s*\][,)]/);
     expect(buildCargoDetails(fullTrip).container?.loadStatus).toBe("EMPTY");
   });
 
@@ -1022,7 +1023,7 @@ describe("la salida de los esquemas encaja con las columnas de Prisma (comprobad
     expect(equipmentRow).toEqual({ tenantId: "t", code: "EQ-1", type: "Equipo" });
     expect(equipmentEdit).toEqual({ type: "Equipo" });
     expect(locationRow).toEqual({ tenantId: "t", name: "Patio", address: "", latitude: null, longitude: null });
-    expect(serviceRow).toEqual({ tenantId: "t", code: "X", name: "Servicio", requiresEquipment: true });
+    expect(serviceRow).toEqual({ tenantId: "t", code: "X", name: "Servicio", requiresEquipment: true, requiresContainerData: false });
   });
 });
 

@@ -5,7 +5,10 @@ import { ArrowRight, Ban, Brain, CalendarClock, CircleAlert, ClipboardCheck, Fil
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
 import { dispatchPhaseOf, tripStateLayers } from "@/lib/domain/dispatch-phase";
 import { ASSIGNABLE_TRIP_STATUSES, ETA_EDITABLE_TRIP_STATUSES, exceptionStatuses, nextStatuses } from "@/lib/domain/state-machine";
+import { TripExceptionFields } from "@/components/operations/trip-exception-fields";
 import { toTenantLocalInput } from "@/lib/datetime";
+import { isRescheduleEvent, RESCHEDULABLE_TRIP_STATUSES, RESCHEDULE_ROLES } from "@/lib/domain/reschedule";
+import { rescheduleTripAction } from "@/lib/server/reschedule-actions";
 import { setTripEtaAction } from "@/lib/server/trip-eta-actions";
 import {
   approveProofAction,
@@ -96,6 +99,8 @@ export function TripOperationsCard({
   const next = nextStatuses(trip.status, role);
   const exceptions = exceptionStatuses(trip.status, role);
   const canAssign = ASSIGNABLE_TRIP_STATUSES.includes(trip.status);
+  const canReschedule =
+    RESCHEDULABLE_TRIP_STATUSES.includes(trip.status) && (RESCHEDULE_ROLES as readonly string[]).includes(role);
   const canSetEta =
     ETA_EDITABLE_TRIP_STATUSES.includes(trip.status) && ["DISPATCHER", "TENANT_OWNER", "OPERATIONS_MANAGER"].includes(role);
   const proofDocuments = trip.proof ? trip.documents.filter((document) => document.proofId === trip.proof?.id) : [];
@@ -210,7 +215,7 @@ export function TripOperationsCard({
                   isLast={eventIndex === trip.events.length - 1}
                   key={event.id}
                   meta={event.reason ? `${formatDateShort(event.createdAt)} · Motivo: ${event.reason}` : formatDateShort(event.createdAt)}
-                  title={tripStatusLabel[event.toStatus]}
+                  title={isRescheduleEvent(event) ? "Reprogramado" : tripStatusLabel[event.toStatus]}
                   tone={tripStatusTone[event.toStatus]}
                 />
               ))}
@@ -310,25 +315,37 @@ export function TripOperationsCard({
           </ActionForm>
         ) : null}
 
-        {exceptions.length ? (
-          <Collapsible icon={<Ban />} summary="Cancelar o registrar excepción" tone="warning">
-            <ActionForm action={transitionTripAction.bind(null, tenantSlug)} className="grid gap-2.5">
+        {canReschedule ? (
+          <Collapsible icon={<CalendarClock />} summary="Reprogramar">
+            <ActionForm action={rescheduleTripAction.bind(null, tenantSlug)} className="grid gap-2.5">
               <input name="tripId" type="hidden" value={trip.id} />
-              <SelectField label="Acción de excepción" name="nextStatus">
-                {exceptions.map((status) => (
-                  <option key={status} value={status}>
-                    {exceptionActionLabel[status] ?? tripStatusLabel[status]}
-                  </option>
-                ))}
-              </SelectField>
+              <Field
+                defaultValue={toTenantLocalInput(trip.scheduledAt)}
+                label="Nueva fecha y hora"
+                name="scheduledAt"
+                required
+                type="datetime-local"
+              />
               <TextArea
-                help="Obligatorio. Queda en la auditoria interna; el cliente solo ve el nuevo estado."
-                label="Motivo"
+                help="Obligatorio e interno: el cliente solo ve la fecha nueva. El conductor y la unidad se conservan."
+                label="Por qué se reprograma"
                 name="reason"
                 required
                 rows={2}
               />
-              <SubmitButton variant="danger">Aplicar excepción</SubmitButton>
+              <SubmitButton variant="secondary">Guardar la fecha nueva</SubmitButton>
+            </ActionForm>
+          </Collapsible>
+        ) : null}
+
+        {exceptions.length ? (
+          <Collapsible icon={<Ban />} summary="Cancelar o registrar excepción" tone="warning">
+            <ActionForm action={transitionTripAction.bind(null, tenantSlug)} className="grid gap-2.5">
+              <input name="tripId" type="hidden" value={trip.id} />
+              <TripExceptionFields
+                options={exceptions.map((status) => ({ value: status, label: exceptionActionLabel[status] ?? tripStatusLabel[status] }))}
+                reference={trip.reference}
+              />
             </ActionForm>
           </Collapsible>
         ) : null}

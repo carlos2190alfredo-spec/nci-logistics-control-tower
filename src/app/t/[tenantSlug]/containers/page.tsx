@@ -18,6 +18,7 @@ import {
   TableHeaderCell,
   TableRow,
   TextArea,
+  ServerForm,
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantRole } from "@/lib/server/auth";
@@ -103,7 +104,7 @@ export default async function ContainersPage({
 
         {canManage ? (
           <Collapsible icon={<Plus />} summary="Registrar contenedor" tone="default">
-            <form
+            <ServerForm
               action={createContainerAction.bind(null, tenantSlug)}
               className="grid gap-3 sm:grid-cols-2"
             >
@@ -143,7 +144,7 @@ export default async function ContainersPage({
               <div className="sm:col-span-2">
                 <SubmitButton>Registrar contenedor</SubmitButton>
               </div>
-            </form>
+            </ServerForm>
           </Collapsible>
         ) : null}
 

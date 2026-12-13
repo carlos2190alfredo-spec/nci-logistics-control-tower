@@ -27,6 +27,7 @@ import {
   TableRow,
   Timeline,
   TimelineItem,
+  ConfirmSubmit,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { requirePlatformRole } from "@/lib/server/auth";
@@ -222,7 +223,12 @@ export default async function TenantDetailPage({
                     <form action={changeTenantStatusAction}>
                       <input name="tenantId" type="hidden" value={tenantId} />
                       <input name="action" type="hidden" value="suspend" />
-                      <SubmitButton variant="danger">Suspender tenant</SubmitButton>
+                      <ConfirmSubmit
+                        confirmLabel="Sí, suspender"
+                        label="Suspender tenant"
+                        message={`¿Suspender ${tenant.name}? Sus usuarios se quedan sin acceso hasta que la reactive.`}
+                        triggerVariant="danger"
+                      />
                     </form>
                   )}
                   {tenant.status === "SUSPENDED" && (
@@ -236,7 +242,12 @@ export default async function TenantDetailPage({
                     <form action={changeTenantStatusAction}>
                       <input name="tenantId" type="hidden" value={tenantId} />
                       <input name="action" type="hidden" value="archive" />
-                      <SubmitButton variant="secondary">Archivar tenant</SubmitButton>
+                      <ConfirmSubmit
+                        confirmLabel="Sí, archivar"
+                        label="Archivar tenant"
+                        message={`¿Archivar ${tenant.name}? Sus usuarios se quedan sin acceso.`}
+                        triggerVariant="secondary"
+                      />
                     </form>
                   )}
 

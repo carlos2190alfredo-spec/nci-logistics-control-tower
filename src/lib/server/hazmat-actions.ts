@@ -1,5 +1,8 @@
 "use server";
 
+import { parseForm } from "@/lib/catalog/form";
+import { isUniqueViolation } from "@/lib/server/db-errors";
+import { optionalText, requiredText } from "@/lib/server/form-schemas";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -29,24 +32,24 @@ const HAZARD_CLASSES = [
 const MANAGE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "SAFETY_MANAGER"] as const;
 
 const createSchema = z.object({
-  reference: z.string().min(2).max(80),
-  productName: z.string().min(2).max(120),
-  productType: z.string().max(80).optional(),
-  unNumber: z.string().max(16).optional(),
-  hazardClass: z.enum(HAZARD_CLASSES).default("NO_APLICA"),
-  safetyDataSheetRef: z.string().max(200).optional(),
-  cargoOwner: z.string().max(120).optional(),
-  loadPoint: z.string().max(120).optional(),
-  deliveryPoint: z.string().max(120).optional(),
+  reference: requiredText("la referencia", 2, 80),
+  productName: requiredText("el producto", 2, 120),
+  productType: optionalText("el tipo de producto", 80),
+  unNumber: optionalText("el número UN", 16),
+  hazardClass: z.enum(HAZARD_CLASSES, { error: "Seleccione la clase de peligro." }).default("NO_APLICA"),
+  safetyDataSheetRef: optionalText("la hoja de seguridad", 200),
+  cargoOwner: optionalText("el dueño de la carga", 120),
+  loadPoint: optionalText("el punto de carga", 120),
+  deliveryPoint: optionalText("el punto de entrega", 120),
   quantity: z.string().optional(),
-  unit: z.string().max(20).optional(),
-  driverCode: z.string().max(40).optional(),
-  vehicleCode: z.string().max(40).optional(),
-  tankCode: z.string().max(40).optional(),
-  authorizedRoute: z.string().max(200).optional(),
-  authorizedSchedule: z.string().max(120).optional(),
-  contingencyPlanRef: z.string().max(200).optional(),
-  notes: z.string().max(1000).optional(),
+  unit: optionalText("la unidad", 20),
+  driverCode: optionalText("el código de conductor", 40),
+  vehicleCode: optionalText("el código de vehículo", 40),
+  tankCode: optionalText("el código de tanque", 40),
+  authorizedRoute: optionalText("la ruta autorizada", 200),
+  authorizedSchedule: optionalText("el horario autorizado", 120),
+  contingencyPlanRef: optionalText("el plan de contingencia", 200),
+  notes: optionalText("las observaciones", 1000),
 });
 
 function num(v?: string): number | null {
@@ -55,59 +58,53 @@ function num(v?: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function createHazmatShipmentAction(tenantSlug: string, formData: FormData) {
+export async function createHazmatShipmentAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
   await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.manage")) {
-    redirect(`/t/${tenantSlug}/hazmat`);
+    return actionError("Su rol no puede registrar envíos.");
   }
 
-  const parsed = createSchema.parse({
-    reference: formData.get("reference"),
-    productName: formData.get("productName"),
-    productType: formData.get("productType")?.toString()?.trim() || undefined,
-    unNumber: formData.get("unNumber")?.toString()?.trim() || undefined,
-    hazardClass: formData.get("hazardClass") || "NO_APLICA",
-    safetyDataSheetRef: formData.get("safetyDataSheetRef")?.toString()?.trim() || undefined,
-    cargoOwner: formData.get("cargoOwner")?.toString()?.trim() || undefined,
-    loadPoint: formData.get("loadPoint")?.toString()?.trim() || undefined,
-    deliveryPoint: formData.get("deliveryPoint")?.toString()?.trim() || undefined,
-    quantity: formData.get("quantity")?.toString() || undefined,
-    unit: formData.get("unit")?.toString()?.trim() || undefined,
-    driverCode: formData.get("driverCode")?.toString()?.trim() || undefined,
-    vehicleCode: formData.get("vehicleCode")?.toString()?.trim() || undefined,
-    tankCode: formData.get("tankCode")?.toString()?.trim() || undefined,
-    authorizedRoute: formData.get("authorizedRoute")?.toString()?.trim() || undefined,
-    authorizedSchedule: formData.get("authorizedSchedule")?.toString()?.trim() || undefined,
-    contingencyPlanRef: formData.get("contingencyPlanRef")?.toString()?.trim() || undefined,
-    notes: formData.get("notes")?.toString()?.trim() || undefined,
-  });
+  const form = parseForm(createSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
 
-  const created = await getDb().hazmatShipment.create({
-    data: {
-      tenantId: tenant.id,
-      reference: parsed.reference,
-      productName: parsed.productName,
-      productType: parsed.productType ?? null,
-      unNumber: parsed.unNumber ?? null,
-      hazardClass: parsed.hazardClass,
-      safetyDataSheetRef: parsed.safetyDataSheetRef ?? null,
-      cargoOwner: parsed.cargoOwner ?? null,
-      loadPoint: parsed.loadPoint ?? null,
-      deliveryPoint: parsed.deliveryPoint ?? null,
-      quantity: num(parsed.quantity),
-      unit: parsed.unit ?? null,
-      driverCode: parsed.driverCode ?? null,
-      vehicleCode: parsed.vehicleCode ?? null,
-      tankCode: parsed.tankCode ?? null,
-      authorizedRoute: parsed.authorizedRoute ?? null,
-      authorizedSchedule: parsed.authorizedSchedule ?? null,
-      contingencyPlanRef: parsed.contingencyPlanRef ?? null,
-      notes: parsed.notes ?? null,
-      status: "ORDEN_RECIBIDA",
-      complianceState: "NO_VERIFICADO",
-    },
-  });
+  let created;
+  try {
+    created = await getDb().hazmatShipment.create({
+      data: {
+        tenantId: tenant.id,
+        reference: parsed.reference,
+        productName: parsed.productName,
+        productType: parsed.productType ?? null,
+        unNumber: parsed.unNumber ?? null,
+        hazardClass: parsed.hazardClass,
+        safetyDataSheetRef: parsed.safetyDataSheetRef ?? null,
+        cargoOwner: parsed.cargoOwner ?? null,
+        loadPoint: parsed.loadPoint ?? null,
+        deliveryPoint: parsed.deliveryPoint ?? null,
+        quantity: num(parsed.quantity),
+        unit: parsed.unit ?? null,
+        driverCode: parsed.driverCode ?? null,
+        vehicleCode: parsed.vehicleCode ?? null,
+        tankCode: parsed.tankCode ?? null,
+        authorizedRoute: parsed.authorizedRoute ?? null,
+        authorizedSchedule: parsed.authorizedSchedule ?? null,
+        contingencyPlanRef: parsed.contingencyPlanRef ?? null,
+        notes: parsed.notes ?? null,
+        status: "ORDEN_RECIBIDA",
+        complianceState: "NO_VERIFICADO",
+      },
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    const message = "Ya existe un envío con esa referencia.";
+    return actionError(message, { fieldErrors: { reference: message } });
+  }
 
   await audit({
     tenantId: tenant.id,
@@ -120,7 +117,7 @@ export async function createHazmatShipmentAction(tenantSlug: string, formData: F
   });
 
   revalidatePath(`/t/${tenantSlug}/hazmat`);
-  redirect(`/t/${tenantSlug}/hazmat`);
+  return actionOk("Envío registrado.");
 }
 
 // ---------------------------------------------------------------------------

@@ -18,6 +18,7 @@ import {
   TableHeaderCell,
   TableRow,
   TextArea,
+  ConfirmSubmit,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
@@ -167,7 +168,7 @@ export default async function CompliancePage({
 
         {canManage ? (
           <Collapsible icon={<Plus />} summary="Registrar documento" tone="default">
-            <form
+            <ServerForm
               action={createComplianceDocumentAction.bind(null, tenantSlug)}
               className="grid gap-3 sm:grid-cols-2"
             >
@@ -203,7 +204,7 @@ export default async function CompliancePage({
               <div className="sm:col-span-2">
                 <SubmitButton>Registrar documento</SubmitButton>
               </div>
-            </form>
+            </ServerForm>
           </Collapsible>
         ) : null}
 
@@ -342,12 +343,12 @@ export default async function CompliancePage({
                         <TableCell>
                           <form action={revokeComplianceExceptionAction.bind(null, tenantSlug)}>
                             <input name="exceptionId" type="hidden" value={ex.id} />
-                            <button
-                              className="rounded-md border border-danger/40 bg-danger/10 px-2 py-1 text-xs font-medium text-danger hover:bg-danger/20"
-                              type="submit"
-                            >
-                              Revocar
-                            </button>
+                            <ConfirmSubmit
+                              confirmLabel="Sí, revocar"
+                              label="Revocar"
+                              message="¿Revocar esta excepción? El bloqueo vuelve a aplicarse de inmediato."
+                              size="sm"
+                            />
                           </form>
                         </TableCell>
                       ) : null}
@@ -370,7 +371,7 @@ export default async function CompliancePage({
               <summary className="cursor-pointer py-2.5 text-sm font-semibold text-foreground">
                 Aprobar excepción
               </summary>
-              <form
+              <ServerForm
                 action={approveComplianceExceptionAction.bind(null, tenantSlug)}
                 className="mt-3 grid gap-3 sm:grid-cols-2"
               >
@@ -397,7 +398,7 @@ export default async function CompliancePage({
                 <div className="sm:col-span-2">
                   <SubmitButton>Aprobar excepción</SubmitButton>
                 </div>
-              </form>
+              </ServerForm>
             </details>
           ) : null}
         </Card>

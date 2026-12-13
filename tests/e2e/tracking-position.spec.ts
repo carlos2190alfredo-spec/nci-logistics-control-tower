@@ -132,6 +132,7 @@ test("TRK-001 enlace de seguimiento: apagado por defecto, se crea, el cliente lo
   await page.waitForLoadState("networkidle");
   await page.locator("summary", { hasText: "Seguimiento para el cliente final" }).locator("visible=true").first().click();
   await page.locator('[data-testid="tracking-links"]:visible').getByRole("button", { name: "Revocar" }).click();
+  await page.locator('[data-testid="tracking-links"]:visible').getByRole("button", { name: "Sí, revocar" }).click();
   // El enlace revocado sale de la lista de vigentes (con su aviso) y queda marcado en la base.
   await expect.poll(async () => (await db.trackingLink.findUniqueOrThrow({ where: { id: link.id } })).revokedAt !== null, { timeout: 30_000 }).toBe(true);
   await expect(page.locator('[data-testid="tracking-links"]:visible')).toHaveCount(0, { timeout: 30_000 });

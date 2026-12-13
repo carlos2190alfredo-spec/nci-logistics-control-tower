@@ -1,5 +1,8 @@
 "use server";
 
+import { parseForm } from "@/lib/catalog/form";
+import { isUniqueViolation } from "@/lib/server/db-errors";
+import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -31,63 +34,62 @@ function parseDate(v?: string | null): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 const createSchema = z.object({
-  reference: z.string().min(2).max(80),
-  operationType: z.enum(OPERATION_TYPES),
+  reference: requiredText("la referencia", 2, 80),
+  operationType: choice(OPERATION_TYPES, "el tipo de operación"),
   size: z.enum(SIZES).default("S40"),
   type: z.enum(TYPES).default("SECO"),
-  containerNumber: z.string().max(20).optional(),
-  shippingLine: z.string().max(80).optional(),
-  terminal: z.string().max(80).optional(),
-  booking: z.string().max(80).optional(),
-  sealNumber: z.string().max(40).optional(),
+  containerNumber: optionalText("el número de contenedor", 20),
+  shippingLine: optionalText("la naviera", 80),
+  terminal: optionalText("la terminal", 80),
+  booking: optionalText("el booking", 80),
+  sealNumber: optionalText("el sello", 40),
   demurrageFreeDays: z.string().optional(),
   detentionFreeDays: z.string().optional(),
   returnDeadline: z.string().optional(),
-  notes: z.string().max(1000).optional(),
+  notes: optionalText("las observaciones", 1000),
 });
 
-export async function createContainerAction(tenantSlug: string, formData: FormData) {
+export async function createContainerAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
   await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
-    redirect(`/t/${tenantSlug}/containers`);
+    return actionError("Su rol no puede registrar contenedores.");
   }
 
-  const parsed = createSchema.parse({
-    reference: formData.get("reference"),
-    operationType: formData.get("operationType"),
-    size: formData.get("size") || "S40",
-    type: formData.get("type") || "SECO",
-    containerNumber: formData.get("containerNumber")?.toString()?.trim() || undefined,
-    shippingLine: formData.get("shippingLine")?.toString()?.trim() || undefined,
-    terminal: formData.get("terminal")?.toString()?.trim() || undefined,
-    booking: formData.get("booking")?.toString()?.trim() || undefined,
-    sealNumber: formData.get("sealNumber")?.toString()?.trim() || undefined,
-    demurrageFreeDays: formData.get("demurrageFreeDays")?.toString() || undefined,
-    detentionFreeDays: formData.get("detentionFreeDays")?.toString() || undefined,
-    returnDeadline: formData.get("returnDeadline")?.toString() || undefined,
-    notes: formData.get("notes")?.toString()?.trim() || undefined,
-  });
+  const form = parseForm(createSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
 
-  const created = await getDb().container.create({
-    data: {
-      tenantId: tenant.id,
-      reference: parsed.reference,
-      operationType: parsed.operationType,
-      size: parsed.size,
-      type: parsed.type,
-      containerNumber: parsed.containerNumber ?? null,
-      shippingLine: parsed.shippingLine ?? null,
-      terminal: parsed.terminal ?? null,
-      booking: parsed.booking ?? null,
-      sealNumber: parsed.sealNumber ?? null,
-      demurrageFreeDays: parseFreeDays(parsed.demurrageFreeDays ?? "") ?? null,
-      detentionFreeDays: parseFreeDays(parsed.detentionFreeDays ?? "") ?? null,
-      returnDeadline: parseDate(parsed.returnDeadline),
-      notes: parsed.notes ?? null,
-      status: "SOLICITUD_RECIBIDA",
-    },
-  });
+  let created;
+  try {
+    created = await getDb().container.create({
+      data: {
+        tenantId: tenant.id,
+        reference: parsed.reference,
+        operationType: parsed.operationType,
+        size: parsed.size,
+        type: parsed.type,
+        containerNumber: parsed.containerNumber ?? null,
+        shippingLine: parsed.shippingLine ?? null,
+        terminal: parsed.terminal ?? null,
+        booking: parsed.booking ?? null,
+        sealNumber: parsed.sealNumber ?? null,
+        demurrageFreeDays: parseFreeDays(parsed.demurrageFreeDays ?? "") ?? null,
+        detentionFreeDays: parseFreeDays(parsed.detentionFreeDays ?? "") ?? null,
+        returnDeadline: parseDate(parsed.returnDeadline),
+        notes: parsed.notes ?? null,
+        status: "SOLICITUD_RECIBIDA",
+      },
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    const message = "Ya existe un contenedor con esa referencia.";
+    return actionError(message, { fieldErrors: { reference: message } });
+  }
 
   await audit({
     tenantId: tenant.id,
@@ -207,31 +209,28 @@ export async function setContainerReleaseAction(tenantSlug: string, formData: Fo
 
 const chargeSchema = z.object({
   containerId: z.string().uuid(),
-  type: z.enum(CHARGE_TYPES),
+  type: choice(CHARGE_TYPES, "el tipo de cargo"),
   freeDays: z.string().optional(),
   ratePerDay: z.string().refine((value) => parseAmount(value) !== null, AMOUNT_MESSAGE).optional(),
-  currency: z.string().max(3).default("USD"),
+  currency: z.string().trim().max(3, "La moneda usa 3 letras.").default("USD"),
   startAt: z.string().optional(),
   billable: z.boolean().default(true),
-  notes: z.string().max(500).optional(),
+  notes: optionalText("las observaciones", 500),
 });
 
-export async function addContainerChargeAction(tenantSlug: string, formData: FormData) {
+export async function addContainerChargeAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
   await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
-    redirect(`/t/${tenantSlug}/containers`);
+    return actionError("Su rol no puede registrar cargos.");
   }
-  const parsed = chargeSchema.parse({
-    containerId: formData.get("containerId"),
-    type: formData.get("type"),
-    freeDays: formData.get("freeDays")?.toString() || undefined,
-    ratePerDay: formData.get("ratePerDay")?.toString() || undefined,
-    currency: formData.get("currency")?.toString() || "USD",
-    startAt: formData.get("startAt")?.toString() || undefined,
-    billable: formData.get("billable") !== "off",
-    notes: formData.get("notes")?.toString()?.trim() || undefined,
-  });
+  const form = parseForm(chargeSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
 
   const container = await getDb().container.findFirst({
     where: { id: parsed.containerId, tenantId: tenant.id },
@@ -272,7 +271,7 @@ export async function addContainerChargeAction(tenantSlug: string, formData: For
   });
 
   revalidatePath(`/t/${tenantSlug}/containers/${parsed.containerId}`);
-  redirect(`/t/${tenantSlug}/containers/${parsed.containerId}`);
+  return actionOk("Cargo registrado.");
 }
 
 const DATE_FIELDS = ["availableAt", "gateOutAt", "emptyReturnedAt"] as const;

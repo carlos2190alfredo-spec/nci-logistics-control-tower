@@ -1,3 +1,4 @@
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { redirect } from "next/navigation";
 import { LogOut, ShieldCheck, Smartphone } from "lucide-react";
 import { getCurrentSession, requireAuthenticatedUser } from "@/lib/server/auth";
@@ -88,7 +89,12 @@ export default async function ActiveSessionsPage() {
               <SubmitButton variant="secondary">Cerrar todas las demas</SubmitButton>
             </form>
             <form action={revokeAllSessionsAction}>
-              <SubmitButton variant="danger">Cerrar todas las sesiones</SubmitButton>
+              <ConfirmSubmit
+                confirmLabel="Sí, cerrar todas"
+                label="Cerrar todas las sesiones"
+                message="¿Cerrar todas las sesiones, incluida esta? Tendrá que volver a entrar."
+                triggerVariant="danger"
+              />
             </form>
           </div>
         </Card>

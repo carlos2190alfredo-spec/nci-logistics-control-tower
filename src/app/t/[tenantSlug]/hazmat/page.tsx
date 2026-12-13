@@ -18,6 +18,7 @@ import {
   TableHeaderCell,
   TableRow,
   TextArea,
+  ServerForm,
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantRole } from "@/lib/server/auth";
@@ -110,7 +111,7 @@ export default async function HazmatPage({
 
         {canManage ? (
           <Collapsible icon={<Plus />} summary="Registrar orden de carga peligrosa" tone="default">
-            <form
+            <ServerForm
               action={createHazmatShipmentAction.bind(null, tenantSlug)}
               className="grid gap-3 sm:grid-cols-2"
             >
@@ -147,7 +148,7 @@ export default async function HazmatPage({
               <div className="sm:col-span-2">
                 <SubmitButton>Registrar orden</SubmitButton>
               </div>
-            </form>
+            </ServerForm>
           </Collapsible>
         ) : null}
 

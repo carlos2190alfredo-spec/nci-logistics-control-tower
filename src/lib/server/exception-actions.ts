@@ -1,5 +1,8 @@
 "use server";
 
+import { parseForm } from "@/lib/catalog/form";
+import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
+import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -14,28 +17,27 @@ const SCOPES = ["TRIP", "ASSET"] as const;
 const APPROVE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER"] as const;
 
 const createSchema = z.object({
-  gate: z.enum(GATES),
-  scope: z.enum(SCOPES),
-  targetKey: z.string().min(1).max(120),
-  justification: z.string().min(4).max(1000),
-  evidenceRef: z.string().max(200).optional(),
+  gate: choice(GATES, "el bloqueo"),
+  scope: choice(SCOPES, "el alcance"),
+  targetKey: requiredText("el objetivo", 1, 120),
+  justification: requiredText("la justificación", 4, 1000),
+  evidenceRef: optionalText("la referencia de evidencia", 200),
   // Hora de pared de Panamá. Un valor ilegible se rechaza: guardarlo vacío dejaría la excepción sin vencimiento.
   expiresAt: z.string().refine((value) => parseTenantLocal(value) !== null, "Fecha de vencimiento no válida.").optional(),
 });
 
-export async function approveComplianceExceptionAction(tenantSlug: string, formData: FormData) {
+export async function approveComplianceExceptionAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...APPROVE_ROLES]);
   if (!hasPermission(membership.role, "tenant.exceptions.approve")) {
-    redirect(`/t/${tenantSlug}/compliance`);
+    return actionError("Su rol no puede aprobar excepciones.");
   }
-  const parsed = createSchema.parse({
-    gate: formData.get("gate"),
-    scope: formData.get("scope"),
-    targetKey: formData.get("targetKey"),
-    justification: formData.get("justification"),
-    evidenceRef: formData.get("evidenceRef")?.toString()?.trim() || undefined,
-    expiresAt: formData.get("expiresAt")?.toString() || undefined,
-  });
+  const form = parseForm(createSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
 
   const created = await getDb().complianceException.create({
     data: {
@@ -66,7 +68,7 @@ export async function approveComplianceExceptionAction(tenantSlug: string, formD
   });
 
   revalidatePath(`/t/${tenantSlug}/compliance`);
-  redirect(`/t/${tenantSlug}/compliance`);
+  return actionOk("Excepción aprobada.");
 }
 
 const revokeSchema = z.object({ exceptionId: z.string().uuid() });

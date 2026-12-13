@@ -8,6 +8,7 @@ import {
   PageHeader,
   SelectField,
   SubmitButton,
+  ServerForm,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
@@ -50,7 +51,7 @@ export default async function NewTenantUserPage({
             icon={<UserPlus />}
             title="Datos del usuario"
           />
-          <form action={boundAction} className="mt-4 grid gap-4">
+          <ServerForm action={boundAction} className="mt-4 grid gap-4">
             <Field label="Nombre completo" name="name" placeholder="Juan Perez" />
             <Field label="Correo electrónico" name="email" placeholder="usuario@empresa.com" type="email" />
             <p className="text-sm text-muted-foreground">
@@ -60,7 +61,7 @@ export default async function NewTenantUserPage({
               <RoleOptions />
             </SelectField>
             <SubmitButton>Crear usuario</SubmitButton>
-          </form>
+          </ServerForm>
         </Card>
       </div>
     </AppShell>

@@ -46,7 +46,7 @@ export async function getPublicTracking(token: string, now: Date = new Date()): 
           destination: true,
           status: true,
           eta: true,
-          events: { select: { toStatus: true, createdAt: true, visibleToCustomer: true }, orderBy: { createdAt: "asc" } },
+          events: { select: { fromStatus: true, toStatus: true, createdAt: true, visibleToCustomer: true }, orderBy: { createdAt: "asc" } },
         },
       },
     },

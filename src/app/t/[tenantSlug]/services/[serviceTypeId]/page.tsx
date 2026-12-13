@@ -55,7 +55,7 @@ export default async function ServiceTypeDetailPage({
             <DefinitionList items={[{ term: "Código", description: item.code }]} />
             <p className="text-xs text-muted-foreground">El código no se puede cambiar: se usa para autorizar conductores a este servicio.</p>
             {canManage ? (
-              <ServiceTypeForm action={updateServiceTypeAction.bind(null, tenantSlug, item.id)} initial={{ name: item.name, requiresEquipment: item.requiresEquipment }} mode="edit" />
+              <ServiceTypeForm action={updateServiceTypeAction.bind(null, tenantSlug, item.id)} initial={{ name: item.name, requiresEquipment: item.requiresEquipment, requiresContainerData: item.requiresContainerData }} mode="edit" />
             ) : null}
           </div>
         </Card>

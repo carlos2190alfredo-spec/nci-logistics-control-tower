@@ -29,6 +29,10 @@ describe("SERVICE_TYPE_TEMPLATES", () => {
     ]);
   });
 
+  it("solo las dos plantillas de contenedor piden datos de contenedor (ADR-065)", () => {
+    expect(SERVICE_TYPE_TEMPLATES.filter((t) => t.requiresContainerData).map((t) => t.code)).toEqual(["CONTAINER", "EMPTY_RETURN"]);
+  });
+
   it("los códigos y los nombres son únicos", () => {
     expect(new Set(SERVICE_TYPE_TEMPLATES.map((t) => t.code)).size).toBe(SERVICE_TYPE_TEMPLATES.length);
     expect(new Set(SERVICE_TYPE_TEMPLATES.map((t) => t.name)).size).toBe(SERVICE_TYPE_TEMPLATES.length);
@@ -102,6 +106,7 @@ describe("templateToCreateData", () => {
       name: "Transporte de contenedor",
       active: true,
       requiresEquipment: true,
+      requiresContainerData: true,
       optionalFields: {},
       requiredDocs: ["orden", "evidencia"],
     });

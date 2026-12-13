@@ -478,6 +478,8 @@ model ServiceType {
   active         Boolean          @default(true)
   /// false: el servicio no usa chasis/remolque y la asignacion no exige equipo (ADR-038).
   requiresEquipment Boolean        @default(true) @map("requires_equipment")
+  /// true: la solicitud del cliente exige los datos del contenedor (ADR-065).
+  requiresContainerData Boolean    @default(false) @map("requires_container_data")
   optionalFields Json             @default("{}") @map("optional_fields")
   requiredDocs   Json             @default("[]") @map("required_docs")
   tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)

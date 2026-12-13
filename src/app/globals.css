@@ -524,3 +524,8 @@ details > summary::-webkit-details-marker {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Portal (ADR-065): los datos del contenedor solo se muestran si el tipo de servicio elegido los pide. */
+form:has(select[name="serviceTypeId"] option:checked:not([data-container])) [data-container-fields] {
+  display: none;
+}

@@ -62,6 +62,17 @@ describe("seguimiento para el cliente final (ADR-043)", () => {
     expect(TRACKING_TOKEN_PATTERN.test("a".repeat(101))).toBe(false);
   });
 
+  it("una reprogramación (sin cambio de estado) no aparece como hito nuevo en el enlace público", () => {
+    const timeline = publicTimeline(
+      [
+        { fromStatus: "CONFIRMED", toStatus: "ASSIGNED", createdAt: new Date("2026-12-04T08:00:00Z"), visibleToCustomer: true },
+        { fromStatus: "ASSIGNED", toStatus: "ASSIGNED", createdAt: new Date("2026-12-05T08:00:00Z"), visibleToCustomer: true },
+      ],
+      (status) => status,
+    );
+    expect(timeline).toEqual([{ label: "ASSIGNED", at: new Date("2026-12-04T08:00:00Z") }]);
+  });
+
   it("la línea de tiempo pública solo incluye lo visible, con estado y hora, ordenada del más reciente al más antiguo", () => {
     const timeline = publicTimeline(
       [

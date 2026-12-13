@@ -510,6 +510,7 @@ export const serviceTypeInputSchema = strictShape({
   name: requiredText(subject("el nombre del servicio"), FIELD_LIMITS.serviceType.name),
   /** Casilla: sin marcar = `false`. Por omisión (otros llamadores) es `true`, como la columna. */
   requiresEquipment: z.boolean({ error: "Indique si el servicio requiere un equipo." }).default(true),
+  requiresContainerData: z.boolean({ error: "Indique si el servicio pide datos del contenedor." }).default(false),
 });
 export type ServiceTypeInput = z.output<typeof serviceTypeInputSchema>;
 

@@ -1,5 +1,9 @@
 "use server";
 
+import { parseForm } from "@/lib/catalog/form";
+import { isUniqueViolation } from "@/lib/server/db-errors";
+import { actionError, type ActionResult } from "@/lib/server/action-result";
+import { choice, optionalText, requiredEmail, requiredText } from "@/lib/server/form-schemas";
 import { newTenantModuleFeatureRows } from "@/lib/modules";
 import { ensureServiceTypeTemplates } from "@/lib/server/service-type-seed";
 import { revalidatePath } from "next/cache";
@@ -16,43 +20,33 @@ import { generateUnusablePassword } from "@/lib/server/password-reset";
 import { initialSupportMail } from "@/lib/server/support-mail-rules";
 import { sendOwnerWelcomeMail } from "@/lib/server/welcome-mail";
 
+const contactEmailField = z.string().trim().max(200).email("Revise el correo de contacto: no parece un correo.").optional();
+
 const createTenantSchema = z.object({
-  name: z.string().min(2).max(100),
-  legalName: z.string().min(2).max(200),
-  slug: z.string().min(3).max(60).regex(/^[a-z0-9-]+$/),
-  planCode: z.enum(["DEMO", "STARTER", "PROFESSIONAL", "ENTERPRISE"]),
-  country: z.string().min(2).max(10).default("PA"),
-  currency: z.string().min(3).max(3).default("USD"),
-  ownerName: z.string().min(2).max(100),
-  ownerEmail: z.string().email().max(200),
-  contactName: z.string().max(100).optional(),
-  contactEmail: z.string().email().optional().or(z.literal("")),
-  contactPhone: z.string().max(30).optional(),
-  taxId: z.string().max(50).optional(),
-  internalNotes: z.string().max(2000).optional(),
+  name: requiredText("el nombre comercial", 2, 100),
+  legalName: requiredText("el nombre legal", 2, 200),
+  slug: requiredText("el identificador de la URL", 3, 60).pipe(
+    z.string().regex(/^[a-z0-9-]+$/, "El identificador usa solo minúsculas, números y guiones."),
+  ),
+  planCode: choice(["DEMO", "STARTER", "PROFESSIONAL", "ENTERPRISE"], "el plan"),
+  country: z.string().trim().min(2, "El país usa 2 letras.").max(10).default("PA"),
+  currency: z.string().trim().length(3, "La moneda usa 3 letras.").default("USD"),
+  ownerName: requiredText("el nombre del propietario", 2, 100),
+  ownerEmail: requiredEmail("el correo del propietario", 200),
+  contactName: optionalText("el nombre de contacto", 100),
+  contactEmail: contactEmailField,
+  contactPhone: optionalText("el teléfono", 30),
+  taxId: optionalText("el RUC", 50),
+  internalNotes: optionalText("las notas internas", 2000),
   isDemo: z.boolean().default(false),
 });
 
-export async function createTenantFullAction(formData: FormData) {
+export async function createTenantFullAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
 
-  const contactEmail = formData.get("contactEmail")?.toString()?.trim();
-  const parsed = createTenantSchema.parse({
-    name: formData.get("name"),
-    legalName: formData.get("legalName"),
-    slug: formData.get("slug"),
-    planCode: formData.get("planCode"),
-    country: formData.get("country") || "PA",
-    currency: formData.get("currency") || "USD",
-    ownerName: formData.get("ownerName"),
-    ownerEmail: formData.get("ownerEmail"),
-    contactName: formData.get("contactName")?.toString()?.trim() || undefined,
-    contactEmail: contactEmail || undefined,
-    contactPhone: formData.get("contactPhone")?.toString()?.trim() || undefined,
-    taxId: formData.get("taxId")?.toString()?.trim() || undefined,
-    internalNotes: formData.get("internalNotes")?.toString()?.trim() || undefined,
-    isDemo: formData.get("isDemo") === "on",
-  });
+  const form = parseForm(createTenantSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
 
   const db = getDb();
   const plan = await db.tenantPlan.findUniqueOrThrow({ where: { code: parsed.planCode as TenantPlanCode } });
@@ -74,67 +68,82 @@ export async function createTenantFullAction(formData: FormData) {
       : null,
   );
   if (ownerPlan.action === "REFUSE") {
-    redirect(`/platform/tenants/new?error=${ownerPlan.reason === "PLATFORM_STAFF" ? "owner_platform_staff" : "owner_inactive"}`);
+    const message =
+      ownerPlan.reason === "PLATFORM_STAFF"
+        ? "Ese correo es de una cuenta del personal de la plataforma y no puede ser propietario de una empresa. Use otro correo."
+        : "Ese correo pertenece a una cuenta desactivada. Use otro correo o reactive la cuenta primero.";
+    return actionError(message, { fieldErrors: { ownerEmail: message } });
   }
 
-  const { tenant, ownerUser, ownerIsNew } = await db.$transaction(async (tx) => {
-    const t = await tx.tenant.create({
-      data: {
-        name: parsed.name,
-        legalName: parsed.legalName,
-        slug: parsed.slug,
-        planId: plan.id,
-        status: "ACTIVE",
-        subscriptionStatus: parsed.isDemo ? "TRIAL" : "TRIAL",
-        isDemo: parsed.isDemo,
-        country: parsed.country,
-        currency: parsed.currency,
-        contactName: parsed.contactName || parsed.ownerName,
-        contactEmail: parsed.contactEmail || ownerEmailNorm,
-        contactPhone: parsed.contactPhone || null,
-        taxId: parsed.taxId || null,
-        internalNotes: parsed.internalNotes || null,
-        activatedAt: new Date(),
-        branding: { create: { wordmark: parsed.name, supportMail: initialSupportMail({ contactEmail: parsed.contactEmail, ownerEmail: ownerEmailNorm }) } },
-        settings: { create: {} },
-        features: {
-          create: [
-            { key: "portal", enabled: plan.portalEnabled },
-            { key: "driver_app", enabled: plan.driverAppEnabled },
-            { key: "notifications", enabled: plan.notificationsEnabled },
-            { key: "reports", enabled: plan.reportsEnabled },
-            { key: "integrations", enabled: plan.integrationsEnabled },
-          ...newTenantModuleFeatureRows(),
-          ],
-        },
-      },
-    });
-
-    // Todo tenant nuevo nace con los tipos de servicio sugeridos (ADR-038): el catalogo no queda vacio.
-    await ensureServiceTypeTemplates(tx, t.id);
-
-    let ou = await tx.user.findUnique({ where: { email: ownerEmailNorm } });
-    const isNew = !ou;
-    if (ou && ownerPlan.action === "LINK_AFTER_RESET") {
-      ou = await resetUnclaimedAccount(tx, ou.id, passwordHash);
-    }
-    if (!ou) {
-      ou = await tx.user.create({
+  const createTenant = async () => {
+    return db.$transaction(async (tx) => {
+      const t = await tx.tenant.create({
         data: {
-          name: parsed.ownerName,
-          email: ownerEmailNorm,
-          passwordHash,
-          emailVerified: false,
+          name: parsed.name,
+          legalName: parsed.legalName,
+          slug: parsed.slug,
+          planId: plan.id,
+          status: "ACTIVE",
+          subscriptionStatus: parsed.isDemo ? "TRIAL" : "TRIAL",
+          isDemo: parsed.isDemo,
+          country: parsed.country,
+          currency: parsed.currency,
+          contactName: parsed.contactName || parsed.ownerName,
+          contactEmail: parsed.contactEmail || ownerEmailNorm,
+          contactPhone: parsed.contactPhone || null,
+          taxId: parsed.taxId || null,
+          internalNotes: parsed.internalNotes || null,
+          activatedAt: new Date(),
+          branding: { create: { wordmark: parsed.name, supportMail: initialSupportMail({ contactEmail: parsed.contactEmail, ownerEmail: ownerEmailNorm }) } },
+          settings: { create: {} },
+          features: {
+            create: [
+              { key: "portal", enabled: plan.portalEnabled },
+              { key: "driver_app", enabled: plan.driverAppEnabled },
+              { key: "notifications", enabled: plan.notificationsEnabled },
+              { key: "reports", enabled: plan.reportsEnabled },
+              { key: "integrations", enabled: plan.integrationsEnabled },
+            ...newTenantModuleFeatureRows(),
+            ],
+          },
         },
       });
-    }
 
-    await tx.tenantMembership.create({
-      data: { tenantId: t.id, userId: ou.id, role: "TENANT_OWNER" },
+      // Todo tenant nuevo nace con los tipos de servicio sugeridos (ADR-038): el catalogo no queda vacio.
+      await ensureServiceTypeTemplates(tx, t.id);
+
+      let ou = await tx.user.findUnique({ where: { email: ownerEmailNorm } });
+      const isNew = !ou;
+      if (ou && ownerPlan.action === "LINK_AFTER_RESET") {
+        ou = await resetUnclaimedAccount(tx, ou.id, passwordHash);
+      }
+      if (!ou) {
+        ou = await tx.user.create({
+          data: {
+            name: parsed.ownerName,
+            email: ownerEmailNorm,
+            passwordHash,
+            emailVerified: false,
+          },
+        });
+      }
+
+      await tx.tenantMembership.create({
+        data: { tenantId: t.id, userId: ou.id, role: "TENANT_OWNER" },
+      });
+
+      return { tenant: t, ownerUser: ou, ownerIsNew: isNew };
     });
-
-    return { tenant: t, ownerUser: ou, ownerIsNew: isNew };
-  });
+  };
+  let createdTenant: Awaited<ReturnType<typeof createTenant>>;
+  try {
+    createdTenant = await createTenant();
+  } catch (error) {
+    if (!isUniqueViolation(error, "slug")) throw error;
+    const message = "Ya existe una empresa con ese identificador de URL.";
+    return actionError(message, { fieldErrors: { slug: message } });
+  }
+  const { tenant, ownerUser, ownerIsNew } = createdTenant;
 
   // La auditoria va ANTES del correo: el tenant ya esta confirmado y debe quedar
   // registrado aunque el envio falle o la funcion se corte por tiempo.
@@ -178,42 +187,37 @@ export async function createTenantFullAction(formData: FormData) {
 }
 
 const updateTenantSchema = z.object({
-  name: z.string().min(2).max(100),
-  legalName: z.string().min(2).max(200),
-  country: z.string().min(2).max(10),
-  currency: z.string().min(3).max(3),
-  contactName: z.string().max(100).optional(),
-  contactEmail: z.string().email().optional().or(z.literal("")),
-  contactPhone: z.string().max(30).optional(),
-  taxId: z.string().max(50).optional(),
-  internalNotes: z.string().max(2000).optional(),
+  name: requiredText("el nombre comercial", 2, 100),
+  legalName: requiredText("el nombre legal", 2, 200),
+  country: z.string().trim().min(2, "El país usa 2 letras.").max(10).optional(),
+  currency: z.string().trim().length(3, "La moneda usa 3 letras.").optional(),
+  contactName: optionalText("el nombre de contacto", 100),
+  contactEmail: contactEmailField,
+  contactPhone: optionalText("el teléfono", 30),
+  taxId: optionalText("el RUC", 50),
+  internalNotes: optionalText("las notas internas", 2000),
 });
 
-export async function updateTenantAction(tenantId: string, formData: FormData) {
+export async function updateTenantAction(
+  tenantId: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
   const db = getDb();
   const existing = await db.tenant.findUniqueOrThrow({ where: { id: tenantId } });
 
-  const contactEmail = formData.get("contactEmail")?.toString()?.trim();
-  const parsed = updateTenantSchema.parse({
-    name: formData.get("name"),
-    legalName: formData.get("legalName"),
-    country: formData.get("country") || existing.country,
-    currency: formData.get("currency") || existing.currency,
-    contactName: formData.get("contactName")?.toString()?.trim() || undefined,
-    contactEmail: contactEmail || undefined,
-    contactPhone: formData.get("contactPhone")?.toString()?.trim() || undefined,
-    taxId: formData.get("taxId")?.toString()?.trim() || undefined,
-    internalNotes: formData.get("internalNotes")?.toString()?.trim() || undefined,
-  });
+  const form = parseForm(updateTenantSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
 
   const updated = await db.tenant.update({
     where: { id: tenantId },
     data: {
       name: parsed.name,
       legalName: parsed.legalName,
-      country: parsed.country,
-      currency: parsed.currency,
+      country: parsed.country ?? existing.country,
+      currency: parsed.currency ?? existing.currency,
       contactName: parsed.contactName || null,
       contactEmail: parsed.contactEmail || null,
       contactPhone: parsed.contactPhone || null,

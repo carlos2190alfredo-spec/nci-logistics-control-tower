@@ -68,6 +68,76 @@ export async function getTenantClosedTrips(viewer: TenantViewer, take = 20) {
   });
 }
 
+/**
+ * Páginas sin topes (ADR-065): la lista se recorre entera y el total es el real, no el de la página.
+ * Una página fuera de rango muestra la última.
+ */
+export const LIST_PAGE_SIZE = 20;
+
+function pageBounds(total: number, requested: number, pageSize: number) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, requested), pageCount);
+  return { page, pageCount, pageSize, skip: (page - 1) * pageSize, take: pageSize };
+}
+
+export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { page: number; search: string }) {
+  assertCanViewOperations(viewer);
+  const db = getDb();
+  const where = {
+    tenantId: viewer.tenantId,
+    status: { in: ["CLOSED", "CANCELLED"] as ("CLOSED" | "CANCELLED")[] },
+    ...(options.search ? { reference: { contains: options.search, mode: "insensitive" as const } } : {}),
+  };
+  const total = await db.trip.count({ where });
+  const bounds = pageBounds(total, options.page, LIST_PAGE_SIZE);
+  // La evidencia solo viaja a los roles que pueden abrirla (ADR-059).
+  const canViewEvidence = hasPermission(viewer.role, "tenant.evidence.view");
+  const trips = await db.trip.findMany({
+    where,
+    include: {
+      customerAccount: true,
+      documents: {
+        where: { proofId: { not: null }, ...(canViewEvidence ? {} : { id: { in: [] } }) },
+        select: { id: true, filename: true, mimeType: true },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    skip: bounds.skip,
+    take: bounds.take,
+  });
+  return { trips, total, page: bounds.page, pageCount: bounds.pageCount, pageSize: bounds.pageSize };
+}
+
+export async function getTenantIncidentsPage(viewer: TenantViewer, requested: number, resolved = false) {
+  assertCanViewOperations(viewer);
+  const where = { tenantId: viewer.tenantId, status: resolved ? ("RESOLVED" as const) : { not: "RESOLVED" as const } };
+  const total = await getDb().incident.count({ where });
+  const bounds = pageBounds(total, requested, LIST_PAGE_SIZE);
+  const incidents = await getDb().incident.findMany({
+    where,
+    include: { trip: { select: { reference: true } } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: bounds.skip,
+    take: bounds.take,
+  });
+  return { incidents, total, page: bounds.page, pageCount: bounds.pageCount, pageSize: bounds.pageSize };
+}
+
+export async function getTenantNotificationsPage(viewer: TenantViewer, requested: number) {
+  assertCanViewOperations(viewer);
+  const db = getDb();
+  const total = await db.notificationDelivery.count({ where: { tenantId: viewer.tenantId } });
+  const bounds = pageBounds(total, requested, LIST_PAGE_SIZE);
+  const notifications = await db.notificationDelivery.findMany({
+    where: { tenantId: viewer.tenantId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: bounds.skip,
+    take: bounds.take,
+  });
+  return { notifications, total, page: bounds.page, pageCount: bounds.pageCount, pageSize: bounds.pageSize };
+}
+
 export async function getTenantVehicles(viewer: TenantViewer) {
   assertCanViewOperations(viewer);
   return getDb().vehicle.findMany({

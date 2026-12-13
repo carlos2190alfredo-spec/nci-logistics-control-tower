@@ -1,5 +1,8 @@
 "use server";
 
+import { parseForm } from "@/lib/catalog/form";
+import { actionError, type ActionResult } from "@/lib/server/action-result";
+import { choice, optionalText, requiredEmail, requiredText } from "@/lib/server/form-schemas";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -55,19 +58,24 @@ async function denyMembershipChange(args: {
   redirect(`${usersPath(args.tenantSlug)}?error=${args.code.toLowerCase()}`);
 }
 
+const ASSIGNABLE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"] as const;
+
 const createUserSchema = z.object({
-  name: z.string().min(2).max(100),
-  email: z.string().email().max(200),
-  role: z.enum(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
+  name: requiredText("el nombre", 2, 100),
+  email: requiredEmail("el correo", 200),
+  role: choice(ASSIGNABLE_ROLES, "el rol"),
 });
 
-export async function createTenantUserAction(tenantSlug: string, formData: FormData) {
+export async function createTenantUserAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
-  const parsed = createUserSchema.parse({
-    name: formData.get("name"),
-    email: formData.get("email"),
-    role: formData.get("role"),
-  });
+  const form = parseForm(createUserSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
+
   const role: TenantRole = parsed.role;
 
   const decision = evaluateMembershipChange({
@@ -184,18 +192,21 @@ export async function createTenantUserAction(tenantSlug: string, formData: FormD
 }
 
 const updateUserSchema = z.object({
-  name: z.string().min(2).max(100),
-  role: z.enum(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
+  name: requiredText("el nombre", 2, 100),
+  role: choice(ASSIGNABLE_ROLES, "el rol"),
   active: z.boolean(),
 });
 
-export async function updateTenantUserAction(tenantSlug: string, membershipId: string, formData: FormData) {
+export async function updateTenantUserAction(
+  tenantSlug: string, membershipId: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
-  const parsed = updateUserSchema.parse({
-    name: formData.get("name"),
-    role: formData.get("role"),
-    active: formData.get("active") === "on",
-  });
+  const form = parseForm(updateUserSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
+
   const role: TenantRole = parsed.role;
 
   const db = getDb();
@@ -388,22 +399,23 @@ export async function createDriverAction(tenantSlug: string, formData: FormData)
 }
 
 const updateDriverSchema = z.object({
-  name: z.string().min(2).max(100),
-  license: z.string().min(2).max(50),
-  phone: z.string().max(30).optional(),
-  status: z.enum(["AVAILABLE", "ON_TRIP", "OFF_DUTY", "INACTIVE"]),
+  name: requiredText("el nombre", 2, 100),
+  license: requiredText("la licencia", 2, 50),
+  phone: optionalText("el teléfono", 30),
+  status: choice(["AVAILABLE", "ON_TRIP", "OFF_DUTY", "INACTIVE"], "el estado"),
 });
 
-export async function updateDriverAction(tenantSlug: string, driverId: string, formData: FormData) {
+export async function updateDriverAction(
+  tenantSlug: string, driverId: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
   ]);
-  const parsed = updateDriverSchema.parse({
-    name: formData.get("name"),
-    license: formData.get("license"),
-    phone: formData.get("phone")?.toString()?.trim() || undefined,
-    status: formData.get("status"),
-  });
+  const form = parseForm(updateDriverSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
 
   const db = getDb();
   const existing = await db.driver.findFirstOrThrow({

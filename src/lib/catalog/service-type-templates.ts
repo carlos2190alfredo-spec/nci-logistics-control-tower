@@ -16,6 +16,8 @@ export type ServiceTypeTemplate = {
   readonly name: string;
   /** `false`: el servicio no usa chasis ni remolque y la asignación no exige equipo. */
   readonly requiresEquipment: boolean;
+  /** `true`: la solicitud del cliente exige los datos del contenedor (ADR-065). */
+  readonly requiresContainerData: boolean;
   /** Documentos que respaldan el servicio (mismos valores que el seed). */
   readonly requiredDocs: readonly string[];
   /** Texto de ayuda que ve la persona al elegir qué plantillas cargar. */
@@ -27,6 +29,7 @@ export const SERVICE_TYPE_TEMPLATES: readonly ServiceTypeTemplate[] = [
     code: "CONTAINER",
     name: "Transporte de contenedor",
     requiresEquipment: true,
+    requiresContainerData: true,
     requiredDocs: ["orden", "evidencia"],
     description: "Traslado de contenedores cargados entre puertos, patios y clientes. Requiere un chasis o equipo.",
   },
@@ -34,6 +37,7 @@ export const SERVICE_TYPE_TEMPLATES: readonly ServiceTypeTemplate[] = [
     code: "EMPTY_RETURN",
     name: "Retorno de contenedor vacío",
     requiresEquipment: true,
+    requiresContainerData: true,
     requiredDocs: ["orden", "evidencia"],
     description: "Devolución de contenedores vacíos al patio o a la naviera. Requiere un chasis o equipo.",
   },
@@ -41,6 +45,7 @@ export const SERVICE_TYPE_TEMPLATES: readonly ServiceTypeTemplate[] = [
     code: "FUEL",
     name: "Transporte de combustible",
     requiresEquipment: true,
+    requiresContainerData: false,
     requiredDocs: ["orden", "evidencia"],
     description: "Transporte de combustible en camión cisterna o tanque. Requiere un equipo.",
   },
@@ -48,6 +53,7 @@ export const SERVICE_TYPE_TEMPLATES: readonly ServiceTypeTemplate[] = [
     code: "GENERAL",
     name: "Carga general",
     requiresEquipment: false,
+    requiresContainerData: false,
     requiredDocs: ["orden", "evidencia"],
     description: "Mercancía suelta o paletizada que viaja en un solo camión, sin chasis ni remolque. No requiere equipo.",
   },
@@ -55,6 +61,7 @@ export const SERVICE_TYPE_TEMPLATES: readonly ServiceTypeTemplate[] = [
     code: "SPECIAL",
     name: "Carga terrestre o especial",
     requiresEquipment: true,
+    requiresContainerData: false,
     requiredDocs: ["orden", "evidencia"],
     description: "Carga que necesita un equipo particular, como una cama baja o una plataforma. Requiere un equipo.",
   },
@@ -67,6 +74,7 @@ export type ServiceTypeCreateData = {
   name: string;
   active: true;
   requiresEquipment: boolean;
+  requiresContainerData: boolean;
   optionalFields: Record<string, never>;
   requiredDocs: string[];
 };
@@ -79,6 +87,7 @@ export function templateToCreateData(template: ServiceTypeTemplate, tenantId: st
     name: template.name,
     active: true,
     requiresEquipment: template.requiresEquipment,
+    requiresContainerData: template.requiresContainerData,
     optionalFields: {},
     requiredDocs: [...template.requiredDocs],
   };
