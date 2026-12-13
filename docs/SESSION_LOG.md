@@ -1,5 +1,11 @@
 # SESSION LOG
 
+## 2026-12-13 — Fusión del PR #29 registrada
+
+- El dueño respondió «Sí, cuando pase»; la sesión principal fusionó (`ed92e49`) con los 5 checks en verde sobre `f56ea0a`. Vercel completó el despliegue. Registro en commit local, para que viaje con el próximo lote. No se empezó otro lote ni se tocó la nube.
+
+---
+
 ## 2026-12-13 — Lote 7 (ADR-066)
 
 - El dueño aprobó el lote 7 (relayado por la sesión coordinadora). Rama `fase5/lote7-sin-conexion` desde `origin/main` `641ad3a`, con los registros del PR #28 como primeros commits.

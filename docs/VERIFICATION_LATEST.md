@@ -1,5 +1,19 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Fusión del PR #29 y despliegue
+
+Comprobado por esta sesión en GitHub:
+
+| Verificación | Resultado |
+|---|---|
+| Checks del PR #29 sobre `f56ea0a` | 5 de 5 pasan |
+| Fusión | `ed92e496823b4344829bf8d7df53eb3c66136ad4`, 2026-12-13 20:38 UTC; mismo contenido que la rama |
+| Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
+| CI y E2E de `main` sobre `ed92e49` | En curso al registrar (20:40 UTC): sin resultado |
+| No verificado | Nada en Production (tampoco `/api/version`), teléfono real, app instalada, aviso de versión entre dos despliegues |
+
+---
+
 ## 2026-12-13 — Lote 7: sin conexión y app instalada (ADR-066), rama `fase5/lote7-sin-conexion`
 
 Todo en local (base `nci_audit`), sin tocar la nube.
