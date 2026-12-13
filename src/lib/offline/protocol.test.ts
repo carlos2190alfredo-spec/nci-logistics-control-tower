@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalizePayload, offlineSyncRequestSchema, OFFLINE_SCHEMA_VERSION } from "./protocol";
+import { canonicalizePayload, offlineSyncRequestSchema, parseOfflineSyncRequest, OFFLINE_SCHEMA_VERSION } from "./protocol";
 
 describe("offline protocol", () => {
   it("canonicalizePayload es estable ante reordenamiento de claves", () => {
@@ -123,5 +123,31 @@ describe("offline protocol", () => {
       expect(payload.nextStatus).toBe("IN_TRANSIT");
       expect(payload.position).toBeUndefined();
     });
+  });
+});
+
+describe("parseOfflineSyncRequest (ADR-066)", () => {
+  const command = (description: string, idempotencyKey = "11111111-1111-4111-8111-111111111111") => ({
+    schemaVersion: 1,
+    idempotencyKey,
+    clientQueuedAt: "2026-01-01T00:00:00.000Z",
+    localSequence: 1,
+    payload: { actionType: "trip.incident", tripId: "22222222-2222-4222-8222-222222222222", category: "Retraso", internalDescription: description },
+  });
+
+  it("rechaza solo el comando inválido y conserva el resto", () => {
+    const parsed = parseOfflineSyncRequest({
+      schemaVersion: 1,
+      commands: [command("Detalle válido"), command("x".repeat(501), "33333333-3333-4333-8333-333333333333")],
+    });
+    expect(parsed?.commands).toHaveLength(1);
+    expect(parsed?.invalid).toMatchObject([
+      { idempotencyKey: "33333333-3333-4333-8333-333333333333", status: "REJECTED", errorCode: "INVALID_PAYLOAD", retryable: false },
+    ]);
+  });
+
+  it("rechaza el lote si el sobre está mal o un comando no trae clave", () => {
+    expect(parseOfflineSyncRequest({ schemaVersion: 1, commands: [] })).toBeNull();
+    expect(parseOfflineSyncRequest({ schemaVersion: 1, commands: [{ payload: {} }] })).toBeNull();
   });
 });

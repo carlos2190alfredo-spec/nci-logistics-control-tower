@@ -1,0 +1,21 @@
+import { NextResponse } from "next/server";
+import type { TenantRole } from "@/generated/prisma";
+import { getApiSessionUser, resolveTenantAccess } from "@/lib/server/auth";
+import { ErrorCodes, errorMessages } from "@/lib/server/errors";
+
+/**
+ * Acceso a un tenant para endpoints que consume `fetch` (ADR-066, COD-08): misma regla que `requireTenantRole`
+ * (tenant ACTIVE, membresía activa, rol y MFA), pero sin redirecciones. Sin sesión responde 401 JSON para que la
+ * cola sin conexión diga «inicie sesión» en vez de recibir el HTML de /login y reintentar para siempre.
+ */
+export async function getApiTenantAccess(tenantSlug: string, roles: TenantRole[]) {
+  const user = await getApiSessionUser();
+  if (!user) return { ok: false as const, response: denied("AUTH_REQUIRED", 401) };
+  const access = await resolveTenantAccess(user.id, tenantSlug, roles);
+  if (!access.ok) return { ok: false as const, response: denied("ACCESS_DENIED", 403) };
+  return { ok: true as const, user, tenant: access.tenant, membership: access.membership };
+}
+
+function denied(code: "AUTH_REQUIRED" | "ACCESS_DENIED", status: 401 | 403) {
+  return NextResponse.json({ error: ErrorCodes[code], message: errorMessages[ErrorCodes[code]] }, { status });
+}

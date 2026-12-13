@@ -1,5 +1,48 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Lote 7: sin conexión y app instalada (ADR-066), rama `fase5/lote7-sin-conexion`
+
+Todo en local (base `nci_audit`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Nueve pruebas de navegador contra el código anterior | 9 de 9 fallan |
+| Tres pruebas de base de datos contra el código anterior | 3 de 3 fallan |
+| `L7-011` (segundo toque antes de releer) antes de su corrección | Falla |
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test` | 2223 de 2223 |
+| `pnpm test:db` | 166 de 166 |
+| `pnpm build` | Correcto |
+| `security:check`, `security:audit` | Pasan (10 avisos aceptados, 0 sin excepción) |
+| E2E completa contra `next start` en UTC, sobre el código final | 177 de 177 |
+| No verificado | Teléfono real, app instalada, dos despliegues reales para el aviso de versión, nada en Vercel |
+| No reproducido | El fallo que la auditoría sospechaba en UI-02 |
+| Sin prueba contra el código anterior | `L7-010` (sesión vencida), escrita después de corregir |
+
+Durante la corrida completa apareció un defecto en `E2E-FLOW-001`: entre la confirmación de un paso y la relectura de la pantalla, el botón del conductor volvía a ofrecer el paso ya hecho. Corregido y fijado con `L7-011`.
+
+---
+
+## 2026-12-13 — Fusión del PR #28 y despliegue
+
+Comprobado por esta sesión en GitHub:
+
+| Verificación | Resultado |
+|---|---|
+| Checks del PR #28 sobre `2e9992b` | 5 de 5 pasan |
+| Fusión | `641ad3ae2ec8e6e527594fccda18a69827ae1f4e`, 2026-12-13 12:06 UTC; mismo contenido que la rama |
+| Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
+| CI y E2E de `main` sobre `641ad3a` | Ambos en verde (comprobado el 2026-12-13 en GitHub) |
+
+Informado por la sesión principal (no repetido aquí):
+
+| Verificación | Resultado |
+|---|---|
+| Production después | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
+| No verificado | Pantallas del lote con sesión en Production; teléfono real |
+
+---
+
 ## 2026-12-13 — Migración de ADR-065 en la nube (PR #28, sin fusionar)
 
 Aprobada por el dueño en el chat («Sí, aplíquela»). Ejecutada por esta sesión contra la única base en la nube.
@@ -44,7 +87,7 @@ Comprobado por esta sesión en GitHub:
 | Checks del PR #27 | 5 de 5 pasan |
 | Fusión | `4e65308e128428d0dbf0d3e775c5fa9bf5bc350a`, 2026-12-13 06:56 UTC; mismo contenido que la rama (`d20c6d2`) |
 | Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
-| CI y E2E de `main` sobre `4e65308` | En curso al registrar; resultado no verificado |
+| CI y E2E de `main` sobre `4e65308` | Ambos en verde (comprobado el 2026-12-13 en GitHub) |
 
 Informado por la sesión principal, que lo ejecutó con aprobación del dueño (no repetido aquí):
 

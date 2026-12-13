@@ -118,12 +118,19 @@ async function uploadSinglePhoto(
       body: formData,
     });
 
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
+      // Sesión vencida (ADR-066, COD-08): la foto espera a que vuelva a entrar, sin gastar un intento.
+      await updatePhoto(photo.localPhotoId, { status: "READY_TO_UPLOAD", attempts: photo.attempts, errorDetail: "Inicie sesión para enviar la foto" });
+      listener?.({ type: "upload_failed", localPhotoId: photo.localPhotoId, error: "Sesión expirada", retriable: true });
+      return false;
+    }
+
+    if (response.status === 403) {
       await updatePhoto(photo.localPhotoId, {
         status: "FAILED",
-        errorDetail: "Sesión expirada",
+        errorDetail: "Sin acceso a este viaje",
       });
-      listener?.({ type: "upload_failed", localPhotoId: photo.localPhotoId, error: "Sesión expirada", retriable: false });
+      listener?.({ type: "upload_failed", localPhotoId: photo.localPhotoId, error: "Sin acceso", retriable: false });
       return false;
     }
 

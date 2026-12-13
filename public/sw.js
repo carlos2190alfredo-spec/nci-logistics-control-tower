@@ -1,9 +1,11 @@
 /*
  * Service Worker de NCI Logistics Control Tower.
  * Politica: lista de permitidos. Solo se cachea lo que es publico por diseno.
- * - Shell publico exacto y sin query: /, /login, /offline y /manifest.webmanifest.
+ * - Shell publico exacto y sin query: /, /offline y /manifest.webmanifest. /login no: sin red el formulario
+ *   no puede funcionar y se muestra /offline (ADR-066).
  * - Assets estaticos: /_next/static/*, /icons/*, /apple-touch-icon.png y /favicon.ico.
- * - Todo lo demas pasa directo a la red y nunca se guarda: cuentas (/account), MFA,
+ * - Las navegaciones que fallan sin red muestran /offline, que es HTML autonomo (sin scripts ni CSS aparte).
+ * - Todo lo demas pasa directo a la red y nunca se guarda: /inicio, cuentas (/account), MFA,
  *   /t/*, /platform, /api/*, enlaces con token (/recuperar, /verificar-email), MinIO
  *   y cualquier otro origen. Cache Storage ignora Cache-Control: no-store, por eso la
  *   decision se toma por ruta y no por cabecera.
@@ -12,13 +14,14 @@
  * - Actualizacion controlada: no ejecuta skipWaiting automaticamente.
  *   El cliente decide cuando activar la nueva version.
  */
-const CACHE_VERSION = "nci-lct-v4";
-const SHELL_URLS = ["/", "/login", "/offline", "/manifest.webmanifest"];
+const CACHE_VERSION = "nci-lct-v5";
+const SHELL_URLS = ["/", "/offline", "/manifest.webmanifest"];
 const STATIC_PREFIXES = ["/_next/static/", "/icons/"];
 const STATIC_FILES = ["/apple-touch-icon.png", "/favicon.ico"];
-// Rutas privadas: se resuelven siempre contra la red (sin cache ni fallback).
+// Rutas privadas: su respuesta nunca se guarda. Si una navegacion falla, se muestra /offline (que no lleva datos).
 const PRIVATE_PATH_PREFIXES = [
   "/api",
+  "/inicio",
   "/platform",
   "/t",
   "/account",
@@ -116,7 +119,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (isPrivatePath(url.pathname)) {
-    event.respondWith(fetch(request));
+    event.respondWith(request.mode === "navigate" ? networkOrOfflinePage(request) : fetch(request));
     return;
   }
 

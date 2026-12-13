@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { requireTenantRole } from "@/lib/server/auth";
+import { getApiTenantAccess } from "@/lib/server/api-tenant";
 import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -44,7 +44,9 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
     return errorJson("FILE_TOO_LARGE", "Archivo excede 3 MB", 413);
   }
 
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["DRIVER", "TENANT_OWNER", "DISPATCHER"]);
+  const access = await getApiTenantAccess(tenantSlug, ["DRIVER", "TENANT_OWNER", "DISPATCHER"]);
+  if (!access.ok) return access.response;
+  const { user, tenant, membership } = access;
 
   const rate = await enforceRateLimit({
     scope: "attachment.upload",
@@ -238,7 +240,9 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
  */
 export async function GET(request: Request, context: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await context.params;
-  const { user, tenant } = await requireTenantRole(tenantSlug, ["DRIVER", "TENANT_OWNER", "DISPATCHER"]);
+  const access = await getApiTenantAccess(tenantSlug, ["DRIVER", "TENANT_OWNER", "DISPATCHER"]);
+  if (!access.ok) return access.response;
+  const { user, tenant } = access;
 
   const url = new URL(request.url);
   const idempotencyKey = url.searchParams.get("idempotencyKey");

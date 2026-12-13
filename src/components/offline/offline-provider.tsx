@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useOfflineQueue } from "@/lib/offline/hooks";
+import { purgeExpiredPhotos } from "@/lib/offline/photo-store";
 import { periodicCleanup } from "@/lib/offline/queue";
 import type { QueueOwner } from "@/lib/offline/queue";
 import type { OfflineCommandPayload } from "@/lib/offline/protocol";
@@ -48,9 +50,16 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
     }
   }, [owner]);
 
+  const router = useRouter();
+
   useEffect(() => {
+    // Privacidad (ADR-012/066, SEG-09): las fotos de más de 7 días no se quedan en el teléfono.
+    void purgeExpiredPhotos();
     const trigger = () => {
-      void sync();
+      // Lo enviado en segundo plano (al volver la señal) cambia los viajes: se vuelven a pedir.
+      void sync().then((outcome) => {
+        if (outcome.synced > 0) router.refresh();
+      });
       void syncPhotos();
     };
     const onOnline = () => trigger();
@@ -60,6 +69,7 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
     const photoInterval = window.setInterval(() => { void syncPhotos(); }, 30_000);
     const cleanupInterval = window.setInterval(() => {
       void periodicCleanup(owner);
+      void purgeExpiredPhotos();
     }, 5 * 60_000);
     return () => {
       window.removeEventListener("online", onOnline);
@@ -67,7 +77,7 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
       window.clearInterval(photoInterval);
       window.clearInterval(cleanupInterval);
     };
-  }, [owner, sync, syncPhotos]);
+  }, [owner, router, sync, syncPhotos]);
 
   const value: OfflineContextValue = { ...queue, photoSync, syncPhotos };
 
@@ -85,8 +95,8 @@ export function useOfflineContext() {
 export function useEnqueueCommand() {
   const { enqueue, sync } = useOfflineContext();
   return useCallback(
-    async (payload: OfflineCommandPayload) => {
-      const record = await enqueue(payload);
+    async (payload: OfflineCommandPayload, meta?: { tripReference?: string }) => {
+      const record = await enqueue(payload, meta);
       void sync();
       return record;
     },

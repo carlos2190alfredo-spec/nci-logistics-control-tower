@@ -1,9 +1,30 @@
 # HANDOFF LATEST
 
-## 2026-12-13 — Lote 6: portal y operación diaria (ADR-065) — rama `fase5/lote6-portal`, PR #28
+## 2026-12-13 — Lote 7: sin conexión y app instalada (ADR-066) — rama `fase5/lote7-sin-conexion`
+
+- Leer `docs/decisions/ADR-066-offline-queue-and-installed-app.md`.
+- Sin migración. `CACHE_VERSION` = `nci-lct-v5`. **Sin fusionar y sin desplegar.**
+- Cambio de contrato: un comando inválido en la sincronización del conductor ya no devuelve 400; vuelve `REJECTED` dentro de un 200.
+- Para el dueño: D9 (abrir la app del conductor sin señal) sigue pendiente; las fotos sin enviar de más de 7 días se borran del teléfono (regla de ADR-012 que ahora sí se cumple).
+- UI-02: el fallo de la pantalla «Sin conexión» que sospechaba la auditoría no se reprodujo; aun así quedó autónoma.
+- El registro de la fusión del PR #28 viaja en este PR.
+
+---
+
+## 2026-12-13 — PR #28 (lote 6) fusionado y desplegado
+
+- `main` = `641ad3a`; el estado de Vercel de ese commit es «Deployment has completed». Fusionado por la sesión principal a pedido del dueño («Sí, migra y fusiona»).
+- Migración `20261213000000_service_type_container_data` aplicada en la nube. Respaldo previo: `backups/2026-12-13_11-52-19` (carpeta principal, ignorada por git).
+- No comprobado en Production con sesión: listas del portal e historial, formularios, confirmaciones, incidencias, casilla de contenedor, reprogramación.
+- Este registro está en un commit local de `fase5/lote6-portal`: llevarlo en el PR del próximo lote.
+- **No migrar nada más ni empezar otro lote sin decisión del dueño.**
+
+---
+
+## 2026-12-13 — Lote 6: portal y operación diaria (ADR-065) — rama `fase5/lote6-portal`, PR #28 (fusionado; ver arriba)
 
 - Leer `docs/decisions/ADR-065-portal-and-daily-operation.md`.
-- `20261213000000_service_type_container_data` **ya está aplicada en la nube** (2026-12-13, con aprobación del dueño; respaldo `backups/2026-12-13_11-52-19`). Falta marcar el PR como listo y fusionar, solo si el dueño lo pide.
+- `20261213000000_service_type_container_data` **ya está aplicada en la nube** (2026-12-13, con aprobación del dueño; respaldo `backups/2026-12-13_11-52-19`). El PR ya se fusionó.
 - El dueño decidió el 2026-12-13 las cuatro partes (incidencias, confirmaciones, contenedor por servicio, reprogramar).
 - En la corrida completa de la primera parte, `TRK-001` falló una vez (el envío tras «Sí, revocar» no ocurrió) y no volvió a pasar: 6 de 6 repetida sola y una segunda corrida completa en verde. Causa sin determinar.
 - Visto y no tocado: «Viajes activos hoy» del horario del conductor cuenta todos los viajes activos; rechazar una solicitud no pide confirmación.

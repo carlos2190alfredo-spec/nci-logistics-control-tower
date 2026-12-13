@@ -1,22 +1,13 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { AlertTriangle, Camera, CheckCircle2, RefreshCcw, TriangleAlert, Wifi, WifiOff } from "lucide-react";
 import { useOfflineContext } from "@/components/offline/offline-provider";
+import { useOnline } from "@/components/offline/use-online";
 import { cn } from "@/lib/utils";
-
-function subscribeOnline(onChange: () => void) {
-  window.addEventListener("online", onChange);
-  window.addEventListener("offline", onChange);
-  return () => {
-    window.removeEventListener("online", onChange);
-    window.removeEventListener("offline", onChange);
-  };
-}
 
 /** Barra fija con estado de conectividad y acciones pendientes/conflictos. */
 export function SyncStatus({ className }: { className?: string }) {
-  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  const online = useOnline();
   const { pending, retryable, conflicts, rejected, sync, syncPhotos, photoSync, records } = useOfflineContext();
   const hasWork = pending.length + retryable.length + conflicts.length + rejected.length > 0;
   const lastSynced = records

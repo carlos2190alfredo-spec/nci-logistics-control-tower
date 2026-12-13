@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireTenantRole } from "@/lib/server/auth";
+import { getApiTenantAccess } from "@/lib/server/api-tenant";
 import { getDb } from "@/lib/server/db";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
 import { logger } from "@/lib/server/logger";
 import { processOfflineBatch } from "@/lib/server/offline-sync";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom, requireJsonContentType, verifyMutationOrigin } from "@/lib/server/http-security";
-import { offlineSyncRequestSchema, type OfflineSyncResponse } from "@/lib/offline/protocol";
+import { parseOfflineSyncRequest, type OfflineSyncResponse } from "@/lib/offline/protocol";
 
 const MAX_BODY_BYTES = 512 * 1024;
 
@@ -26,7 +26,9 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > MAX_BODY_BYTES) return errorResponse("INVALID_PAYLOAD", 413);
 
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["DRIVER", "TENANT_OWNER", "DISPATCHER"]);
+  const access = await getApiTenantAccess(tenantSlug, ["DRIVER", "TENANT_OWNER", "DISPATCHER"]);
+  if (!access.ok) return access.response;
+  const { user, tenant, membership } = access;
 
   const rate = await enforceRateLimit({
     scope: "offline.sync",
@@ -51,11 +53,13 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
     return errorResponse("INVALID_PAYLOAD", 400);
   }
 
-  const parsed = offlineSyncRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    logger.warn("offline sync invalid payload", { tenantSlug, userId: user.id, issues: parsed.error.issues.length });
+  // Un comando inválido se rechaza SOLO él (ADR-066, COD-06): un 400 para el lote dejaba todos reintentando.
+  const parsed = parseOfflineSyncRequest(body);
+  if (!parsed) {
+    logger.warn("offline sync invalid payload", { tenantSlug, userId: user.id });
     return errorResponse("INVALID_PAYLOAD", 400);
   }
+  if (parsed.invalid.length) logger.warn("offline sync invalid commands", { tenantSlug, userId: user.id, count: parsed.invalid.length });
 
   const driver = await getDb().driver.findFirst({
     where: { tenantId: tenant.id, userId: user.id },
@@ -69,7 +73,7 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
     return errorResponse("ACCESS_DENIED", 403);
   }
 
-  const results = await processOfflineBatch(
+  const processed = await processOfflineBatch(
     {
       userId: user.id,
       userName: user.name,
@@ -78,12 +82,12 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
       driverId: driver.id,
       role: membership.role,
     },
-    parsed.data.commands,
+    parsed.commands,
   );
 
   const response: OfflineSyncResponse = {
-    schemaVersion: parsed.data.schemaVersion,
-    results,
+    schemaVersion: parsed.schemaVersion,
+    results: [...processed, ...parsed.invalid],
   };
 
   const requestId = request.headers.get("x-request-id") ?? "";

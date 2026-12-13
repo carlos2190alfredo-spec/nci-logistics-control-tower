@@ -3,6 +3,7 @@
 **Estado:** Aceptado  
 **Fecha:** 2026-07-11  
 **Contexto:** PWA instalable para conductor con actualizaciones controladas
+**Actualizado por:** ADR-066 (lo que sigue sobre `/login`, `start_url` y la versión de caché cambió allí)
 
 ## Contexto
 

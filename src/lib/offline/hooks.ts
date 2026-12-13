@@ -30,8 +30,8 @@ export function useOfflineQueue(owner: QueueOwner) {
   const records = useSyncExternalStore(subscribeStore, getSnapshot, getServerSnapshot);
 
   const enqueue = useCallback(
-    async (payload: OfflineCommandPayload) => {
-      const record = await enqueueCommand(stableOwner, payload);
+    async (payload: OfflineCommandPayload, meta?: { tripReference?: string }) => {
+      const record = await enqueueCommand(stableOwner, payload, meta);
       requestRefresh();
       return record;
     },

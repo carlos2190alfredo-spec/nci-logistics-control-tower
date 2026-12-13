@@ -157,7 +157,7 @@ test.describe.serial("OFFLINE-E2E driver command sync", () => {
     expect(body.error).toBe("ORIGIN_MISMATCH");
   });
 
-  test("OFFLINE-E2E-006 rechaza payload invalido", async () => {
+  test("OFFLINE-E2E-006 rechaza solo el comando invalido (ADR-066)", async () => {
     const response = await sync(apiRequest, "panatruck-demo", [
       {
         schemaVersion: 1,
@@ -171,7 +171,11 @@ test.describe.serial("OFFLINE-E2E driver command sync", () => {
         },
       },
     ]);
-    expect(response.status()).toBe(400);
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    expect(body.results).toMatchObject([{ status: "REJECTED", errorCode: "INVALID_PAYLOAD", retryable: false }]);
+    // Un sobre que no es un lote sigue siendo 400.
+    expect((await sync(apiRequest, "panatruck-demo", [])).status()).toBe(400);
   });
 
   test("OFFLINE-E2E-007 conductor no puede sincronizar viaje de otro conductor", async ({ browser }) => {

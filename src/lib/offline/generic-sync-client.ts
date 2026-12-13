@@ -30,7 +30,8 @@ function readyForSync(record: SyncLocalRecord): boolean {
   }
   if (record.status === "SYNCING") return true;
   if (record.status === "RETRYABLE_ERROR") {
-    return !record.nextRetryAt || record.nextRetryAt <= Date.now();
+    // Con la sesión vencida no hay espera creciente: al volver a entrar se envía enseguida.
+    return record.lastErrorCode === "SESSION_EXPIRED" || !record.nextRetryAt || record.nextRetryAt <= Date.now();
   }
   return record.status === "PENDING";
 }

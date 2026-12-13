@@ -8,6 +8,7 @@ export function RegisterServiceWorker() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const newDeployment = useNewDeployment();
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -52,7 +53,11 @@ export function RegisterServiceWorker() {
   }, []);
 
   const applyUpdate = useCallback(() => {
-    if (!waitingWorker) return;
+    // Sin un service worker en espera, la versión nueva se toma recargando: lo decide la persona.
+    if (!waitingWorker) {
+      window.location.reload();
+      return;
+    }
     waitingWorker.postMessage({ type: "SKIP_WAITING" });
     setUpdateAvailable(false);
   }, [waitingWorker]);
@@ -71,7 +76,7 @@ export function RegisterServiceWorker() {
 
   return (
     <>
-      {updateAvailable && (
+      {(updateAvailable || newDeployment) && (
         <div className="floating-notice fixed inset-x-0 bottom-0 z-50 p-3 sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
           <div className="flex items-center gap-3 rounded-xl bg-primary px-4 py-3 text-white shadow-lg">
             <RefreshCw aria-hidden className="size-5 shrink-0" />
@@ -87,7 +92,7 @@ export function RegisterServiceWorker() {
         </div>
       )}
 
-      {showInstallBanner && !updateAvailable && (
+      {showInstallBanner && !updateAvailable && !newDeployment && (
         <div className="floating-notice fixed inset-x-0 bottom-0 z-50 p-3 sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
           <div className="flex items-center gap-3 rounded-xl bg-surface px-4 py-3 shadow-lg ring-1 ring-border">
             <Download aria-hidden className="size-5 shrink-0 text-primary" />
@@ -112,6 +117,51 @@ export function RegisterServiceWorker() {
       )}
     </>
   );
+}
+
+const VERSION_CHECK_MS = 5 * 60 * 1000;
+
+async function fetchVersion(): Promise<string | null> {
+  try {
+    const response = await fetch("/api/version", { cache: "no-store" });
+    if (!response.ok) return null;
+    return ((await response.json()) as { version?: string }).version ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * ¿Se desplegó otra versión desde que se abrió esta pantalla? (ADR-066, UI-06). Se comprueba al volver a la app, al
+ * recuperar la señal y cada cinco minutos. Solo avisa: nunca recarga sola, para no borrar lo que se está escribiendo.
+ */
+function useNewDeployment() {
+  const [changed, setChanged] = useState(false);
+
+  useEffect(() => {
+    let loaded: string | null = null;
+    let active = true;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      const current = await fetchVersion();
+      if (!active || !current) return;
+      if (loaded === null) loaded = current;
+      else if (loaded !== current) setChanged(true);
+    };
+    const onEvent = () => void check();
+    onEvent();
+    window.addEventListener("online", onEvent);
+    document.addEventListener("visibilitychange", onEvent);
+    const interval = window.setInterval(onEvent, VERSION_CHECK_MS);
+    return () => {
+      active = false;
+      window.removeEventListener("online", onEvent);
+      document.removeEventListener("visibilitychange", onEvent);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  return changed;
 }
 
 interface BeforeInstallPromptEvent extends Event {

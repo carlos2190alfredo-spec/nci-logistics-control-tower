@@ -1,5 +1,13 @@
 # SESSION LOG
 
+## 2026-12-13 — Lote 7 (ADR-066)
+
+- El dueño aprobó el lote 7 (relayado por la sesión coordinadora). Rama `fase5/lote7-sin-conexion` desde `origin/main` `641ad3a`, con los registros del PR #28 como primeros commits.
+- Nueve pruebas de navegador y tres de base de datos fallaron contra el código anterior antes de corregir. La décima (sesión vencida) se escribió después y no se corrió contra el código anterior. La suite completa destapó que un segundo toque del conductor podía reenviar el paso anterior; se reprodujo (`L7-011`) y se corrigió.
+- No se construyó el «cascarón» sin señal (D9 sin decidir). Sin migración, sin tocar la nube y sin fusionar.
+
+---
+
 ## 2026-12-12 — Fusión del PR #26 registrada
 
 - El dueño pidió fusionar; `main` = `4d35ae7`, 5 checks en verde, despliegue de Vercel completado. Registro en commit local, para que viaje con el próximo lote. No se empezó otro lote.
@@ -447,3 +455,7 @@
 ## 2026-12-13 — Migración de ADR-065 en la nube
 
 - El dueño la aprobó. Respaldo cifrado → verificación → restauración local de prueba → `db:deploy` → comprobación en solo lectura. Sin fusionar y sin desplegar código.
+
+## 2026-12-13 — Fusión del PR #28 registrada
+
+- El dueño pidió migrar y fusionar en la sesión principal; la migración ya estaba aplicada desde esta sesión y no se repitió. La sesión principal fusionó (`641ad3a`); 5 checks en verde y despliegue de Vercel completado. Registro en commit local, para que viaje con el próximo lote. No se empezó otro lote.

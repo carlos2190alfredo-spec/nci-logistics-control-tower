@@ -26,6 +26,8 @@ export type LocalCommandRecord = {
   ownerKey: string;
   tenantSlug: string;
   actionType: "trip.transition" | "trip.incident";
+  /** Referencia del viaje para que la cola diga de cuál habla (ADR-066, UI-03). Falta en registros antiguos. */
+  tripReference?: string;
   status: LocalCommandStatus;
   attempts: number;
   createdAt: number;
@@ -120,29 +122,6 @@ export async function getPendingCommandsForOwner(ownerKey: string): Promise<Loca
 export async function nextLocalSequence(ownerKey: string): Promise<number> {
   const existing = await getPendingCommandsForOwner(ownerKey);
   return existing.reduce((max, record) => Math.max(max, record.localSequence), 0) + 1;
-}
-
-/**
- * Elimina TODOS los comandos de un ownerKey. Usado en cleanup por logout o
- * al descartar acciones pendientes con confirmación.
- */
-export async function purgeOwner(ownerKey: string): Promise<number> {
-  return withStore("readwrite", async (store) => {
-    const index = store.index("owner_sequence");
-    const range = IDBKeyRange.bound([ownerKey, 0], [ownerKey, Number.MAX_SAFE_INTEGER]);
-    let deleted = 0;
-    return new Promise<number>((resolve, reject) => {
-      const request = index.openCursor(range);
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (!cursor) return resolve(deleted);
-        cursor.delete();
-        deleted += 1;
-        cursor.continue();
-      };
-      request.onerror = () => reject(request.error);
-    });
-  });
 }
 
 /** Elimina comandos SYNCED antiguos (>24h) para el owner dado. */

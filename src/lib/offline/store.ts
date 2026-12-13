@@ -15,6 +15,8 @@ type Listener = () => void;
 let currentOwner: QueueOwner | null = null;
 let snapshot: LocalCommandRecord[] = [];
 let inFlight = false;
+/** Se pidió releer mientras se leía: sin esto, un paso recién encolado podía no aparecer. */
+let stale = false;
 const listeners = new Set<Listener>();
 
 function notify() {
@@ -22,12 +24,19 @@ function notify() {
 }
 
 async function refresh() {
-  if (!currentOwner || inFlight) return;
+  if (!currentOwner) return;
+  if (inFlight) {
+    stale = true;
+    return;
+  }
   inFlight = true;
   try {
-    const records = await listOwnerCommands(currentOwner);
-    snapshot = records;
-    notify();
+    do {
+      stale = false;
+      if (!currentOwner) return;
+      snapshot = await listOwnerCommands(currentOwner);
+      notify();
+    } while (stale);
   } finally {
     inFlight = false;
   }

@@ -156,7 +156,8 @@ export async function listPendingPhotos(ownerKey: string): Promise<OfflinePhoto[
   });
 }
 
-export async function purgeExpiredPhotos(ownerKey: string): Promise<number> {
+/** Borra las fotos de más de 7 días de cualquier sesión de este dispositivo (ADR-012). */
+export async function purgeExpiredPhotos(): Promise<number> {
   const cutoff = Date.now() - PHOTO_TTL_MS;
   return withPhotoStore("readwrite", async (store) => {
     let purged = 0;
@@ -166,7 +167,7 @@ export async function purgeExpiredPhotos(ownerKey: string): Promise<number> {
         const c = cursor.result;
         if (!c) return resolve(purged);
         const photo = c.value as OfflinePhoto;
-        if (photo.ownerKey === ownerKey && photo.createdAt < cutoff) {
+        if (photo.createdAt < cutoff) {
           c.delete();
           purged++;
         }
@@ -177,7 +178,7 @@ export async function purgeExpiredPhotos(ownerKey: string): Promise<number> {
   });
 }
 
-export async function purgeOwnerPhotos(ownerKey: string): Promise<number> {
+export async function removeOwnerPhotosMatching(matches: (ownerKey: string) => boolean): Promise<number> {
   return withPhotoStore("readwrite", async (store) => {
     let purged = 0;
     return new Promise<number>((resolve, reject) => {
@@ -185,8 +186,7 @@ export async function purgeOwnerPhotos(ownerKey: string): Promise<number> {
       cursor.onsuccess = () => {
         const c = cursor.result;
         if (!c) return resolve(purged);
-        const photo = c.value as OfflinePhoto;
-        if (photo.ownerKey === ownerKey) {
+        if (matches((c.value as OfflinePhoto).ownerKey)) {
           c.delete();
           purged++;
         }
@@ -195,6 +195,15 @@ export async function purgeOwnerPhotos(ownerKey: string): Promise<number> {
       cursor.onerror = () => reject(cursor.error);
     });
   });
+}
+
+/** Estados en los que la foto ya está en el servidor (o el servidor la rechazó): perder la copia local no pierde nada. */
+const ON_SERVER: readonly PhotoStatus[] = ["UPLOADED_QUARANTINE", "AVAILABLE", "CONFLICT"];
+
+/** Fotos de la sesión `userId::tenantId` que solo existen en este teléfono. */
+export async function countUnsentPhotos(prefix: string): Promise<number> {
+  const all = await withPhotoStore("readonly", (store) => req(store.getAll() as IDBRequest<OfflinePhoto[]>));
+  return all.filter((photo) => photo.ownerKey.startsWith(`${prefix}::`) && !ON_SERVER.includes(photo.status)).length;
 }
 
 /**

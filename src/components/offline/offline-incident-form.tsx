@@ -7,7 +7,7 @@ import { useOfflineContext } from "@/components/offline/offline-provider";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { TextArea } from "@/components/ui/field";
 
-export function OfflineIncidentFormClient({ tripId }: { tripId: string }) {
+export function OfflineIncidentFormClient({ tripId, tripReference }: { tripId: string; tripReference: string }) {
   const router = useRouter();
   const { enqueue, sync } = useOfflineContext();
   const [isPending, startTransition] = useTransition();
@@ -28,13 +28,16 @@ export function OfflineIncidentFormClient({ tripId }: { tripId: string }) {
         startTransition(() => {
           void (async () => {
             try {
-              await enqueue({
-                actionType: "trip.incident",
-                tripId,
-                category: "Retraso",
-                internalDescription,
-                customerMessage: customerMessage || undefined,
-              });
+              await enqueue(
+                {
+                  actionType: "trip.incident",
+                  tripId,
+                  category: "Retraso",
+                  internalDescription,
+                  customerMessage: customerMessage || undefined,
+                },
+                { tripReference },
+              );
               const outcome = await sync();
               (event.target as HTMLFormElement).reset();
               if (outcome.synced > 0) {
@@ -52,8 +55,13 @@ export function OfflineIncidentFormClient({ tripId }: { tripId: string }) {
         });
       }}
     >
-      <TextArea label="Descripción interna de incidencia" name="internalDescription" required />
-      <TextArea help="El cliente verá este mensaje en su portal." label="Mensaje visible al cliente" name="customerMessage" />
+      <TextArea label="Descripción interna de incidencia" maxLength={500} name="internalDescription" required />
+      <TextArea
+        help="El cliente verá este mensaje en su portal."
+        label="Mensaje visible al cliente"
+        maxLength={500}
+        name="customerMessage"
+      />
       <button className={buttonStyles({ variant: "accent", size: "lg" })} disabled={isPending} type="submit">
         {isPending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
         Reportar

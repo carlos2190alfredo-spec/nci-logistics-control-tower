@@ -3,7 +3,8 @@
   "short_name": "LCT",
   "description": "Plataforma multiempresa para transportistas de carga: solicitudes, flota, conductor, evidencias y prueba de entrega digital.",
   "lang": "es",
-  "start_url": "/login",
+  "id": "/login",
+  "start_url": "/inicio",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
@@ -30,8 +31,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Iniciar sesión",
-      "url": "/login",
+      "name": "Inicio",
+      "url": "/inicio",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     }
   ]

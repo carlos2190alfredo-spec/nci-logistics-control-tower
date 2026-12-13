@@ -45,6 +45,39 @@ export const syncActionRequestSchema = z.object({
 
 export type SyncActionRequest = z.infer<typeof syncActionRequestSchema>;
 
+const syncActionEnvelopeSchema = z.object({
+  schemaVersion: z.literal(SYNC_ACTION_SCHEMA_VERSION),
+  actions: z.array(z.unknown()).min(1).max(25),
+});
+
+/**
+ * Valida el lote acción por acción (ADR-066): una acción con un campo demasiado largo se rechaza sola. Devuelve
+ * `null` solo si el sobre es inválido o alguna acción ni siquiera trae una clave con la que responderle.
+ */
+export function parseSyncActionRequest(body: unknown): { actions: SyncAction[]; invalid: SyncActionResult[] } | null {
+  const envelope = syncActionEnvelopeSchema.safeParse(body);
+  if (!envelope.success) return null;
+  const actions: SyncAction[] = [];
+  const invalid: SyncActionResult[] = [];
+  for (const item of envelope.data.actions) {
+    const parsed = syncActionSchema.safeParse(item);
+    if (parsed.success) {
+      actions.push(parsed.data);
+      continue;
+    }
+    const key = z.string().uuid().safeParse((item as { idempotencyKey?: unknown } | null)?.idempotencyKey);
+    if (!key.success) return null;
+    invalid.push({
+      idempotencyKey: key.data,
+      status: "REJECTED",
+      errorCode: "INVALID_PAYLOAD",
+      serverTimestamp: new Date().toISOString(),
+      retryable: false,
+    });
+  }
+  return { actions, invalid };
+}
+
 export const SYNC_ACTION_RESULT_STATUS = [
   "ACCEPTED",
   "DUPLICATE",
