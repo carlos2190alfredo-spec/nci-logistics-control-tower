@@ -13,7 +13,8 @@ import { getEnabledModules } from "@/lib/server/modules";
  *
  * Idempotencia: antes de enviar se reserva (enlace, estado) en `tracking_notifications` (UNIQUE). Si la cola
  * offline reintenta la misma transición o dos pestañas avanzan a la vez, solo una reserva gana y solo ella
- * envía. Si el envío falla, la reserva se libera para que un reintento legítimo pueda volver a intentarlo.
+ * envía. Si el envío falla, el aviso queda anotado como fallido y lo reintenta el mantenimiento diario (INT-12);
+ * solo si no se puede ni anotar se libera la reserva.
  *
  * Archivo SIN "use server": no es un endpoint.
  */
@@ -70,7 +71,19 @@ export async function notifyTrackingMilestone(input: {
         { event: "tracking.milestone_email_failed", component: "tracking", tenantId: input.tenantId },
       );
       if (!sent.ok) {
-        await db.trackingNotification.delete({ where: { id: reservationId } }).catch(() => undefined);
+        await db.notificationDelivery
+          .create({
+            data: {
+              tenantId: input.tenantId,
+              channel: "EMAIL",
+              status: "FAILED",
+              recipient: link.recipientEmail,
+              subject: content.subject,
+              body: content.text,
+              metadata: { trackingLinkId: link.id, deliveryError: { code: sent.code, message: sent.message } },
+            },
+          })
+          .catch(() => db.trackingNotification.delete({ where: { id: reservationId } }).catch(() => undefined));
       }
     }
   } catch (error) {

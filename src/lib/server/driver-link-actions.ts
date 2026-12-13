@@ -10,7 +10,7 @@ import { isUniqueViolation } from "@/lib/server/db-errors";
 /**
  * Vincula (o desvincula) la ficha de un conductor con la cuenta de usuario que entra a la app del conductor.
  * Sin el vinculo, un usuario con rol Conductor no ve sus viajes. Solo se ofrecen usuarios del MISMO tenant con
- * rol DRIVER activo y que no esten vinculados a otra ficha (`Driver.userId` no es unico: se comprueba aqui).
+ * rol DRIVER activo y que no esten vinculados a otra ficha (se comprueba aqui y la base lo garantiza, DB-07).
  */
 export async function linkDriverUserAction(tenantSlug: string, driverId: string, formData: FormData): Promise<void> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"]);
@@ -40,7 +40,9 @@ export async function linkDriverUserAction(tenantSlug: string, driverId: string,
   try {
     await db.driver.updateMany({ where: { id: driverId, tenantId: tenant.id }, data: { userId: driverMembership.userId } });
   } catch (error) {
+    // DB-07: otra pestaña vinculó esta cuenta a otra ficha entre la comprobación y el guardado.
     if (!isUniqueViolation(error)) throw error;
+    redirect(`${back}?aviso=usuario-no-valido`);
   }
   await audit({
     tenantId: tenant.id, actorId: user.id, actorRole: membership.role,

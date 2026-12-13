@@ -3,7 +3,7 @@ import type { FileStatus, ScanVerdict as PrismaScanVerdict } from "@/generated/p
 import { getDb } from "@/lib/server/db";
 import { getAntivirusProvider, type AntivirusProvider, type ScanResult } from "@/lib/server/antivirus";
 import { getStorageBucket, uploadBuffer, getStorageClient } from "@/lib/server/storage";
-import { CopyObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { logger } from "@/lib/server/logger";
 import { stripExif } from "@/lib/server/exif-strip";
 import { isCdrImageMime, isCdrReleaseEnabled, reencodeImage } from "@/lib/server/image-cdr";
@@ -273,21 +273,25 @@ export async function promoteFile(fileAttachmentId: string): Promise<{ objectKey
   const client = getStorageClient();
   const bucket = getStorageBucket();
 
-  await client.send(
-    new CopyObjectCommand({
-      Bucket: bucket,
-      CopySource: `${bucket}/${attachment.quarantineKey}`,
-      Key: objectKey,
-    }),
-  );
+  try {
+    await client.send(
+      new CopyObjectCommand({
+        Bucket: bucket,
+        CopySource: `${bucket}/${attachment.quarantineKey}`,
+        Key: objectKey,
+      }),
+    );
+  } catch (error) {
+    // CR-04: una corrida anterior pudo copiar y borrar la cuarentena sin llegar a anotarlo. Si el destino existe, se
+    // termina de anotar; si no, el fallo es real.
+    const promoted = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: objectKey })).then(
+      () => true,
+      () => false,
+    );
+    if (!promoted) throw error;
+  }
 
-  await client.send(
-    new DeleteObjectCommand({
-      Bucket: bucket,
-      Key: attachment.quarantineKey,
-    }),
-  );
-
+  // Primero se anota y después se borra: si la base falla, la cuarentena sigue ahí para el próximo intento.
   await db.fileAttachment.update({
     where: { id: fileAttachmentId },
     data: {
@@ -296,6 +300,15 @@ export async function promoteFile(fileAttachmentId: string): Promise<{ objectKey
       promotedAt: new Date(),
     },
   });
+
+  await client
+    .send(new DeleteObjectCommand({ Bucket: bucket, Key: attachment.quarantineKey }))
+    .catch((error: unknown) => {
+      logger.warn("file quarantine copy not deleted", {
+        fileAttachmentId,
+        safeMessage: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+      });
+    });
 
   logger.info("file promoted", { fileAttachmentId, objectKey });
   return { objectKey };

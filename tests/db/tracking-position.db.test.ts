@@ -16,6 +16,8 @@ vi.mock("@/lib/server/mail", async (importOriginal) => ({
 
 import { pruneExpiredRecords } from "@/lib/server/cron-maintenance";
 import { getTripPositions } from "@/lib/server/driver-position-data";
+import { trySendMail } from "@/lib/server/mail";
+import { retryFailedEmails } from "@/lib/server/mail-retry";
 import { processOfflineBatch } from "@/lib/server/offline-sync";
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import { getPublicTracking, getTripTrackingLinks } from "@/lib/server/tracking-data";
@@ -224,6 +226,22 @@ describe("correos en hitos (BD real)", () => {
     await makeLink(a, other.id, { email: null });
     await notifyTrackingMilestone({ tenantId: a.id, tripId: other.id, toStatus: "DELIVERED" });
     expect(sent).toHaveLength(0);
+  });
+
+  it("si el correo falla, el mantenimiento lo reintenta, pero no a un enlace ya revocado (INT-12)", async () => {
+    await setModule(a.id, "tracking", true);
+    const trip = await makeTrip(a, basicsA, "DRIVER_CONFIRMED");
+    await makeLink(a, trip.id);
+    await makeLink(a, trip.id, { email: "segundo@example.com" });
+    const down = { ok: false as const, code: "ECONNREFUSED", message: "sin SMTP" };
+    vi.mocked(trySendMail).mockResolvedValueOnce(down).mockResolvedValueOnce(down);
+    await notifyTrackingMilestone({ tenantId: a.id, tripId: trip.id, toStatus: "IN_TRANSIT" });
+    expect(await db.notificationDelivery.count({ where: { tenantId: a.id, status: "FAILED" } })).toBe(2);
+
+    await db.trackingLink.updateMany({ where: { tripId: trip.id, recipientEmail: "segundo@example.com" }, data: { revokedAt: new Date() } });
+    await retryFailedEmails();
+    expect(sent.map((mail) => mail.to)).toEqual(["cliente@example.com"]);
+    expect(await db.notificationDelivery.count({ where: { tenantId: a.id, status: "SENT" } })).toBe(1);
   });
 
   it("un tenant no avisa por los enlaces de un viaje ajeno", async () => {

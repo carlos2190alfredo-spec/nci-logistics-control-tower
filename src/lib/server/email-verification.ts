@@ -1,6 +1,6 @@
 import { appUrl } from "@/lib/server/app-url";
 import { getDb } from "@/lib/server/db";
-import { createOpaqueToken } from "@/lib/server/crypto";
+import { createOpaqueToken, hashToken } from "@/lib/server/crypto";
 import { sendMail } from "@/lib/server/mail";
 import { emailVerificationEmail } from "@/lib/server/email-templates";
 
@@ -14,7 +14,8 @@ export async function generateEmailVerifyToken(
   const db = getDb();
   await db.user.update({
     where: { id: userId },
-    data: { emailVerifyToken: token, emailVerifyTokenExpiresAt: expiresAt },
+    // SEG-12: como los demás tokens, en la base solo queda su huella.
+    data: { emailVerifyToken: hashToken(token), emailVerifyTokenExpiresAt: expiresAt },
   });
   return token;
 }
@@ -47,7 +48,7 @@ export async function verifyEmailToken(
 ): Promise<{ ok: true; userId: string } | { ok: false; error: string }> {
   const db = getDb();
   const user = await db.user.findUnique({
-    where: { emailVerifyToken: token },
+    where: { emailVerifyToken: hashToken(token) },
     select: { id: true, emailVerified: true, emailVerifyTokenExpiresAt: true },
   });
 

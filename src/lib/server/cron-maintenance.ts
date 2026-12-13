@@ -3,7 +3,9 @@ import { EVIDENCE_DOCUMENT_VISIBILITY } from "@/lib/domain/proof-evidence";
 import type { HealthSummary, ServiceStatus } from "@/lib/observability/health";
 import { runHealthChecks } from "@/lib/observability/health";
 import { raiseAlert, resolveAlert, type AlertInput } from "@/lib/observability/alerts";
+import { alertIfBackupStale } from "@/lib/server/backup-freshness";
 import { getDb } from "@/lib/server/db";
+import { retryFailedEmails, type MailRetrySummary } from "@/lib/server/mail-retry";
 import { getAntivirusProvider, type AntivirusProvider } from "@/lib/server/antivirus";
 import { FilePipelineError, promoteFile, rejectFile, scanFile, type PipelineDeps } from "@/lib/server/file-pipeline";
 import { CDR_IMAGE_MIME_TYPES, isCdrImageMime, isCdrReleaseEnabled } from "@/lib/server/image-cdr";
@@ -19,6 +21,8 @@ import { pruneExpiredRateLimits } from "@/lib/server/rate-limit";
  *  1. Reescanear archivos que quedaron en cuarentena porque el antivirus no estaba disponible.
  *  2. Purgar buckets de rate limit y recibos offline vencidos.
  *  3. Ejecutar los health checks y levantar/resolver la alerta operativa.
+ *  4. Reintentar los correos que no salieron.
+ *  5. Avisar si el último respaldo programado correcto es demasiado viejo.
  *
  * Cada tarea es independiente: una falla se registra, se reporta en el resumen y no impide
  * que corran las demas. El resumen solo contiene conteos y estados (nunca datos de negocio).
@@ -73,6 +77,8 @@ export type MaintenanceSummary = {
   rescan: RescanSummary | null;
   prune: PruneSummary;
   health: HealthTaskSummary | null;
+  /** Reintento de correos fallidos (INT-12). */
+  mail: MailRetrySummary | null;
 };
 
 /** Ventana de antiguedad de los archivos a reescanear respecto a `now`. */
@@ -130,7 +136,7 @@ async function settleReceipt(fileAttachmentId: string, status: "COMPLETE" | "REJ
  * el Document se crea justo despues de promover; si el escaneo quedo pendiente nunca se creo.
  * Todo se deriva de la fila FileAttachment (tenant, viaje) y se valida contra el tenant del viaje.
  */
-async function publishPromotedDocument(fileAttachmentId: string, objectKey: string) {
+export async function publishPromotedDocument(fileAttachmentId: string, objectKey: string) {
   const db = getDb();
   const attachment = await db.fileAttachment.findUnique({
     where: { id: fileAttachmentId },
@@ -147,34 +153,38 @@ async function publishPromotedDocument(fileAttachmentId: string, objectKey: stri
   });
   if (!attachment?.tripId) return;
 
-  const existing = await db.document.findFirst({
-    where: { tenantId: attachment.tenantId, objectKey },
-    select: { id: true },
-  });
-  if (existing) return;
-
   const trip = await db.trip.findFirst({
     where: { id: attachment.tripId, tenantId: attachment.tenantId },
     select: { customerAccountId: true },
   });
   if (!trip) return;
 
-  await db.document.create({
-    data: {
-      tenantId: attachment.tenantId,
-      customerAccountId: trip.customerAccountId,
-      tripId: attachment.tripId,
-      proofId: attachment.proofId,
-      filename: attachment.filename,
-      mimeType: attachment.mimeType,
-      sizeBytes: attachment.sizeBytes,
-      bucket: attachment.bucket,
-      objectKey,
-      // Evidencia del conductor: nace INTERNAL como en el flujo normal; solo
-      // approveProofAction la publica al cliente.
-      visibility: EVIDENCE_DOCUMENT_VISIBILITY,
-      uploadedById: attachment.uploadedById,
-    },
+  // INT-13: dos corridas a la vez veían «no existe» y creaban dos. El candado es por objeto y dura la transacción.
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${objectKey}, 0))`;
+    const existing = await tx.document.findFirst({
+      where: { tenantId: attachment.tenantId, objectKey },
+      select: { id: true },
+    });
+    if (existing) return;
+
+    await tx.document.create({
+      data: {
+        tenantId: attachment.tenantId,
+        customerAccountId: trip.customerAccountId,
+        tripId: attachment.tripId,
+        proofId: attachment.proofId,
+        filename: attachment.filename,
+        mimeType: attachment.mimeType,
+        sizeBytes: attachment.sizeBytes,
+        bucket: attachment.bucket,
+        objectKey,
+        // Evidencia del conductor: nace INTERNAL como en el flujo normal; solo
+        // approveProofAction la publica al cliente.
+        visibility: EVIDENCE_DOCUMENT_VISIBILITY,
+        uploadedById: attachment.uploadedById,
+      },
+    });
   });
 }
 
@@ -397,8 +407,10 @@ export async function runMaintenance(now: Date = new Date()): Promise<Maintenanc
   const rescan = await guarded("rescan", failedTasks, () => rescanStuckFiles(now));
   const prune = await pruneExpiredRecords(now);
   const health = await guarded("health", failedTasks, () => checkHealthAndAlert());
+  const mail = await guarded("mail", failedTasks, () => retryFailedEmails(now));
+  await guarded("backup", failedTasks, () => alertIfBackupStale(now));
 
   if (Object.values(prune).some((value) => value === null)) failedTasks.push("prune");
 
-  return { ok: failedTasks.length === 0, failedTasks, rescan, prune, health };
+  return { ok: failedTasks.length === 0, failedTasks, rescan, prune, health, mail };
 }

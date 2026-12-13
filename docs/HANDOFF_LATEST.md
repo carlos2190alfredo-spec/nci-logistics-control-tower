@@ -1,9 +1,30 @@
 # HANDOFF LATEST
 
-## 2026-12-13 — Lote 7: sin conexión y app instalada (ADR-066) — rama `fase5/lote7-sin-conexion`
+## 2026-12-13 — Lote 8: operación en la nube y defensa en profundidad (ADR-067) — rama `fase5/lote8-operacion`, PR en borrador
+
+- Leer `docs/decisions/ADR-067-cloud-operations-and-defense-in-depth.md`.
+- **Para fusionar, en orden:** (1) con permiso, `pnpm db:precheck` contra la nube; (2) respaldo y `pnpm db:deploy` de `20261214000000_tenant_integrity_and_rls`; (3) fusionar; (4) probar un acceso con MFA.
+- Duplicados a limpiar: 0 en local y 0 en la nube (contados por la sesión principal en solo lectura; no contó importes negativos).
+- Decidido por el dueño: copia externa gratuita (R2), correo + monitor gratuito, firmas antiguas se conservan. Las cuentas, claves y tareas las crea él: `docs/OPERATIONS_BACKUP_AND_ALERTS.md`.
+- Variables y tareas nuevas en la nube: ninguna.
+
+---
+
+## 2026-12-13 — PR #29 (lote 7) fusionado y desplegado
+
+- `main` = `ed92e49`; el estado de Vercel de ese commit es «Deployment has completed». Fusionado por la sesión principal con la respuesta del dueño («Sí, cuando pase»).
+- Sin migración ni variables nuevas.
+- Sin comprobar en Production: `/api/version` (depende de las variables de sistema de Vercel), el aviso de versión nueva entre dos despliegues, la app instalada y el uso sin señal en un teléfono real.
+- Sigue pendiente D9 (abrir la app del conductor sin señal).
+- Este registro está en un commit local de `fase5/lote7-sin-conexion`: llevarlo en el PR del próximo lote.
+- **No empezar otro lote sin decisión del dueño.**
+
+---
+
+## 2026-12-13 — Lote 7: sin conexión y app instalada (ADR-066) — rama `fase5/lote7-sin-conexion`, PR #29 (fusionado; ver arriba)
 
 - Leer `docs/decisions/ADR-066-offline-queue-and-installed-app.md`.
-- Sin migración. `CACHE_VERSION` = `nci-lct-v5`. **Sin fusionar y sin desplegar.**
+- Sin migración. `CACHE_VERSION` = `nci-lct-v5`. Fusionado y desplegado después.
 - Cambio de contrato: un comando inválido en la sincronización del conductor ya no devuelve 400; vuelve `REJECTED` dentro de un 200.
 - Para el dueño: D9 (abrir la app del conductor sin señal) sigue pendiente; las fotos sin enviar de más de 7 días se borran del teléfono (regla de ADR-012 que ahora sí se cumple).
 - UI-02: el fallo de la pantalla «Sin conexión» que sospechaba la auditoría no se reprodujo; aun así quedó autónoma.

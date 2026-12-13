@@ -187,38 +187,41 @@ export async function generateDriverRecommendationAction(formData: FormData) {
     now,
   });
 
-  await db.driverAssignmentRecommendation.deleteMany({
-    where: { tenantId: tenant.id, tripId: trip.id, status: "GENERATED" },
-  });
-
   const allScored = [
     ...(result.recommended ? [result.recommended] : []),
     ...result.alternatives,
     ...result.disqualified,
   ];
 
-  if (allScored.length > 0) {
-    await db.driverAssignmentRecommendation.createMany({
-      data: allScored.map((s, i) => ({
-        tenantId: tenant.id,
-        tripId: trip.id,
-        driverId: s.driverId,
-        status: "GENERATED" as const,
-        score: s.score,
-        rank: i + 1,
-        recommendationTitle: s.isEligible
-          ? `Conductor ${s.driverName} — Score ${s.score}`
-          : `Descartado: ${s.driverName}`,
-        explanation: s.isEligible
-          ? s.reasons.join(". ")
-          : s.disqualificationReason ?? "No elegible",
-        riskLevel: result.riskLevel,
-        reasonsJson: s.reasons,
-        warningsJson: s.warnings,
-        generatedBy: "RULES_ENGINE" as const,
-      })),
+  // DB-14: las sugerencias se reemplazan enteras, de a una generación por viaje.
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM trips WHERE id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR NO KEY UPDATE`;
+    await tx.driverAssignmentRecommendation.deleteMany({
+      where: { tenantId: tenant.id, tripId: trip.id, status: "GENERATED" },
     });
-  }
+    if (allScored.length > 0) {
+      await tx.driverAssignmentRecommendation.createMany({
+        data: allScored.map((s, i) => ({
+          tenantId: tenant.id,
+          tripId: trip.id,
+          driverId: s.driverId,
+          status: "GENERATED" as const,
+          score: s.score,
+          rank: i + 1,
+          recommendationTitle: s.isEligible
+            ? `Conductor ${s.driverName} — Score ${s.score}`
+            : `Descartado: ${s.driverName}`,
+          explanation: s.isEligible
+            ? s.reasons.join(". ")
+            : s.disqualificationReason ?? "No elegible",
+          riskLevel: result.riskLevel,
+          reasonsJson: s.reasons,
+          warningsJson: s.warnings,
+          generatedBy: "RULES_ENGINE" as const,
+        })),
+      });
+    }
+  });
 
   await audit({
     tenantId: tenant.id,

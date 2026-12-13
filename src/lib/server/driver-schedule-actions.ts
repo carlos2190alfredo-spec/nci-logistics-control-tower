@@ -27,12 +27,14 @@ export async function saveDriverScheduleAction(
   const parsed = parseWeeklySchedule(formData);
   if ("error" in parsed) return actionError(parsed.error);
 
-  await db.$transaction([
-    db.driverWorkSchedule.deleteMany({ where: { tenantId: tenant.id, driverId: driver.id } }),
-    db.driverWorkSchedule.createMany({
+  // DB-14: el candado de la ficha serializa dos guardados; sin él, el segundo no ve las filas nuevas del primero.
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM drivers WHERE id = ${driver.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR NO KEY UPDATE`;
+    await tx.driverWorkSchedule.deleteMany({ where: { tenantId: tenant.id, driverId: driver.id } });
+    await tx.driverWorkSchedule.createMany({
       data: parsed.schedules.map((entry) => ({ tenantId: tenant.id, driverId: driver.id, ...entry })),
-    }),
-  ]);
+    });
+  });
 
   await audit({
     tenantId: tenant.id,

@@ -12,6 +12,15 @@ type AuditInput = {
   supportSessionId?: string | null;
 };
 
+/** Valores que nunca se copian a la auditoría (SEG-12): la firma del receptor es un dato personal y pesado. */
+const OMITTED_KEYS = new Set(["signatureSvg"]);
+
+function toAuditJson(value: unknown) {
+  return value === undefined
+    ? undefined
+    : JSON.parse(JSON.stringify(value, (key, item) => (OMITTED_KEYS.has(key) && item ? "[omitido]" : item)));
+}
+
 export async function audit(input: AuditInput) {
   const db = getDb();
 
@@ -23,8 +32,8 @@ export async function audit(input: AuditInput) {
       action: input.action,
       entity: input.entity,
       entityId: input.entityId ?? null,
-      before: input.before === undefined ? undefined : JSON.parse(JSON.stringify(input.before)),
-      after: input.after === undefined ? undefined : JSON.parse(JSON.stringify(input.after)),
+      before: toAuditJson(input.before),
+      after: toAuditJson(input.after),
       supportSessionId: input.supportSessionId ?? null,
     },
   });

@@ -114,8 +114,10 @@ pnpm backup:verify backups/<directorio>
   un proyecto nuevo hay que volver a ejecutar `infra/supabase/harden.sql`.
 - El manifiesto guarda host, base y esquema, **no** usuario ni contrasena (no va cifrado).
 - Un dump o un cifrado fallido no deja el `.sql` en claro en disco.
-- No hay planificador: el backup no corre solo. Programelo en el equipo autorizado (cron o
-  tarea programada) segun `docs/BACKUP_RETENTION_POLICY.md`.
+- No hay planificador: el backup no corre solo. Para programarlo en el equipo autorizado (cron o
+  tarea programada) use `pnpm backup:scheduled` (base, archivos y configuracion; verifica, registra
+  en `job_runs`, conserva `BACKUP_KEEP` copias en `BACKUP_OUTPUT_DIR` y alerta si falla; ADR-067).
+  Frecuencia y destino fuera del equipo: pendientes de decision del dueno.
 
 Archivos de Storage: `pnpm backup:minio` con `MINIO_ENDPOINT` (endpoint S3 de Supabase),
 `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET` y `STORAGE_REGION` del entorno de
