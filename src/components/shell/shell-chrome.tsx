@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Ellipsis, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Shield, X } from "lucide-react";
-import { logoutAction } from "@/lib/server/actions";
+import { Ellipsis, Menu, PanelLeftClose, PanelLeftOpen, Shield, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/ui/brand";
 import { GlobalSearch } from "@/components/shell/global-search";
 import { OfflineQueueBadge } from "@/components/offline/offline-queue-badge";
+import { ShellLogout } from "@/components/offline/shell-logout";
 import { useEnabledModules } from "@/components/shell/tenant-modules";
 import type { OptionalModuleKey } from "@/lib/modules";
 
@@ -354,15 +354,7 @@ export function ShellChrome({
                 <Shield aria-hidden className="size-4" />
                 <span className="hidden sm:inline">Seguridad</span>
               </Link>
-              <form action={logoutAction}>
-                <button
-                  className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
-                  type="submit"
-                >
-                  <LogOut aria-hidden className="size-4" />
-                  Salir
-                </button>
-              </form>
+              <ShellLogout />
             </div>
           </div>
         </header>

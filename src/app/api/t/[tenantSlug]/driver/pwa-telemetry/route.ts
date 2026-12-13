@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireTenantRole } from "@/lib/server/auth";
+import { getApiTenantAccess } from "@/lib/server/api-tenant";
 import { verifyMutationOrigin, requireJsonContentType, clientIpFrom } from "@/lib/server/http-security";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { logger } from "@/lib/observability/logger";
@@ -44,7 +44,9 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > MAX_BODY) return NextResponse.json({ error: "PAYLOAD_TOO_LARGE" }, { status: 413 });
 
-  const { user, tenant } = await requireTenantRole(tenantSlug, ["DRIVER"]);
+  const access = await getApiTenantAccess(tenantSlug, ["DRIVER"]);
+  if (!access.ok) return access.response;
+  const { user, tenant } = access;
 
   const rate = await enforceRateLimit({
     scope: "pwa.telemetry",

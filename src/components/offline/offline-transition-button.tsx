@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useOfflineContext } from "@/components/offline/offline-provider";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { tripStatusLabel } from "@/lib/ui/status";
-import type { TripStatus } from "@/generated/prisma";
+import type { TenantRole, TripStatus } from "@/generated/prisma";
+import { nextStatuses } from "@/lib/domain/state-machine";
 import { DRIVER_ALLOWED_TRANSITIONS } from "@/lib/offline/protocol";
 import { effectiveNextStatus } from "@/lib/offline/effective-next-status";
+import { projectTripStatus } from "@/lib/offline/queue-order";
 
 /**
  * Selector + botón de avance que:
@@ -46,20 +48,29 @@ function readPositionOnce(): Promise<{ latitude: number; longitude: number; accu
 
 export function OfflineTransitionButton({
   tripId,
-  options,
+  tripReference,
+  currentStatus,
+  renderedAt,
+  role,
   capturePosition = false,
 }: {
   tripId: string;
-  options: TripStatus[];
+  tripReference: string;
+  /** Estado que conoce el servidor; las opciones salen de este más los pasos sin enviar (ADR-066). */
+  currentStatus: TripStatus;
+  /** Cuándo leyó el servidor `currentStatus`: lo confirmado después todavía no está en pantalla. */
+  renderedAt: string;
+  role: TenantRole;
   /** El conductor aceptó registrar su posición al cambiar de estado (el servidor lo vuelve a comprobar). */
   capturePosition?: boolean;
 }) {
   const router = useRouter();
-  const { enqueue, sync } = useOfflineContext();
-  const [isPending, startTransition] = useTransition();
+  const { enqueue, sync, records } = useOfflineContext();
+  const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const filtered = options.filter((status) => (DRIVER_ALLOWED_TRANSITIONS as readonly string[]).includes(status));
+  const projected = projectTripStatus(currentStatus, tripId, records, role, renderedAt);
+  const filtered = nextStatuses(projected, role).filter((status) => (DRIVER_ALLOWED_TRANSITIONS as readonly string[]).includes(status));
   const [selectedStatus, setSelectedStatus] = useState<TripStatus | "">(filtered[0] ?? "");
   // COD-01: el valor enviado sale SIEMPRE de las opciones vigentes, no del estado guardado en el primer render.
   const nextStatus = effectiveNextStatus(selectedStatus, filtered);
@@ -71,18 +82,21 @@ export function OfflineTransitionButton({
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!nextStatus) return;
-        startTransition(() => {
-          void (async () => {
+        if (!nextStatus || busy) return;
+        setBusy(true);
+        void (async () => {
             try {
               const position = capturePosition ? await readPositionOnce() : undefined;
-              await enqueue({
-                actionType: "trip.transition",
-                tripId,
-                nextStatus: nextStatus as TripStatus,
-                note: "Acción registrada por conductor.",
-                ...(position ? { position } : {}),
-              });
+              await enqueue(
+                {
+                  actionType: "trip.transition",
+                  tripId,
+                  nextStatus: nextStatus as TripStatus,
+                  note: "Acción registrada por conductor.",
+                  ...(position ? { position } : {}),
+                },
+                { tripReference },
+              );
               const outcome = await sync();
               if (outcome.synced > 0) {
                 setFeedback(`Acción confirmada por el servidor: «${tripStatusLabel[nextStatus as TripStatus]}».`);
@@ -99,9 +113,10 @@ export function OfflineTransitionButton({
               }
             } catch {
               setFeedback("No se pudo guardar la acción. Reintente.");
+            } finally {
+              setBusy(false);
             }
           })();
-        });
       }}
     >
       <label className="grid gap-1.5 text-sm font-medium text-foreground">
@@ -119,8 +134,8 @@ export function OfflineTransitionButton({
           ))}
         </select>
       </label>
-      <button className={buttonStyles({ variant: "secondary", size: "lg" })} disabled={isPending} type="submit">
-        {isPending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
+      <button className={buttonStyles({ variant: "secondary", size: "lg" })} disabled={busy} type="submit">
+        {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
         Confirmar acción
       </button>
       {feedback ? (

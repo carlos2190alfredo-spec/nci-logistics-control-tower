@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ZodError } from "zod";
 import { getDb } from "@/lib/server/db";
 import { ErrorCodes } from "@/lib/server/errors";
 import { logger } from "@/lib/server/logger";
@@ -26,6 +27,156 @@ function isPrismaUniqueViolation(error: unknown): boolean {
   );
 }
 
+/** La clave ya tiene recibo: la está ejecutando (o la ejecutó) otra petición. */
+class ReceiptAlreadyClaimed extends Error {}
+
+/** El handler dijo que no: deshace el recibo reclamado antes de registrar el rechazo. */
+class HandlerRefused extends Error {
+  constructor(readonly result: { errorCode: string; retryable: boolean }) {
+    super(result.errorCode);
+  }
+}
+
+function receiptData(ctx: SyncCtx, action: SyncAction, payloadHash: string) {
+  return {
+    tenantId: ctx.tenantId,
+    userId: ctx.userId,
+    idempotencyKey: action.idempotencyKey,
+    actionId: action.actionId,
+    payloadHash,
+    clientQueuedAt: new Date(action.clientQueuedAt),
+    expiresAt: new Date(Date.now() + RECEIPT_TTL_DAYS * 24 * 60 * 60 * 1000),
+  };
+}
+
+function receiptKey(ctx: SyncCtx, action: SyncAction) {
+  return {
+    tenantId_userId_idempotencyKey: {
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      idempotencyKey: action.idempotencyKey,
+    },
+  };
+}
+
+/** Respuesta para una clave que ya tiene recibo, o `null` si no lo tiene. */
+async function replayReceipt(ctx: SyncCtx, action: SyncAction, payloadHash: string): Promise<SyncActionResult | null> {
+  const existing = await getDb().syncActionReceipt.findUnique({ where: receiptKey(ctx, action) });
+  if (!existing) return null;
+
+  if (existing.payloadHash !== payloadHash) {
+    await audit({
+      tenantId: ctx.tenantId,
+      actorId: ctx.userId,
+      actorRole: ctx.role,
+      action: "sync.action.payload_tampered",
+      entity: "SyncActionReceipt",
+      entityId: existing.id,
+      before: { previousHash: existing.payloadHash },
+      after: { attemptedHash: payloadHash, actionId: action.actionId },
+    });
+    return outcome(action, "REJECTED", { errorCode: ErrorCodes.PAYLOAD_TAMPERED });
+  }
+
+  return {
+    idempotencyKey: action.idempotencyKey,
+    status: existing.status === "ACCEPTED" ? "DUPLICATE" : (existing.status as SyncActionResult["status"]),
+    serverEntityId: existing.resultEntityId ?? undefined,
+    errorCode: existing.errorCode ?? undefined,
+    serverTimestamp: existing.processedAt.toISOString(),
+    retryable: false,
+  };
+}
+
+function outcome(
+  action: SyncAction,
+  status: SyncActionResult["status"],
+  extra: { errorCode?: string; serverEntityId?: string; retryable?: boolean } = {},
+): SyncActionResult {
+  return {
+    idempotencyKey: action.idempotencyKey,
+    status,
+    serverTimestamp: new Date().toISOString(),
+    ...extra,
+    retryable: extra.retryable ?? false,
+  };
+}
+
+/**
+ * Traduce un fallo definitivo a su código. Reintentar un dato inválido o un código repetido daría lo mismo siempre
+ * (ADR-066, COD-07): se rechaza para que la persona lo vea y lo descarte.
+ */
+function permanentErrorCode(error: unknown): string | null {
+  if (error instanceof HandlerRefused) return error.result.retryable ? null : error.result.errorCode;
+  if (error instanceof ZodError) return "INVALID_PAYLOAD";
+  if (isPrismaUniqueViolation(error)) return "DUPLICATE_CODE";
+  return null;
+}
+
+async function processAction(ctx: SyncCtx, action: SyncAction): Promise<SyncActionResult> {
+  const payloadHash = hashAction(action);
+
+  // Whitelist server-side. Si un cliente inyecta un actionId desconocido
+  // (incluidos "__proto__"/"constructor"), se rechaza sin ejecutar nada.
+  const entry = getSyncActionEntry(action.actionId);
+  if (!entry) return outcome(action, "REJECTED", { errorCode: "UNKNOWN_ACTION" });
+
+  if (!entry.allowedRoles.includes(ctx.role)) {
+    return outcome(action, "UNAUTHORIZED", { errorCode: ErrorCodes.ACCESS_DENIED });
+  }
+
+  try {
+    const replay = await replayReceipt(ctx, action, payloadHash);
+    if (replay) return replay;
+
+    // El recibo se reclama PRIMERO y en la misma transacción que el efecto (ADR-066, DB-12): otra petición con la
+    // misma clave espera al UNIQUE y no ejecuta nada; si algo falla, no queda ni recibo ni efecto.
+    const done = await getDb().$transaction(async (tx) => {
+      try {
+        await tx.syncActionReceipt.create({ data: { ...receiptData(ctx, action, payloadHash), status: "ACCEPTED" } });
+      } catch (error) {
+        if (isPrismaUniqueViolation(error)) throw new ReceiptAlreadyClaimed();
+        throw error;
+      }
+      const result = await entry.handler(ctx, recordToFormData(action.formData), tx);
+      if (!result.ok) throw new HandlerRefused(result);
+      await tx.syncActionReceipt.update({ where: receiptKey(ctx, action), data: { resultEntityId: result.entityId } });
+      return result;
+    });
+
+    await audit({
+      tenantId: ctx.tenantId,
+      actorId: ctx.userId,
+      actorRole: ctx.role,
+      entityId: done.entityId,
+      ...done.audit,
+    });
+    return outcome(action, "ACCEPTED", { serverEntityId: done.entityId });
+  } catch (error) {
+    if (error instanceof ReceiptAlreadyClaimed) {
+      const replay = await replayReceipt(ctx, action, payloadHash);
+      if (replay) return replay;
+    }
+
+    const errorCode = permanentErrorCode(error);
+    if (errorCode) {
+      try {
+        await getDb().syncActionReceipt.create({ data: { ...receiptData(ctx, action, payloadHash), status: "REJECTED", errorCode } });
+      } catch (receiptError) {
+        if (!isPrismaUniqueViolation(receiptError)) throw receiptError;
+      }
+      return outcome(action, "REJECTED", { errorCode });
+    }
+
+    logger.error("generic sync action failed", {
+      idempotencyKey: action.idempotencyKey,
+      actionId: action.actionId,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return outcome(action, "RETRYABLE", { errorCode: ErrorCodes.SYNC_RETRYABLE, retryable: true });
+  }
+}
+
 /**
  * Procesa un lote de acciones offline genéricas.
  * - Idempotencia: SyncActionReceipt.tenantId_userId_idempotencyKey UNIQUE.
@@ -41,167 +192,9 @@ export async function processSyncActionBatch(
   const results: SyncActionResult[] = [];
   // Orden por localSequence para que un cliente que encoló varias acciones
   // dependientes las vea aplicadas en orden.
-  const ordered = [...actions].sort((a, b) => a.localSequence - b.localSequence);
-  const db = getDb();
-
-  for (const action of ordered) {
-    const payloadHash = hashAction(action);
-
-    // Whitelist server-side. Si un cliente inyecta un actionId desconocido
-    // (incluidos "__proto__"/"constructor"), se rechaza sin ejecutar nada.
-    const entry = getSyncActionEntry(action.actionId);
-    if (!entry) {
-      results.push({
-        idempotencyKey: action.idempotencyKey,
-        status: "REJECTED",
-        errorCode: "UNKNOWN_ACTION",
-        serverTimestamp: new Date().toISOString(),
-        retryable: false,
-      });
-      continue;
-    }
-
-    if (!entry.allowedRoles.includes(ctx.role)) {
-      results.push({
-        idempotencyKey: action.idempotencyKey,
-        status: "UNAUTHORIZED",
-        errorCode: ErrorCodes.ACCESS_DENIED,
-        serverTimestamp: new Date().toISOString(),
-        retryable: false,
-      });
-      continue;
-    }
-
-    try {
-      // Chequeo previo: si existe receipt, devolver su resultado.
-      const existing = await db.syncActionReceipt.findUnique({
-        where: {
-          tenantId_userId_idempotencyKey: {
-            tenantId: ctx.tenantId,
-            userId: ctx.userId,
-            idempotencyKey: action.idempotencyKey,
-          },
-        },
-      });
-
-      if (existing) {
-        if (existing.payloadHash !== payloadHash) {
-          await audit({
-            tenantId: ctx.tenantId,
-            actorId: ctx.userId,
-            actorRole: ctx.role,
-            action: "sync.action.payload_tampered",
-            entity: "SyncActionReceipt",
-            entityId: existing.id,
-            before: { previousHash: existing.payloadHash },
-            after: { attemptedHash: payloadHash, actionId: action.actionId },
-          });
-          results.push({
-            idempotencyKey: action.idempotencyKey,
-            status: "REJECTED",
-            errorCode: ErrorCodes.PAYLOAD_TAMPERED,
-            serverTimestamp: new Date().toISOString(),
-            retryable: false,
-          });
-          continue;
-        }
-
-        const status: SyncActionResult["status"] =
-          existing.status === "ACCEPTED"
-            ? "DUPLICATE"
-            : (existing.status as SyncActionResult["status"]);
-
-        results.push({
-          idempotencyKey: action.idempotencyKey,
-          status,
-          serverEntityId: existing.resultEntityId ?? undefined,
-          errorCode: existing.errorCode ?? undefined,
-          serverTimestamp: existing.processedAt.toISOString(),
-          retryable: false,
-        });
-        continue;
-      }
-
-      // Ejecutar handler. Race condition: si otra request con misma key
-      // llega antes del commit, el UNIQUE del receipt aborta la tx.
-      const formData = recordToFormData(action.formData);
-      const handlerResult = await entry.handler(ctx, formData);
-
-      if (!handlerResult.ok) {
-        try {
-          await db.syncActionReceipt.create({
-            data: {
-              tenantId: ctx.tenantId,
-              userId: ctx.userId,
-              idempotencyKey: action.idempotencyKey,
-              actionId: action.actionId,
-              payloadHash,
-              status: handlerResult.retryable ? "FAILED" : "REJECTED",
-              errorCode: handlerResult.errorCode,
-              clientQueuedAt: new Date(action.clientQueuedAt),
-              expiresAt: new Date(Date.now() + RECEIPT_TTL_DAYS * 24 * 60 * 60 * 1000),
-            },
-          });
-        } catch (e) {
-          if (!isPrismaUniqueViolation(e)) throw e;
-        }
-        results.push({
-          idempotencyKey: action.idempotencyKey,
-          status: handlerResult.retryable ? "RETRYABLE" : "REJECTED",
-          errorCode: handlerResult.errorCode,
-          serverTimestamp: new Date().toISOString(),
-          retryable: handlerResult.retryable,
-        });
-        continue;
-      }
-
-      // Éxito: registrar receipt.
-      try {
-        await db.syncActionReceipt.create({
-          data: {
-            tenantId: ctx.tenantId,
-            userId: ctx.userId,
-            idempotencyKey: action.idempotencyKey,
-            actionId: action.actionId,
-            payloadHash,
-            status: "ACCEPTED",
-            resultEntityId: handlerResult.entityId,
-            clientQueuedAt: new Date(action.clientQueuedAt),
-            expiresAt: new Date(Date.now() + RECEIPT_TTL_DAYS * 24 * 60 * 60 * 1000),
-          },
-        });
-      } catch (e) {
-        if (isPrismaUniqueViolation(e)) {
-          // Otra request ganó la carrera después de que ejecutamos: no es un
-          // problema — la mutation ya se aplicó (idempotencia de negocio).
-        } else {
-          throw e;
-        }
-      }
-
-      results.push({
-        idempotencyKey: action.idempotencyKey,
-        status: "ACCEPTED",
-        serverEntityId: handlerResult.entityId,
-        serverTimestamp: new Date().toISOString(),
-        retryable: false,
-      });
-    } catch (error) {
-      logger.error("generic sync action failed", {
-        idempotencyKey: action.idempotencyKey,
-        actionId: action.actionId,
-        error: error instanceof Error ? error.message : "unknown",
-      });
-      results.push({
-        idempotencyKey: action.idempotencyKey,
-        status: "RETRYABLE",
-        errorCode: ErrorCodes.SYNC_RETRYABLE,
-        serverTimestamp: new Date().toISOString(),
-        retryable: true,
-      });
-    }
+  for (const action of [...actions].sort((a, b) => a.localSequence - b.localSequence)) {
+    results.push(await processAction(ctx, action));
   }
-
   return results;
 }
 

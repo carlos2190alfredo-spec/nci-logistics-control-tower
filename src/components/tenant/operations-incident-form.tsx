@@ -30,6 +30,7 @@ export function OperationsIncidentForm({
       <TextArea
         help="El cliente verá este mensaje en su portal."
         label="Incidencia visible al cliente"
+        maxLength={500}
         name="customerMessage"
       />
       <SubmitButton variant="accent">Registrar incidencia</SubmitButton>

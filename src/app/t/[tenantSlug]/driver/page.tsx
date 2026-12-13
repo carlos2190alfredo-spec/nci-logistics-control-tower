@@ -7,6 +7,7 @@ import { SyncStatus } from "@/components/offline/sync-status";
 import { PendingActionsPanel } from "@/components/offline/pending-actions-panel";
 import { OfflineTransitionButton } from "@/components/offline/offline-transition-button";
 import { LogoutGuard } from "@/components/offline/logout-guard";
+import { OfflineIncidentFormClient } from "@/components/offline/offline-incident-form";
 import { LocationConsentCard } from "@/components/offline/location-consent-card";
 import { TripNavigationLinks } from "@/components/offline/trip-navigation-links";
 import { hasActiveConsent } from "@/lib/domain/driver-position";
@@ -35,6 +36,8 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
   // Un DRIVER sin ficha vinculada no ve viajes: con `driverId: undefined` Prisma omitiria el filtro
   // y le mostraria todos los viajes activos del tenant.
   const unlinkedDriver = membership.role === "DRIVER" && !driver;
+  // Antes de leer los viajes: lo que el servidor confirme después de este momento no está en esta pantalla.
+  const renderedAt = new Date().toISOString();
   const trips = unlinkedDriver ? [] : await db.trip.findMany({
     where: {
       tenantId: tenant.id,
@@ -151,7 +154,14 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
 
                   {next.length ? (
                     <div className="mt-4">
-                      <OfflineTransitionButton capturePosition={consentAccepted} options={next} tripId={trip.id} />
+                      <OfflineTransitionButton
+                        capturePosition={consentAccepted}
+                        currentStatus={trip.status}
+                        renderedAt={renderedAt}
+                        role={membership.role}
+                        tripId={trip.id}
+                        tripReference={trip.reference}
+                      />
                     </div>
                   ) : null}
 
@@ -162,7 +172,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                   ) : null}
 
                   <Collapsible className="mt-4" defaultOpen icon={<TriangleAlert />} summary="Reportar incidencia" tone="warning">
-                    <OfflineIncidentForm tripId={trip.id} />
+                    <OfflineIncidentFormClient tripId={trip.id} tripReference={trip.reference} />
                   </Collapsible>
 
                   {showEvidence ? (
@@ -205,10 +215,3 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
     </OfflineProvider>
   );
 }
-
-function OfflineIncidentForm({ tripId }: { tripId: string }) {
-  return <OfflineIncidentFormClient tripId={tripId} />;
-}
-
-// Import dinámico local para separar responsabilidad y mantener el tree.
-import { OfflineIncidentFormClient } from "@/components/offline/offline-incident-form";

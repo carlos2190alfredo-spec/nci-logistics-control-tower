@@ -38,12 +38,10 @@ import {
   requireCustomerMembership,
   requireTenantMembership,
   requireTenantRole,
-  requiresMfaForRole,
   signIn,
   signOut,
 } from "@/lib/server/auth";
-import { userHasMfaActive } from "@/lib/server/mfa";
-import { tenantHomePath } from "@/lib/server/tenant-permissions";
+import { resolveHomePath } from "@/lib/server/home-path";
 import { getDb } from "@/lib/server/db";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { lockTenantForCreate, nextReference } from "@/lib/server/trip-creation";
@@ -131,37 +129,10 @@ export async function loginAction(_: unknown, formData: FormData) {
     redirect("/mfa/verify");
   }
 
-  const db = getDb();
-  const user = await db.user.findUnique({
-    where: { email: parsed.data.email.toLowerCase() },
-    include: {
-      tenantMemberships: { where: { active: true }, include: { tenant: true } },
-      customerMemberships: {
-        where: { active: true },
-        include: { customerAccount: { include: { tenant: true } } },
-      },
-    },
-  });
-
-  if (user) {
-    const needsMfa = await requiresMfaForRole(user.id);
-    const hasMfa = await userHasMfaActive(user.id);
-    if (needsMfa && !hasMfa) {
-      redirect("/account/security/mfa/setup");
-    }
-  }
-
+  const user = await getDb().user.findUnique({ where: { email }, select: { id: true } });
+  if (!user) redirect("/login");
   // Volver a la invitación que la persona estaba aceptando (solo esa ruta exacta; ver next-path.ts).
-  const next = safeNextPath(formData.get("next"));
-  if (next) redirect(next);
-
-  if (user?.platformRole) redirect("/platform");
-  const firstMembership = user?.tenantMemberships[0];
-  // Cada rol aterriza en su inicio: el conductor en su app, no en el centro de control.
-  if (firstMembership) redirect(tenantHomePath(firstMembership.tenant.slug, firstMembership.role));
-
-  const firstCustomerTenant = user?.customerMemberships[0]?.customerAccount.tenant.slug;
-  redirect(firstCustomerTenant ? `/t/${firstCustomerTenant}/portal` : "/login");
+  redirect(await resolveHomePath(user.id, safeNextPath(formData.get("next"))));
 }
 
 export async function logoutAction() {

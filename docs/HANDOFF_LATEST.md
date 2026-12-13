@@ -1,5 +1,16 @@
 # HANDOFF LATEST
 
+## 2026-12-13 — Lote 7: sin conexión y app instalada (ADR-066) — rama `fase5/lote7-sin-conexion`
+
+- Leer `docs/decisions/ADR-066-offline-queue-and-installed-app.md`.
+- Sin migración. `CACHE_VERSION` = `nci-lct-v5`. **Sin fusionar y sin desplegar.**
+- Cambio de contrato: un comando inválido en la sincronización del conductor ya no devuelve 400; vuelve `REJECTED` dentro de un 200.
+- Para el dueño: D9 (abrir la app del conductor sin señal) sigue pendiente; las fotos sin enviar de más de 7 días se borran del teléfono (regla de ADR-012 que ahora sí se cumple).
+- UI-02: el fallo de la pantalla «Sin conexión» que sospechaba la auditoría no se reprodujo; aun así quedó autónoma.
+- El registro de la fusión del PR #28 viaja en este PR.
+
+---
+
 ## 2026-12-13 — PR #28 (lote 6) fusionado y desplegado
 
 - `main` = `641ad3a`; el estado de Vercel de ese commit es «Deployment has completed». Fusionado por la sesión principal a pedido del dueño («Sí, migra y fusiona»).

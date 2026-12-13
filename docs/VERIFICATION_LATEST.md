@@ -1,5 +1,28 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Lote 7: sin conexión y app instalada (ADR-066), rama `fase5/lote7-sin-conexion`
+
+Todo en local (base `nci_audit`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Nueve pruebas de navegador contra el código anterior | 9 de 9 fallan |
+| Tres pruebas de base de datos contra el código anterior | 3 de 3 fallan |
+| `L7-011` (segundo toque antes de releer) antes de su corrección | Falla |
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test` | 2223 de 2223 |
+| `pnpm test:db` | 166 de 166 |
+| `pnpm build` | Correcto |
+| `security:check`, `security:audit` | Pasan (10 avisos aceptados, 0 sin excepción) |
+| E2E completa contra `next start` en UTC, sobre el código final | 177 de 177 |
+| No verificado | Teléfono real, app instalada, dos despliegues reales para el aviso de versión, nada en Vercel |
+| No reproducido | El fallo que la auditoría sospechaba en UI-02 |
+| Sin prueba contra el código anterior | `L7-010` (sesión vencida), escrita después de corregir |
+
+Durante la corrida completa apareció un defecto en `E2E-FLOW-001`: entre la confirmación de un paso y la relectura de la pantalla, el botón del conductor volvía a ofrecer el paso ya hecho. Corregido y fijado con `L7-011`.
+
+---
+
 ## 2026-12-13 — Fusión del PR #28 y despliegue
 
 Comprobado por esta sesión en GitHub:

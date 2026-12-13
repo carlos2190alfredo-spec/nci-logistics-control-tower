@@ -1,7 +1,5 @@
 import { z } from "zod";
-import type { TenantRole } from "@/generated/prisma";
-import { audit } from "@/lib/server/audit";
-import { getDb } from "@/lib/server/db";
+import type { Prisma, TenantRole } from "@/generated/prisma";
 import { ErrorCodes } from "@/lib/server/errors";
 
 export type SyncCtx = {
@@ -13,10 +11,14 @@ export type SyncCtx = {
 };
 
 export type SyncHandlerResult =
-  | { ok: true; entityId: string }
+  | { ok: true; entityId: string; audit: { action: string; entity: string; after: Record<string, unknown> } }
   | { ok: false; errorCode: string; retryable: boolean };
 
-export type SyncHandler = (ctx: SyncCtx, formData: FormData) => Promise<SyncHandlerResult>;
+/**
+ * El handler escribe SIEMPRE con `tx` (ADR-066, DB-12): el efecto y el recibo se confirman juntos o ninguno. La
+ * auditoría la escribe el procesador después de confirmar.
+ */
+export type SyncHandler = (ctx: SyncCtx, formData: FormData, tx: Prisma.TransactionClient) => Promise<SyncHandlerResult>;
 
 export type SyncRegistryEntry = {
   handler: SyncHandler;
@@ -43,7 +45,7 @@ const reportIncidentSchema = z.object({
   customerMessage: z.string().max(500).optional(),
 });
 
-const reportIncidentHandler: SyncHandler = async (ctx, formData) => {
+const reportIncidentHandler: SyncHandler = async (ctx, formData, tx) => {
   const parsed = reportIncidentSchema.parse({
     tripId: formData.get("tripId"),
     category: formData.get("category"),
@@ -54,14 +56,13 @@ const reportIncidentHandler: SyncHandler = async (ctx, formData) => {
     customerMessage: formData.get("customerMessage")?.toString() || undefined,
   });
 
-  const db = getDb();
-  const trip = await db.trip.findFirst({
+  const trip = await tx.trip.findFirst({
     where: { id: parsed.tripId, tenantId: ctx.tenantId },
     select: { id: true, customerAccountId: true },
   });
   if (!trip) return { ok: false, errorCode: ErrorCodes.RESOURCE_NOT_FOUND, retryable: false };
 
-  const incident = await db.incident.create({
+  const incident = await tx.incident.create({
     data: {
       tenantId: ctx.tenantId,
       customerAccountId: trip.customerAccountId,
@@ -74,17 +75,7 @@ const reportIncidentHandler: SyncHandler = async (ctx, formData) => {
     },
   });
 
-  await audit({
-    tenantId: ctx.tenantId,
-    actorId: ctx.userId,
-    actorRole: ctx.role,
-    action: "incident.create.sync",
-    entity: "Incident",
-    entityId: incident.id,
-    after: parsed,
-  });
-
-  return { ok: true, entityId: incident.id };
+  return { ok: true, entityId: incident.id, audit: { action: "incident.create.sync", entity: "Incident", after: parsed } };
 };
 
 // ---------------------------------------------------------------------------
@@ -97,7 +88,7 @@ const createDriverSchema = z.object({
   phone: z.string().max(30).optional(),
 });
 
-const createDriverHandler: SyncHandler = async (ctx, formData) => {
+const createDriverHandler: SyncHandler = async (ctx, formData, tx) => {
   const parsed = createDriverSchema.parse({
     name: formData.get("name"),
     code: formData.get("code"),
@@ -105,8 +96,7 @@ const createDriverHandler: SyncHandler = async (ctx, formData) => {
     phone: formData.get("phone")?.toString()?.trim() || undefined,
   });
 
-  const db = getDb();
-  const driver = await db.driver.create({
+  const driver = await tx.driver.create({
     data: {
       tenantId: ctx.tenantId,
       name: parsed.name,
@@ -117,17 +107,7 @@ const createDriverHandler: SyncHandler = async (ctx, formData) => {
     },
   });
 
-  await audit({
-    tenantId: ctx.tenantId,
-    actorId: ctx.userId,
-    actorRole: ctx.role,
-    action: "driver.create.sync",
-    entity: "Driver",
-    entityId: driver.id,
-    after: parsed,
-  });
-
-  return { ok: true, entityId: driver.id };
+  return { ok: true, entityId: driver.id, audit: { action: "driver.create.sync", entity: "Driver", after: parsed } };
 };
 
 // ---------------------------------------------------------------------------

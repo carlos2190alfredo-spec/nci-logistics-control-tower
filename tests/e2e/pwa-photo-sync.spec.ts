@@ -64,7 +64,7 @@ test.describe("PWA-E2E PWA installability and service worker", () => {
     expect(manifest.name).toBe("NCI Logistics Control Tower");
     expect(manifest.short_name).toBe("LCT");
     expect(manifest.lang).toBe("es");
-    expect(manifest.start_url).toBe("/login");
+    expect(manifest.start_url).toBe("/inicio");
     expect(manifest.display).toBe("standalone");
     expect(manifest.orientation).toBe("portrait-primary");
     expect(manifest.background_color).toBeTruthy();

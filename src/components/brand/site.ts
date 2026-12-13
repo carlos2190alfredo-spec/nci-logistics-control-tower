@@ -37,6 +37,7 @@ export const PRIVATE_PATH_PREFIXES = [
   "/invitacion",
   "/seguimiento",
   "/offline",
+  "/inicio",
 ] as const;
 
 type Env = Record<string, string | undefined>;

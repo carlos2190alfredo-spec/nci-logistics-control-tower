@@ -78,6 +78,41 @@ export const offlineSyncRequestSchema = z.object({
 
 export type OfflineSyncRequest = z.infer<typeof offlineSyncRequestSchema>;
 
+const offlineSyncEnvelopeSchema = z.object({
+  schemaVersion: z.literal(OFFLINE_SCHEMA_VERSION),
+  commands: z.array(z.unknown()).min(1).max(25),
+});
+
+/**
+ * Valida el lote comando por comando (ADR-066, COD-06). Devuelve `null` solo si el sobre es inválido o algún
+ * comando ni siquiera trae una clave con la que responderle.
+ */
+export function parseOfflineSyncRequest(
+  body: unknown,
+): { schemaVersion: number; commands: OfflineCommand[]; invalid: OfflineCommandResult[] } | null {
+  const envelope = offlineSyncEnvelopeSchema.safeParse(body);
+  if (!envelope.success) return null;
+  const commands: OfflineCommand[] = [];
+  const invalid: OfflineCommandResult[] = [];
+  for (const item of envelope.data.commands) {
+    const parsed = offlineCommandSchema.safeParse(item);
+    if (parsed.success) {
+      commands.push(parsed.data);
+      continue;
+    }
+    const key = uuid.safeParse((item as { idempotencyKey?: unknown } | null)?.idempotencyKey);
+    if (!key.success) return null;
+    invalid.push({
+      idempotencyKey: key.data,
+      status: "REJECTED",
+      errorCode: "INVALID_PAYLOAD",
+      serverTimestamp: new Date().toISOString(),
+      retryable: false,
+    });
+  }
+  return { schemaVersion: envelope.data.schemaVersion, commands, invalid };
+}
+
 /** Códigos de resultado por comando devueltos por el endpoint. */
 export const OFFLINE_RESULT_STATUS = [
   "ACCEPTED",

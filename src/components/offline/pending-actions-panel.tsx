@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Ban, Clock, RefreshCcw, TriangleAlert } from "lucide-react";
 import { useOfflineContext } from "@/components/offline/offline-provider";
+import { useOnline } from "@/components/offline/use-online";
 import { discardCommand } from "@/lib/offline/queue";
 import type { LocalCommandRecord } from "@/lib/offline/db";
 import { tripStatusLabel } from "@/lib/ui/status";
@@ -19,23 +20,27 @@ const errorMessage: Record<string, string> = {
   PAYLOAD_TAMPERED: "El contenido de la acción fue alterado.",
   SYNC_REJECTED: "La acción fue rechazada por el servidor.",
   RESOURCE_NOT_FOUND: "El viaje no existe o ya no le pertenece.",
+  INVALID_PAYLOAD: "Algún dato no es válido (vacío o demasiado largo). Descártela y regístrela de nuevo.",
 };
 
 function describe(record: LocalCommandRecord): string {
   const payload = (record.command as { payload: { actionType: string; nextStatus?: TripStatus } }).payload;
+  const trip = record.tripReference ? `${record.tripReference} · ` : "";
   if (payload.actionType === "trip.transition" && payload.nextStatus) {
-    return `Transición a ${tripStatusLabel[payload.nextStatus]}`;
+    return `${trip}Transición a ${tripStatusLabel[payload.nextStatus]}`;
   }
-  if (payload.actionType === "trip.incident") return "Incidencia reportada";
+  if (payload.actionType === "trip.incident") return `${trip}Incidencia reportada`;
   return record.actionType;
 }
 
 /** Panel accesible con pendientes, reintentos y conflictos del conductor. */
 export function PendingActionsPanel({ className }: { className?: string }) {
   const { pending, retryable, conflicts, rejected, refresh, sync } = useOfflineContext();
+  const online = useOnline();
+  const sessionExpired = retryable.some((record) => record.lastErrorCode === "SESSION_EXPIRED");
 
   const groups = [
-    { title: "Enviando", tone: "bg-primary-soft text-primary-strong border-primary/25", icon: <Clock className="size-4" />, records: pending },
+    { title: online ? "Enviando" : "Pendiente de enviar", tone: "bg-primary-soft text-primary-strong border-primary/25", icon: <Clock className="size-4" />, records: pending },
     { title: "Reintentando", tone: "bg-warning-soft text-warning-strong border-warning/25", icon: <RefreshCcw className="size-4" />, records: retryable },
     { title: "Conflictos", tone: "bg-danger-soft text-danger-strong border-danger/25", icon: <TriangleAlert className="size-4" />, records: conflicts },
     { title: "Rechazados", tone: "bg-danger-soft text-danger-strong border-danger/25", icon: <AlertTriangle className="size-4" />, records: rejected },
@@ -94,6 +99,11 @@ export function PendingActionsPanel({ className }: { className?: string }) {
             </ul>
           </div>
         ))}
+      {sessionExpired ? (
+        <a className="text-sm font-semibold text-primary underline" href="/login">
+          Iniciar sesión para enviar
+        </a>
+      ) : null}
       {retryable.length ? (
         <button
           className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground hover:bg-muted"

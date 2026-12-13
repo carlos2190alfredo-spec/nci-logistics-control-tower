@@ -9,7 +9,7 @@ import {
   verifyMutationOrigin,
 } from "@/lib/server/http-security";
 import {
-  syncActionRequestSchema,
+  parseSyncActionRequest,
   SYNC_ACTION_SCHEMA_VERSION,
   type SyncActionResponse,
 } from "@/lib/offline/generic-protocol";
@@ -71,18 +71,20 @@ export async function POST(request: Request) {
     return errorResponse("INVALID_PAYLOAD", 400);
   }
 
-  const parsed = syncActionRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    logger.warn("generic sync invalid payload", {
-      userId: user.id,
-      issues: parsed.error.issues.length,
-    });
+  const parsed = parseSyncActionRequest(body);
+  // Sin ninguna acción válida no hay tenant que comprobar: se rechaza el lote entero solo si el sobre está mal.
+  if (!parsed) {
+    logger.warn("generic sync invalid payload", { userId: user.id });
     return errorResponse("INVALID_PAYLOAD", 400);
+  }
+  if (parsed.invalid.length) logger.warn("generic sync invalid actions", { userId: user.id, count: parsed.invalid.length });
+  if (parsed.actions.length === 0) {
+    return NextResponse.json({ schemaVersion: SYNC_ACTION_SCHEMA_VERSION, results: parsed.invalid } satisfies SyncActionResponse);
   }
 
   // Cada acción tiene su propio tenantSlug — validamos que el usuario tenga
   // membresía activa. Un solo lote NO puede mezclar tenants.
-  const slugs = new Set(parsed.data.actions.map((a) => a.tenantSlug));
+  const slugs = new Set(parsed.actions.map((a) => a.tenantSlug));
   if (slugs.size !== 1) return errorResponse("INVALID_PAYLOAD", 400);
   const tenantSlug = [...slugs][0];
 
@@ -103,12 +105,12 @@ export async function POST(request: Request) {
       tenantSlug: access.tenant.slug,
       role: access.membership.role,
     },
-    parsed.data.actions,
+    parsed.actions,
   );
 
   const responseBody: SyncActionResponse = {
     schemaVersion: SYNC_ACTION_SCHEMA_VERSION,
-    results,
+    results: [...results, ...parsed.invalid],
   };
   return NextResponse.json(responseBody);
 }

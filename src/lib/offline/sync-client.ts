@@ -1,7 +1,7 @@
 "use client";
 
 import { OFFLINE_SCHEMA_VERSION, type OfflineSyncResponse } from "@/lib/offline/protocol";
-import type { LocalCommandRecord } from "@/lib/offline/db";
+import { selectEligible } from "@/lib/offline/queue-order";
 import { applyServerResult, listOwnerCommands, markLocalError, markSyncing, type QueueOwner } from "@/lib/offline/queue";
 
 const MAX_BATCH = 20;
@@ -15,17 +15,6 @@ export type SyncOutcome = {
   unauthenticated: boolean;
   rateLimited: boolean;
 };
-
-function readyForSync(record: LocalCommandRecord): boolean {
-  if (record.status === "SYNCED" || record.status === "DISCARDED" || record.status === "REJECTED" || record.status === "CONFLICT") {
-    return false;
-  }
-  if (record.status === "SYNCING") return true;
-  if (record.status === "RETRYABLE_ERROR") {
-    return !record.nextRetryAt || record.nextRetryAt <= Date.now();
-  }
-  return record.status === "PENDING";
-}
 
 /**
  * Ejecuta una pasada de sincronización con el servidor. Solo trata comandos
@@ -48,7 +37,7 @@ export async function synchronizeOwner(owner: QueueOwner): Promise<SyncOutcome> 
   }
 
   const all = await listOwnerCommands(owner);
-  const eligible = all.filter(readyForSync).slice(0, MAX_BATCH);
+  const eligible = selectEligible(all).slice(0, MAX_BATCH);
   if (eligible.length === 0) return outcome;
 
   outcome.attempted = eligible.length;

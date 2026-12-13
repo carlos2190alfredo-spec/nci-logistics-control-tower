@@ -4,7 +4,6 @@ import {
   computeOwnerKey,
   getPendingCommandsForOwner,
   nextLocalSequence,
-  purgeOwner,
   purgeSyncedOlderThan,
   putCommand,
   removeCommand,
@@ -12,6 +11,7 @@ import {
   type LocalCommandRecord,
   type LocalCommandStatus,
 } from "@/lib/offline/db";
+import { isUnsentTransition } from "@/lib/offline/queue-order";
 import {
   OFFLINE_SCHEMA_VERSION,
   type OfflineCommandPayload,
@@ -27,11 +27,21 @@ function generateId() {
 }
 
 /** Encola una acción del conductor. Retorna el record persistido. */
-export async function enqueueCommand(owner: QueueOwner, payload: OfflineCommandPayload): Promise<LocalCommandRecord> {
+export async function enqueueCommand(
+  owner: QueueOwner,
+  payload: OfflineCommandPayload,
+  meta: { tripReference?: string } = {},
+): Promise<LocalCommandRecord> {
   if (!owner.driverId) {
     throw new Error("Solo un conductor asignado puede encolar acciones offline.");
   }
   const ownerKey = computeOwnerKey(owner);
+  // El mismo paso del mismo viaje no se encola dos veces (ADR-066, UI-03).
+  if (payload.actionType === "trip.transition") {
+    const queued = await getPendingCommandsForOwner(ownerKey);
+    const same = queued.find((item) => isUnsentTransition(item, payload.tripId, payload.nextStatus));
+    if (same) return same;
+  }
   const localSequence = await nextLocalSequence(ownerKey);
   const now = Date.now();
   const record: LocalCommandRecord = {
@@ -39,6 +49,7 @@ export async function enqueueCommand(owner: QueueOwner, payload: OfflineCommandP
     ownerKey,
     tenantSlug: owner.tenantSlug,
     actionType: payload.actionType,
+    tripReference: meta.tripReference,
     status: "PENDING",
     attempts: 0,
     createdAt: now,
@@ -115,24 +126,6 @@ export async function markLocalError(record: LocalCommandRecord, errorCode: stri
 
 export async function discardCommand(record: LocalCommandRecord) {
   await updateCommand(record.localCommandId, { status: "DISCARDED" });
-}
-
-/**
- * Limpieza en logout. Si hay pendientes NO limpia — el llamador debe advertir
- * al usuario y decidir explícitamente. Retorna el número de pendientes.
- */
-export async function safeCleanupOnLogout(owner: QueueOwner): Promise<number> {
-  const ownerKey = computeOwnerKey(owner);
-  const all = await getPendingCommandsForOwner(ownerKey);
-  const pending = all.filter((record) => ["PENDING", "SYNCING", "RETRYABLE_ERROR", "CONFLICT"].includes(record.status));
-  if (pending.length > 0) return pending.length;
-  await purgeOwner(ownerKey);
-  return 0;
-}
-
-/** Purga explícita solicitada por el usuario con confirmación en UI. */
-export async function forcePurgeOwner(owner: QueueOwner) {
-  await purgeOwner(computeOwnerKey(owner));
 }
 
 /** Rutina periódica: elimina SYNCED > 24h. */

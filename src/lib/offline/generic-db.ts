@@ -127,25 +127,6 @@ export async function nextSyncSequence(ownerKey: string): Promise<number> {
   return existing.reduce((max, record) => Math.max(max, record.localSequence), 0) + 1;
 }
 
-export async function purgeSyncOwner(ownerKey: string): Promise<number> {
-  return withStore("readwrite", async (store) => {
-    const index = store.index("owner_sequence");
-    const range = IDBKeyRange.bound([ownerKey, 0], [ownerKey, Number.MAX_SAFE_INTEGER]);
-    let deleted = 0;
-    return new Promise<number>((resolve, reject) => {
-      const request = index.openCursor(range);
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (!cursor) return resolve(deleted);
-        cursor.delete();
-        deleted += 1;
-        cursor.continue();
-      };
-      request.onerror = () => reject(request.error);
-    });
-  });
-}
-
 export async function purgeSyncedOlderThan(ownerKey: string, maxAgeMs: number) {
   const cutoff = Date.now() - maxAgeMs;
   await withStore("readwrite", async (store) => {

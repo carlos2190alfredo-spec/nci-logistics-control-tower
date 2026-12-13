@@ -4,7 +4,6 @@ import {
   computeSyncOwnerKey,
   listSyncRecordsForOwner,
   nextSyncSequence,
-  purgeSyncOwner,
   purgeSyncedOlderThan,
   putSyncRecord,
   updateSyncRecord,
@@ -118,15 +117,6 @@ export async function applyServerResult(record: SyncLocalRecord, result: SyncAct
 
 export async function discardAction(record: SyncLocalRecord) {
   await updateSyncRecord(record.localId, { status: "DISCARDED" });
-}
-
-export async function safeCleanupOnLogout(owner: SyncOwner): Promise<number> {
-  const ownerKey = computeSyncOwnerKey(owner);
-  const all = await listSyncRecordsForOwner(ownerKey);
-  const pending = all.filter((r) => ["PENDING", "SYNCING", "RETRYABLE_ERROR"].includes(r.status));
-  if (pending.length > 0) return pending.length;
-  await purgeSyncOwner(ownerKey);
-  return 0;
 }
 
 export async function periodicCleanup(owner: SyncOwner) {
