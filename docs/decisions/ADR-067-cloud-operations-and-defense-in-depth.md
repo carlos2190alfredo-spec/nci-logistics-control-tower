@@ -50,9 +50,9 @@
 - **Antes de fusionar, clave MFA:** la sesión principal comprobó que las claves de `.env.staging.local` no están en
   `origin/main`, y el runbook exige que la de MFA sea la de Vercel; **el valor de Vercel no se leyó**. Tras desplegar,
   probar un acceso con MFA.
-- **Antes de migrar la nube:** el 2026-12-13 la sesión principal contó allí en solo lectura, con autorización del
-  dueño: 0 conductores con cuenta repetida, 0 personas con dos roles y 0 filas cruzadas en 51 relaciones. **No contó
-  importes negativos**: correr `pnpm db:precheck` completo (con permiso).
+- **Antes de migrar la nube:** el 2026-12-13, con autorización del dueño y en solo lectura, `pnpm db:precheck` contra
+  `nci-lct-staging` dio 0 en las 20 comprobaciones (duplicados, filas cruzadas e importes negativos). La sesión
+  principal había contado además 51 relaciones sin cruces. Si pasa tiempo antes de migrar, repetirlo.
 - **D2 — antivirus** (costo): sigue sin decidir; este lote no lo toca.
 - Volcar un respaldo sobre un proyecto nuevo es manual y no está ensayado.
 

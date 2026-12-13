@@ -25,7 +25,8 @@ Todo en local (base `nci_audit`), sin tocar la nube.
 | Ensayo de copia externa contra el MinIO local | Subir, releer, bajar, base restaurada (76 tablas) y 51 archivos |
 | CI del commit `e4cd3f8` | **No corrió**: `ci.yml` y `e2e.yml` no se podían leer (un nombre de paso con «: » sin comillas). Corregido y vigilado por `scripts/lib/workflows.test.ts` (fallaba en los dos) |
 | Pasos de CI en copia limpia, sin `.env.local` y con base vacía | Migración, lint, tipos, 2244 unitarias, `security:check`, build, `security:audit` y semilla dos veces: correctos |
-| No verificado | R2 real, correo real de alertas, monitor externo, tarea `launchd`, restaurar sobre un proyecto nuevo, clave MFA de Vercel, nada en staging ni Production |
+| `db:precheck` en la nube (solo lectura, autorizado) | 0 filas en las 20 comprobaciones; a la vista 30 líneas financieras, 1 tarifa, 2 órdenes, 0 cargos, 10 conductores y 16 viajes |
+| No verificado | R2 real, correo real de alertas, monitor externo, tarea `launchd`, restaurar sobre un proyecto nuevo, clave MFA de Vercel, nada desplegado ni migrado en staging ni Production |
 
 ---
 
