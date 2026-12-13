@@ -500,6 +500,8 @@ export async function assignTripAction(
   type AssignOutcome =
     | { kind: "stale"; status: TripStatus | null }
     | { kind: "conflict"; reference: string; resource: string }
+    | { kind: "unavailable"; names: string }
+    | { kind: "maintenance"; codes: string }
     | { kind: "ok"; updated: Trip; fromStatus: TripStatus };
   const outcome: AssignOutcome = await db.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ status: TripStatus }[]>`
@@ -509,6 +511,24 @@ export async function assignTripAction(
     await tx.$queryRaw`SELECT id FROM vehicles WHERE id = ${vehicle.id}::uuid FOR UPDATE`;
     if (equipment) await tx.$queryRaw`SELECT id FROM equipment WHERE id = ${equipment.id}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM drivers WHERE id = ${driver.id}::uuid FOR UPDATE`;
+
+    // DB-06: lo leído antes de la transacción pudo cambiar (baja del activo o una orden de taller nueva). Con las
+    // filas ya bloqueadas se relee y manda lo de ahora.
+    const current = await Promise.all([
+      tx.vehicle.findFirst({ where: { id: vehicle.id, tenantId: tenant.id }, select: { code: true, status: true } }),
+      equipment ? tx.equipment.findFirst({ where: { id: equipment.id, tenantId: tenant.id }, select: { code: true, status: true } }) : null,
+      tx.driver.findFirst({ where: { id: driver.id, tenantId: tenant.id }, select: { code: true, status: true } }),
+    ]);
+    const gone = [
+      current[0]?.status !== "AVAILABLE" ? `vehículo ${vehicle.code}` : null,
+      equipment && current[1]?.status !== "AVAILABLE" ? `equipo ${equipment.code}` : null,
+      current[2]?.status !== "AVAILABLE" ? `conductor ${driver.code}` : null,
+    ].filter(Boolean);
+    if (gone.length > 0) return { kind: "unavailable", names: gone.join(", ") };
+    if (!maintenanceExempt) {
+      const blocking = await findBlockingOrderCodes(tenant.id, vehicle.code, equipment?.code, tx);
+      if (blocking.length > 0) return { kind: "maintenance", codes: blocking.join(", ") };
+    }
 
     const conflict = await findResourceConflict(tx, {
       tenantId: tenant.id,
@@ -571,6 +591,10 @@ export async function assignTripAction(
         ? `El viaje cambio a "${tripStatusLabel[outcome.status]}" mientras asignaba. No se aplicaron cambios.`
         : "El viaje ya no existe.",
     );
+  }
+  if (outcome.kind === "unavailable") return actionError(`No disponible: ${outcome.names}. No se aplicaron cambios.`);
+  if (outcome.kind === "maintenance") {
+    return actionError(`Mantenimiento bloqueante abierto para ${outcome.codes}. Cierre la orden o registre una excepción aprobada.`);
   }
   if (outcome.kind === "conflict") {
     return actionError(

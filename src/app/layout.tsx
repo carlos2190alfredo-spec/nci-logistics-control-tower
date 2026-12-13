@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import localFont from "next/font/local";
+import { connection } from "next/server";
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -46,11 +47,13 @@ export const viewport: Viewport = {
   themeColor: SITE_THEME_COLOR,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // SEG-11: la CSP lleva una clave distinta en cada petición, así que ninguna página puede generarse por adelantado.
+  await connection();
   return (
     <html
       data-scroll-behavior="smooth"

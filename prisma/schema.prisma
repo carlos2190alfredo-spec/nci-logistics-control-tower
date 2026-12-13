@@ -296,6 +296,7 @@ model TenantMembership {
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, userId, role])
+  @@unique([tenantId, userId])
   @@index([userId])
   @@map("tenant_memberships")
 }
@@ -466,7 +467,7 @@ model Driver {
   assignmentRecommendations DriverAssignmentRecommendation[]
 
   @@unique([tenantId, code])
-  @@index([tenantId, userId])
+  @@unique([tenantId, userId])
   @@map("drivers")
 }
 

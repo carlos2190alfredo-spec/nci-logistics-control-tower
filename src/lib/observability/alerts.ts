@@ -57,7 +57,8 @@ export async function raiseAlert(input: AlertInput): Promise<{ created: boolean;
       },
     });
 
-    if (!withinCooldown && existing.status === "ACTIVE") {
+    // INT-01: si estaba resuelta, es una caída nueva y se avisa otra vez; mientras siga activa, con su espera.
+    if (existing.status === "RESOLVED" || (existing.status === "ACTIVE" && !withinCooldown)) {
       await sendAlertNotification(input);
     }
 

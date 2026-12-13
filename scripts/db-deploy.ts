@@ -18,12 +18,30 @@ config({ path: ".env.local" });
 config({ path: ".env" });
 
 import { spawnSync } from "node:child_process";
+import { PrismaClient } from "../src/generated/prisma";
+import { checkExposure } from "./lib/db-integrity";
 import { isLocalDbHost, requireConfirmedHost } from "./lib/db-target";
 
 const LABEL = "db:deploy";
 const statusOnly = process.argv.includes("--status");
 
-function main(): number {
+/** DB-09: comprueba (solo lectura) que ninguna tabla quedó sin RLS. Devuelve 1 si alguna quedó abierta. */
+async function verifyExposure(remote: boolean): Promise<number> {
+  const db = new PrismaClient();
+  try {
+    const { tablesWithoutRls, dataApiGrants } = await checkExposure(db);
+    console.log(`\n[${LABEL}] Tablas sin RLS: ${tablesWithoutRls.length}. Privilegios de anon/authenticated: ${dataApiGrants}.`);
+    if (tablesWithoutRls.length > 0) console.error(`[${LABEL}] Sin RLS: ${tablesWithoutRls.join(", ")}`);
+    if (remote && dataApiGrants > 0) {
+      console.error(`[${LABEL}] Hay privilegios abiertos a la Data API: re-ejecute infra/supabase/harden.sql en el SQL editor.`);
+    }
+    return tablesWithoutRls.length > 0 || (remote && dataApiGrants > 0) ? 1 : 0;
+  } finally {
+    await db.$disconnect();
+  }
+}
+
+async function main(): Promise<number> {
   const target = requireConfirmedHost(LABEL);
 
   if (target.pgbouncer || target.port === "6543") {
@@ -50,13 +68,14 @@ function main(): number {
   }
   const code = result.status ?? 1;
 
-  if (code === 0 && !statusOnly && !isLocalDbHost(target)) {
-    console.log(
-      `\n[${LABEL}] Migraciones aplicadas. Siguiente paso en Supabase: re-ejecutar infra/supabase/harden.sql ` +
-        "(idempotente) en el SQL editor, para que las tablas nuevas tengan RLS y no queden expuestas a la Data API.",
-    );
-  }
-  return code;
+  if (code !== 0 || statusOnly) return code;
+  return verifyExposure(!isLocalDbHost(target));
 }
 
-process.exit(main());
+main().then(
+  (code) => process.exit(code),
+  (error: unknown) => {
+    console.error(`[${LABEL}] ${error instanceof Error ? error.message : "error"}`);
+    process.exit(1);
+  },
+);

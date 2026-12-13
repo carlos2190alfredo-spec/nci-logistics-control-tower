@@ -37,9 +37,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://nci:nci_local_password@localhost:5433/nci_logistics?schema=public
       NEXT_PUBLIC_APP_URL: http://localhost:3000
-      SESSION_SECRET: ci-session-secret-not-for-production-use-only-ci-workflow-test
       SESSION_COOKIE_NAME: nci_lct_session
-      MFA_ENCRYPTION_KEY: 1beb5803a9c9dccf7325297d74553b38fa072d1474c33ccabc99cca4bce2d7c8
       MINIO_ENDPOINT: http://localhost:9000
       MINIO_ACCESS_KEY: nci_minio
       MINIO_SECRET_KEY: nci_minio_password
@@ -63,6 +61,11 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+
+      - name: Claves efímeras de esta corrida (SEG-10: ninguna clave escrita en el repositorio)
+        run: |
+          echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

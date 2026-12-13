@@ -1,17 +1,26 @@
 import { createCipheriv, createDecipheriv, randomBytes, createHash } from "node:crypto";
 import { TOTP } from "otpauth";
+import { isLocalEnv } from "@/lib/app-env";
 
 const ALGORITHM = "aes-256-gcm";
 const TOTP_ISSUER = "NCI Logistics Control Tower";
 const RECOVERY_CODE_COUNT = 10;
 const RECOVERY_CODE_BYTES = 10;
 
+/** SHA-256 de claves que estuvieron escritas en el repositorio público (flujos de CI): fuera de `local` no sirven. */
+const PUBLISHED_KEY_DIGESTS = new Set(["c0007f974e6c0a50853472237d15db14b938132c0939ddd47cbcfecea8190579"]);
+
 export function getEncryptionKey(): Buffer {
   const hex = process.env.MFA_ENCRYPTION_KEY;
-  if (!hex || hex.length !== 64) {
+  if (!hex || !/^[0-9a-f]{64}$/i.test(hex)) {
     throw new Error("MFA_ENCRYPTION_KEY must be a 64-char hex string (32 bytes)");
   }
-  return Buffer.from(hex, "hex");
+  const key = Buffer.from(hex, "hex");
+  // SEG-10: igual que el seed rechaza el secreto TOTP demo fuera de local.
+  if (!isLocalEnv() && PUBLISHED_KEY_DIGESTS.has(createHash("sha256").update(key).digest("hex"))) {
+    throw new Error("MFA_ENCRYPTION_KEY es la clave publicada en el repositorio: genere una propia (openssl rand -hex 32)");
+  }
+  return key;
 }
 
 export function encryptSecret(plaintext: string): { encrypted: string; iv: string; authTag: string } {

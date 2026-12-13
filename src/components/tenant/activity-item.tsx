@@ -24,6 +24,12 @@ export function ActivityItem({ notification }: { notification: NotificationDeliv
         <p className="text-xs text-faint-foreground">
           {notificationChannelLabel[notification.channel]} ·{" "}
           <span className="tabular-nums">{formatDateShort(notification.createdAt)}</span>
+          {notification.channel === "EMAIL" && notification.status !== "SENT" ? (
+            <span className={notification.status === "FAILED" ? "font-medium text-danger" : undefined}>
+              {" · "}
+              {notification.status === "FAILED" ? "No enviado" : "En cola"}
+            </span>
+          ) : null}
         </p>
       </div>
     </div>

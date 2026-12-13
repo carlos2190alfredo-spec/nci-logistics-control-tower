@@ -1,5 +1,6 @@
 "use server";
 
+import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, type ActionResult } from "@/lib/server/action-result";
 import { choice, optionalText, requiredEmail, requiredText } from "@/lib/server/form-schemas";
@@ -422,15 +423,29 @@ export async function updateDriverAction(
     where: { id: driverId, tenantId: tenant.id },
   });
 
-  await db.driver.update({
-    where: { id: driverId },
-    data: {
-      name: parsed.name,
-      license: parsed.license,
-      phone: parsed.phone || null,
-      status: parsed.status,
-    },
+  // DB-06: inactivar exige que no queden viajes abiertos. Se cuenta con la fila del conductor bloqueada (el mismo
+  // candado que toma la asignación) para ver el viaje que se esté confirmando a la vez.
+  const busy = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM drivers WHERE id = ${driverId}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
+    if (parsed.status === "INACTIVE") {
+      const open = await tx.trip.count({
+        where: { tenantId: tenant.id, driverId, status: { notIn: [...TERMINAL_TRIP_STATUSES] } },
+      });
+      if (open > 0) return true;
+    }
+    await tx.driver.updateMany({
+      where: { id: driverId, tenantId: tenant.id },
+      data: { name: parsed.name, license: parsed.license, phone: parsed.phone || null, status: parsed.status },
+    });
+    return false;
   });
+  if (busy) {
+    const message = "El conductor tiene viajes abiertos: reasígnelos o ciérrelos antes de marcarlo como inactivo.";
+    return actionError(message, {
+      fieldErrors: { status: message },
+      values: { name: parsed.name, license: parsed.license, phone: parsed.phone ?? "", status: parsed.status },
+    });
+  }
 
   await audit({
     tenantId: tenant.id,

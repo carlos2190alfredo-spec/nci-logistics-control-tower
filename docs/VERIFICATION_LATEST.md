@@ -1,5 +1,32 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Lote 8: operación en la nube y defensa en profundidad (ADR-067), rama `fase5/lote8-operacion`
+
+Todo en local (base `nci_audit`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Nueve pruebas de carreras contra el código anterior | 9 de 9 fallan |
+| Diez pruebas de la base antes de la migración | 10 de 10 fallan |
+| Seis pruebas de alertas, correo, archivos y token contra el código anterior | 6 de 6 fallan |
+| Clave MFA y auditoría (unitarias) antes de corregir | 4 fallan |
+| Dos pruebas de CSP contra el build anterior | 2 de 2 fallan |
+| Publicar archivo (CR-04) y correo de hito (INT-12) contra el código anterior | Fallan |
+| Copia externa, sonda `scope=core` y aviso de respaldo atrasado | Pruebas nuevas; la función no existía antes |
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test` | 2242 de 2242 |
+| `pnpm test:db` | 195 de 195 |
+| `pnpm build` | Correcto |
+| `security:check`, `security:audit` | Pasan (10 avisos aceptados, 0 sin excepción) |
+| `prisma migrate diff` contra la base migrada | Sin diferencias |
+| `db:precheck` local | 0 filas en las 20 comprobaciones |
+| E2E completa contra `next start` en UTC, última corrida | 179: 178 a la primera y 1 con reintento (copia oculta del streaming en una prueba del PDF financiero; estabilizada después, su archivo 10 de 10) |
+| E2E completa, corrida anterior | `STREAM-DUP-001` superó los 30 s con la máquina muy cargada; después pasó 3 de 3 sola y en la última corrida. Con la misma carga, el build sin la CSP nueva tarda lo mismo (23,7–24,7 s frente a 24,1–25,5 s) |
+| Ensayo de copia externa contra el MinIO local | Subir, releer, bajar, base restaurada (76 tablas) y 51 archivos |
+| No verificado | R2 real, correo real de alertas, monitor externo, tarea `launchd`, restaurar sobre un proyecto nuevo, clave MFA de Vercel, nada en staging ni Production |
+
+---
+
 ## 2026-12-13 — Fusión del PR #29 y despliegue
 
 Comprobado por esta sesión en GitHub:
@@ -9,7 +36,7 @@ Comprobado por esta sesión en GitHub:
 | Checks del PR #29 sobre `f56ea0a` | 5 de 5 pasan |
 | Fusión | `ed92e496823b4344829bf8d7df53eb3c66136ad4`, 2026-12-13 20:38 UTC; mismo contenido que la rama |
 | Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
-| CI y E2E de `main` sobre `ed92e49` | En curso al registrar (20:40 UTC): sin resultado |
+| CI y E2E de `main` sobre `ed92e49` | En verde (comprobado después del registro) |
 | No verificado | Nada en Production (tampoco `/api/version`), teléfono real, app instalada, aviso de versión entre dos despliegues |
 
 ---

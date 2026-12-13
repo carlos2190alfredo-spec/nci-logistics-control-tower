@@ -6,6 +6,7 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "../../src/generated/prisma";
 import { login } from "./helpers/auth";
+import { gotoSettled } from "./helpers/streaming";
 
 // Reset MFA/login rate-limit buckets antes de CADA test: cada test hace un
 // login fresco con MFA y la ventana de rate-limit se agotaría en 5-6 tests.
@@ -41,7 +42,7 @@ test.describe("Panamá — cumplimiento", () => {
 
   test("el enlace al reporte PDF apunta a la ruta correcta", async ({ page }) => {
     await login(page, ...users.panatruckOwner);
-    await page.goto("/t/panatruck-demo/compliance");
+    await gotoSettled(page, "/t/panatruck-demo/compliance");
     const link = page.locator("a[href='/api/t/panatruck-demo/compliance/report.pdf']");
     await expect(link).toHaveCount(1);
     await expect(link).toHaveAttribute("download", "");
@@ -116,7 +117,7 @@ test.describe("Panamá — finanzas (OWNER only)", () => {
 
   test("owner ve el enlace al PDF financiero apuntando a la ruta correcta", async ({ page }) => {
     await login(page, ...users.panatruckOwner);
-    await page.goto("/t/panatruck-demo/finance");
+    await gotoSettled(page, "/t/panatruck-demo/finance");
     const link = page.locator("a[href='/api/t/panatruck-demo/finance/report.pdf']");
     await expect(link).toHaveCount(1);
     await expect(link).toHaveAttribute("download", "");

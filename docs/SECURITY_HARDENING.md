@@ -24,7 +24,7 @@ Base de comparación: commit `0242abf`.
 
 ## Headers globales (`next.config.ts`)
 
-- `Content-Security-Policy` con `frame-ancestors 'none'`, `object-src 'none'`, `script-src` sin `unsafe-eval` en producción.
+- `Content-Security-Policy` con `frame-ancestors 'none'`, `object-src 'none'` y `script-src` sin `unsafe-inline` (clave por petición desde `src/middleware.ts`, ADR-067) ni `unsafe-eval` en producción.
 - `X-Content-Type-Options: nosniff`.
 - `X-Frame-Options: DENY`.
 - `Referrer-Policy: strict-origin-when-cross-origin`.

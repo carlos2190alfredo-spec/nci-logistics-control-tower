@@ -3,7 +3,7 @@ import { execSync } from "node:child_process";
 import { join } from "node:path";
 import { S3Client, PutObjectCommand, HeadBucketCommand, CreateBucketCommand, ListObjectsV2Command, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { decryptFile, sha256File } from "./crypto";
-import { type BackupEntry } from "./manifest";
+import { type BackupEntry, loadManifest } from "./manifest";
 
 function getS3Client(): S3Client {
   return new S3Client({
@@ -134,4 +134,26 @@ export async function restoreMinio(
     await unlink(tarFile).catch(() => {});
     await rm(extractDir, { recursive: true, force: true });
   }
+}
+
+/**
+ * Ensayo de restauración de archivos: `pnpm backup:restore:minio <carpeta>`. Carga el respaldo en un bucket de prueba,
+ * cuenta los objetos y los borra. Solo contra un almacén local: escribe y borra objetos.
+ */
+if (require.main === module) {
+  (async () => {
+    const backupDir = process.argv[2];
+    if (!backupDir) throw new Error("Uso: pnpm backup:restore:minio <directorio-de-backup>");
+    const endpoint = new URL(process.env.MINIO_ENDPOINT || "http://localhost:9000");
+    if (!["localhost", "127.0.0.1"].includes(endpoint.hostname)) {
+      throw new Error("El ensayo de archivos solo corre contra un almacén local: MINIO_ENDPOINT apunta a otro equipo.");
+    }
+    const entry = (await loadManifest(join(backupDir, "manifest.json"))).entries.find((item) => item.type === "minio");
+    if (!entry) throw new Error("El respaldo no tiene archivos");
+    const result = await restoreMinio(backupDir, entry);
+    console.log(`[minio-restore] OK: ${result.objectCount} objetos restaurados`);
+  })().catch((error: unknown) => {
+    console.error("[minio-restore]", error instanceof Error ? error.message : "error");
+    process.exit(1);
+  });
 }

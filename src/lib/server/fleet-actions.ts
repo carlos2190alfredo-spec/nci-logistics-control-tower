@@ -194,6 +194,10 @@ export async function setAssetActiveAction(
   try {
     notice = await getDb().$transaction(async (tx) => {
       await lockTenantForCreate(tx, tenant.id);
+      // DB-06: la asignación bloquea la fila del activo. Se toma el mismo candado ANTES de contar viajes, para ver
+      // el que se esté confirmando ahora mismo.
+      if (kind === "vehicle") await tx.$queryRaw`SELECT id FROM vehicles WHERE id = ${assetId}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
+      else await tx.$queryRaw`SELECT id FROM equipment WHERE id = ${assetId}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
       const asset =
         kind === "vehicle"
           ? await tx.vehicle.findFirst({ where: { id: assetId, tenantId: tenant.id }, select: { id: true, status: true } })

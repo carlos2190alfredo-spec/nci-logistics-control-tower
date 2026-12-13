@@ -170,25 +170,28 @@ export async function saveTripStopsAction(formData: FormData) {
     if (s.longitude != null && (s.longitude < -180 || s.longitude > 180)) return;
   }
 
-  await db.tripStop.deleteMany({ where: { tenantId: tenant.id, tripId: trip.id } });
-
-  await db.tripStop.createMany({
-    data: stops.map((s, i) => ({
-      tenantId: tenant.id,
-      tripId: trip.id,
-      type: s.type as "START" | "PICKUP" | "DELIVERY" | "RETURN" | "OTHER",
-      sequence: s.sequence ?? i,
-      label: s.label,
-      addressText: s.addressText,
-      latitude: s.latitude,
-      longitude: s.longitude,
-      placeId: s.placeId,
-      contactName: s.contactName,
-      contactPhone: s.contactPhone,
-      instructions: s.instructions,
-      timeWindowStart: s.timeWindowStart ? new Date(s.timeWindowStart) : undefined,
-      timeWindowEnd: s.timeWindowEnd ? new Date(s.timeWindowEnd) : undefined,
-    })),
+  // DB-14: reemplazo entero o nada, y un guardado a la vez por viaje.
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM trips WHERE id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR NO KEY UPDATE`;
+    await tx.tripStop.deleteMany({ where: { tenantId: tenant.id, tripId: trip.id } });
+    await tx.tripStop.createMany({
+      data: stops.map((s, i) => ({
+        tenantId: tenant.id,
+        tripId: trip.id,
+        type: s.type as "START" | "PICKUP" | "DELIVERY" | "RETURN" | "OTHER",
+        sequence: s.sequence ?? i,
+        label: s.label,
+        addressText: s.addressText,
+        latitude: s.latitude,
+        longitude: s.longitude,
+        placeId: s.placeId,
+        contactName: s.contactName,
+        contactPhone: s.contactPhone,
+        instructions: s.instructions,
+        timeWindowStart: s.timeWindowStart ? new Date(s.timeWindowStart) : undefined,
+        timeWindowEnd: s.timeWindowEnd ? new Date(s.timeWindowEnd) : undefined,
+      })),
+    });
   });
 
   await audit({

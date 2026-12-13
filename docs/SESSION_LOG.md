@@ -465,3 +465,12 @@
 ## 2026-12-13 — Fusión del PR #28 registrada
 
 - El dueño pidió migrar y fusionar en la sesión principal; la migración ya estaba aplicada desde esta sesión y no se repitió. La sesión principal fusionó (`641ad3a`); 5 checks en verde y despliegue de Vercel completado. Registro en commit local, para que viaje con el próximo lote. No se empezó otro lote.
+
+## 2026-12-13 — Lote 8 (ADR-067)
+
+- Sesión derivada; rama `fase5/lote8-operacion` desde `origin/main` `ed92e49`, con el registro del PR #29 como primer commit.
+- Pruebas que fallaron antes de corregir: 9 de carreras, 10 de la base, 6 de alertas, correo, archivos y token, unitarias de la clave y la auditoría, y las 2 de la CSP.
+- Ensayo local: `backup:scheduled` verificado y base restaurada en una base descartable (76 tablas).
+- El dueño respondió (relayado por la sesión principal): copia externa gratuita, correo y monitor gratuitos, firmas antiguas se conservan, y autorizó solo contar duplicados en la nube (lo hizo la sesión principal: 0). Se añadieron la copia externa, el aviso de respaldo atrasado, `health?scope=core` y la guía.
+- Ensayo de copia externa contra el MinIO local: subir, bajar, restaurar la base (76 tablas) y 51 archivos.
+- No se creó ninguna cuenta ni se programó o tocó nada en la nube desde esta sesión.

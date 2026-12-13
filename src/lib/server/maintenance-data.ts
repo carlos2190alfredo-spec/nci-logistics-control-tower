@@ -3,6 +3,7 @@ import { summarizeAssetMaintenance } from "@/lib/fleet/maintenance";
 import { computeServicesDue, odometerKey, type OdometerReading, type ServiceDue } from "@/lib/fleet/service-due";
 import type { MaintenanceOrder } from "@/generated/prisma";
 import { isOrphanAssetCode, normalizeFleetCode, resolveFleetAssetCode } from "@/lib/fleet/asset-code";
+import type { Prisma } from "@/generated/prisma";
 
 export async function getMaintenanceOrders(tenantId: string): Promise<MaintenanceOrder[]> {
   return getDb().maintenanceOrder.findMany({
@@ -170,8 +171,9 @@ export async function findBlockingOrderCodes(
   tenantId: string,
   vehicleCode: string,
   equipmentCode?: string | null,
+  db: Pick<Prisma.TransactionClient, "maintenanceOrder"> = getDb(),
 ): Promise<string[]> {
-  const orders = await getDb().maintenanceOrder.findMany({
+  const orders = await db.maintenanceOrder.findMany({
     where: { tenantId, status: { in: ["PROGRAMADO", "EN_PROGRESO"] }, blocksAsset: true },
     select: { assetType: true, assetCode: true },
   });
