@@ -89,8 +89,8 @@ class PostgresRateLimitProvider implements RateLimitProvider {
       return outcomeFromBucketRow(row, limit);
     } catch (error) {
       logger.error("rate-limit provider failure", { scope, error: error instanceof Error ? error.message : "unknown" });
-      // Fail-closed en scopes de autenticación; fail-open en operativos.
-      const failClosed = scope.startsWith("auth.");
+      // Fail-closed en autenticación y en lo que cuesta dinero; fail-open en operativos.
+      const failClosed = scope.startsWith("auth.") || scope.startsWith("cost.");
       return {
         allowed: !failClosed,
         remaining: 0,

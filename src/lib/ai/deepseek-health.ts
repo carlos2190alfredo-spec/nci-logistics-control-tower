@@ -7,8 +7,6 @@ export interface DeepSeekHealthStatus {
   baseUrl: string | null;
   provider: string;
   available: boolean;
-  reasoningEffort: string | null;
-  thinkingEnabled: boolean | null;
   timeoutMs: number | null;
   maxOutputTokens: number | null;
 }
@@ -24,8 +22,6 @@ export function getDeepSeekHealthStatus(tenantAiEnabled = true, externalAiConsen
     baseUrl: config ? config.baseUrl : null,
     provider: status.provider,
     available: status.available,
-    reasoningEffort: config?.reasoningEffort ?? null,
-    thinkingEnabled: config?.thinkingEnabled ?? null,
     timeoutMs: config?.timeoutMs ?? null,
     maxOutputTokens: config?.maxOutputTokens ?? null,
   };

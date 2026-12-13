@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-13 — Lote 9 en PR (copiloto, integraciones, rutas)
+
+- Rama `fase5/lote9-ia-integraciones` desde `9a15d67`. Sin migración. No fusionado, nada tocado en la nube.
+- Variables nuevas, ambas opcionales y sin configurar: `AI_EXTERNAL_LEGAL_REVIEW` (vacía = IA externa apagada) y `AI_DAILY_REQUEST_LIMIT`.
+- Al desplegar, la sección Integraciones deja de verse. El resumen local funciona aunque `AI_PROVIDER=disabled`, si la empresa tiene el motor IA encendido.
+- Lleva los registros del cierre del lote 8. Después sigue el lote 10 (aprobado).
+
+---
+
 ## 2026-12-13 — PR #30 (lote 8) fusionado, migrado y desplegado
 
 - `main` = `9a15d67`. La sesión principal respaldó (`backups/2026-12-13_22-42-50`: cifrado, verificado y restaurado en local, 76 tablas), aplicó `20261214000000_tenant_integrity_and_rls` y fusionó, con la respuesta del dueño («Sí, migra y fusiona»).

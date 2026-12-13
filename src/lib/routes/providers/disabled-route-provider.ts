@@ -4,6 +4,10 @@ import type { IRouteProvider, RouteEstimateRequest, RouteEstimateResult, RoutePr
 export class DisabledRouteProvider implements IRouteProvider {
   readonly name = "DISABLED" as const;
 
+  requestHash(request: RouteEstimateRequest): string {
+    return hashRequest(request);
+  }
+
   getStatus(): RouteProviderStatus {
     return {
       provider: this.name,

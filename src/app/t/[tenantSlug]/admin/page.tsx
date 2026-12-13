@@ -1,3 +1,4 @@
+import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import Link from "next/link";
 import {
   Brain,
@@ -77,12 +78,14 @@ export default async function TenantAdminPage({
       href: `${base}/drivers/new`,
       done: driverCount > 0,
     },
-    {
+    ...(INTEGRATIONS_AVAILABLE
+      ? [{
       label: "Configurar integraciones",
       description: "Revisa y configura los conectores disponibles.",
       href: `${base}/integrations`,
       done: integrationCount > 0,
-    },
+    }]
+      : []),
     {
       label: "Activar motor IA",
       description: "Habilita el motor de recomendaciones basadas en reglas.",
@@ -188,10 +191,12 @@ export default async function TenantAdminPage({
                 <dt className="text-faint-foreground">Tipos de servicio</dt>
                 <dd className="font-semibold">{serviceTypeCount}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-faint-foreground">Integraciones</dt>
-                <dd className="font-semibold">{integrationCount}</dd>
-              </div>
+              {INTEGRATIONS_AVAILABLE ? (
+                <div className="flex justify-between">
+                  <dt className="text-faint-foreground">Integraciones</dt>
+                  <dd className="font-semibold">{integrationCount}</dd>
+                </div>
+              ) : null}
             </dl>
           </Card>
 
@@ -204,9 +209,11 @@ export default async function TenantAdminPage({
               <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${base}/drivers/new`}>
                 Registrar conductor
               </Link>
-              <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${base}/integrations`}>
-                Configurar integraciones
-              </Link>
+              {INTEGRATIONS_AVAILABLE ? (
+                <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${base}/integrations`}>
+                  Configurar integraciones
+                </Link>
+              ) : null}
               <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${base}/recommendations`}>
                 Ver recomendaciones
               </Link>

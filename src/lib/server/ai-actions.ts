@@ -9,6 +9,7 @@ import { buildTenantContext } from "@/lib/ai/context-builder";
 import {
   EXTERNAL_AI_PROVIDER,
   hasExternalAiConsent,
+  isExternalAiAllowed,
   withExternalAiConsent,
   withoutExternalAiConsent,
 } from "@/lib/ai/external-consent";
@@ -127,6 +128,8 @@ export async function setExternalAiConsentAction(formData: FormData) {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const grant = formData.get("grant") === "yes";
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER"]);
+  // Retirar el permiso siempre se puede; concederlo, no hasta que exista revisión legal.
+  if (grant && !isExternalAiAllowed()) return;
   // Sin la casilla de comprensión marcada no se concede (la página la exige; el servidor no se fía de ella).
   if (grant && formData.get("understood") !== "on") {
     revalidatePath(`/t/${tenantSlug}/admin/recommendations`);

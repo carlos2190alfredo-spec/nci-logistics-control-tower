@@ -1,3 +1,4 @@
+import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import {
   Activity,
   AlertTriangle,
@@ -38,12 +39,9 @@ export function getPlatformNavGroups() {
         { label: "Errores", href: "/platform/errors", icon: <AlertTriangle /> },
       ],
     },
-    {
-      title: "Integraciones",
-      items: [
-        { label: "Conectores", href: "/platform/integrations", icon: <Link2 /> },
-      ],
-    },
+    ...(INTEGRATIONS_AVAILABLE
+      ? [{ title: "Integraciones", items: [{ label: "Conectores", href: "/platform/integrations", icon: <Link2 /> }] }]
+      : []),
     {
       title: "Operaciones",
       items: [

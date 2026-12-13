@@ -480,3 +480,9 @@
 - El primer commit del PR dejó `ci.yml` y `e2e.yml` ilegibles (nombre de paso sin comillas): la CI no corrió hasta `a61adad`.
 - El dueño autorizó contar en la nube en solo lectura: `db:precheck` dio 0 en las 20 comprobaciones.
 - El dueño pidió migrar y fusionar en la sesión principal, que respaldó, migró y fusionó (`9a15d67`). Esta sesión solo registró el resultado. No se empezó otro lote.
+
+## 2026-12-13 — Lote 9: IA e integraciones (ADR-068)
+
+- El dueño aprobó los lotes 9 y 10 (transmitido por la sesión principal).
+- Copiloto con informe visible, IA externa con freno legal y topes, integraciones ocultas, ruta con caché y límite, código sin salida retirado.
+- Al probar INT-04 se confirmó que una frase sospechosa en una incidencia anulaba el resumen entero; ya no, porque el texto libre no sale.

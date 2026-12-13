@@ -7,7 +7,7 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { encryptCredential } from "@/lib/integrations/credential-crypto";
-import { CONNECTOR_CATALOG } from "@/lib/integrations/registry";
+import { assertConnectorAvailable, CONNECTOR_CATALOG } from "@/lib/integrations/registry";
 
 export async function saveIntegrationConfigAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
@@ -17,6 +17,7 @@ export async function saveIntegrationConfigAction(tenantSlug: string, formData: 
   const connectorType = formData.get("connectorType") as string;
   const catalogEntry = CONNECTOR_CATALOG.find((c) => c.type === connectorType);
   if (!catalogEntry) throw new Error("Conector no encontrado");
+  assertConnectorAvailable(catalogEntry.type);
 
   const db = getDb();
 
@@ -113,6 +114,8 @@ export async function toggleIntegrationAction(formData: FormData) {
   });
 
   const newEnabled = !integration.enabled;
+  // Apagar siempre se puede; encender solo lo que tiene proveedor.
+  if (newEnabled) assertConnectorAvailable(integration.connector.type);
   const newStatus = newEnabled ? "ENABLED" : "DISABLED";
 
   await db.tenantIntegration.update({
@@ -146,6 +149,7 @@ export async function testIntegrationAction(formData: FormData) {
     where: { id: integrationId, tenantId: tenant.id },
     include: { connector: true },
   });
+  assertConnectorAvailable(integration.connector.type);
 
   await db.integrationEvent.create({
     data: {

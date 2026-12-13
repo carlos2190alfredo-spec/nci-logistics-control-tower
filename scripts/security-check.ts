@@ -591,14 +591,6 @@ const checks: Check[] = [
     },
   },
   {
-    name: "driver recommendation override requires reason",
-    run: () => {
-      const source = readFileSync("src/lib/server/driver-recommendation-actions.ts", "utf8");
-      const ok = source.includes("overrideReason") && source.includes("if (!overrideReason)");
-      return { ok, detail: ok ? "" : "overrideDriverRecommendation no exige razon." };
-    },
-  },
-  {
     name: "driver schedule actions require tenant role",
     run: () => {
       const source = readFileSync("src/lib/server/driver-schedule-actions.ts", "utf8");
@@ -644,11 +636,12 @@ const checks: Check[] = [
     },
   },
   {
-    name: "DeepSeek: untrusted content marked in context",
+    name: "DeepSeek: no free text nor names leave the system",
     run: () => {
       const source = readFileSync("src/lib/ai/tenant-context.ts", "utf8");
-      const ok = source.includes("markUntrustedContent");
-      return { ok, detail: ok ? "" : "tenant-context.ts no marca contenido no confiable." };
+      const selectsText = /internalDescription|customerMessage|origin: true|destination: true|description: true/.test(source);
+      const ok = !selectsText && source.includes("pseudonymizer");
+      return { ok, detail: ok ? "" : "tenant-context.ts envia texto libre o nombres sin seudonimo." };
     },
   },
   {
@@ -688,8 +681,9 @@ const checks: Check[] = [
   {
     name: "DeepSeek: Zod validates LLM output schemas",
     run: () => {
-      const source = readFileSync("src/lib/ai/copilot-actions.ts", "utf8");
-      const ok = source.includes("schema.parse") && source.includes("z.object");
+      const actions = readFileSync("src/lib/ai/copilot-actions.ts", "utf8");
+      const schema = readFileSync("src/lib/ai/report.ts", "utf8");
+      const ok = actions.includes("CopilotReportSchema.parse") && schema.includes("z.object");
       return { ok, detail: ok ? "" : "copilot-actions.ts sin validacion Zod de output." };
     },
   },

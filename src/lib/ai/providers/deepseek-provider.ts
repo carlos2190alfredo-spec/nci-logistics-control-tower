@@ -20,6 +20,8 @@ export class DeepSeekProvider implements IAiProvider {
         ? config.baseUrl
         : `${config.baseUrl}/v1`,
       timeout: config.timeoutMs,
+      // Cada intento se factura y suma espera: un fallo cae al informe local (INT-05).
+      maxRetries: 0,
     });
   }
 

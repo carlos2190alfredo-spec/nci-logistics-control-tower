@@ -12,6 +12,10 @@ export class GoogleRoutesProvider implements IRouteProvider {
     this.apiKey = apiKey;
   }
 
+  requestHash(request: RouteEstimateRequest): string {
+    return hashRequest(request);
+  }
+
   getStatus(): RouteProviderStatus {
     if (!this.apiKey) {
       return {
@@ -52,6 +56,8 @@ export class GoogleRoutesProvider implements IRouteProvider {
           "X-Goog-FieldMask": FIELD_MASK,
         },
         body: JSON.stringify(body),
+        // Sin límite, un proveedor colgado deja la acción esperando (INT-10).
+        signal: AbortSignal.timeout(8_000),
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error de red";

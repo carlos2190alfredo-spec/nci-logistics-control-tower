@@ -12,7 +12,7 @@ import {
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
-import { CONNECTOR_CATALOG } from "@/lib/integrations/registry";
+import { CONNECTOR_CATALOG, INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import { saveIntegrationConfigAction } from "@/lib/server/integration-actions";
 import type { IntegrationConnectorType } from "@/generated/prisma";
 import type { StatusTone } from "@/lib/ui/status";
@@ -48,6 +48,8 @@ export default async function ConfigureIntegrationPage({
   const { user, tenant } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN",
   ]);
+  // Sin ningún proveedor real la sección no existe (INT-09).
+  if (!INTEGRATIONS_AVAILABLE) notFound();
   const db = getDb();
 
   const connector = await db.integrationConnector.findFirst({
