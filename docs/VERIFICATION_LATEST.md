@@ -1,5 +1,28 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Migración, fusión del PR #27 y Production
+
+Comprobado por esta sesión en GitHub:
+
+| Verificación | Resultado |
+|---|---|
+| Checks del PR #27 | 5 de 5 pasan |
+| Fusión | `4e65308e128428d0dbf0d3e775c5fa9bf5bc350a`, 2026-12-13 06:56 UTC; mismo contenido que la rama (`d20c6d2`) |
+| Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
+| CI y E2E de `main` sobre `4e65308` | En curso al registrar; resultado no verificado |
+
+Informado por la sesión principal, que lo ejecutó con aprobación del dueño (no repetido aquí):
+
+| Verificación | Resultado |
+|---|---|
+| Respaldo `backups/2026-12-13_06-55-14` | Cifrado, verificado y restaurado en local: 76 tablas, 2 tenants, 16 viajes |
+| Migración `20261212200000_container_free_days` en Supabase | Aplicada; 2 columnas anulables; sin migraciones pendientes |
+| Solo lectura después | RLS 75/75; 0 privilegios `anon`/`authenticated` |
+| Production después | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
+| No verificado | Pantallas del lote con sesión en Production; teléfono real |
+
+---
+
 ## 2026-12-12 — Lote 5: cumplimiento, contenedores y fechas (ADR-064) — rama `fase5/lote5-cumplimiento`
 
 Con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.

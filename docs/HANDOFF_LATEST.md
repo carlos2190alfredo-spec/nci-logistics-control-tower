@@ -1,6 +1,16 @@
 # HANDOFF LATEST
 
-## 2026-12-12 — Lote 5: cumplimiento, contenedores y fechas (ADR-064) — rama `fase5/lote5-cumplimiento`, PR en borrador
+## 2026-12-13 — PR #27 (lote 5) fusionado y desplegado
+
+- `main` = `4e65308`; el estado de Vercel de ese commit es «Deployment has completed». Fusionado y migrado por la sesión principal a pedido del dueño («Sí, migra y fusiona»).
+- Migración `20261212200000_container_free_days` aplicada en la nube. Respaldo previo: `backups/2026-12-13_06-55-14` (carpeta principal, ignorada por git).
+- No comprobado en Production con sesión: verificación de documentos, relojes de contenedor, horario del conductor, carga peligrosa.
+- Sigue por confirmar: «el día del evento es el día 1» (terminal y naviera), roles que verifican documentos y que hazmat exija documentos verificados.
+- **No migrar nada más ni empezar otro lote sin decisión del dueño.**
+
+---
+
+## 2026-12-12 — Lote 5: cumplimiento, contenedores y fechas (ADR-064) — rama `fase5/lote5-cumplimiento` (fusionado; ver arriba)
 
 - Leer `docs/decisions/ADR-064-compliance-containers-dates.md`.
 - **Antes de fusionar** (cada paso en la nube necesita aprobación del dueño): 1) respaldo y `db:deploy` de `20261212200000_container_free_days`; 2) fusionar. Solo se aplicó en la base local.

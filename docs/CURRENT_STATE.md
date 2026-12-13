@@ -1,8 +1,8 @@
 # CURRENT STATE
 
-Fecha: 2026-12-12
+Fecha: 2026-12-13
 
-> **En revisión (rama `fase5/lote5-cumplimiento`, PR en borrador, ADR-064, con migración solo aplicada en local):** lote 5 del plan de arreglos. Un documento vencido bloquea la asignación aunque nadie lo haya verificado y «Pendiente» solo avisa (COD-02, D5); las fechas sin hora ya no salen un día antes (COD-11); el contenedor tiene relojes de demora y detención con sus días libres, fechas corregibles y cargo con monto (FIN-04/05, D4); el horario semanal se guarda (COD-13); el recomendador y la asignación usan la misma regla de solape (COD-14, DB-05); carga peligrosa se aprueba solo al final, se vuelve a comprobar al despachar y la orden se corrige (COD-15). **No fusionar sin:** listar los «Pendiente» de la nube y aplicar `20261212200000_container_free_days`.
+> **PR #27 fusionado en `main` (`4e65308`, 2026-12-13) y desplegado (ADR-064, migración ya aplicada en la nube):** lote 5 del plan de arreglos. Un documento vencido bloquea la asignación aunque nadie lo haya verificado y «Pendiente» solo avisa (COD-02, D5); las fechas sin hora ya no salen un día antes (COD-11); el contenedor tiene relojes de demora y detención con sus días libres, fechas corregibles y cargo con monto (FIN-04/05, D4); el horario semanal se guarda (COD-13); el recomendador y la asignación usan la misma regla de solape (COD-14, DB-05); carga peligrosa se aprueba solo al final, se vuelve a comprobar al despachar y la orden se corrige (COD-15). Las pantallas no se han comprobado con sesión en Production. No se empieza otro lote sin que el dueño lo decida.
 
 > **PR #26 fusionado en `main` (`4d35ae7`, 2026-12-12) y desplegado (ADR-063, migración ya aplicada en la nube):** parte del lote 4 del plan de arreglos. Los montos admiten centavos (FIN-01), una línea financiera se puede anular con motivo y queda auditada (FIN-02) y «Listos para facturar» ya no oculta viajes (FIN-03). Del lote 4 quedan FIN-06 a FIN-11, FIN-13 y DB-15. No se empieza otro lote sin que el dueño lo decida.
 
