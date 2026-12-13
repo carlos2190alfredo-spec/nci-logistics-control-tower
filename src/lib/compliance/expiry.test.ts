@@ -42,9 +42,17 @@ describe("compliance expiry", () => {
     expect(r.daysUntilExpiry).toBeLessThanOrEqual(0);
   });
 
-  it("vence exactamente hoy => VENCIDO", () => {
-    const r = computeExpiry({ expiresAt: NOW, alertDaysBefore: ALERTS, now: NOW });
-    expect(r.derived).toBe("VENCIDO");
+  // El vencimiento es un día de calendario de Panamá (campo de solo fecha, guardado a medianoche UTC).
+  it("el día del vencimiento sigue vigente hasta el final del día de Panamá", () => {
+    const expiresAt = new Date("2026-07-16T00:00:00.000Z");
+    for (const now of ["2026-07-16T00:30:00-05:00", "2026-07-16T23:59:00-05:00"]) {
+      const r = computeExpiry({ expiresAt, alertDaysBefore: ALERTS, now: new Date(now) });
+      expect(r.derived).toBe("PROXIMO_A_VENCER");
+      expect(r.daysUntilExpiry).toBe(0);
+    }
+    const next = computeExpiry({ expiresAt, alertDaysBefore: ALERTS, now: new Date("2026-07-17T00:00:00-05:00") });
+    expect(next.derived).toBe("VENCIDO");
+    expect(next.daysUntilExpiry).toBe(-1);
   });
 
   it("sin ventanas de alerta => nunca PROXIMO_A_VENCER", () => {
@@ -52,9 +60,9 @@ describe("compliance expiry", () => {
     expect(r.derived).toBe("VIGENTE");
   });
 
-  it("daysBetween redondea hacia arriba", () => {
+  it("daysBetween cuenta días de calendario de Panamá, no bloques de 24 horas", () => {
     expect(daysBetween(NOW, inDays(1))).toBe(1);
-    expect(daysBetween(NOW, new Date(NOW.getTime() + 1000))).toBe(1);
+    expect(daysBetween(new Date("2026-07-16T23:00:00-05:00"), new Date("2026-07-17T00:00:00.000Z"))).toBe(1);
   });
 
   describe("reconcileStatus", () => {
@@ -62,7 +70,16 @@ describe("compliance expiry", () => {
       expect(reconcileStatus("RECHAZADO", "VIGENTE")).toBe("RECHAZADO");
       expect(reconcileStatus("SUSPENDIDO", "VIGENTE")).toBe("SUSPENDIDO");
       expect(reconcileStatus("NO_APLICABLE", "VENCIDO")).toBe("NO_APLICABLE");
-      expect(reconcileStatus("EN_REVISION", "VENCIDO")).toBe("EN_REVISION");
+      expect(reconcileStatus("REEMPLAZADO", "VENCIDO")).toBe("REEMPLAZADO");
+    });
+
+    // D5: «Pendiente» avisa y no bloquea; un documento vencido sí, aunque nadie lo haya verificado.
+    it("un documento sin verificar vence igual, y mientras no venza sigue Pendiente", () => {
+      for (const manual of ["PENDIENTE", "EN_REVISION"] as const) {
+        expect(reconcileStatus(manual, "VENCIDO")).toBe("VENCIDO");
+        expect(reconcileStatus(manual, "PROXIMO_A_VENCER")).toBe(manual);
+        expect(reconcileStatus(manual, "VIGENTE")).toBe(manual);
+      }
     });
 
     it("deriva por fechas cuando el estado guardado no es override", () => {

@@ -6,6 +6,9 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { recommendDriverForTrip } from "@/lib/ai/driver-recommendation";
+import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
+import { hasActiveException } from "@/lib/compliance/exceptions";
+import { ASSIGNMENT_CONFLICT_WINDOW_MS, DELIVERED_TRIP_STATUSES } from "@/lib/domain/resource-conflict";
 import type { DriverCandidate, DriverStats, AssignedTrip } from "@/lib/ai/driver-recommendation";
 
 export async function generateDriverRecommendationAction(formData: FormData) {
@@ -20,7 +23,7 @@ export async function generateDriverRecommendationAction(formData: FormData) {
   const trip = await db.trip.findFirstOrThrow({
     where: { id: tripId, tenantId: tenant.id },
     include: {
-      vehicle: true,
+      serviceType: true,
       routeEstimates: { orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
@@ -30,6 +33,7 @@ export async function generateDriverRecommendationAction(formData: FormData) {
     include: { trips: { where: { tenantId: tenant.id }, select: { id: true } } },
   });
 
+  const latestEstimate = trip.routeEstimates[0];
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 86400_000);
   // El día del viaje es el de la EMPRESA (Panamá), no el de la zona del servidor.
@@ -49,12 +53,22 @@ export async function generateDriverRecommendationAction(formData: FormData) {
     },
   });
 
+  // Los mismos viajes que mira la asignación: los cercanos y los anteriores sin entregar. Más los del día, para la carga.
+  const durationSeconds = latestEstimate?.durationSeconds ?? trip.expectedDuration;
+  const windowEnd = new Date(
+    trip.scheduledAt.getTime() + Math.max(ASSIGNMENT_CONFLICT_WINDOW_MS, durationSeconds * 1000),
+  );
   const assignedTripsData = await db.trip.findMany({
     where: {
       tenantId: tenant.id,
+      id: { not: trip.id },
       driverId: { in: drivers.map((d) => d.id) },
-      scheduledAt: { gte: dayBounds.start, lt: dayBounds.end },
       status: { notIn: ["CANCELLED", "CLOSED"] },
+      scheduledAt: { lt: windowEnd > dayBounds.end ? windowEnd : dayBounds.end },
+      OR: [
+        { scheduledAt: { gte: new Date(Math.min(dayBounds.start.getTime(), trip.scheduledAt.getTime() - ASSIGNMENT_CONFLICT_WINDOW_MS)) } },
+        { status: { notIn: [...DELIVERED_TRIP_STATUSES] } },
+      ],
     },
     select: {
       id: true,
@@ -96,13 +110,34 @@ export async function generateDriverRecommendationAction(formData: FormData) {
     }
   }
 
+  // Lo que la asignación rechazaría: servicio no autorizado o documentos que bloquean, salvo excepción aprobada.
+  const complianceDocs = await db.complianceDocument.findMany({
+    where: { tenantId: tenant.id, blocksDispatch: true, entityType: "CONDUCTOR" },
+    select: { name: true, entityId: true, status: true, expiresAt: true, alertDaysBefore: true, blocksDispatch: true },
+  });
+  const exceptions = await db.complianceException.findMany({
+    where: { tenantId: tenant.id, revokedAt: null, gate: "COMPLIANCE" },
+    select: { gate: true, scope: true, targetKey: true, expiresAt: true, revokedAt: true },
+  });
+  const blockReason = (d: (typeof drivers)[number]): string | undefined => {
+    const authorizations = Array.isArray(d.authorizations) ? d.authorizations.map(String) : [];
+    if (authorizations.length > 0 && !authorizations.includes(trip.serviceType.code)) {
+      return `No autorizado para el servicio "${trip.serviceType.name}"`;
+    }
+    const keys = { tripId: trip.id, assetKeys: [`CONDUCTOR:${d.code}`] };
+    if (hasActiveException(exceptions, "COMPLIANCE", keys, now)) return undefined;
+    const own = complianceDocs.filter((doc) => doc.entityId.trim().toLowerCase() === d.code.trim().toLowerCase());
+    const blocking = blockingDocumentsNow(own, now);
+    return blocking.length > 0 ? `Documentos bloqueantes: ${blocking.map((doc) => doc.name).join(", ")}` : undefined;
+  };
+
   const driverCandidates: DriverCandidate[] = drivers.map((d) => ({
     id: d.id,
     name: d.name,
     code: d.code,
     status: d.status,
-    vehicleType: trip.vehicle?.type,
     tenantId: d.tenantId,
+    blockReason: blockReason(d),
   }));
 
   const assignedTrips: AssignedTrip[] = assignedTripsData.map((t) => ({
@@ -114,7 +149,9 @@ export async function generateDriverRecommendationAction(formData: FormData) {
   }));
 
   const driverStatsArr: DriverStats[] = drivers.map((d) => {
-    const tripsToday = assignedTripsData.filter((t) => t.driverId === d.id).length;
+    const tripsToday = assignedTripsData.filter(
+      (t) => t.driverId === d.id && t.scheduledAt >= dayBounds.start && t.scheduledAt < dayBounds.end,
+    ).length;
     return {
       driverId: d.id,
       incidentsLast30d: driverIncidentMap.get(d.id) ?? 0,
@@ -123,13 +160,10 @@ export async function generateDriverRecommendationAction(formData: FormData) {
     };
   });
 
-  const latestEstimate = trip.routeEstimates[0];
-
   const result = recommendDriverForTrip({
     tenantId: tenant.id,
     tripId: trip.id,
     plannedStartAt: trip.scheduledAt,
-    requiredVehicleType: trip.vehicle?.type,
     drivers: driverCandidates,
     workSchedules: workSchedules.map((ws) => ({
       driverId: ws.driverId,
@@ -149,7 +183,8 @@ export async function generateDriverRecommendationAction(formData: FormData) {
     })),
     assignedTrips,
     driverStats: driverStatsArr,
-    estimatedDurationSeconds: latestEstimate?.durationSeconds ?? undefined,
+    estimatedDurationSeconds: durationSeconds,
+    now,
   });
 
   await db.driverAssignmentRecommendation.deleteMany({

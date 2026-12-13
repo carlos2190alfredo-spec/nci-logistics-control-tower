@@ -10,6 +10,9 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { canTransitionContainer, dateStampForStatus } from "@/lib/containers/lifecycle";
+import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
+import { chargeTime } from "@/lib/containers/clocks";
+import { parseContainerDates, parseFreeDays } from "@/lib/containers/dates";
 import type { ContainerStatus } from "@/generated/prisma";
 
 const OPERATION_TYPES = ["IMPORTACION", "EXPORTACION", "TRANSITO", "REEXPORTACION", "MOVIMIENTO_NACIONAL"] as const;
@@ -27,12 +30,6 @@ function parseDate(v?: string | null): Date | null {
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
 }
-function parseInt0(v?: string | null): number | null {
-  if (!v) return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? Math.trunc(n) : null;
-}
-
 const createSchema = z.object({
   reference: z.string().min(2).max(80),
   operationType: z.enum(OPERATION_TYPES),
@@ -43,7 +40,8 @@ const createSchema = z.object({
   terminal: z.string().max(80).optional(),
   booking: z.string().max(80).optional(),
   sealNumber: z.string().max(40).optional(),
-  freeDays: z.string().optional(),
+  demurrageFreeDays: z.string().optional(),
+  detentionFreeDays: z.string().optional(),
   returnDeadline: z.string().optional(),
   notes: z.string().max(1000).optional(),
 });
@@ -65,7 +63,8 @@ export async function createContainerAction(tenantSlug: string, formData: FormDa
     terminal: formData.get("terminal")?.toString()?.trim() || undefined,
     booking: formData.get("booking")?.toString()?.trim() || undefined,
     sealNumber: formData.get("sealNumber")?.toString()?.trim() || undefined,
-    freeDays: formData.get("freeDays")?.toString() || undefined,
+    demurrageFreeDays: formData.get("demurrageFreeDays")?.toString() || undefined,
+    detentionFreeDays: formData.get("detentionFreeDays")?.toString() || undefined,
     returnDeadline: formData.get("returnDeadline")?.toString() || undefined,
     notes: formData.get("notes")?.toString()?.trim() || undefined,
   });
@@ -82,7 +81,8 @@ export async function createContainerAction(tenantSlug: string, formData: FormDa
       terminal: parsed.terminal ?? null,
       booking: parsed.booking ?? null,
       sealNumber: parsed.sealNumber ?? null,
-      freeDays: parseInt0(parsed.freeDays),
+      demurrageFreeDays: parseFreeDays(parsed.demurrageFreeDays ?? "") ?? null,
+      detentionFreeDays: parseFreeDays(parsed.detentionFreeDays ?? "") ?? null,
       returnDeadline: parseDate(parsed.returnDeadline),
       notes: parsed.notes ?? null,
       status: "SOLICITUD_RECIBIDA",
@@ -235,16 +235,23 @@ export async function addContainerChargeAction(tenantSlug: string, formData: For
 
   const container = await getDb().container.findFirst({
     where: { id: parsed.containerId, tenantId: tenant.id },
-    select: { id: true },
   });
   if (!container) redirect(`/t/${tenantSlug}/containers`);
+
+  // Sin días propios, demora y detención toman los pactados del contenedor.
+  const contracted =
+    parsed.type === "DEMURRAGE"
+      ? (container!.demurrageFreeDays ?? container!.freeDays)
+      : parsed.type === "DETENTION"
+        ? (container!.detentionFreeDays ?? container!.freeDays)
+        : null;
 
   const created = await getDb().containerCharge.create({
     data: {
       tenantId: tenant.id,
       containerId: parsed.containerId,
       type: parsed.type,
-      freeDays: parseInt0(parsed.freeDays) ?? 0,
+      freeDays: parseFreeDays(parsed.freeDays ?? "") ?? contracted ?? 0,
       ratePerDay: parseAmount(parsed.ratePerDay),
       currency: parsed.currency,
       startAt: parseDate(parsed.startAt),
@@ -266,4 +273,123 @@ export async function addContainerChargeAction(tenantSlug: string, formData: For
 
   revalidatePath(`/t/${tenantSlug}/containers/${parsed.containerId}`);
   redirect(`/t/${tenantSlug}/containers/${parsed.containerId}`);
+}
+
+const DATE_FIELDS = ["availableAt", "gateOutAt", "emptyReturnedAt"] as const;
+
+/** Registra o corrige disponible, gate-out, devolución y días libres, con el antes y el después auditados (ADR-064). */
+export async function saveContainerDatesAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "containers");
+  if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede editar contenedores.");
+
+  const read = (key: string) => String(formData.get(key) ?? "").trim();
+  const containerId = z.string().uuid().safeParse(read("containerId"));
+  if (!containerId.success) return actionError("Solicitud no válida.");
+  const db = getDb();
+  const container = await db.container.findFirst({ where: { id: containerId.data, tenantId: tenant.id } });
+  if (!container) return actionError("El contenedor no existe.");
+
+  if (DATE_FIELDS.some((key) => read(key) && !/^\d{4}-\d{2}-\d{2}$/.test(read(key)))) {
+    return actionError("Hay una fecha no válida.");
+  }
+  const parsed = parseContainerDates(
+    { availableAt: read("availableAt"), gateOutAt: read("gateOutAt"), emptyReturnedAt: read("emptyReturnedAt") },
+    container,
+    new Date(),
+  );
+  if ("error" in parsed) return actionError(parsed.error);
+  const demurrageFreeDays = parseFreeDays(read("demurrageFreeDays"));
+  const detentionFreeDays = parseFreeDays(read("detentionFreeDays"));
+  if (demurrageFreeDays === undefined || detentionFreeDays === undefined) {
+    return actionError("Los días libres deben ser un número entero entre 0 y 365.");
+  }
+
+  const data = { ...parsed.dates, demurrageFreeDays, detentionFreeDays };
+  await db.container.updateMany({ where: { id: container.id, tenantId: tenant.id }, data });
+  await audit({
+    tenantId: tenant.id,
+    actorId: user.id,
+    actorRole: membership.role,
+    action: "container.dates.update",
+    entity: "Container",
+    entityId: container.id,
+    before: {
+      availableAt: container.availableAt,
+      gateOutAt: container.gateOutAt,
+      emptyReturnedAt: container.emptyReturnedAt,
+      demurrageFreeDays: container.demurrageFreeDays,
+      detentionFreeDays: container.detentionFreeDays,
+    },
+    after: data,
+  });
+
+  revalidatePath(`/t/${tenantSlug}/containers/${container.id}`);
+  return actionOk("Fechas guardadas.");
+}
+
+/** Cierra un cargo con su monto real (el calculado, si no se escribe otro). */
+export async function closeContainerChargeAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  await requireModuleEnabled(tenant.id, "containers");
+  if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede cerrar cargos.");
+
+  const chargeId = z.string().uuid().safeParse(formData.get("chargeId"));
+  if (!chargeId.success) return actionError("Solicitud no válida.");
+  const typed = String(formData.get("actualAmount") ?? "").trim();
+  if (typed && parseAmount(typed) === null) return actionError(AMOUNT_MESSAGE);
+
+  const db = getDb();
+  const charge = await db.containerCharge.findFirst({
+    where: { id: chargeId.data, tenantId: tenant.id },
+    include: { container: true },
+  });
+  if (!charge) return actionError("El cargo no existe.");
+
+  const now = new Date();
+  const computed = chargeTime(
+    { ...charge, ratePerDay: charge.ratePerDay === null ? null : Number(charge.ratePerDay) },
+    charge.container,
+    now,
+  );
+  const actualAmount = typed ? parseAmount(typed) : (computed?.amount ?? null);
+  if (actualAmount === null) return actionError("No se puede calcular el monto (falta fecha o tarifa). Escriba el monto real.");
+  const clockEnd =
+    charge.type === "DEMURRAGE"
+      ? charge.container.gateOutAt
+      : charge.type === "DETENTION"
+        ? charge.container.emptyReturnedAt
+        : null;
+
+  const closed = await db.containerCharge.updateMany({
+    where: { id: charge.id, tenantId: tenant.id, status: { in: ["PROYECTADO", "EN_CURSO"] } },
+    data: {
+      status: "CERRADO",
+      endAt: charge.endAt ?? clockEnd ?? now,
+      projectedAmount: computed?.amount ?? null,
+      actualAmount,
+    },
+  });
+  if (closed.count === 0) return actionError("El cargo ya estaba cerrado.");
+  await audit({
+    tenantId: tenant.id,
+    actorId: user.id,
+    actorRole: membership.role,
+    action: "container.charge.close",
+    entity: "ContainerCharge",
+    entityId: charge.id,
+    before: { status: charge.status },
+    after: { status: "CERRADO", actualAmount: String(actualAmount) },
+  });
+
+  revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
+  return actionOk("Cargo cerrado.");
 }

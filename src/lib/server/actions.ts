@@ -26,8 +26,13 @@ import {
 import { parseTenantLocal } from "@/lib/datetime";
 import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
-import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
+import { blockingDocumentsNow, unverifiedDocumentsNow } from "@/lib/compliance/eligibility";
 import { hasActiveException } from "@/lib/compliance/exceptions";
+import {
+  ASSIGNMENT_CONFLICT_WINDOW_MS,
+  DELIVERED_TRIP_STATUSES,
+  resourceConflict,
+} from "@/lib/domain/resource-conflict";
 import { signatureHasInk } from "@/lib/server/signature-ink";
 import { audit } from "@/lib/server/audit";
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
@@ -371,9 +376,6 @@ export async function createServiceRequestAction(tenantSlug: string, formData: F
   redirect(`/t/${tenantSlug}/portal`);
 }
 
-/** Ventana de conflicto de agenda por recurso alrededor de la hora programada. */
-const ASSIGNMENT_CONFLICT_WINDOW_MS = 6 * 60 * 60 * 1000;
-
 const assignmentSchema = z.object({
   tripId: z.string().uuid(),
   vehicleId: z.string().uuid(),
@@ -473,16 +475,21 @@ export async function assignTripAction(
   }
 
   // Guarda determinista: documentos de cumplimiento bloqueantes vencidos/suspendidos
-  // /rechazados impiden la asignación, salvo excepción aprobada vigente.
+  // /rechazados impiden la asignación, salvo excepción aprobada vigente. Los que siguen sin
+  // verificar solo avisan (D5).
+  let unverifiedNotice = "";
   if (!complianceExempt) {
     const complianceDocs = await db.complianceDocument.findMany({
       where: {
         tenantId: tenant.id,
         blocksDispatch: true,
         OR: [
-          { entityType: "CONDUCTOR", entityId: { in: [driver.code].filter(Boolean) } },
-          { entityType: "VEHICULO", entityId: { in: [vehicle.code, vehicle.plate].filter(Boolean) } },
-          ...(equipment ? [{ entityType: "EQUIPO" as const, entityId: { in: [equipment.code].filter(Boolean) } }] : []),
+          // Sin distinguir mayúsculas, como el semáforo y hazmat.
+          { entityType: "CONDUCTOR", entityId: { in: [driver.code].filter(Boolean), mode: "insensitive" } },
+          { entityType: "VEHICULO", entityId: { in: [vehicle.code, vehicle.plate].filter(Boolean), mode: "insensitive" } },
+          ...(equipment
+            ? [{ entityType: "EQUIPO" as const, entityId: { in: [equipment.code].filter(Boolean), mode: "insensitive" as const } }]
+            : []),
         ],
       },
       select: {
@@ -500,13 +507,18 @@ export async function assignTripAction(
       const names = blockingCompliance.map((doc) => `${doc.name} (${doc.entityId})`).join(", ");
       return actionError(`Documentos de cumplimiento bloqueantes: ${names}. Renuévelos o registre una excepción aprobada.`);
     }
+    const unverified = unverifiedDocumentsNow(complianceDocs, now);
+    if (unverified.length > 0) {
+      unverifiedNotice = ` Aviso: documentos sin verificar: ${unverified.map((doc) => `${doc.name} (${doc.entityId})`).join(", ")}.`;
+    }
   }
 
   // Hora de pared de Panama (no la zona del servidor). Sin fecha, se conserva la del viaje.
   const scheduledAt = parsed.scheduledAt ? parseTenantLocal(parsed.scheduledAt) : trip.scheduledAt;
   if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) return actionError("La fecha programada no es valida.");
   const windowStart = new Date(scheduledAt.getTime() - ASSIGNMENT_CONFLICT_WINDOW_MS);
-  const windowEnd = new Date(scheduledAt.getTime() + ASSIGNMENT_CONFLICT_WINDOW_MS);
+  const requested = { start: scheduledAt, durationSeconds: trip.expectedDuration };
+  const windowEnd = new Date(scheduledAt.getTime() + Math.max(ASSIGNMENT_CONFLICT_WINDOW_MS, trip.expectedDuration * 1000));
 
   // Seccion critica: se bloquean (FOR UPDATE) el viaje y los tres recursos en
   // orden fijo (viaje -> vehiculo -> equipo -> conductor) para que dos
@@ -526,20 +538,36 @@ export async function assignTripAction(
     if (equipment) await tx.$queryRaw`SELECT id FROM equipment WHERE id = ${equipment.id}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM drivers WHERE id = ${driver.id}::uuid FOR UPDATE`;
 
-    const conflict = await tx.trip.findFirst({
+    // Candidatos: los cercanos en hora y los anteriores que aún no han entregado; la regla decide.
+    const candidates = await tx.trip.findMany({
       where: {
         tenantId: tenant.id,
         id: { not: trip.id },
         status: { notIn: [...TERMINAL_TRIP_STATUSES] },
-        scheduledAt: { gte: windowStart, lte: windowEnd },
-        OR: [
-          { vehicleId: vehicle.id },
-          ...(equipment ? [{ equipmentId: equipment.id }] : []),
-          { driverId: driver.id },
+        scheduledAt: { lte: windowEnd },
+        AND: [
+          {
+            OR: [
+              { vehicleId: vehicle.id },
+              ...(equipment ? [{ equipmentId: equipment.id }] : []),
+              { driverId: driver.id },
+            ],
+          },
+          { OR: [{ scheduledAt: { gte: windowStart } }, { status: { notIn: [...DELIVERED_TRIP_STATUSES] } }] },
         ],
       },
-      select: { reference: true, vehicleId: true, equipmentId: true, driverId: true },
+      orderBy: { scheduledAt: "desc" },
+      select: {
+        reference: true,
+        vehicleId: true,
+        equipmentId: true,
+        driverId: true,
+        scheduledAt: true,
+        expectedDuration: true,
+        status: true,
+      },
     });
+    const conflict = candidates.find((other) => resourceConflict(requested, other, now));
     if (conflict) {
       const resource =
         conflict.driverId === driver.id
@@ -603,7 +631,7 @@ export async function assignTripAction(
   }
   if (outcome.kind === "conflict") {
     return actionError(
-      `Conflicto de agenda: ${outcome.resource} ya esta asignado al viaje ${outcome.reference} dentro de ±${ASSIGNMENT_CONFLICT_WINDOW_MS / 3_600_000} h.`,
+      `Conflicto de agenda: ${outcome.resource} ya esta asignado al viaje ${outcome.reference}, a menos de ${ASSIGNMENT_CONFLICT_WINDOW_MS / 3_600_000} h o todavia sin terminar.`,
     );
   }
 
@@ -636,7 +664,9 @@ export async function assignTripAction(
   // Layout: refresca todas las vistas del tenant (/trips, /requests, /driver, /portal...).
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
-  return actionOk(`Viaje ${trip.reference} asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.`);
+  return actionOk(
+    `Viaje ${trip.reference} asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.${unverifiedNotice}`,
+  );
 }
 
 /** Texto que ve el cliente en la linea de tiempo para transiciones de excepcion. */

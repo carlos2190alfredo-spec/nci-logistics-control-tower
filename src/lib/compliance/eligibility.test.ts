@@ -106,8 +106,11 @@ describe("blockingDocumentsNow", () => {
     expect(blockingDocumentsNow([doc({ status: "RECHAZADO" })], NOW)).toHaveLength(1);
   });
 
-  it("no bloquea documento en revision", () => {
-    expect(blockingDocumentsNow([doc({ status: "EN_REVISION", expiresAt: inDays(-1) })], NOW)).toHaveLength(0);
+  // D5: sin verificar avisa pero no bloquea; vencido bloquea aunque nadie lo haya verificado.
+  it("en revisión no bloquea mientras no venza; vencido sí", () => {
+    expect(blockingDocumentsNow([doc({ status: "EN_REVISION", expiresAt: inDays(5) })], NOW)).toHaveLength(0);
+    expect(blockingDocumentsNow([doc({ status: "EN_REVISION", expiresAt: inDays(-1) })], NOW)).toHaveLength(1);
+    expect(blockingDocumentsNow([doc({ status: "PENDIENTE", expiresAt: inDays(-1) })], NOW)).toHaveLength(1);
   });
 
   it("proximo a vencer NO bloquea (solo advierte)", () => {

@@ -1,5 +1,23 @@
 # HANDOFF LATEST
 
+## 2026-12-12 — Lote 5: cumplimiento, contenedores y fechas (ADR-064) — rama `fase5/lote5-cumplimiento`, PR en borrador
+
+- Leer `docs/decisions/ADR-064-compliance-containers-dates.md`.
+- **Antes de fusionar** (cada paso en la nube necesita aprobación del dueño): 1) respaldo y `db:deploy` de `20261212200000_container_free_days`; 2) fusionar. Solo se aplicó en la base local.
+- Documentos en la nube (2026-12-13, solo lectura, autorizado por el dueño; lo ejecutó la sesión principal): 12, todos de empresas demo; 0 «Pendiente»; 2 vencidos con bloqueo (seguro de vehículo, 2026-11-10); 2 vencidos sin bloqueo; 8 vigentes.
+- Por confirmar con el dueño: regla «el día del evento es el día 1» (terminal y naviera), roles que verifican documentos, y que hazmat siga exigiendo documentos verificados.
+- Sigue en pie: no empezar otro lote sin decisión del dueño.
+
+---
+
+## 2026-12-12 — PR #26 (lote 4, parte) fusionado y desplegado
+
+- `main` = `4d35ae7`; el estado de Vercel de ese commit es «Deployment has completed». Fusionado a pedido del dueño, con la migración `20261212170000_financial_entry_void` ya aplicada en la nube.
+- Los montos con centavos, la anulación de líneas y la paginación de «Listos para facturar» ya están en Production. No se han comprobado allí con sesión iniciada.
+- Pendiente: FIN-06–11, FIN-13, DB-15 (lote 4) y COD-09/10, CR-02/03, SEG-03, AUTZ-01/02/03, DB-11 (lote 3). **No empezar otro lote sin decisión del dueño.**
+
+---
+
 ## 2026-12-12 — Migración de ADR-063 aplicada en la base de la nube
 
 - `20261212170000_financial_entry_void` aplicada con aprobación del dueño («Sí, aplíquela»). `db:deploy --status` al día. El PR #26 ya se puede fusionar (lo decide el dueño). `harden.sql` no se corrió: no hay tablas nuevas.

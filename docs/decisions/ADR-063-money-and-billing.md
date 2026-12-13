@@ -1,6 +1,6 @@
 # ADR-063 — Dinero y facturación: centavos, anulación de líneas y «Listo para facturar» completo
 
-- Estado: **en revisión** (rama `fase5/lote4-dinero`, código sin desplegar; la migración ya está en la nube desde el 2026-12-12)
+- Estado: **aceptado** — PR #26 fusionado en `main` (`4d35ae7`, 2026-12-12) y desplegado; migración aplicada en la nube ese día
 - Fecha: 2026-12-12
 - Alcance: FIN-01, FIN-02 y FIN-03 de la auditoría (parte del lote 4 del plan de arreglos)
 - **Migración: sí, una, aditiva** (`20261212170000_financial_entry_void`)

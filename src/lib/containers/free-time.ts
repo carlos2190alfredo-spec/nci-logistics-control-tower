@@ -5,6 +5,7 @@
  * tenant (nunca asumidos). El sistema solo proyecta/consolida en base a esos
  * datos y a fechas verificadas.
  */
+import { daysFromTo, eventDay } from "@/lib/datetime";
 
 export type FreeTimeRisk =
   | "SIN_RIESGO"
@@ -27,12 +28,16 @@ export type FreeTimeResult = {
   risk: FreeTimeRisk;
 };
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
+/**
+ * Si el día del evento cuenta como día 1. Regla del dueño (D4): días de calendario de Panamá; queda POR CONFIRMAR con
+ * la terminal y la naviera. Con `true` se avisa antes y nunca se subestima el cargo.
+ */
+export const EVENT_DAY_COUNTS = true;
 
-/** Días completos entre dos fechas (piso, nunca negativo). */
-export function fullDaysBetween(from: Date, to: Date): number {
-  const diff = Math.floor((to.getTime() - from.getTime()) / MS_PER_DAY);
-  return diff > 0 ? diff : 0;
+/** Días de calendario de Panamá entre dos fechas según la regla anterior (nunca negativo). */
+export function calendarElapsedDays(from: Date, to: Date): number {
+  const diff = daysFromTo(eventDay(from), eventDay(to));
+  return diff < 0 ? 0 : diff + (EVENT_DAY_COUNTS ? 1 : 0);
 }
 
 function round2(n: number): number {
@@ -41,10 +46,10 @@ function round2(n: number): number {
 
 /**
  * Calcula el estado de tiempo/cargo de un contenedor.
- * - `startAt`: inicio del conteo (p.ej. disponibilidad para demurrage,
- *   gate-out para detention). Si es null/futuro → sin transcurso.
- * - `endAt`: cierre del conteo (p.ej. retiro / devolución de vacío). Si está
- *   presente, el cargo se considera CERRADO y se calcula hasta esa fecha.
+ * - `startAt`: inicio del conteo (disponibilidad para demurrage, gate-out para
+ *   detention). Si es null o de un día futuro → sin transcurso.
+ * - `endAt`: cierre del conteo (gate-out o devolución). Si está presente, el
+ *   cargo se considera CERRADO y se calcula hasta esa fecha.
  * - `freeDays`: días libres pactados.
  * - `ratePerDay`: tarifa por día facturable (moneda del tenant).
  */
@@ -57,7 +62,7 @@ export function computeFreeTime(input: {
 }): FreeTimeResult {
   const freeDays = Math.max(0, Math.floor(input.freeDays));
 
-  if (!input.startAt || input.startAt.getTime() > input.now.getTime()) {
+  if (!input.startAt || daysFromTo(eventDay(input.startAt), eventDay(input.now)) < 0) {
     return {
       elapsedDays: 0,
       freeDaysConsumed: 0,
@@ -68,8 +73,7 @@ export function computeFreeTime(input: {
     };
   }
 
-  const until = input.endAt ?? input.now;
-  const elapsedDays = fullDaysBetween(input.startAt, until);
+  const elapsedDays = calendarElapsedDays(input.startAt, input.endAt ?? input.now);
   const freeDaysConsumed = Math.min(elapsedDays, freeDays);
   const freeDaysRemaining = Math.max(0, freeDays - elapsedDays);
   const chargeableDays = Math.max(0, elapsedDays - freeDays);

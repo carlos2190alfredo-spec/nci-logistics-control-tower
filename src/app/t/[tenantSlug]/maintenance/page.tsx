@@ -284,7 +284,7 @@ export default async function MaintenancePage({
                           <StatusBadge label={maintenanceStatusLabel[o.status]} tone={maintenanceStatusTone[o.status]} />
                         </TableCell>
                         <TableCell>{o.blocksAsset ? "Sí" : "No"}</TableCell>
-                        <TableCell numeric>{o.scheduledAt ? formatDateShort(o.scheduledAt) : "—"}</TableCell>
+                        <TableCell numeric>{o.scheduledAt ? formatCalendarDate(o.scheduledAt) : "—"}</TableCell>
                         {canManage ? (
                           <TableCell>
                             {isOpen ? (
