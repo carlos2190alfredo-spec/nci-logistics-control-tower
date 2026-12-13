@@ -87,7 +87,7 @@ describe("búsqueda global (BD real)", () => {
     const hits = await searchTenantRecords(viewer(a, "TENANT_OWNER"), "ZZ-SRCH-A");
     const closed = hits.find((h) => h.title.endsWith("0002"))!;
     const active = hits.find((h) => h.title.endsWith("0001"))!;
-    expect(closed.href).toBe(`/t/${a.slug}/history`);
+    expect(closed.href).toBe(`/t/${a.slug}/history?q=${encodeURIComponent(closed.title)}`);
     expect(active.href).toMatch(new RegExp(`^/t/${a.slug}/trips#trip-`));
   });
 

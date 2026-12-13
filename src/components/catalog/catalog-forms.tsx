@@ -37,7 +37,7 @@ export function ServiceTypeForm({
 }: {
   action: Action;
   mode: "create" | "edit";
-  initial?: { name: string; requiresEquipment: boolean };
+  initial?: { name: string; requiresEquipment: boolean; requiresContainerData: boolean };
 }) {
   return (
     <ServerForm action={action} className="grid gap-3" label="Datos del servicio" resetOnSuccess={mode === "create"} testId="service-type-form">
@@ -47,6 +47,12 @@ export function ServiceTypeForm({
         help="Si la desmarca, podrá asignar el viaje sin equipo."
         label="Este servicio usa chasis o remolque"
         name="requiresEquipment"
+      />
+      <CheckboxField
+        defaultChecked={initial?.requiresContainerData ?? false}
+        help="El cliente tendrá que escribir número, tamaño, naviera y demás datos al pedir este servicio."
+        label="Este servicio pide datos del contenedor"
+        name="requiresContainerData"
       />
       <div>
         <SubmitButton>{mode === "create" ? "Crear servicio" : "Guardar cambios"}</SubmitButton>

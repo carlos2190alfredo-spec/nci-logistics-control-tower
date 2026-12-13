@@ -1,4 +1,4 @@
-import { Calendar, Clock, Plus, Trash2 } from "lucide-react";
+import { Calendar, Clock, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
   Card,
@@ -17,6 +17,7 @@ import {
   TableRow,
   TableHeaderCell,
   TableCell,
+  ConfirmSubmit,
 } from "@/components/ui";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { requireTenantRole } from "@/lib/server/auth";
@@ -253,13 +254,12 @@ export default async function DriverSchedulePage({
                         <form action={deleteAvailabilityExceptionAction}>
                           <input name="tenantSlug" type="hidden" value={tenantSlug} />
                           <input name="exceptionId" type="hidden" value={exc.id} />
-                          <button
-                            className="text-danger-strong hover:text-danger-strong/80"
-                            title="Eliminar excepción"
-                            type="submit"
-                          >
-                            <Trash2 className="size-4" />
-                          </button>
+                          <ConfirmSubmit
+                            confirmLabel="Sí, eliminar"
+                            label="Eliminar"
+                            message="¿Eliminar esta excepción de agenda? No se puede recuperar."
+                            size="sm"
+                          />
                         </form>
                       </TableCell>
                     </TableRow>

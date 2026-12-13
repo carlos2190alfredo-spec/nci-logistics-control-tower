@@ -9,6 +9,7 @@ import {
   PageHeader,
   SelectField,
   SubmitButton,
+  ServerForm,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -83,7 +84,7 @@ export default async function EditDriverPage({
             icon={<Edit />}
             title="Datos del conductor"
           />
-          <form action={boundAction} className="mt-4 grid gap-4">
+          <ServerForm action={boundAction} className="mt-4 grid gap-4">
             <Field defaultValue={driver.name} label="Nombre completo" name="name" />
             <Field defaultValue={driver.license} label="Número de licencia" name="license" />
             <Field defaultValue={driver.phone ?? ""} label="Teléfono" name="phone" required={false} />
@@ -94,7 +95,7 @@ export default async function EditDriverPage({
               <option value="INACTIVE">Inactivo</option>
             </SelectField>
             <SubmitButton>Guardar cambios</SubmitButton>
-          </form>
+          </ServerForm>
         </Card>
 
         <Card className="max-w-lg">

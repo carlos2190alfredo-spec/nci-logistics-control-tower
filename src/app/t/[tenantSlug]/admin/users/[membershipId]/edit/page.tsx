@@ -8,6 +8,7 @@ import {
   PageHeader,
   SelectField,
   SubmitButton,
+  ServerForm,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -59,7 +60,7 @@ export default async function EditTenantUserPage({
             icon={<Edit />}
             title="Datos del usuario"
           />
-          <form action={boundAction} className="mt-4 grid gap-4">
+          <ServerForm action={boundAction} className="mt-4 grid gap-4">
             <Field defaultValue={membership.user.name} label="Nombre completo" name="name" />
             <SelectField defaultValue={membership.role} label="Rol" name="role">
               {/* Sin esta opcion el navegador enviaria TENANT_ADMIN al editar a un propietario.
@@ -83,7 +84,7 @@ export default async function EditTenantUserPage({
               Usuario activo
             </label>
             <SubmitButton>Guardar cambios</SubmitButton>
-          </form>
+          </ServerForm>
         </Card>
       </div>
     </AppShell>

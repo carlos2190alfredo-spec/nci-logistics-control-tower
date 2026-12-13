@@ -92,7 +92,7 @@ export const requestStatusTone: Record<ServiceRequestStatus, StatusTone> = {
 export const incidentStatusLabel: Record<IncidentStatus, string> = {
   OPEN: "Abierta",
   ACKNOWLEDGED: "Recibida",
-  IN_PROGRESS: "En gestión",
+  IN_PROGRESS: "En atención",
   RESOLVED: "Resuelta",
   CLOSED: "Cerrada",
 };

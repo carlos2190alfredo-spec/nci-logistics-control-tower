@@ -22,11 +22,13 @@ import {
   Card,
   CardHeader,
   Collapsible,
+  ConfirmSubmit,
   DocumentCard,
   EmptyState,
   Field,
   MetricCard,
   PageHeader,
+  Pagination,
   SelectField,
   StatusBadge,
   SubmitButton,
@@ -34,6 +36,7 @@ import {
   TextArea,
   Timeline,
   TimelineItem,
+  ServerForm,
 } from "@/components/ui";
 import { isLocalEnv } from "@/lib/app-env";
 import { createServiceRequestAction } from "@/lib/server/actions";
@@ -41,6 +44,7 @@ import { customerRequestAction } from "@/lib/server/request-actions";
 import { availableRequestActions } from "@/lib/domain/request-state-machine";
 import type { ServiceRequest } from "@/generated/prisma";
 import { customerNextStep, ETA_EDITABLE_TRIP_STATUSES } from "@/lib/domain/state-machine";
+import { parsePagination } from "@/lib/pagination/parse";
 import { requireCustomerMembership } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import {
@@ -63,6 +67,10 @@ function documentLabel(filename: string) {
   }
   return filename;
 }
+
+/** Tamaño de página de cada lista del portal. Todas se recorren enteras (ADR-065). */
+const PORTAL_PAGE_SIZE = { solicitudes: 10, servicios: 10, incidencias: 8, documentos: 9 } as const;
+type PortalList = keyof typeof PORTAL_PAGE_SIZE;
 
 /** Acciones del cliente sobre su solicitud segun el estado (ADR-035). */
 function CustomerRequestActions({
@@ -131,7 +139,13 @@ function CustomerRequestActions({
             <input name="requestId" type="hidden" value={request.id} />
             <input name="decision" type="hidden" value="cancel" />
             <TextArea label="Motivo (opcional)" name="reason" rows={2} />
-            <SubmitButton variant="danger">Cancelar solicitud</SubmitButton>
+            <ConfirmSubmit
+              cancelLabel="Volver"
+              confirmLabel="Sí, cancelar la solicitud"
+              label="Cancelar solicitud"
+              message={`¿Cancelar la solicitud ${request.reference}? No se puede deshacer; para pedir el servicio tendrá que crear otra.`}
+              triggerVariant="danger"
+            />
           </ActionForm>
         </Collapsible>
       ) : null}
@@ -141,87 +155,117 @@ function CustomerRequestActions({
 
 export default async function CustomerPortalPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
+  const sp = await searchParams;
   const { tenant, customerAccount, membership } =
     await requireCustomerMembership(tenantSlug);
   const db = getDb();
-  const [
-    serviceTypes,
-    requests,
-    trips,
-    incidents,
-    documents,
-    activeCount,
-    completedCount,
-  ] = await Promise.all([
-    db.serviceType.findMany({
-      where: { tenantId: tenant.id, active: true },
-      orderBy: { name: "asc" },
-    }),
+  const own = { tenantId: tenant.id, customerAccountId: customerAccount.id };
+  // Las solicitudes que registra operaciones (ya convertidas en viaje) salen en "Servicios": no deben
+  // desplazar de esta lista las que el cliente tiene que atender (p. ej. "informacion requerida").
+  const requestWhere = { ...own, NOT: { status: "CONVERTED" as const, source: { not: "PORTAL" as const } } };
+  const incidentWhere = { ...own, visibleToCustomer: true };
+  const documentWhere = { ...own, visibility: "CUSTOMER_VISIBLE" as const };
+  const tripInclude = {
+    events: {
+      where: { visibleToCustomer: true },
+      orderBy: { createdAt: "desc" as const },
+      take: 8,
+    },
+    proof: true,
+  };
+  const [serviceTypes, requestCount, tripCount, incidentCount, documentCount, activeCount, completedCount] =
+    await Promise.all([
+      db.serviceType.findMany({ where: { tenantId: tenant.id, active: true }, orderBy: { name: "asc" } }),
+      db.serviceRequest.count({ where: requestWhere }),
+      db.trip.count({ where: own }),
+      db.incident.count({ where: incidentWhere }),
+      db.document.count({ where: documentWhere }),
+      db.trip.count({ where: { ...own, status: { notIn: ["CLOSED", "CANCELLED"] } } }),
+      db.trip.count({ where: { ...own, status: "CLOSED" } }),
+    ]);
+
+  const totals: Record<PortalList, number> = {
+    solicitudes: requestCount,
+    servicios: tripCount,
+    incidencias: incidentCount,
+    documentos: documentCount,
+  };
+  const pageOf = (list: PortalList) => {
+    const pageSize = PORTAL_PAGE_SIZE[list];
+    const totalPages = Math.max(1, Math.ceil(totals[list] / pageSize));
+    const page = Math.min(parsePagination({ page: sp[list] }).page, totalPages);
+    return { page, pageSize, totalPages, total: totals[list], skip: (page - 1) * pageSize, take: pageSize };
+  };
+  const pages: Record<PortalList, ReturnType<typeof pageOf>> = {
+    solicitudes: pageOf("solicitudes"),
+    servicios: pageOf("servicios"),
+    incidencias: pageOf("incidencias"),
+    documentos: pageOf("documentos"),
+  };
+
+  const [requests, trips, incidents, documents, activeTrip] = await Promise.all([
     db.serviceRequest.findMany({
-      // Las solicitudes que registra operaciones (ya convertidas en viaje) salen en "Servicios": no deben
-      // desplazar de esta lista las que el cliente tiene que atender (p. ej. "informacion requerida").
-      where: {
-        tenantId: tenant.id,
-        customerAccountId: customerAccount.id,
-        NOT: { status: "CONVERTED", source: { not: "PORTAL" } },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 10,
+      where: requestWhere,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: pages.solicitudes.skip,
+      take: pages.solicitudes.take,
     }),
     db.trip.findMany({
-      where: { tenantId: tenant.id, customerAccountId: customerAccount.id },
-      include: {
-        events: {
-          where: { visibleToCustomer: true },
-          orderBy: { createdAt: "desc" },
-          take: 8,
-        },
-        proof: true,
-      },
-      orderBy: { scheduledAt: "desc" },
-      take: 10,
+      where: own,
+      include: tripInclude,
+      orderBy: [{ scheduledAt: "desc" }, { id: "desc" }],
+      skip: pages.servicios.skip,
+      take: pages.servicios.take,
     }),
     db.incident.findMany({
-      where: {
-        tenantId: tenant.id,
-        customerAccountId: customerAccount.id,
-        visibleToCustomer: true,
-      },
-      orderBy: { createdAt: "desc" },
-      take: 8,
+      where: incidentWhere,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: pages.incidencias.skip,
+      take: pages.incidencias.take,
     }),
     db.document.findMany({
-      where: {
-        tenantId: tenant.id,
-        customerAccountId: customerAccount.id,
-        visibility: "CUSTOMER_VISIBLE",
-      },
-      orderBy: { createdAt: "desc" },
-      take: 9,
+      where: documentWhere,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: pages.documentos.skip,
+      take: pages.documentos.take,
     }),
-    db.trip.count({
-      where: {
-        tenantId: tenant.id,
-        customerAccountId: customerAccount.id,
-        status: { notIn: ["CLOSED", "CANCELLED"] },
-      },
-    }),
-    db.trip.count({
-      where: {
-        tenantId: tenant.id,
-        customerAccountId: customerAccount.id,
-        status: "CLOSED",
-      },
-    }),
+    // «Avance autorizado» no depende de la página que se esté mirando.
+    db.trip
+      .findFirst({ where: { ...own, status: { notIn: ["CLOSED", "CANCELLED"] } }, orderBy: { scheduledAt: "desc" } })
+      .then((open) => open ?? db.trip.findFirst({ where: own, orderBy: { scheduledAt: "desc" } })),
   ]);
-  const activeTrip =
-    trips.find((trip) => !["CLOSED", "CANCELLED"].includes(trip.status)) ??
-    trips[0];
   const basePath = `/t/${tenantSlug}/portal`;
+  /** Cambiar de página en una lista conserva la página de las otras. */
+  const listPagination = (list: PortalList) => {
+    const info = pages[list];
+    return (
+      <div className="mt-4">
+        <Pagination
+          buildUrl={(target) => {
+            const query = new URLSearchParams();
+            for (const key of Object.keys(PORTAL_PAGE_SIZE) as PortalList[]) {
+              const value = key === list ? target : pages[key].page;
+              if (value > 1) query.set(key, String(value));
+            }
+            const search = query.toString();
+            return `${basePath}${search ? `?${search}` : ""}#${list}`;
+          }}
+          hasNext={info.page < info.totalPages}
+          hasPrev={info.page > 1}
+          page={info.page}
+          pageSize={info.pageSize}
+          total={info.total}
+          totalPages={info.totalPages}
+        />
+      </div>
+    );
+  };
   // Los datos de ejemplo del formulario (contenedor, booking, sello...) solo se
   // precargan en local: las pruebas E2E dependen de ellos. En staging y produccion
   // el formulario arranca vacio para no enviar datos ficticios a operaciones reales;
@@ -295,22 +339,22 @@ export default async function CustomerPortalPage({
             />
             <MetricCard
               hint={
-                incidents.length > 0
+                incidentCount > 0
                   ? "Comunicadas por su transportista"
                   : "Sin novedades reportadas"
               }
               href="#incidencias"
               icon={<TriangleAlert />}
               label="Incidencias"
-              tone={incidents.length > 0 ? "warning" : "default"}
-              value={incidents.length}
+              tone={incidentCount > 0 ? "warning" : "default"}
+              value={<span data-testid="portal-count-incidents">{incidentCount}</span>}
             />
             <MetricCard
               hint="PODs y evidencias disponibles"
               href="#documentos"
               icon={<FileText />}
               label="Documentos"
-              value={documents.length}
+              value={<span data-testid="portal-count-documents">{documentCount}</span>}
             />
           </div>
 
@@ -322,7 +366,7 @@ export default async function CustomerPortalPage({
                 icon={<PlusCircle />}
                 title="Nueva solicitud de transporte"
               />
-              <form
+              <ServerForm
                 action={createServiceRequestAction.bind(null, tenantSlug)}
                 className="mt-4 grid gap-5"
               >
@@ -335,7 +379,7 @@ export default async function CustomerPortalPage({
                   </legend>
                   <SelectField label="Tipo de servicio" name="serviceTypeId">
                     {serviceTypes.map((type) => (
-                      <option key={type.id} value={type.id}>
+                      <option data-container={type.requiresContainerData || undefined} key={type.id} value={type.id}>
                         {type.name}
                       </option>
                     ))}
@@ -367,7 +411,8 @@ export default async function CustomerPortalPage({
                   </div>
                 </fieldset>
 
-                <fieldset className="grid gap-3.5 rounded-lg border border-border p-4">
+                {/* Se oculta (globals.css) si el tipo elegido no pide contenedor; el servidor lo decide igual. */}
+                <fieldset className="grid gap-3.5 rounded-lg border border-border p-4" data-container-fields>
                   <legend className="flex items-center gap-1.5 px-1 text-sm font-bold text-foreground">
                     <Container aria-hidden className="size-4 text-primary" />
                     Datos del contenedor
@@ -457,7 +502,7 @@ export default async function CustomerPortalPage({
                 </fieldset>
 
                 <SubmitButton size="lg">Crear solicitud</SubmitButton>
-              </form>
+              </ServerForm>
             </Card>
             ) : null}
 
@@ -528,11 +573,11 @@ export default async function CustomerPortalPage({
                 )}
               </Card>
 
-              <Card>
+              <Card className="scroll-mt-20" id="solicitudes">
                 <CardHeader
                   description="Estado de sus solicitudes enviadas."
                   icon={<Inbox />}
-                  title="Solicitudes recientes"
+                  title="Solicitudes"
                 />
                 <div className="mt-4 grid gap-2.5">
                   {requests.length ? (
@@ -570,6 +615,7 @@ export default async function CustomerPortalPage({
                     />
                   )}
                 </div>
+                {listPagination("solicitudes")}
               </Card>
             </div>
           </div>
@@ -643,6 +689,7 @@ export default async function CustomerPortalPage({
                   />
                 )}
               </div>
+              {listPagination("servicios")}
             </Card>
 
             <div className="grid min-w-0 content-start gap-6">
@@ -685,6 +732,7 @@ export default async function CustomerPortalPage({
                     />
                   )}
                 </div>
+                {listPagination("incidencias")}
               </Card>
 
               <Card className="scroll-mt-20" id="documentos">
@@ -714,6 +762,7 @@ export default async function CustomerPortalPage({
                     />
                   )}
                 </div>
+                {listPagination("documentos")}
               </Card>
             </div>
           </div>

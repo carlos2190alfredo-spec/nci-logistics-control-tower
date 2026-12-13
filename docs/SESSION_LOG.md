@@ -431,3 +431,19 @@
 - Pruebas primero: unitarias y 7 de navegador fallaron contra el código anterior antes de corregir.
 - Al probar la aprobación hazmat apareció un defecto del propio cambio: el desplegable de estado quedaba en «Cancelada»; corregido y cubierto por HAZ-001.
 - Migración aditiva aplicada solo en la base local. Sin cambios en la nube ni fusiones.
+
+## 2026-12-13 — Fusión del lote 5 (PR #27)
+
+- Antes de fusionar, la sesión principal leyó en la nube (solo lectura, con autorización) los documentos: 12, solo en empresas demo, 0 «Pendiente».
+- Con OK del dueño («Sí, migra y fusiona»), la sesión principal respaldó, aplicó `20261212200000_container_free_days` y fusionó (`4e65308`). Esta sesión solo registró el resultado.
+
+## 2026-12-13 — Lote 6 (ADR-065)
+
+- Sesión derivada; rama `fase5/lote6-portal` desde `origin/main` `4e65308`, con el registro del PR #27 como primer commit.
+- Seis pruebas de navegador, siete de fuente y dos de `ActionForm` fallaron contra el código anterior antes de corregir.
+- Al convertir los formularios apareció que la casilla «Facturable al cliente» desmarcada se guardaba como facturable; corregido y probado.
+- El dueño respondió las cuatro decisiones (COD-12, COD-17, COD-18, UI-08), relayadas por la sesión principal, y se implementaron. Una migración aditiva, solo en la base local; el PR queda en borrador.
+
+## 2026-12-13 — Migración de ADR-065 en la nube
+
+- El dueño la aprobó. Respaldo cifrado → verificación → restauración local de prueba → `db:deploy` → comprobación en solo lectura. Sin fusionar y sin desplegar código.

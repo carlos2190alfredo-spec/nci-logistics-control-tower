@@ -1,11 +1,12 @@
 "use server";
 
+import { choice, optionalText } from "@/lib/server/form-schemas";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
 import { parseForm } from "@/lib/catalog/form";
-import { actionError, type ActionResult } from "@/lib/server/action-result";
+import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission, requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
@@ -24,37 +25,35 @@ const CATEGORIES = [
 const MANAGE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN"] as const;
 
 const schema = z.object({
-  tripId: z.string().uuid(),
-  kind: z.enum(KINDS),
-  category: z.enum(CATEGORIES),
-  amount: z.string().refine((value) => parseAmount(value) !== null, AMOUNT_MESSAGE),
-  currency: z.string().max(3).default("USD"),
+  tripId: z.string({ error: "Seleccione el viaje." }).uuid("Seleccione el viaje."),
+  kind: choice(KINDS, "el tipo"),
+  category: choice(CATEGORIES, "la categoría"),
+  amount: z.string({ error: AMOUNT_MESSAGE }).refine((value) => parseAmount(value) !== null, AMOUNT_MESSAGE),
+  currency: z.string().trim().max(3, "La moneda usa 3 letras.").default("USD"),
   billable: z.boolean().default(true),
-  notes: z.string().max(500).optional(),
+  notes: optionalText("las notas", 500),
 });
 
-export async function addFinancialEntryAction(tenantSlug: string, formData: FormData) {
+export async function addFinancialEntryAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
   await requireModuleEnabled(tenant.id, "finance");
   if (!hasPermission(membership.role, "tenant.finance.manage")) {
-    redirect(`/t/${tenantSlug}/finance`);
+    return actionError("Su rol no puede registrar líneas financieras.");
   }
 
-  const parsed = schema.parse({
-    tripId: formData.get("tripId"),
-    kind: formData.get("kind"),
-    category: formData.get("category"),
-    amount: formData.get("amount"),
-    currency: formData.get("currency")?.toString() || "USD",
-    billable: formData.get("billable") !== "off",
-    notes: formData.get("notes")?.toString()?.trim() || undefined,
-  });
+  const form = parseForm(schema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
 
   const trip = await getDb().trip.findFirst({
     where: { id: parsed.tripId, tenantId: tenant.id },
     select: { id: true },
   });
-  if (!trip) redirect(`/t/${tenantSlug}/finance`);
+  if (!trip) return actionError("El viaje no existe en su empresa.");
 
   const created = await getDb().tripFinancialEntry.create({
     data: {
@@ -81,7 +80,7 @@ export async function addFinancialEntryAction(tenantSlug: string, formData: Form
   });
 
   revalidatePath(`/t/${tenantSlug}/finance`);
-  redirect(`/t/${tenantSlug}/finance`);
+  return actionOk("Línea registrada.");
 }
 
 const voidSchema = z.object({

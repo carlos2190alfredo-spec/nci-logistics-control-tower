@@ -20,6 +20,7 @@ import {
   TableHeaderCell,
   TableRow,
   TextArea,
+  ServerForm,
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantRole } from "@/lib/server/auth";
@@ -130,7 +131,7 @@ export default async function FinancePage({
 
         {canManage ? (
           <Collapsible icon={<Plus />} summary="Registrar línea financiera" tone="default">
-            <form action={addFinancialEntryAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2">
+            <ServerForm action={addFinancialEntryAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2">
               <SelectField label="Viaje" name="tripId">
                 {recentTrips.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -166,7 +167,7 @@ export default async function FinancePage({
               <div className="sm:col-span-2">
                 <SubmitButton>Registrar línea</SubmitButton>
               </div>
-            </form>
+            </ServerForm>
           </Collapsible>
         ) : null}
 

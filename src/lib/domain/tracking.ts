@@ -67,11 +67,12 @@ export type PublicTimelineEntry = { label: string; at: Date };
  * conductor, placa ni posiciones: el visitante no está autenticado.
  */
 export function publicTimeline(
-  events: ReadonlyArray<{ toStatus: TripStatus; createdAt: Date; visibleToCustomer: boolean }>,
+  events: ReadonlyArray<{ fromStatus?: TripStatus | null; toStatus: TripStatus; createdAt: Date; visibleToCustomer: boolean }>,
   labelFor: (status: TripStatus) => string,
 ): PublicTimelineEntry[] {
   return events
-    .filter((event) => event.visibleToCustomer)
+    // Sin cambio de estado (reprogramación, reasignación) no hay un hito nuevo que contar.
+    .filter((event) => event.visibleToCustomer && event.fromStatus !== event.toStatus)
     .map((event) => ({ label: labelFor(event.toStatus), at: event.createdAt }))
     .sort((a, b) => b.at.getTime() - a.at.getTime());
 }

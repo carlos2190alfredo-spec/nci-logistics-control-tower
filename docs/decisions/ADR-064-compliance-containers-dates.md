@@ -1,6 +1,6 @@
 # ADR-064 — Cumplimiento, contenedores y fechas: que lo vencido bloquee y que cada reloj cuente
 
-- Estado: **propuesto** — PR en borrador; la migración solo se aplicó en la base local
+- Estado: **aceptado** — PR #27 fusionado en `main` (`4e65308`, 2026-12-13) y desplegado; migración aplicada en la nube ese día
 - Fecha: 2026-12-12
 - Alcance: COD-02, COD-11, COD-13, COD-14, COD-15, DB-05, FIN-04 y FIN-05 de la auditoría (lote 5 del plan de arreglos)
 - **Migración: sí, una, aditiva** (`20261212200000_container_free_days`, dos columnas opcionales)

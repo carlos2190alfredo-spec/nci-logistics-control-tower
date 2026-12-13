@@ -1,6 +1,5 @@
 import { AppShell } from "@/components/shell/app-shell";
 import {
-  Alert,
   Card,
   CardHeader,
   Field,
@@ -8,6 +7,7 @@ import {
   SelectField,
   SubmitButton,
   TextArea,
+  ServerForm,
 } from "@/components/ui";
 import { PlusCircle } from "lucide-react";
 import { requirePlatformRole } from "@/lib/server/auth";
@@ -17,19 +17,8 @@ import { createTenantFullAction } from "@/lib/server/tenant-actions";
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
 
-const OWNER_ERRORS: Record<string, string> = {
-  owner_platform_staff: "Ese correo es de una cuenta del personal de la plataforma y no puede ser propietario de una empresa. Use otro correo.",
-  owner_inactive: "Ese correo pertenece a una cuenta desactivada. Use otro correo o reactive la cuenta primero.",
-};
-
-export default async function NewTenantPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function NewTenantPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
-  const rawError = (await searchParams).error;
-  const ownerError = OWNER_ERRORS[(Array.isArray(rawError) ? rawError[0] : rawError) ?? ""];
 
   return (
     <AppShell
@@ -49,15 +38,13 @@ export default async function NewTenantPage({
           title="Crear tenant"
         />
 
-        {ownerError ? <Alert tone="danger">{ownerError}</Alert> : null}
-
         <Card className="max-w-2xl">
           <CardHeader
             description="Complete los campos para registrar un nuevo tenant."
             icon={<PlusCircle />}
             title="Datos del tenant"
           />
-          <form action={createTenantFullAction} className="mt-4 grid gap-4">
+          <ServerForm action={createTenantFullAction} className="mt-4 grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nombre comercial" name="name" placeholder="Transportes Istmo" required />
               <Field label="Nombre legal" name="legalName" placeholder="Transportes Istmo S.A." required />
@@ -117,7 +104,7 @@ export default async function NewTenantPage({
             </label>
 
             <SubmitButton>Crear tenant</SubmitButton>
-          </form>
+          </ServerForm>
         </Card>
       </div>
     </AppShell>

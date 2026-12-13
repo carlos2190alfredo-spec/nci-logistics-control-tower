@@ -1,5 +1,7 @@
 "use server";
 
+import { parseForm } from "@/lib/catalog/form";
+import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { safeNextPath } from "@/lib/server/next-path";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -10,7 +12,6 @@ import {
   ASSIGNABLE_TRIP_STATUSES,
   EVIDENCE_SUBMITTABLE_STATUSES,
   MIN_REASON_LENGTH,
-  TERMINAL_TRIP_STATUSES,
   canCloseTrip,
   canTransition,
   customerVisibleStatus,
@@ -28,11 +29,8 @@ import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
 import { blockingDocumentsNow, unverifiedDocumentsNow } from "@/lib/compliance/eligibility";
 import { hasActiveException } from "@/lib/compliance/exceptions";
-import {
-  ASSIGNMENT_CONFLICT_WINDOW_MS,
-  DELIVERED_TRIP_STATUSES,
-  resourceConflict,
-} from "@/lib/domain/resource-conflict";
+import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
+import { findResourceConflict } from "@/lib/server/resource-conflicts";
 import { signatureHasInk } from "@/lib/server/signature-ink";
 import { audit } from "@/lib/server/audit";
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
@@ -187,15 +185,15 @@ function parseRequestedDate(value: string): Date | null {
 const SERVICE_REQUEST_CREATE_ATTEMPTS = 3;
 
 const requestSchema = z.object({
-  serviceTypeId: z.string().uuid(),
-  origin: z.string().min(3),
-  destination: z.string().min(3),
+  serviceTypeId: z.string({ error: "Seleccione el tipo de servicio." }).uuid("Seleccione el tipo de servicio."),
+  origin: requiredText("el origen", 3, 300),
+  destination: requiredText("el destino", 3, 300),
   // Una fecha inválida falla la validación como cualquier otro campo (antes llegaba a Prisma como
   // `Invalid Date` y terminaba en un error 500).
   requestedDate: z
-    .string()
+    .string({ error: "Escriba la fecha requerida." })
     .trim()
-    .min(10)
+    .min(10, "La fecha requerida no es válida.")
     .transform((value, ctx) => {
       const date = parseRequestedDate(value);
       if (!date) {
@@ -204,56 +202,55 @@ const requestSchema = z.object({
       }
       return date;
     }),
-  priority: z.enum(["NORMAL", "URGENT"]).default("NORMAL"),
-  contactName: z.string().min(2),
-  contactPhone: z.string().min(3),
-  containerNumber: z.string().min(4),
-  containerSize: z.string().min(2),
-  containerType: z.string().min(2),
-  shippingLine: z.string().min(2),
-  terminal: z.string().min(2),
-  sealNumber: z.string().min(2),
-  loadStatus: z.enum(["LOADED", "EMPTY"]),
-  emptyReturnRequired: z.enum(["YES", "NO"]),
-  bookingReference: z.string().min(2),
+  priority: z.enum(["NORMAL", "URGENT"], { error: "Seleccione la prioridad." }).default("NORMAL"),
+  contactName: requiredText("el nombre de contacto", 2, 120),
+  contactPhone: requiredText("el teléfono de contacto", 3, 40),
   intent: z.enum(["DRAFT", "REQUESTED"]).default("REQUESTED"),
   idempotencyKey: z.string().min(12).optional(),
-  customerNotes: z.string().optional(),
+  customerNotes: optionalText("las notas", 2000),
 });
 
-export async function createServiceRequestAction(tenantSlug: string, formData: FormData) {
-  const { user, tenant, customerAccount } = await requireCustomerMembership(tenantSlug, ["CUSTOMER_ADMIN"]);
-  const parsed = requestSchema.parse({
-    serviceTypeId: formData.get("serviceTypeId"),
-    origin: formData.get("origin"),
-    destination: formData.get("destination"),
-    requestedDate: formData.get("requestedDate"),
-    priority: formData.get("priority") ?? "NORMAL",
-    contactName: formData.get("contactName"),
-    contactPhone: formData.get("contactPhone"),
-    containerNumber: formData.get("containerNumber"),
-    containerSize: formData.get("containerSize"),
-    containerType: formData.get("containerType"),
-    shippingLine: formData.get("shippingLine"),
-    terminal: formData.get("terminal"),
-    sealNumber: formData.get("sealNumber"),
-    loadStatus: formData.get("loadStatus"),
-    emptyReturnRequired: formData.get("emptyReturnRequired"),
-    bookingReference: formData.get("bookingReference"),
-    intent: formData.get("intent") ?? "REQUESTED",
-    idempotencyKey: formData.get("idempotencyKey")?.toString(),
-    customerNotes: formData.get("customerNotes")?.toString(),
-  });
-  const clientRequestKey = parsed.idempotencyKey ?? randomUUID();
+/** Solo para los tipos de servicio que piden datos de contenedor (`requiresContainerData`). */
+const containerRequestSchema = requestSchema.extend({
+  containerNumber: requiredText("el número de contenedor", 4, 120),
+  containerSize: requiredText("el tamaño del contenedor", 2, 120),
+  containerType: requiredText("el tipo de contenedor", 2, 120),
+  shippingLine: requiredText("la naviera", 2, 120),
+  terminal: requiredText("la terminal", 2, 120),
+  sealNumber: requiredText("el número de sello", 2, 120),
+  loadStatus: z.enum(["LOADED", "EMPTY"], { error: "Seleccione si va cargado o vacío." }),
+  emptyReturnRequired: choice(["YES", "NO"], "si hay retorno de vacío"),
+  bookingReference: requiredText("el booking", 2, 120),
+});
 
+export async function createServiceRequestAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, customerAccount } = await requireCustomerMembership(tenantSlug, ["CUSTOMER_ADMIN"]);
   const db = getDb();
   // El FK de ServiceRequest solo apunta a service_types.id: un UUID ajeno pasaria.
-  // El tipo de servicio debe ser un tipo activo de ESTE tenant.
-  const serviceType = await db.serviceType.findFirst({
-    where: { id: parsed.serviceTypeId, tenantId: tenant.id, active: true },
-    select: { id: true },
-  });
-  if (!serviceType) throw new Error("Tipo de servicio inválido para esta empresa.");
+  // El tipo de servicio debe ser un tipo activo de ESTE tenant. Se lee antes de validar porque
+  // decide si los datos del contenedor son obligatorios.
+  const chosen = requestSchema.shape.serviceTypeId.safeParse(formData.get("serviceTypeId"));
+  const serviceType = chosen.success
+    ? await db.serviceType.findFirst({
+        where: { id: chosen.data, tenantId: tenant.id, active: true },
+        select: { id: true, requiresContainerData: true },
+      })
+    : null;
+  const withContainer = serviceType?.requiresContainerData === true;
+  const form = parseForm(withContainer ? containerRequestSchema : requestSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
+  const container = withContainer ? (parsed as z.output<typeof containerRequestSchema>) : null;
+  const clientRequestKey = parsed.idempotencyKey ?? randomUUID();
+
+  if (!serviceType) {
+    const message = "Ese tipo de servicio no está disponible. Elija otro.";
+    return actionError(message, { fieldErrors: { serviceTypeId: message } });
+  }
 
   const existing = await db.serviceRequest.findFirst({
     where: {
@@ -264,7 +261,7 @@ export async function createServiceRequestAction(tenantSlug: string, formData: F
   });
   if (existing) {
     revalidatePath(`/t/${tenantSlug}/portal`);
-    redirect(`/t/${tenantSlug}/portal`);
+    return actionOk("Esa solicitud ya estaba registrada.");
   }
 
   // La referencia sale del MAXIMO del sufijo bajo el bloqueo del tenant (ADR-038), no de `count()+1`:
@@ -292,17 +289,21 @@ export async function createServiceRequestAction(tenantSlug: string, formData: F
                 name: parsed.contactName,
                 phone: parsed.contactPhone,
               },
-              container: {
-                number: parsed.containerNumber,
-                size: parsed.containerSize,
-                type: parsed.containerType,
-                shippingLine: parsed.shippingLine,
-                terminal: parsed.terminal,
-                sealNumber: parsed.sealNumber,
-                loadStatus: parsed.loadStatus,
-                emptyReturnRequired: parsed.emptyReturnRequired === "YES",
-                bookingReference: parsed.bookingReference,
-              },
+              ...(container
+                ? {
+                    container: {
+                      number: container.containerNumber,
+                      size: container.containerSize,
+                      type: container.containerType,
+                      shippingLine: container.shippingLine,
+                      terminal: container.terminal,
+                      sealNumber: container.sealNumber,
+                      loadStatus: container.loadStatus,
+                      emptyReturnRequired: container.emptyReturnRequired === "YES",
+                      bookingReference: container.bookingReference,
+                    },
+                  }
+                : {}),
             },
             customerNotes: parsed.customerNotes,
             createdById: user.id,
@@ -329,7 +330,7 @@ export async function createServiceRequestAction(tenantSlug: string, formData: F
       });
       if (duplicate) {
         revalidatePath(`/t/${tenantSlug}/portal`);
-        redirect(`/t/${tenantSlug}/portal`);
+        return actionOk("Esa solicitud ya estaba registrada.");
       }
       // La clave ya es de otro cliente: reintentar nunca lo resuelve. Con la referencia ocupada si: la
       // proxima vuelta calcula una nueva (el bloqueo del tenant ya la hace casi imposible).
@@ -373,7 +374,9 @@ export async function createServiceRequestAction(tenantSlug: string, formData: F
   });
 
   revalidatePath(`/t/${tenantSlug}/portal`);
-  redirect(`/t/${tenantSlug}/portal`);
+  return actionOk(
+    parsed.intent === "DRAFT" ? `Borrador ${request.reference} guardado.` : `Solicitud ${request.reference} enviada.`,
+  );
 }
 
 const assignmentSchema = z.object({
@@ -516,9 +519,7 @@ export async function assignTripAction(
   // Hora de pared de Panama (no la zona del servidor). Sin fecha, se conserva la del viaje.
   const scheduledAt = parsed.scheduledAt ? parseTenantLocal(parsed.scheduledAt) : trip.scheduledAt;
   if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) return actionError("La fecha programada no es valida.");
-  const windowStart = new Date(scheduledAt.getTime() - ASSIGNMENT_CONFLICT_WINDOW_MS);
   const requested = { start: scheduledAt, durationSeconds: trip.expectedDuration };
-  const windowEnd = new Date(scheduledAt.getTime() + Math.max(ASSIGNMENT_CONFLICT_WINDOW_MS, trip.expectedDuration * 1000));
 
   // Seccion critica: se bloquean (FOR UPDATE) el viaje y los tres recursos en
   // orden fijo (viaje -> vehiculo -> equipo -> conductor) para que dos
@@ -538,45 +539,16 @@ export async function assignTripAction(
     if (equipment) await tx.$queryRaw`SELECT id FROM equipment WHERE id = ${equipment.id}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM drivers WHERE id = ${driver.id}::uuid FOR UPDATE`;
 
-    // Candidatos: los cercanos en hora y los anteriores que aún no han entregado; la regla decide.
-    const candidates = await tx.trip.findMany({
-      where: {
-        tenantId: tenant.id,
-        id: { not: trip.id },
-        status: { notIn: [...TERMINAL_TRIP_STATUSES] },
-        scheduledAt: { lte: windowEnd },
-        AND: [
-          {
-            OR: [
-              { vehicleId: vehicle.id },
-              ...(equipment ? [{ equipmentId: equipment.id }] : []),
-              { driverId: driver.id },
-            ],
-          },
-          { OR: [{ scheduledAt: { gte: windowStart } }, { status: { notIn: [...DELIVERED_TRIP_STATUSES] } }] },
-        ],
-      },
-      orderBy: { scheduledAt: "desc" },
-      select: {
-        reference: true,
-        vehicleId: true,
-        equipmentId: true,
-        driverId: true,
-        scheduledAt: true,
-        expectedDuration: true,
-        status: true,
-      },
+    const conflict = await findResourceConflict(tx, {
+      tenantId: tenant.id,
+      tripId: trip.id,
+      vehicle,
+      equipment,
+      driver,
+      requested,
+      now,
     });
-    const conflict = candidates.find((other) => resourceConflict(requested, other, now));
-    if (conflict) {
-      const resource =
-        conflict.driverId === driver.id
-          ? `el conductor ${driver.code}`
-          : conflict.vehicleId === vehicle.id
-            ? `el vehículo ${vehicle.code}`
-            : `el equipo ${equipment?.code ?? ""}`.trim();
-      return { kind: "conflict", reference: conflict.reference, resource };
-    }
+    if (conflict) return { kind: "conflict", ...conflict };
 
     await tx.tripAssignment.updateMany({
       where: { tenantId: tenant.id, tripId: trip.id, active: true },

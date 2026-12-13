@@ -1,5 +1,7 @@
 import { Eye, EyeOff } from "lucide-react";
-import { StatusBadge, Badge } from "@/components/ui";
+import { ActionForm, Badge, Collapsible, SelectField, StatusBadge, SubmitButton, TextArea } from "@/components/ui";
+import { incidentFollowUpLabel, incidentFollowUps } from "@/lib/domain/incident-followup";
+import { followUpIncidentAction } from "@/lib/server/incident-actions";
 import {
   incidentPriorityLabel,
   incidentPriorityTone,
@@ -11,9 +13,17 @@ import type { Incident } from "@/generated/prisma";
 
 type IncidentWithTrip = Incident & { trip: { reference: string } | null };
 
-export function IncidentCard({ incident }: { incident: IncidentWithTrip }) {
+export function IncidentCard({
+  incident,
+  followUpSlug,
+}: {
+  incident: IncidentWithTrip;
+  /** Empresa en la que la persona puede marcar el seguimiento; sin ella la tarjeta es de solo lectura. */
+  followUpSlug?: string;
+}) {
+  const followUps = followUpSlug ? incidentFollowUps(incident.status) : [];
   return (
-    <div className="rounded-lg border border-border p-3.5">
+    <div className="rounded-lg border border-border p-3.5" data-testid={`incident-card-${incident.id}`}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">{incident.category}</p>
         <StatusBadge label={incidentStatusLabel[incident.status]} tone={incidentStatusTone[incident.status]} />
@@ -39,6 +49,28 @@ export function IncidentCard({ incident }: { incident: IncidentWithTrip }) {
           )}
         </span>
       </div>
+      {incident.resolution ? (
+        <p className="mt-2 whitespace-pre-line rounded-md border border-border bg-surface-sunken/60 px-2.5 py-2 text-xs text-foreground">
+          <span className="block font-semibold uppercase tracking-wide text-muted-foreground">Nota interna</span>
+          {incident.resolution}
+        </p>
+      ) : null}
+      {followUpSlug && followUps.length ? (
+        <Collapsible className="mt-2.5" summary="Atender o resolver">
+          <ActionForm action={followUpIncidentAction.bind(null, followUpSlug)} className="grid gap-2.5">
+            <input name="incidentId" type="hidden" value={incident.id} />
+            <SelectField label="Marcar como" name="status">
+              {followUps.map((status) => (
+                <option key={status} value={status}>
+                  {incidentFollowUpLabel[status]}
+                </option>
+              ))}
+            </SelectField>
+            <TextArea help="Obligatoria. Solo la ve su equipo; el cliente solo ve el estado." label="Nota interna" name="note" required rows={2} />
+            <SubmitButton variant="secondary">Guardar seguimiento</SubmitButton>
+          </ActionForm>
+        </Collapsible>
+      ) : null}
     </div>
   );
 }

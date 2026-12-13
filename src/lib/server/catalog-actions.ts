@@ -108,7 +108,7 @@ export async function setLocationActiveAction(tenantSlug: string, locationId: st
 
 export async function createServiceTypeAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
-  const parsed = parseForm(serviceTypeInputSchema, formData, { booleans: ["requiresEquipment"] });
+  const parsed = parseForm(serviceTypeInputSchema, formData, { booleans: ["requiresEquipment", "requiresContainerData"] });
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const input = parsed.data;
   try {
@@ -123,7 +123,7 @@ export async function createServiceTypeAction(tenantSlug: string, _previous: Act
       }
       const code = uniqueSlugCode(slugCode(input.name), new Set(existing.map((row) => row.code)));
       return tx.serviceType.create({
-        data: { tenantId: tenant.id, code, name: input.name, requiresEquipment: input.requiresEquipment, requiredDocs: ["orden", "evidencia"] },
+        data: { tenantId: tenant.id, code, name: input.name, requiresEquipment: input.requiresEquipment, requiresContainerData: input.requiresContainerData, requiredDocs: ["orden", "evidencia"] },
       });
     }, TX_OPTIONS);
     await audit({
@@ -146,17 +146,17 @@ export async function updateServiceTypeAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
-  const parsed = parseForm(serviceTypeInputSchema, formData, { booleans: ["requiresEquipment"] });
+  const parsed = parseForm(serviceTypeInputSchema, formData, { booleans: ["requiresEquipment", "requiresContainerData"] });
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const result = await getDb().serviceType.updateMany({
     where: { id: serviceTypeId, tenantId: tenant.id },
-    data: { name: parsed.data.name, requiresEquipment: parsed.data.requiresEquipment },
+    data: { name: parsed.data.name, requiresEquipment: parsed.data.requiresEquipment, requiresContainerData: parsed.data.requiresContainerData },
   });
   if (result.count === 0) return actionError("El tipo de servicio no existe en su empresa.");
   await audit({
     tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
     action: "service_type.update", entity: "ServiceType", entityId: serviceTypeId,
-    after: { name: parsed.data.name, requiresEquipment: parsed.data.requiresEquipment },
+    after: { name: parsed.data.name, requiresEquipment: parsed.data.requiresEquipment, requiresContainerData: parsed.data.requiresContainerData },
   });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   return actionOk("Cambios guardados.");

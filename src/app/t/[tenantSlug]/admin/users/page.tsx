@@ -15,6 +15,7 @@ import {
   TableHead,
   TableHeaderCell,
   TableRow,
+  ConfirmSubmit,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { requireTenantRole } from "@/lib/server/auth";
@@ -166,9 +167,18 @@ export default async function TenantUsersPage({
                         <form action={toggleMembershipAction}>
                           <input name="tenantSlug" type="hidden" value={tenantSlug} />
                           <input name="membershipId" type="hidden" value={m.id} />
-                          <button className="text-sm font-semibold text-warning-strong hover:underline" type="submit">
-                            {m.active ? "Desactivar" : "Activar"}
-                          </button>
+                          {m.active ? (
+                            <ConfirmSubmit
+                              confirmLabel="Sí, desactivar"
+                              label="Desactivar"
+                              message={`¿Desactivar a ${m.user.name}? No podrá entrar a la empresa.`}
+                              size="sm"
+                            />
+                          ) : (
+                            <button className="text-sm font-semibold text-warning-strong hover:underline" type="submit">
+                              Activar
+                            </button>
+                          )}
                         </form>
                       </div>
                     </TableCell>

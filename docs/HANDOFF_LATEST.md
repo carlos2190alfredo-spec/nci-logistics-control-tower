@@ -1,6 +1,26 @@
 # HANDOFF LATEST
 
-## 2026-12-12 — Lote 5: cumplimiento, contenedores y fechas (ADR-064) — rama `fase5/lote5-cumplimiento`, PR en borrador
+## 2026-12-13 — Lote 6: portal y operación diaria (ADR-065) — rama `fase5/lote6-portal`, PR #28
+
+- Leer `docs/decisions/ADR-065-portal-and-daily-operation.md`.
+- `20261213000000_service_type_container_data` **ya está aplicada en la nube** (2026-12-13, con aprobación del dueño; respaldo `backups/2026-12-13_11-52-19`). Falta marcar el PR como listo y fusionar, solo si el dueño lo pide.
+- El dueño decidió el 2026-12-13 las cuatro partes (incidencias, confirmaciones, contenedor por servicio, reprogramar).
+- En la corrida completa de la primera parte, `TRK-001` falló una vez (el envío tras «Sí, revocar» no ocurrió) y no volvió a pasar: 6 de 6 repetida sola y una segunda corrida completa en verde. Causa sin determinar.
+- Visto y no tocado: «Viajes activos hoy» del horario del conductor cuenta todos los viajes activos; rechazar una solicitud no pide confirmación.
+
+---
+
+## 2026-12-13 — PR #27 (lote 5) fusionado y desplegado
+
+- `main` = `4e65308`; el estado de Vercel de ese commit es «Deployment has completed». Fusionado y migrado por la sesión principal a pedido del dueño («Sí, migra y fusiona»).
+- Migración `20261212200000_container_free_days` aplicada en la nube. Respaldo previo: `backups/2026-12-13_06-55-14` (carpeta principal, ignorada por git).
+- No comprobado en Production con sesión: verificación de documentos, relojes de contenedor, horario del conductor, carga peligrosa.
+- Sigue por confirmar: «el día del evento es el día 1» (terminal y naviera), roles que verifican documentos y que hazmat exija documentos verificados.
+- **No migrar nada más ni empezar otro lote sin decisión del dueño.**
+
+---
+
+## 2026-12-12 — Lote 5: cumplimiento, contenedores y fechas (ADR-064) — rama `fase5/lote5-cumplimiento` (fusionado; ver arriba)
 
 - Leer `docs/decisions/ADR-064-compliance-containers-dates.md`.
 - **Antes de fusionar** (cada paso en la nube necesita aprobación del dueño): 1) respaldo y `db:deploy` de `20261212200000_container_free_days`; 2) fusionar. Solo se aplicó en la base local.

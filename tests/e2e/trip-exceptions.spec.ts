@@ -118,6 +118,7 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
     await card.getByLabel("Acción de excepción").selectOption("CANCELLED");
     await card.getByLabel("Motivo").fill("Cliente reprogramo la carga para otra semana");
     await card.getByRole("button", { name: "Aplicar excepción" }).click();
+    await card.getByRole("button", { name: "Sí, cancelar el servicio" }).click();
 
     await expect.poll(async () => (await db.trip.findUnique({ where: { id: trip.id } }))?.status).toBe("CANCELLED");
     const event = await db.tripEvent.findFirstOrThrow({ where: { tripId: trip.id, toStatus: "CANCELLED" } });

@@ -1,9 +1,10 @@
 import { Bell } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
-import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import { Card, CardHeader, EmptyState, PageHeader, Pagination } from "@/components/ui";
 import { ActivityItem } from "@/components/tenant/activity-item";
 import { requireTenantPermission } from "@/lib/server/auth";
-import { getTenantNotifications } from "@/lib/server/tenant-dashboard-data";
+import { parsePagination } from "@/lib/pagination/parse";
+import { getTenantNotificationsPage } from "@/lib/server/tenant-dashboard-data";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 
@@ -11,12 +12,17 @@ export const dynamic = "force-dynamic";
 
 export default async function TenantActivityPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.view");
-  const notifications = await getTenantNotifications({ tenantId: tenant.id, role: membership.role }, 100);
+  const { notifications, total, page, pageCount, pageSize } = await getTenantNotificationsPage(
+    { tenantId: tenant.id, role: membership.role },
+    parsePagination(await searchParams).page,
+  );
 
   return (
     <AppShell
@@ -32,9 +38,9 @@ export default async function TenantActivityPage({
             { label: "Actividad" },
           ]}
           description={
-            notifications.length === 0
+            total === 0
               ? "Aún no se han emitido notificaciones."
-              : `${notifications.length} notificación(es) recientes.`
+              : `${total} notificación(es).`
           }
           title="Actividad reciente"
         />
@@ -51,6 +57,17 @@ export default async function TenantActivityPage({
             ) : (
               <EmptyState icon={<Bell />} title="Sin actividad reciente" />
             )}
+          </div>
+          <div className="mt-4">
+            <Pagination
+              buildUrl={(target) => `/t/${tenantSlug}/activity?page=${target}`}
+              hasNext={page < pageCount}
+              hasPrev={page > 1}
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              totalPages={pageCount}
+            />
           </div>
         </Card>
       </div>

@@ -1,5 +1,63 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Migración de ADR-065 en la nube (PR #28, sin fusionar)
+
+Aprobada por el dueño en el chat («Sí, aplíquela»). Ejecutada por esta sesión contra la única base en la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Respaldo `backups/2026-12-13_11-52-19` (carpeta principal, ignorada por git) | Cifrado, suma verificada y restaurado en local: 76 tablas, 2 tenants, 16 viajes |
+| Pendientes antes de aplicar | Solo `20261213000000_service_type_container_data` |
+| `pnpm db:deploy` | Aplicada; después, esquema al día |
+| Solo lectura después | Columna `requires_container_data` NOT NULL, por omisión `false`; marcados solo los 2 servicios `CONTAINER`; `FUEL` y `SPECIAL` sin marcar; RLS 75/75; 0 privilegios `anon`/`authenticated` |
+| Production después (`nci-logistics-control-tower.vercel.app`, código anterior) | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (igual que el registro anterior, antivirus) |
+| No verificado | Pantallas con sesión en Production y en la vista previa del PR; teléfono real |
+
+---
+
+## 2026-12-13 — Lote 6: portal y operación diaria (ADR-065) — rama `fase5/lote6-portal`
+
+Con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas nuevas contra el código anterior | Fallan: 6 de navegador de la primera parte y 5 de la segunda; las unitarias nuevas fallan o no tienen módulo que importar |
+| `pnpm lint`, `tsc --noEmit`, `pnpm build` | Pasan (el build da 2 avisos de Turbopack, igual que antes del cambio) |
+| `pnpm test` / `pnpm test:db` | 2214 y 163 pruebas pasan |
+| `pnpm security:audit` / `pnpm security:check` | Pasan |
+| Migración `20261213000000_service_type_container_data` | Aplicada con `prisma migrate deploy` en la base local; esquema sin diferencias |
+| E2E completa contra `next start` con `TZ=UTC` | **166 pasan, 0 fallan, 0 intermitentes** (9,9 min) |
+| Corridas completas anteriores de este lote (sin las cuatro partes) | 1.ª: 158 pasan, `TRK-001` falla, 1 intermitente; 2.ª: 161 pasan |
+| Pantallas nuevas | Vistas en capturas locales: incidencia, reprogramar, confirmación de cancelar y portal sin contenedor |
+| No verificado | La migración y las pantallas en la nube; teléfono real |
+
+`TRK-001` falló una vez en la primera corrida (tras «Sí, revocar» no se envió el formulario). No se reprodujo en 6 repeticiones sola ni en las dos corridas completas siguientes; la causa no está determinada.
+
+---
+
+## 2026-12-13 — Migración, fusión del PR #27 y Production
+
+Comprobado por esta sesión en GitHub:
+
+| Verificación | Resultado |
+|---|---|
+| Checks del PR #27 | 5 de 5 pasan |
+| Fusión | `4e65308e128428d0dbf0d3e775c5fa9bf5bc350a`, 2026-12-13 06:56 UTC; mismo contenido que la rama (`d20c6d2`) |
+| Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
+| CI y E2E de `main` sobre `4e65308` | En curso al registrar; resultado no verificado |
+
+Informado por la sesión principal, que lo ejecutó con aprobación del dueño (no repetido aquí):
+
+| Verificación | Resultado |
+|---|---|
+| Respaldo `backups/2026-12-13_06-55-14` | Cifrado, verificado y restaurado en local: 76 tablas, 2 tenants, 16 viajes |
+| Migración `20261212200000_container_free_days` en Supabase | Aplicada; 2 columnas anulables; sin migraciones pendientes |
+| Solo lectura después | RLS 75/75; 0 privilegios `anon`/`authenticated` |
+| Production después | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (antivirus, ya conocido) |
+| No verificado | Pantallas del lote con sesión en Production; teléfono real |
+
+---
+
 ## 2026-12-12 — Lote 5: cumplimiento, contenedores y fechas (ADR-064) — rama `fase5/lote5-cumplimiento`
 
 Con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.

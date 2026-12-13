@@ -100,7 +100,7 @@ export async function searchTenantRecords(viewer: SearchViewer, rawQuery: string
       title: trip.reference,
       subtitle: `${tripStatusLabel[trip.status]} · ${trip.customerAccount.name} · ${trip.origin} → ${trip.destination}`,
       // Los viajes cerrados o cancelados ya no están en «Viajes activos»: su lugar es el historial.
-      href: trip.status === "CLOSED" || trip.status === "CANCELLED" ? `${base}/history` : `${base}/trips#trip-${trip.id}`,
+      href: trip.status === "CLOSED" || trip.status === "CANCELLED" ? `${base}/history?q=${encodeURIComponent(trip.reference)}` : `${base}/trips#trip-${trip.id}`,
     })),
     ...customers.map((c): SearchHit => ({ kind: "customer", id: c.id, title: c.name, subtitle: `Cliente · ${c.code}`, href: `${base}/customers?q=${query}` })),
     ...vehicles.map((v): SearchHit => ({ kind: "vehicle", id: v.id, title: `${v.code} · ${v.plate}`, subtitle: `Vehículo · ${v.type}`, href: `${base}/fleet?vista=vehiculos&q=${query}` })),
