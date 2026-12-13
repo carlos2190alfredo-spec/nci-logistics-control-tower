@@ -9,7 +9,7 @@ Comprobado por esta sesión en GitHub:
 | Checks del PR #28 sobre `2e9992b` | 5 de 5 pasan |
 | Fusión | `641ad3ae2ec8e6e527594fccda18a69827ae1f4e`, 2026-12-13 12:06 UTC; mismo contenido que la rama |
 | Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
-| CI y E2E de `main` sobre `641ad3a` | En curso al registrar; resultado no verificado |
+| CI y E2E de `main` sobre `641ad3a` | Ambos en verde (comprobado el 2026-12-13 en GitHub) |
 
 Informado por la sesión principal (no repetido aquí):
 
@@ -64,7 +64,7 @@ Comprobado por esta sesión en GitHub:
 | Checks del PR #27 | 5 de 5 pasan |
 | Fusión | `4e65308e128428d0dbf0d3e775c5fa9bf5bc350a`, 2026-12-13 06:56 UTC; mismo contenido que la rama (`d20c6d2`) |
 | Despliegue del commit (estado de Vercel) | `success` — «Deployment has completed» |
-| CI y E2E de `main` sobre `4e65308` | En curso al registrar; resultado no verificado |
+| CI y E2E de `main` sobre `4e65308` | Ambos en verde (comprobado el 2026-12-13 en GitHub) |
 
 Informado por la sesión principal, que lo ejecutó con aprobación del dueño (no repetido aquí):
 
