@@ -392,6 +392,8 @@ test("HAZ-001 se aprueba solo al final, se vuelve a comprobar al despachar y la 
   await approve.click();
   const current = () => db.hazmatShipment.findUniqueOrThrow({ where: { id: ready.id } });
   await expect.poll(async () => (await current()).status).toBe("APROBACION_OPERACIONAL");
+  // La base cambia antes que la pantalla: sin esperar, «Avanzar estado» envía el formulario anterior.
+  await expect(page.getByText(/Despacho aprobado/).locator("visible=true")).toBeVisible();
 
   const advance = page.getByRole("button", { name: "Avanzar estado" }).locator("visible=true");
   await advance.click();

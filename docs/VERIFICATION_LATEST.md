@@ -1,5 +1,25 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Lote 9: copiloto e integraciones (ADR-068), rama `fase5/lote9-ia-integraciones`
+
+Todo en local (base `nci_audit`), proveedor de IA simulado, sin tocar la nube y sin costo.
+
+| Verificación | Resultado |
+|---|---|
+| Nueve pruebas del copiloto con base contra el código anterior | 9 de 9 fallan |
+| Pruebas unitarias nuevas contra el código anterior | 4 de 5 fallan (la quinta describe el caso permitido) |
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test` | 2249 de 2249 |
+| `pnpm test:db` | 204 de 204 |
+| `pnpm build`, `security:check`, `security:audit` | Correctos (76 comprobaciones; 10 avisos aceptados, 0 sin excepción) |
+| Migración | No hay |
+| E2E completa contra `next start` en UTC, máquina muy cargada (23 min) | 169 pasan, 3 fallan, 1 con reintento, 6 sin correr por los fallos |
+| Repetición de los cuatro archivos afectados | 32 pasan; `STREAM-DUP-001` pasa al reintento; `HAZ-001` falla |
+| `HAZ-001` | La prueba pulsaba «Avanzar estado» antes de que la pantalla reflejara la aprobación. Con la espera añadida, su archivo 7 de 7. El lote no cambia ese código |
+| No verificado | DeepSeek real, staging, Production |
+
+---
+
 ## 2026-12-13 — Fusión del PR #30, migración y despliegue
 
 Comprobado por esta sesión en GitHub:
