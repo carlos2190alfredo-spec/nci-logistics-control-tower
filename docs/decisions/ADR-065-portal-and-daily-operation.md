@@ -1,6 +1,6 @@
 # ADR-065: portal y operación diaria (lote 6)
 
-Fecha: 2026-12-13. Estado: propuesto (rama `fase5/lote6-portal`). Una migración aditiva, aplicada solo en la base local.
+Fecha: 2026-12-13. Estado: propuesto (rama `fase5/lote6-portal`). Una migración aditiva, aplicada en local y en la nube.
 
 ## Contexto
 
@@ -48,8 +48,8 @@ Las cuatro siguientes las decidió el dueño el 2026-12-13, según la propuesta 
 
 ## Consecuencias y límites
 
-- **Antes de fusionar** hay que aplicar `20261213000000_service_type_container_data` en la nube (con aprobación del
-  dueño): el código nuevo lee la columna y sin ella fallan el portal y las pantallas de viajes.
+- El código nuevo lee `requires_container_data`; la migración se aplicó en la nube **antes** de fusionar (2026-12-13,
+  con aprobación del dueño). El código anterior ignora la columna.
 - Al reprogramar se conservan estado, conductor y unidad: no se le vuelve a pedir confirmación al conductor. Se borra la
   hora estimada de llegada, que correspondía a la fecha anterior. Tampoco se repiten las revisiones de mantenimiento y
   documentos, que se hicieron al asignar y se repiten si se reasigna.

@@ -443,3 +443,7 @@
 - Seis pruebas de navegador, siete de fuente y dos de `ActionForm` fallaron contra el código anterior antes de corregir.
 - Al convertir los formularios apareció que la casilla «Facturable al cliente» desmarcada se guardaba como facturable; corregido y probado.
 - El dueño respondió las cuatro decisiones (COD-12, COD-17, COD-18, UI-08), relayadas por la sesión principal, y se implementaron. Una migración aditiva, solo en la base local; el PR queda en borrador.
+
+## 2026-12-13 — Migración de ADR-065 en la nube
+
+- El dueño la aprobó. Respaldo cifrado → verificación → restauración local de prueba → `db:deploy` → comprobación en solo lectura. Sin fusionar y sin desplegar código.

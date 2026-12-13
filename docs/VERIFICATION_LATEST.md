@@ -1,5 +1,20 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Migración de ADR-065 en la nube (PR #28, sin fusionar)
+
+Aprobada por el dueño en el chat («Sí, aplíquela»). Ejecutada por esta sesión contra la única base en la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Respaldo `backups/2026-12-13_11-52-19` (carpeta principal, ignorada por git) | Cifrado, suma verificada y restaurado en local: 76 tablas, 2 tenants, 16 viajes |
+| Pendientes antes de aplicar | Solo `20261213000000_service_type_container_data` |
+| `pnpm db:deploy` | Aplicada; después, esquema al día |
+| Solo lectura después | Columna `requires_container_data` NOT NULL, por omisión `false`; marcados solo los 2 servicios `CONTAINER`; `FUEL` y `SPECIAL` sin marcar; RLS 75/75; 0 privilegios `anon`/`authenticated` |
+| Production después (`nci-logistics-control-tower.vercel.app`, código anterior) | `/login` 200, `/api/internal/liveness` 200, `/api/internal/health` 503 (igual que el registro anterior, antivirus) |
+| No verificado | Pantallas con sesión en Production y en la vista previa del PR; teléfono real |
+
+---
+
 ## 2026-12-13 — Lote 6: portal y operación diaria (ADR-065) — rama `fase5/lote6-portal`
 
 Con la base, el almacén S3, ClamAV y el correo locales. Nada de la nube.
