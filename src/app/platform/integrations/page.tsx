@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import Link from "next/link";
 import { Link2 } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -25,6 +27,8 @@ export const metadata = { title: "Integraciones", robots: { index: false } };
 
 export default async function PlatformIntegrationsPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
+  // Sin ningún proveedor real la sección no existe (INT-09).
+  if (!INTEGRATIONS_AVAILABLE) notFound();
   const db = getDb();
 
   const tenantIntegrations = await db.tenantIntegration.findMany({

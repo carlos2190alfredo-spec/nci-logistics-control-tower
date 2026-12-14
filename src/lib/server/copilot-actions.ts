@@ -2,306 +2,87 @@
 
 import { tenantCalendarDate } from "@/lib/datetime";
 import { revalidatePath } from "next/cache";
+import type { TenantRole } from "@/generated/prisma";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import {
-  generateTenantOperationsSummary,
-  analyzeTripRisk,
-  explainDriverRecommendation,
-  summarizeTenantFeedback,
-  summarizeIncidents,
-} from "@/lib/ai/copilot-actions";
+import { runCopilot, type CopilotLog, type CopilotPurpose } from "@/lib/ai/copilot-actions";
 import { getDeepSeekHealthStatus } from "@/lib/ai/deepseek-health";
 import { hasExternalAiConsent } from "@/lib/ai/external-consent";
-import { sanitizeAiInput } from "@/lib/ai/prompt-safety";
+import type { CopilotResult } from "@/lib/ai/report";
 
-async function logInvocation(
-  tenantId: string,
-  userId: string,
-  requestId: string,
-  purpose: string,
-  provider: string,
-  model: string,
-  status: string,
-  promptTokens: number,
-  completionTokens: number,
-  totalTokens: number,
-  durationMs: number,
-  fallbackUsed: boolean,
-  errorCode?: string,
-  safeErrorMessage?: string,
-) {
+async function logInvocation(tenantId: string, userId: string, requestId: string, purpose: string, log: CopilotLog) {
   const db = getDb();
-  await db.aiInvocation.create({
-    data: {
-      tenantId,
-      userId,
-      requestId,
-      provider,
-      model,
-      purpose,
-      status,
-      inputCharCount: 0,
-      outputCharCount: 0,
-      promptTokens,
-      completionTokens,
-      totalTokens,
-      durationMs,
-      fallbackUsed,
-      errorCode,
-      safeErrorMessage,
-    },
-  });
+  await db.aiInvocation.create({ data: { tenantId, userId, requestId, purpose, ...log } });
 
   // Clave diaria (@db.Date) por día de la EMPRESA: el cupo del día no se reinicia a las 19:00 de Panamá.
   const today = tenantCalendarDate(new Date()) ?? new Date();
+  const counts = {
+    successCount: log.status === "SUCCESS" ? 1 : 0,
+    failureCount: log.status === "FALLBACK" ? 1 : 0,
+    fallbackCount: log.fallbackUsed ? 1 : 0,
+    blockedCount: log.status === "BLOCKED" ? 1 : 0,
+    promptTokens: log.promptTokens,
+    completionTokens: log.completionTokens,
+    totalTokens: log.totalTokens,
+  };
 
   await db.aiUsageDaily.upsert({
     where: { tenantId_date: { tenantId, date: today } },
-    create: {
-      tenantId,
-      date: today,
-      requestCount: 1,
-      successCount: status === "SUCCESS" ? 1 : 0,
-      failureCount: status === "FAILED" ? 1 : 0,
-      fallbackCount: fallbackUsed ? 1 : 0,
-      blockedCount: status === "BLOCKED" ? 1 : 0,
-      promptTokens,
-      completionTokens,
-      totalTokens,
-    },
+    create: { tenantId, date: today, requestCount: 1, ...counts },
     update: {
       requestCount: { increment: 1 },
-      successCount: status === "SUCCESS" ? { increment: 1 } : undefined,
-      failureCount: status === "FAILED" ? { increment: 1 } : undefined,
-      fallbackCount: fallbackUsed ? { increment: 1 } : undefined,
-      blockedCount: status === "BLOCKED" ? { increment: 1 } : undefined,
-      promptTokens: { increment: promptTokens },
-      completionTokens: { increment: completionTokens },
-      totalTokens: { increment: totalTokens },
+      ...Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, { increment: value }])),
     },
   });
+}
+
+async function summarize(
+  formData: FormData,
+  purpose: CopilotPurpose,
+  roles: TenantRole[],
+): Promise<CopilotResult> {
+  const tenantSlug = String(formData.get("tenantSlug") ?? "");
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, roles);
+
+  const aiSetting = await getDb().tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
+  if (!aiSetting?.enabled) {
+    return { status: "off", message: "El motor IA está apagado. Actívelo en Recomendaciones." };
+  }
+
+  const requestId = crypto.randomUUID();
+  const { result, log } = await runCopilot(purpose, {
+    tenantId: tenant.id,
+    userId: user.id,
+    requestId,
+    externalAiConsent: hasExternalAiConsent(aiSetting.config),
+  });
+
+  await logInvocation(tenant.id, user.id, requestId, purpose, log);
+  await audit({
+    tenantId: tenant.id,
+    actorId: user.id,
+    actorRole: membership.role,
+    action: `ai.copilot.${purpose}`,
+    entity: "Tenant",
+    entityId: tenant.id,
+    after: { provider: log.provider, status: log.status, errorCode: log.errorCode ?? null },
+  });
+
+  revalidatePath(`/t/${tenantSlug}/admin/operations-copilot`);
+  return result;
 }
 
 export async function generateOperationsSummaryAction(formData: FormData) {
-  const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
-
-  const db = getDb();
-  const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
-  const aiEnabled = aiSetting?.enabled ?? false;
-  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
-
-  const requestId = crypto.randomUUID();
-  const { result, completion } = await generateTenantOperationsSummary({
-    tenantId: tenant.id,
-    userId: user.id,
-    requestId,
-    tenantAiEnabled: aiEnabled,
-    externalAiConsent,
-  });
-
-  await logInvocation(
-    tenant.id, user.id, requestId, "operations_summary",
-    completion.provider, completion.model, result ? "SUCCESS" : "FALLBACK",
-    completion.promptTokens, completion.completionTokens, completion.totalTokens,
-    completion.durationMs, completion.fallbackUsed,
-  );
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "ai.copilot.operations_summary",
-    entity: "Tenant",
-    entityId: tenant.id,
-    after: { provider: completion.provider, fallbackUsed: completion.fallbackUsed },
-  });
-
-  revalidatePath(`/t/${tenantSlug}/admin/operations-copilot`);
-}
-
-export async function analyzeTripRiskAction(formData: FormData) {
-  const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const tripId = String(formData.get("tripId") ?? "");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER",
-  ]);
-
-  const db = getDb();
-  const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
-  const aiEnabled = aiSetting?.enabled ?? false;
-  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
-
-  const requestId = crypto.randomUUID();
-  const { result, completion } = await analyzeTripRisk({
-    tenantId: tenant.id,
-    userId: user.id,
-    requestId,
-    tenantAiEnabled: aiEnabled,
-    externalAiConsent,
-    tripId,
-  });
-
-  await logInvocation(
-    tenant.id, user.id, requestId, "trip_risk",
-    completion.provider, completion.model, result ? "SUCCESS" : "FALLBACK",
-    completion.promptTokens, completion.completionTokens, completion.totalTokens,
-    completion.durationMs, completion.fallbackUsed,
-  );
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "ai.copilot.trip_risk",
-    entity: "Trip",
-    entityId: tripId,
-    after: { provider: completion.provider },
-  });
-
-  revalidatePath(`/t/${tenantSlug}`);
-}
-
-export async function explainRecommendationAction(formData: FormData) {
-  const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const tripId = String(formData.get("tripId") ?? "");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER",
-  ]);
-
-  const db = getDb();
-  const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
-  const aiEnabled = aiSetting?.enabled ?? false;
-  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
-
-  const rec = await db.driverAssignmentRecommendation.findFirst({
-    where: { tenantId: tenant.id, tripId },
-    orderBy: { createdAt: "desc" },
-  });
-
-  if (!rec) return;
-
-  const recContext = sanitizeAiInput(JSON.stringify({
-    score: rec.score,
-    rank: rec.rank,
-    riskLevel: rec.riskLevel,
-    explanation: rec.explanation,
-    reasons: rec.reasonsJson,
-    warnings: rec.warningsJson,
-  }));
-
-  const requestId = crypto.randomUUID();
-  const { result, completion } = await explainDriverRecommendation({
-    tenantId: tenant.id,
-    userId: user.id,
-    requestId,
-    tenantAiEnabled: aiEnabled,
-    externalAiConsent,
-    recommendationContext: recContext,
-  });
-
-  await logInvocation(
-    tenant.id, user.id, requestId, "driver_recommendation_explanation",
-    completion.provider, completion.model, result ? "SUCCESS" : "FALLBACK",
-    completion.promptTokens, completion.completionTokens, completion.totalTokens,
-    completion.durationMs, completion.fallbackUsed,
-  );
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "ai.copilot.recommendation_explanation",
-    entity: "Trip",
-    entityId: tripId,
-    after: { provider: completion.provider },
-  });
-
-  revalidatePath(`/t/${tenantSlug}`);
+  return summarize(formData, "operations_summary", ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"]);
 }
 
 export async function summarizeFeedbackAction(formData: FormData) {
-  const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN",
-  ]);
-
-  const db = getDb();
-  const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
-  const aiEnabled = aiSetting?.enabled ?? false;
-  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
-
-  const requestId = crypto.randomUUID();
-  const { result, completion } = await summarizeTenantFeedback({
-    tenantId: tenant.id,
-    userId: user.id,
-    requestId,
-    tenantAiEnabled: aiEnabled,
-    externalAiConsent,
-  });
-
-  await logInvocation(
-    tenant.id, user.id, requestId, "feedback_summary",
-    completion.provider, completion.model, result ? "SUCCESS" : "FALLBACK",
-    completion.promptTokens, completion.completionTokens, completion.totalTokens,
-    completion.durationMs, completion.fallbackUsed,
-  );
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "ai.copilot.feedback_summary",
-    entity: "Tenant",
-    entityId: tenant.id,
-    after: { provider: completion.provider },
-  });
-
-  revalidatePath(`/t/${tenantSlug}/admin/operations-copilot`);
+  return summarize(formData, "feedback_summary", ["TENANT_OWNER", "TENANT_ADMIN"]);
 }
 
 export async function summarizeIncidentsAction(formData: FormData) {
-  const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
-
-  const db = getDb();
-  const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
-  const aiEnabled = aiSetting?.enabled ?? false;
-  const externalAiConsent = hasExternalAiConsent(aiSetting?.config);
-
-  const requestId = crypto.randomUUID();
-  const { result, completion } = await summarizeIncidents({
-    tenantId: tenant.id,
-    userId: user.id,
-    requestId,
-    tenantAiEnabled: aiEnabled,
-    externalAiConsent,
-  });
-
-  await logInvocation(
-    tenant.id, user.id, requestId, "incident_summary",
-    completion.provider, completion.model, result ? "SUCCESS" : "FALLBACK",
-    completion.promptTokens, completion.completionTokens, completion.totalTokens,
-    completion.durationMs, completion.fallbackUsed,
-  );
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "ai.copilot.incident_summary",
-    entity: "Tenant",
-    entityId: tenant.id,
-    after: { provider: completion.provider },
-  });
-
-  revalidatePath(`/t/${tenantSlug}/admin/operations-copilot`);
+  return summarize(formData, "incident_summary", ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"]);
 }
 
 export async function getCopilotStatusAction(tenantSlug: string) {

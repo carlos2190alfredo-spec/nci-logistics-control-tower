@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Link2 } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -17,7 +18,7 @@ import {
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
-import { CONNECTOR_CATALOG } from "@/lib/integrations/registry";
+import { CONNECTOR_CATALOG, INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import { getConnectorHealth } from "@/lib/server/connector-health-data";
 import { toggleIntegrationAction, testIntegrationAction } from "@/lib/server/integration-actions";
 import type { ConnectorHealth } from "@/lib/integrations/health";
@@ -71,6 +72,8 @@ export default async function TenantIntegrationsPage({
   const { user, tenant } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN",
   ]);
+  // Sin ningún proveedor real la sección no existe (INT-09).
+  if (!INTEGRATIONS_AVAILABLE) notFound();
   const db = getDb();
 
   const tenantIntegrations = await db.tenantIntegration.findMany({

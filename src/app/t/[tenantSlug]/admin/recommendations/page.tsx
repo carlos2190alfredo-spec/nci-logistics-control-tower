@@ -29,6 +29,7 @@ import {
 import {
   EXTERNAL_AI_PROVIDER,
   EXTERNAL_AI_PROVIDER_COUNTRY,
+  isExternalAiAllowed,
   readExternalAiConsent,
 } from "@/lib/ai/external-consent";
 import type { StatusTone } from "@/lib/ui/status";
@@ -302,10 +303,10 @@ export default async function TenantRecommendationsPage({
               <div className="mt-4 grid gap-3">
                 <p className="text-sm text-faint-foreground">
                   El copiloto de operaciones puede usar un modelo de {EXTERNAL_AI_PROVIDER} (empresa con sede en{" "}
-                  {EXTERNAL_AI_PROVIDER_COUNTRY}). Para escribir un resumen se le enviarían: el nombre de la empresa,
-                  totales de viajes, vehículos, conductores e incidencias de los últimos 30 días y los{" "}
-                  <strong>nombres de sus conductores</strong>. Es una transferencia de datos personales fuera de
-                  Panamá. Sin este permiso el copiloto trabaja solo con las reglas locales.
+                  {EXTERNAL_AI_PROVIDER_COUNTRY}). Para escribir un resumen se le enviarían solo totales y categorías de
+                  viajes, incidencias y comentarios, con los conductores como «Conductor 1», «Conductor 2». No se envían
+                  nombres, direcciones, teléfonos, correos ni texto escrito por personas. Sin este permiso el copiloto
+                  trabaja solo con las reglas locales.
                 </p>
                 {externalConsent ? (
                   <>
@@ -320,6 +321,13 @@ export default async function TenantRecommendationsPage({
                         <SubmitButton>Retirar el permiso</SubmitButton>
                       </form>
                     ) : null}
+                  </>
+                ) : !isExternalAiAllowed() ? (
+                  <>
+                    <StatusBadge label="No disponible todavía" tone="neutral" />
+                    <p className="text-xs text-faint-foreground">
+                      Pendiente de revisión legal. Mientras tanto no se envía ningún dato a terceros.
+                    </p>
                   </>
                 ) : isOwner ? (
                   <form action={setExternalAiConsentAction} className="grid gap-3">

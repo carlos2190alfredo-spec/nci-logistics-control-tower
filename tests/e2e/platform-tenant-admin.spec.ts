@@ -143,29 +143,23 @@ test("TENANT-ADMIN-E2E-003: dispatcher cannot access admin dashboard", async ({ 
 
 // --- INTEGRATION E2E ---
 
-test("INTEGRATION-E2E-001: tenant sees integrations all disabled", async ({ page }) => {
+// Lote 9 (INT-09): sin ningún proveedor real, la sección no se ofrece ni se abre.
+test("INTEGRATION-E2E-001: tenant has no integrations section", async ({ page }) => {
   await loginWithMfa(page, tenantOwnerEmail, tenantOwnerPass);
+  await page.goto(`/t/${tenantSlug}/admin`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: /integraciones/i })).toHaveCount(0);
   await page.goto(`/t/${tenantSlug}/admin/integrations`);
-  await expect(page.getByRole("heading", { name: "Integraciones" })).toBeVisible();
-  await expect(page.getByText("GPS Telematico").first()).toBeVisible();
-  await expect(page.getByText("Desactivado").first()).toBeVisible();
+  await expect(page.getByText("GPS Telematico")).toHaveCount(0);
+  await page.goto(`/t/${tenantSlug}/admin/integrations/gps`);
+  await expect(page.getByRole("button", { name: "Guardar configuración" })).toHaveCount(0);
 });
 
-test("INTEGRATION-E2E-002: platform sees global integrations catalog", async ({ page }) => {
+test("INTEGRATION-E2E-002: platform has no integrations section", async ({ page }) => {
   await loginWithMfa(page, platformEmail, platformPass);
   await page.goto("/platform/integrations");
-  await expect(page.getByText("GPS Telematico")).toBeVisible();
-  await expect(page.getByText("WhatsApp Cloud")).toBeVisible();
-  await expect(page.getByText("Desactivado").first()).toBeVisible();
-});
-
-test("INTEGRATION-E2E-003: all connectors show as disabled on tenant page", async ({ page }) => {
-  await loginWithMfa(page, tenantOwnerEmail, tenantOwnerPass);
-  await page.goto(`/t/${tenantSlug}/admin/integrations`);
-  const badges = page.getByText("Desactivado");
-  await expect(badges.first()).toBeVisible();
-  const count = await badges.count();
-  expect(count).toBeGreaterThanOrEqual(4);
+  await expect(page.getByText("GPS Telematico")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Conectores" })).toHaveCount(0);
 });
 
 // --- AI E2E ---

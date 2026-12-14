@@ -58,5 +58,7 @@ export interface RouteProviderStatus {
 export interface IRouteProvider {
   readonly name: RouteProviderEnum;
   getStatus(): RouteProviderStatus;
+  /** Huella de la consulta: permite mirar lo ya calculado antes de llamar (y de pagar). */
+  requestHash(request: RouteEstimateRequest): string;
   estimate(request: RouteEstimateRequest): Promise<RouteEstimateResult>;
 }

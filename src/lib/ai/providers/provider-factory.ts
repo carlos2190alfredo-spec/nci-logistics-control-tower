@@ -3,6 +3,7 @@ import { DisabledAiProvider } from "./disabled-provider";
 import { RulesBasedAiProvider } from "./rules-provider";
 import { DeepSeekProvider } from "./deepseek-provider";
 import { getDeepSeekConfig } from "../deepseek-config";
+import { isExternalAiAllowed } from "../external-consent";
 
 export type AiProviderMode = "auto" | "disabled" | "rules" | "deepseek";
 
@@ -31,7 +32,7 @@ export function createAiProvider(tenantAiEnabled = true, externalAiConsent = fal
     return new RulesBasedAiProvider();
   }
 
-  if (!externalAiConsent) {
+  if (!externalAiConsent || !isExternalAiAllowed()) {
     return new RulesBasedAiProvider();
   }
 

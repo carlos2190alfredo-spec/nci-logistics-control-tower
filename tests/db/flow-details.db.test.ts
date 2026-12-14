@@ -84,8 +84,10 @@ describe("detalles de flujo", () => {
     for (const [key, value] of Object.entries({
       name: "Empresa Pod", legalName: "Empresa Pod S.A.", slug: "pod", planCode: "STARTER", ownerName: "Persona", ownerEmail: "persona@example.test",
     })) form.set(key, value);
+    // Cuenta antes y después: la base local puede tener una de antes de que el identificador se reservara.
+    const before = await db.tenant.count({ where: { slug: "pod" } });
     const result = await createTenantFullAction({ status: "idle" }, form);
     expect(result).toMatchObject({ status: "error", fieldErrors: { slug: "Ese identificador está reservado." } });
-    expect(await db.tenant.count({ where: { slug: "pod" } })).toBe(0);
+    expect(await db.tenant.count({ where: { slug: "pod" } })).toBe(before);
   });
 });

@@ -18,8 +18,10 @@ import {
   MetricCard,
   PageHeader,
   StatusBadge,
-  SubmitButton,
 } from "@/components/ui";
+import Link from "next/link";
+import { CopilotTool } from "@/components/admin/copilot-tool";
+import { isExternalAiAllowed } from "@/lib/ai/external-consent";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { requireTenantRole } from "@/lib/server/auth";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -70,13 +72,9 @@ export default async function OperationsCopilotPage({
           <MetricCard
             icon={<Zap />}
             label="Proveedor"
-            tone={status.health.available ? "success" : "warning"}
+            tone={status.aiEnabled ? "success" : "warning"}
             value={
-              status.health.provider === "deepseek"
-                ? "DeepSeek"
-                : status.health.provider === "rules"
-                  ? "Reglas"
-                  : "Desactivado"
+              !status.aiEnabled ? "Apagado" : status.health.provider === "deepseek" ? "DeepSeek" : "Reglas locales"
             }
           />
           <MetricCard
@@ -104,12 +102,12 @@ export default async function OperationsCopilotPage({
         <Card>
           <CardHeader
             description={
-              status.health.available
-                ? `Modelo: ${status.health.model ?? "reglas"} · Proveedor activo`
-                : "IA no configurada — se usa el motor de reglas determinista"
+              status.health.provider === "deepseek"
+                ? `Modelo externo: ${status.health.model}`
+                : "Los resúmenes se calculan en este sistema, sin enviar datos a nadie"
             }
             icon={<Bot />}
-            title="Estado del proveedor"
+            title="Cómo se generan"
           />
           <div className="mt-4 flex flex-wrap gap-2">
             <StatusBadge
@@ -117,62 +115,52 @@ export default async function OperationsCopilotPage({
               tone={status.aiEnabled ? "success" : "neutral"}
             />
             <StatusBadge
-              label={status.health.configured ? "DeepSeek configurado" : "Sin API key"}
-              tone={status.health.configured ? "info" : "neutral"}
+              label={isExternalAiAllowed() ? "IA externa disponible" : "IA externa apagada: falta revisión legal"}
+              tone="neutral"
             />
             <StatusBadge
-              label={`Fallback: ${(status.usage?.fallbackCount ?? 0) > 0 ? status.usage?.fallbackCount + " hoy" : "ninguno"}`}
+              label={`Respaldos locales hoy: ${status.usage?.fallbackCount ?? 0}`}
               tone={(status.usage?.fallbackCount ?? 0) > 0 ? "warning" : "neutral"}
             />
           </div>
         </Card>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card>
-            <CardHeader
-              description="Genera un resumen ejecutivo del estado operativo actual."
-              icon={<Truck />}
-              title="Resumen operativo"
-            />
-            <form action={generateOperationsSummaryAction} className="mt-4">
-              <input name="tenantSlug" type="hidden" value={tenantSlug} />
-              <SubmitButton variant="outline">
+        {status.aiEnabled ? (
+          <div className="grid items-start gap-4 md:grid-cols-3">
+            <Card>
+              <CardHeader description="Estado operativo de hoy." icon={<Truck />} title="Resumen operativo" />
+              <CopilotTool action={generateOperationsSummaryAction} tenantSlug={tenantSlug}>
                 <RefreshCcw className="mr-2 h-4 w-4" />
                 Generar resumen
-              </SubmitButton>
-            </form>
-          </Card>
+              </CopilotTool>
+            </Card>
 
-          <Card>
-            <CardHeader
-              description="Analiza las tendencias del feedback recibido."
-              icon={<MessageSquare />}
-              title="Resumen de feedback"
-            />
-            <form action={summarizeFeedbackAction} className="mt-4">
-              <input name="tenantSlug" type="hidden" value={tenantSlug} />
-              <SubmitButton variant="outline">
-                <RefreshCcw className="mr-2 h-4 w-4" />
-                Resumir feedback
-              </SubmitButton>
-            </form>
-          </Card>
+            {membership.role !== "OPERATIONS_MANAGER" ? (
+              <Card>
+                <CardHeader description="Comentarios de los últimos 30 días." icon={<MessageSquare />} title="Resumen de comentarios" />
+                <CopilotTool action={summarizeFeedbackAction} tenantSlug={tenantSlug}>
+                  <RefreshCcw className="mr-2 h-4 w-4" />
+                  Resumir comentarios
+                </CopilotTool>
+              </Card>
+            ) : null}
 
-          <Card>
-            <CardHeader
-              description="Identifica patrones y tendencias en las incidencias."
-              icon={<AlertTriangle />}
-              title="Resumen de incidencias"
-            />
-            <form action={summarizeIncidentsAction} className="mt-4">
-              <input name="tenantSlug" type="hidden" value={tenantSlug} />
-              <SubmitButton variant="outline">
+            <Card>
+              <CardHeader description="Incidencias de los últimos 30 días." icon={<AlertTriangle />} title="Resumen de incidencias" />
+              <CopilotTool action={summarizeIncidentsAction} tenantSlug={tenantSlug}>
                 <RefreshCcw className="mr-2 h-4 w-4" />
                 Resumir incidencias
-              </SubmitButton>
-            </form>
+              </CopilotTool>
+            </Card>
+          </div>
+        ) : (
+          <Card>
+            <CardHeader description="Sin el motor IA no se generan resúmenes." icon={<Bot />} title="El motor IA está apagado" />
+            <Link className="mt-3 inline-block text-sm font-semibold text-primary" href={`/t/${tenantSlug}/admin/recommendations`}>
+              Activarlo en Recomendaciones
+            </Link>
           </Card>
-        </div>
+        )}
 
         <Card>
           <CardHeader
@@ -189,8 +177,8 @@ export default async function OperationsCopilotPage({
                 >
                   <div className="flex items-center gap-3">
                     <StatusBadge
-                      label={inv.status === "SUCCESS" ? "OK" : inv.status === "BLOCKED" ? "Bloq" : inv.fallbackUsed ? "Fallback" : "Error"}
-                      tone={inv.status === "SUCCESS" ? "success" : inv.status === "BLOCKED" ? "danger" : inv.fallbackUsed ? "warning" : "danger"}
+                      label={inv.status === "SUCCESS" ? "OK" : inv.status === "BLOCKED" ? "Bloqueada" : "Respaldo"}
+                      tone={inv.status === "SUCCESS" ? "success" : inv.status === "BLOCKED" ? "danger" : "warning"}
                     />
                     <span className="text-foreground">{purposeLabel(inv.purpose)}</span>
                   </div>
@@ -204,7 +192,7 @@ export default async function OperationsCopilotPage({
             ) : (
               <EmptyState
                 compact
-                description="Las invocaciones del copiloto apareceran aquí."
+                description="Las invocaciones del copiloto aparecerán aquí."
                 icon={<Bot />}
                 title="Sin invocaciones"
               />

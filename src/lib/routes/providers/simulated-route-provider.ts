@@ -7,6 +7,10 @@ const EARTH_RADIUS_KM = 6371;
 export class SimulatedRouteProvider implements IRouteProvider {
   readonly name = "SIMULATED" as const;
 
+  requestHash(request: RouteEstimateRequest): string {
+    return hashRequest(request);
+  }
+
   getStatus(): RouteProviderStatus {
     return {
       provider: this.name,

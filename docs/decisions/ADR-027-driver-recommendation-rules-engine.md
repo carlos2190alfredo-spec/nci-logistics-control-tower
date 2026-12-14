@@ -1,5 +1,8 @@
 # ADR-027: Motor de Recomendacion de Conductores Basado en Reglas
 
+> **ADR-035 y ADR-068:** aceptar una recomendación no asigna el viaje; las acciones de aceptar y anular se retiraron (no tenían botones).
+
+
 **Estado:** Aceptada
 **Fecha:** 2026-07-13
 

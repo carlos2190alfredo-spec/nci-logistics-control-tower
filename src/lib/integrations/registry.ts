@@ -24,6 +24,17 @@ export function listProviders(): IntegrationProvider[] {
   return Array.from(providers.values());
 }
 
+/**
+ * Conectores con un proveedor real detrás. Hoy ninguno: la sección se oculta y sus acciones se rechazan (ADR-068,
+ * INT-09). Al construir uno, añadir su tipo aquí.
+ */
+export const CONNECTORS_WITH_PROVIDER: ReadonlySet<IntegrationConnectorType> = new Set();
+export const INTEGRATIONS_AVAILABLE = CONNECTORS_WITH_PROVIDER.size > 0;
+
+export function assertConnectorAvailable(type: IntegrationConnectorType): void {
+  if (!CONNECTORS_WITH_PROVIDER.has(type)) throw new Error("Integración no disponible: todavía no tiene proveedor.");
+}
+
 export const CONNECTOR_CATALOG: ConnectorMetadata[] = [
   {
     type: "GPS",

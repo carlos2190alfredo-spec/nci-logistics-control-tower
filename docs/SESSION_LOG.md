@@ -475,8 +475,25 @@
 - Ensayo de copia externa contra el MinIO local: subir, bajar, restaurar la base (76 tablas) y 51 archivos.
 - No se creó ninguna cuenta ni se programó o tocó nada en la nube desde esta sesión.
 
+## 2026-12-13 — PR #30 fusionado y desplegado
+
+- El primer commit del PR dejó `ci.yml` y `e2e.yml` ilegibles (nombre de paso sin comillas): la CI no corrió hasta `a61adad`.
+- El dueño autorizó contar en la nube en solo lectura: `db:precheck` dio 0 en las 20 comprobaciones.
+- El dueño pidió migrar y fusionar en la sesión principal, que respaldó, migró y fusionó (`9a15d67`). Esta sesión solo registró el resultado. No se empezó otro lote.
+
+## 2026-12-13 — Lote 9: IA e integraciones (ADR-068)
+
+- El dueño aprobó los lotes 9 y 10 (transmitido por la sesión principal).
+- Copiloto con informe visible, IA externa con freno legal y topes, integraciones ocultas, ruta con caché y límite, código sin salida retirado.
+- Al probar INT-04 se confirmó que una frase sospechosa en una incidencia anulaba el resumen entero; ya no, porque el texto libre no sale.
+
 ## 2026-12-13 — Lote 10: accesibilidad, errores y detalles (UI-10 a UI-16, COD-22, CR-05, CR-06, DB-10)
 
 - Pruebas nuevas: `tests/e2e/accessibility.spec.ts` (axe en las pantallas principales), `tests/db/flow-details.db.test.ts`, ids, tildes y evidencia.
 - DB-10 medido con 160 000 eventos en una base local aparte: un viaje suelto pasaba de 8 ms a 0,1 ms con índice por `trip_id`, y la lista de 500 viajes abiertos no cambiaba (594 y 599 ms). No se añaden índices.
 - La E2E de GitHub detectó que la primera versión de CR-05 negaba (403) un POD con otra disposición de clave (`HIST6-001`); ahora solo se descarta el prefijo de la empresa.
+
+## 2026-12-13 — PR #31 fusionado; conflictos del PR #32 resueltos
+
+- El dueño aprobó fusionar #31 y #32; la sesión principal fusionó el #31 (`da8f33a`) y pidió poner al día el #32.
+- Conflictos en los cuatro documentos (se conservan ambas entradas) y en `platform/plans/page.tsx` (columna condicional con «Sí»).
