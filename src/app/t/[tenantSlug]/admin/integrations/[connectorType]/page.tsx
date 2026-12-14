@@ -19,7 +19,7 @@ import type { StatusTone } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Configurar integración", robots: { index: false } };
 
 const statusLabel: Record<string, string> = {
   DISABLED: "Desactivado",
@@ -184,7 +184,7 @@ export default async function ConfigureIntegrationPage({
                     <dt className="text-faint-foreground">Habilitado</dt>
                     <dd>
                       <StatusBadge
-                        label={integration.enabled ? "Si" : "No"}
+                        label={integration.enabled ? "Sí" : "No"}
                         tone={integration.enabled ? "success" : "neutral"}
                       />
                     </dd>
@@ -201,7 +201,7 @@ export default async function ConfigureIntegrationPage({
 
             <Card>
               <CardHeader
-                description="Todas las integraciones estan desactivadas por seguridad."
+                description="Todas las integraciones están desactivadas por seguridad."
                 icon={<Link2 />}
                 title="Nota de seguridad"
               />

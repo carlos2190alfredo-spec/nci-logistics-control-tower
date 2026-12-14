@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/ids";
 import { NextResponse } from "next/server";
 import { requireCustomerMembership } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -26,6 +27,8 @@ export async function GET(
       { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
     );
   }
+
+  if (!isUuid(tripId)) return new NextResponse("No encontrado", { status: 404 });
 
   const db = getDb();
   const trip = await db.trip.findFirst({

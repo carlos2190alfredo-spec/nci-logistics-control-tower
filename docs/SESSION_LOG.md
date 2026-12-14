@@ -474,3 +474,8 @@
 - El dueño respondió (relayado por la sesión principal): copia externa gratuita, correo y monitor gratuitos, firmas antiguas se conservan, y autorizó solo contar duplicados en la nube (lo hizo la sesión principal: 0). Se añadieron la copia externa, el aviso de respaldo atrasado, `health?scope=core` y la guía.
 - Ensayo de copia externa contra el MinIO local: subir, bajar, restaurar la base (76 tablas) y 51 archivos.
 - No se creó ninguna cuenta ni se programó o tocó nada en la nube desde esta sesión.
+
+## 2026-12-13 — Lote 10: accesibilidad, errores y detalles (UI-10 a UI-16, COD-22, CR-05, CR-06, DB-10)
+
+- Pruebas nuevas: `tests/e2e/accessibility.spec.ts` (axe en las pantallas principales), `tests/db/flow-details.db.test.ts`, ids, tildes y evidencia.
+- DB-10 medido con 160 000 eventos en una base local aparte: un viaje suelto pasaba de 8 ms a 0,1 ms con índice por `trip_id`, y la lista de 500 viajes abiertos no cambiaba (594 y 599 ms). No se añaden índices.

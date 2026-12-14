@@ -51,6 +51,8 @@ import {
 import { complianceLightLabel, complianceLightTone } from "@/lib/ui/compliance";
 import { formatDate } from "@/lib/utils";
 
+export const metadata = { title: "Panel" };
+
 export const dynamic = "force-dynamic";
 
 export default async function TenantControlTowerPage({

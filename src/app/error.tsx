@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/brand/home-link";
 import { RefreshCcw, TriangleAlert } from "lucide-react";
 
 /*
@@ -54,12 +54,7 @@ export default function GlobalError({
             <RefreshCcw aria-hidden className="size-4.5" />
             {updated ? "Recargar" : "Reintentar"}
           </button>
-          <Link
-            className="inline-flex min-h-13 items-center rounded-full border border-ink px-7 text-base font-semibold transition-colors duration-200 hover:bg-ink hover:text-paper"
-            href="/"
-          >
-            Ir al inicio
-          </Link>
+          <HomeLink className="inline-flex min-h-13 items-center rounded-full border border-ink px-7 text-base font-semibold transition-colors duration-200 hover:bg-ink hover:text-paper" />
         </div>
       </div>
     </main>

@@ -86,7 +86,7 @@ export default async function ActiveSessionsPage() {
           </p>
           <div className="flex flex-wrap gap-2">
             <form action={revokeOtherSessionsAction}>
-              <SubmitButton variant="secondary">Cerrar todas las demas</SubmitButton>
+              <SubmitButton variant="secondary">Cerrar todas las demás</SubmitButton>
             </form>
             <form action={revokeAllSessionsAction}>
               <ConfirmSubmit

@@ -29,7 +29,7 @@ import type { Prisma, TenantRole } from "@/generated/prisma";
 import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Usuarios", robots: { index: false } };
 
 export default async function TenantUsersPage({
   params,

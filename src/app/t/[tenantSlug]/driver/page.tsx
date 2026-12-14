@@ -26,6 +26,8 @@ import { isRescheduleEvent } from "@/lib/domain/reschedule";
 import { tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
+export const metadata = { title: "Mis viajes" };
+
 const evidenceStatuses: readonly string[] = EVIDENCE_SUBMITTABLE_STATUSES;
 
 export default async function DriverPage({ params }: { params: Promise<{ tenantSlug: string }> }) {

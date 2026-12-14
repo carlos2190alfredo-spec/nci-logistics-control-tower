@@ -46,7 +46,7 @@ function formatSync(d: Date | null): string {
 }
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Integraciones", robots: { index: false } };
 
 const statusLabel: Record<string, string> = {
   DISABLED: "Desactivado",
@@ -171,7 +171,7 @@ export default async function TenantIntegrationsPage({
 
         <Card>
           <CardHeader
-            description="Conectores disponibles. Configura credenciales y activa segun necesidad."
+            description="Conectores disponibles. Configura credenciales y activa según necesidad."
             icon={<Link2 />}
             title="Catálogo de conectores"
           />

@@ -24,7 +24,7 @@ import { createInvitation, listPendingInvitations } from "@/lib/server/invitatio
 import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Invitaciones", robots: { index: false } };
 
 const roleLabel: Record<string, string> = {
   TENANT_ADMIN: "Administrador",

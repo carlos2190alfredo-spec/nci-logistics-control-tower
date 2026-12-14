@@ -17,7 +17,7 @@ import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Planes", robots: { index: false } };
 
 export default async function PlatformPlansPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
@@ -71,13 +71,13 @@ export default async function PlatformPlansPage() {
                     <TableCell className="text-right" numeric>{p.maxCustomers}</TableCell>
                     <TableCell className="text-right" numeric>{p.maxDocuments}</TableCell>
                     <TableCell>
-                      <StatusBadge label={p.portalEnabled ? "Si" : "No"} tone={p.portalEnabled ? "success" : "neutral"} />
+                      <StatusBadge label={p.portalEnabled ? "Sí" : "No"} tone={p.portalEnabled ? "success" : "neutral"} />
                     </TableCell>
                     <TableCell>
-                      <StatusBadge label={p.driverAppEnabled ? "Si" : "No"} tone={p.driverAppEnabled ? "success" : "neutral"} />
+                      <StatusBadge label={p.driverAppEnabled ? "Sí" : "No"} tone={p.driverAppEnabled ? "success" : "neutral"} />
                     </TableCell>
                     <TableCell>
-                      <StatusBadge label={p.integrationsEnabled ? "Si" : "No"} tone={p.integrationsEnabled ? "success" : "neutral"} />
+                      <StatusBadge label={p.integrationsEnabled ? "Sí" : "No"} tone={p.integrationsEnabled ? "success" : "neutral"} />
                     </TableCell>
                     <TableCell className="text-right" numeric>{p._count.tenants}</TableCell>
                   </TableRow>

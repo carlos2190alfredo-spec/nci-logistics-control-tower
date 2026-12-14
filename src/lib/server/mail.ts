@@ -37,7 +37,7 @@ export function buildTransportOptions(env: Env, local: boolean) {
   const host = env.MAIL_HOST?.trim() || (local ? "localhost" : undefined);
   if (!host) {
     throw new MailConfigError(
-      "Falta MAIL_HOST: el correo no esta configurado para este entorno.",
+      "Falta MAIL_HOST: el correo no está configurado para este entorno.",
     );
   }
 
@@ -121,7 +121,7 @@ export function describeMailError(error: unknown): {
         .slice(0, 200),
     };
   }
-  return { code: "UNKNOWN", message: "Error de envio desconocido." };
+  return { code: "UNKNOWN", message: "Error de envío desconocido." };
 }
 
 export type MailSendResult =

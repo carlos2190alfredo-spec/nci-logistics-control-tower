@@ -114,7 +114,7 @@ export async function rescheduleTripAction(
   if (outcome.kind === "same") return rejectDate("Esa ya es la fecha programada.");
   if (outcome.kind === "conflict") {
     return rejectDate(
-      `Conflicto de agenda: ${outcome.resource} ya esta asignado al viaje ${outcome.reference}, a menos de ${ASSIGNMENT_CONFLICT_WINDOW_MS / 3_600_000} h o todavia sin terminar.`,
+      `Conflicto de agenda: ${outcome.resource} ya está asignado al viaje ${outcome.reference}, a menos de ${ASSIGNMENT_CONFLICT_WINDOW_MS / 3_600_000} h o todavía sin terminar.`,
     );
   }
 

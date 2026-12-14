@@ -131,7 +131,7 @@ async function sendAlertNotification(input: AlertInput) {
     logger.warn("alert.notification.skipped", {
       service: "alerts",
       component: input.source,
-      safeMessage: "OPS_ALERT_EMAIL no esta definido: la alerta se registro pero no se envio correo.",
+      safeMessage: "OPS_ALERT_EMAIL no está definido: la alerta se registró pero no se envió correo.",
     });
     return;
   }

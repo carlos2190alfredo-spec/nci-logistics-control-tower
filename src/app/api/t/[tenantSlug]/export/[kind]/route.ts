@@ -48,7 +48,7 @@ export async function GET(
   const { tenantSlug, kind } = await params;
 
   if (!isExportKind(kind)) {
-    return new NextResponse("Tipo de exportacion no valido", { status: 404 });
+    return new NextResponse("Tipo de exportación no válido", { status: 404 });
   }
 
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
@@ -67,7 +67,7 @@ export async function GET(
   // Modulos opcionales apagados (ADR-039): sus exportaciones tampoco estan disponibles.
   const moduleForKind = { containers: "containers", hazmat: "hazmat", finance: "finance", billing: "finance" } as const;
   if (kind in moduleForKind && !(await isModuleEnabled(tenant.id, moduleForKind[kind as keyof typeof moduleForKind]))) {
-    return new NextResponse("Modulo desactivado", { status: 404 });
+    return new NextResponse("Módulo desactivado", { status: 404 });
   }
 
   const rate = await enforceRateLimit({
@@ -101,7 +101,7 @@ export async function GET(
       { header: "Origen", value: (t) => t.origin },
       { header: "Destino", value: (t) => t.destination },
       { header: "Conductor", value: (t) => t.driver?.name ?? "" },
-      { header: "Vehiculo", value: (t) => t.vehicle?.plate ?? "" },
+      { header: "Vehículo", value: (t) => t.vehicle?.plate ?? "" },
       { header: "Programado", value: (t) => t.scheduledAt },
       { header: "Creado", value: (t) => t.createdAt },
       { header: "Actualizado", value: (t) => t.updatedAt },
@@ -117,7 +117,7 @@ export async function GET(
     const columns: CsvColumn<(typeof containers)[number]>[] = [
       { header: "Referencia", value: (c) => c.reference },
       { header: "Contenedor", value: (c) => c.containerNumber ?? "" },
-      { header: "Operacion", value: (c) => containerOperationLabel[c.operationType] ?? c.operationType },
+      { header: "Operación", value: (c) => containerOperationLabel[c.operationType] ?? c.operationType },
       { header: "Tamano", value: (c) => containerSizeLabel[c.size] ?? c.size },
       { header: "Tipo", value: (c) => containerTypeLabel[c.type] ?? c.type },
       { header: "Estado", value: (c) => containerStatusLabel[c.status] ?? c.status },
@@ -128,7 +128,7 @@ export async function GET(
       { header: "Dias libres detencion", value: (c) => String(c.detentionFreeDays ?? c.freeDays ?? "") },
       { header: "Disponible", value: (c) => c.availableAt },
       { header: "Gate-out", value: (c) => c.gateOutAt },
-      { header: "Devolucion limite", value: (c) => c.returnDeadline },
+      { header: "Devolución límite", value: (c) => c.returnDeadline },
       { header: "Vacio devuelto", value: (c) => c.emptyReturnedAt },
       { header: "Creado", value: (c) => c.createdAt },
     ];
@@ -207,9 +207,9 @@ export async function GET(
       { header: "Estado", value: (i) => incidentStatusLabel[i.status] ?? i.status },
       { header: "Prioridad", value: (i) => incidentPriorityLabel[i.priority] ?? i.priority },
       { header: "Viaje", value: (i) => i.trip?.reference ?? "" },
-      { header: "Descripcion interna", value: (i) => i.internalDescription },
+      { header: "Descripción interna", value: (i) => i.internalDescription },
       { header: "Mensaje al cliente", value: (i) => i.customerMessage ?? "" },
-      { header: "Visible al cliente", value: (i) => (i.visibleToCustomer ? "Si" : "No") },
+      { header: "Visible al cliente", value: (i) => (i.visibleToCustomer ? "Sí" : "No") },
       { header: "Creada", value: (i) => i.createdAt },
     ];
     csv = toCsv(incidents, columns);

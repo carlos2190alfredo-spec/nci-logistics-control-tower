@@ -37,7 +37,7 @@ import { AiRecommendationStatus, AiRecommendationType } from "@/generated/prisma
 import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Recomendaciones", robots: { index: false } };
 
 const typeLabel: Record<string, string> = {
   OPTIMIZATION: "Optimización",

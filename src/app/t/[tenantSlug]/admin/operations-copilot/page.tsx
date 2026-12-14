@@ -31,6 +31,8 @@ import {
   summarizeIncidentsAction,
 } from "@/lib/server/copilot-actions";
 
+export const metadata = { title: "Copiloto IA" };
+
 export default async function OperationsCopilotPage({
   params,
 }: {

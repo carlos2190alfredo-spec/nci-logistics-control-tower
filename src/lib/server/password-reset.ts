@@ -77,9 +77,9 @@ async function sendResetEmail(email: string, token: string) {
     "",
     link,
     "",
-    "Si no reconoce esta solicitud, ignore este correo. Su cuenta seguira activa.",
+    "Si no reconoce esta solicitud, ignore este correo. Su cuenta seguirá activa.",
     "",
-    "Este mensaje fue generado automaticamente. No responda a esta dirección.",
+    "Este mensaje fue generado automáticamente. No responda a esta dirección.",
     "",
     "NCI Automation",
   ].join("\n");

@@ -1,5 +1,13 @@
 # HANDOFF LATEST
 
+## 2026-12-13 — Lote 10 en PR (accesibilidad y detalles)
+
+- Rama `fase5/lote10-accesibilidad` desde `9a15d67`. Sin migración. No fusionado, nada tocado en la nube.
+- Si el PR del lote 9 entra antes, habrá conflictos solo en estos documentos: conservar ambas entradas.
+- Pendiente: CR-06 cubre direcciones y descargas, no los ids manipulados en formularios (dan error genérico); la lista de viajes activos no está paginada (600 ms con 500 abiertos, medido en local); no se puede reasignar unidad o conductor de un viaje en ruta (decisión del dueño, COD-22).
+
+---
+
 ## 2026-12-13 — Lote 8: operación en la nube y defensa en profundidad (ADR-067) — rama `fase5/lote8-operacion`, PR en borrador
 
 - Leer `docs/decisions/ADR-067-cloud-operations-and-defense-in-depth.md`.

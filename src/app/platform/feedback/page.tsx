@@ -26,7 +26,7 @@ import { FeedbackStatus, FeedbackType } from "@/generated/prisma";
 import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Comentarios de empresas", robots: { index: false } };
 
 const feedbackTypeBadge: Record<string, { label: string; tone: StatusTone }> = {
   BUG: { label: "Bug", tone: "danger" },

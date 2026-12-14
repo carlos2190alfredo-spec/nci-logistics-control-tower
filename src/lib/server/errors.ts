@@ -28,7 +28,7 @@ export const errorMessages: Record<ErrorCode, string> = {
   RESOURCE_NOT_FOUND: "Recurso no disponible.",
   STATE_CONFLICT: "El estado actual del viaje no permite esta acción.",
   ASSIGNMENT_CHANGED: "La asignación del viaje cambió.",
-  INVALID_PAYLOAD: "Datos invalidos.",
+  INVALID_PAYLOAD: "Datos inválidos.",
   RATE_LIMITED: "Demasiadas solicitudes. Reintente en unos segundos.",
   UPLOAD_REJECTED: "Archivo rechazado.",
   SYNC_RETRYABLE: "Error temporal, se reintentara.",

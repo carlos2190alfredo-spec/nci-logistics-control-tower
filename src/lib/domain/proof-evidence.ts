@@ -18,7 +18,8 @@ export const POD_MIME_TYPE = "application/pdf";
 export const POD_OBJECT_KEY_SEGMENT = "/pod/";
 
 export function isPodObjectKey(objectKey: string): boolean {
-  return objectKey.includes(POD_OBJECT_KEY_SEGMENT);
+  // Por posición y no por contenido: una empresa llamada «pod» no convierte sus evidencias en POD (CR-05).
+  return /^tenants\/[^/]+\/trips\/[^/]+\/pod\//.test(objectKey);
 }
 
 type EvidenceDocumentRow = {

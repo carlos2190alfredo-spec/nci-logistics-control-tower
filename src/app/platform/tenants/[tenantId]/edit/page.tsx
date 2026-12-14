@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/ids";
 import { notFound } from "next/navigation";
 import { Edit } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -16,7 +17,7 @@ import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { updateTenantAction } from "@/lib/server/tenant-actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Editar empresa", robots: { index: false } };
 
 export default async function EditTenantPage({
   params,
@@ -25,6 +26,7 @@ export default async function EditTenantPage({
 }) {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
   const { tenantId } = await params;
+  if (!isUuid(tenantId)) notFound();
   const db = getDb();
 
   const tenant = await db.tenant.findUnique({ where: { id: tenantId } });

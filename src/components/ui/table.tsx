@@ -1,3 +1,4 @@
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import type { ComponentPropsWithoutRef, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
 import { StackedTableEnhancer } from "@/components/ui/stacked-table";
 import { cn } from "@/lib/utils";
@@ -20,13 +21,13 @@ export function DataTable({
   stack?: boolean;
 }) {
   return (
-    <div className={cn("relative overflow-x-auto rounded-lg border border-border", className)}>
+    <ScrollRegion className={cn("relative overflow-x-auto rounded-lg border border-border", className)} label={caption ?? "Tabla"}>
       {stack ? <StackedTableEnhancer /> : null}
       <table className="w-full min-w-[560px] text-left text-sm">
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         {children}
       </table>
-    </div>
+    </ScrollRegion>
   );
 }
 

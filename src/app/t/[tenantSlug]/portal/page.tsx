@@ -58,6 +58,8 @@ import {
 import { MANIFEST_STAGES, manifestStageIndex } from "@/lib/ui/manifest";
 import { formatDate, formatDateShort } from "@/lib/utils";
 
+export const metadata = { title: "Portal del cliente" };
+
 function documentLabel(filename: string) {
   if (filename.endsWith("-pod.pdf")) {
     return `Prueba de entrega ${filename.replace(/-pod\.pdf$/, "")}`;
@@ -591,7 +593,7 @@ export default async function CustomerPortalPage({
                           <p className="font-mono text-sm font-bold text-foreground">
                             {request.reference}
                           </p>
-                          <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                          <p className="mt-0.5 break-words text-sm text-muted-foreground">
                             {request.origin} → {request.destination}
                           </p>
                         </div>

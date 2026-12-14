@@ -7,6 +7,8 @@ import { getTenantRequests } from "@/lib/server/tenant-dashboard-data";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 
+export const metadata = { title: "Solicitudes" };
+
 export const dynamic = "force-dynamic";
 
 export default async function TenantRequestsPage({

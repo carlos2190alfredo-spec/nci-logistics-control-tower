@@ -44,7 +44,7 @@ export function OfflineIncidentFormClient({ tripId, tripReference }: { tripId: s
                 setFeedback("Incidencia registrada y notificada.");
                 router.refresh();
               } else if (!navigator.onLine || outcome.retryable > 0) {
-                setFeedback("Incidencia guardada. Se enviara cuando vuelva la conexión.");
+                setFeedback("Incidencia guardada. Se enviará cuando vuelva la conexión.");
               } else {
                 setFeedback("Incidencia registrada.");
               }

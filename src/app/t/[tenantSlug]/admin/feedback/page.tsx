@@ -30,7 +30,7 @@ import { FeedbackStatus, FeedbackType } from "@/generated/prisma";
 import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Comentarios", robots: { index: false } };
 
 const feedbackStatusLabel: Record<string, string> = {
   SUBMITTED: "Enviado",

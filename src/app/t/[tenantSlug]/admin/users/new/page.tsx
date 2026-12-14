@@ -15,7 +15,7 @@ import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { createTenantUserAction } from "@/lib/server/tenant-user-actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Nuevo usuario", robots: { index: false } };
 
 export default async function NewTenantUserPage({
   params,

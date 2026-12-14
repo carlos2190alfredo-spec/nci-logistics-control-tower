@@ -18,7 +18,7 @@ import { getDb } from "@/lib/server/db";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Administración", robots: { index: false } };
 
 interface OnboardingStep {
   label: string;
@@ -161,12 +161,12 @@ export default async function TenantAdminPage({
         {allDone && (
           <Card>
             <CardHeader
-              description="Todos los pasos de configuración inicial estan completos."
+              description="Todos los pasos de configuración inicial están completos."
               icon={<CheckCircle2 />}
               title="Configuración completa"
             />
             <p className="mt-2 text-sm text-faint-foreground">
-              El tenant esta configurado y listo para operar. Usa el menú lateral para
+              El tenant está configurado y listo para operar. Usa el menú lateral para
               gestionar usuarios, conductores, integraciones y recomendaciones.
             </p>
           </Card>
@@ -233,7 +233,7 @@ export default async function TenantAdminPage({
                 <dt className="text-faint-foreground">Demo</dt>
                 <dd>
                   <StatusBadge
-                    label={tenant.isDemo ? "Si" : "No"}
+                    label={tenant.isDemo ? "Sí" : "No"}
                     tone={tenant.isDemo ? "info" : "neutral"}
                   />
                 </dd>

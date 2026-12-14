@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/ids";
 import { MessageSquare } from "lucide-react";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
@@ -23,7 +24,7 @@ import type { StatusTone } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Comentario", robots: { index: false } };
 
 const feedbackTypeBadge: Record<string, { label: string; tone: StatusTone }> = {
   BUG: { label: "Bug", tone: "danger" },
@@ -50,6 +51,7 @@ export default async function PlatformFeedbackDetailPage({
   params: Promise<{ feedbackId: string }>;
 }) {
   const { feedbackId } = await params;
+  if (!isUuid(feedbackId)) notFound();
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
   const db = getDb();
 

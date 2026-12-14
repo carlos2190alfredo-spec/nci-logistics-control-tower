@@ -14,7 +14,7 @@ import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { createDriverAction } from "@/lib/server/tenant-user-actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Nuevo conductor", robots: { index: false } };
 
 const DRIVER_ERRORS: Record<string, string> = {
   datos: "Revise los datos: el nombre, el código (2 a 20 caracteres) y la licencia son obligatorios.",

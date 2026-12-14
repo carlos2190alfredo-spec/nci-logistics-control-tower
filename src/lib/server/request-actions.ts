@@ -1,5 +1,6 @@
 "use server";
 
+import { tenantLocalDate } from "@/lib/datetime";
 import { revalidatePath } from "next/cache";
 import type { ServiceRequestStatus } from "@/generated/prisma";
 import { MIN_REASON_LENGTH } from "@/lib/domain/state-machine";
@@ -250,7 +251,7 @@ async function applyRequestTransition(input: {
           request.customerNotes,
           // La pregunta de operaciones se borra de `statusReason` al responder: se conserva junto a la respuesta.
           request.statusReason ? `[Pregunta de operaciones] ${request.statusReason}` : null,
-          `[Respuesta del cliente ${new Date().toISOString().slice(0, 10)}] ${input.reason}`,
+          `[Respuesta del cliente ${tenantLocalDate(new Date())}] ${input.reason}`,
         ]
           .filter(Boolean)
           .join("\n")

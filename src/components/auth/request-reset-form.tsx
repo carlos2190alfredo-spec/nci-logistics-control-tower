@@ -12,7 +12,7 @@ export function RequestResetForm() {
   if (state.done) {
     return (
       <Alert tone="success" title="Solicitud recibida">
-        Si el correo existe en nuestra base, recibira un enlace en unos minutos.
+        Si el correo existe en nuestra base, recibirá un enlace en unos minutos.
       </Alert>
     );
   }

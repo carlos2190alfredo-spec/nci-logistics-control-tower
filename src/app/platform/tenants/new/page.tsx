@@ -15,7 +15,7 @@ import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { createTenantFullAction } from "@/lib/server/tenant-actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Nueva empresa", robots: { index: false } };
 
 export default async function NewTenantPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
@@ -61,7 +61,7 @@ export default async function NewTenantPage() {
             <fieldset className="grid gap-4 rounded-lg border border-border p-4">
               <legend className="px-2 text-sm font-medium text-foreground">Propietario (Owner)</legend>
               <p className="text-xs text-muted-foreground">
-                Se creara la cuenta del propietario automaticamente y se le enviara un correo de verificación con sus credenciales.
+                Se creará la cuenta del propietario automáticamente y se le enviará un correo con un enlace para entrar.
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Nombre del propietario" name="ownerName" placeholder="Juan Perez" required />

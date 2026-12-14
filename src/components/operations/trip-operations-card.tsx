@@ -132,7 +132,7 @@ export function TripOperationsCard({
       {/* Resumen del servicio */}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-mono text-sm font-bold tracking-tight text-foreground">{trip.reference}</h3>
+          <h2 className="font-mono text-sm font-bold tracking-tight text-foreground">{trip.reference}</h2>
           <StatusBadge label={tripStatusLabel[trip.status]} tone={tripStatusTone[trip.status]} />
           {dispatchPhaseOf(trip.status) ? (
             <span
@@ -544,7 +544,7 @@ export function TripOperationsCard({
                   <ActionForm action={rejectProofAction.bind(null, tenantSlug)} className="grid gap-2.5">
                     <input name="tripId" type="hidden" value={trip.id} />
                     <TextArea
-                      help="El conductor debera volver a capturar la evidencia."
+                      help="El conductor deberá volver a capturar la evidencia."
                       label="Motivo del rechazo"
                       name="reason"
                       required

@@ -19,7 +19,7 @@ import type { StatusTone } from "@/lib/ui/status";
 import { formatDateShort } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Auditoría", robots: { index: false } };
 
 const actionTone: Record<string, StatusTone> = {
   create: "success",
@@ -71,7 +71,7 @@ export default async function TenantActivityPage({
             { label: "Admin", href: `/t/${tenantSlug}/admin` },
             { label: "Actividad" },
           ]}
-          description="Registro de auditoria de acciones en el tenant."
+          description="Registro de auditoría de acciones en el tenant."
           title="Actividad"
         />
 
@@ -79,7 +79,7 @@ export default async function TenantActivityPage({
           <CardHeader
             description={`Últimas ${logs.length} acciones registradas.`}
             icon={<ClipboardList />}
-            title="Log de auditoria"
+            title="Log de auditoría"
           />
           <div className="mt-4">
             <DataTable caption="Registro de actividad">
