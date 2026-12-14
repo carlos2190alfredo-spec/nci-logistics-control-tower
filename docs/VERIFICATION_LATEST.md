@@ -1,5 +1,25 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Lote 10: accesibilidad y detalles, rama `fase5/lote10-accesibilidad`
+
+Todo en local (base `nci_audit`) y en GitHub Actions, sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Seis pruebas de accesibilidad contra el código anterior | 6 de 6 fallan |
+| Tres pruebas de flujo con base y cuatro unitarias contra el código anterior | Fallan (3 de 3 y 4 archivos de 4) |
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test:db` | 198 de 198 |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| Migración | No hay |
+| E2E completa local, primera corrida | Inválida: Docker se cerró a mitad y la base dejó de responder |
+| E2E completa local, segunda corrida (máquina cargada) | 183 pasan y 2 fallan: `HIST6-001` (403 en un POD antiguo, defecto de la primera versión de CR-05, corregido) y `STREAM-DUP-001` (supera los 30 s) |
+| Repetición local de POD, evidencia, flujo de servicio y streaming | 16 pasan; `STREAM-DUP-001` vuelve a superar el tiempo con carga 20 |
+| GitHub sobre `319e54e` | CI, auditoría de dependencias y E2E completa pasan, `STREAM-DUP-001` incluida |
+| No verificado | Lectores de pantalla reales, teléfono físico, staging, Production |
+
+---
+
 ## 2026-12-13 — Lote 8: operación en la nube y defensa en profundidad (ADR-067), rama `fase5/lote8-operacion`
 
 Todo en local (base `nci_audit`), sin tocar la nube.
