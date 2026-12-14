@@ -3,7 +3,7 @@
 ## 2026-12-13 — Lote 10 en PR (accesibilidad y detalles)
 
 - Rama `fase5/lote10-accesibilidad` desde `9a15d67`. Sin migración. No fusionado, nada tocado en la nube.
-- Si el PR del lote 9 entra antes, habrá conflictos solo en estos documentos: conservar ambas entradas.
+- Si el PR del lote 9 entra antes, habrá conflictos en estos documentos (conservar ambas entradas) y en `platform/plans/page.tsx` (columna condicional del 9 con los «Sí» del 10).
 - Pendiente: CR-06 cubre direcciones y descargas, no los ids manipulados en formularios (dan error genérico); la lista de viajes activos no está paginada (600 ms con 500 abiertos, medido en local); no se puede reasignar unidad o conductor de un viaje en ruta (decisión del dueño, COD-22).
 
 ---
