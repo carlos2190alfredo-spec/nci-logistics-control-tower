@@ -479,3 +479,4 @@
 
 - Pruebas nuevas: `tests/e2e/accessibility.spec.ts` (axe en las pantallas principales), `tests/db/flow-details.db.test.ts`, ids, tildes y evidencia.
 - DB-10 medido con 160 000 eventos en una base local aparte: un viaje suelto pasaba de 8 ms a 0,1 ms con índice por `trip_id`, y la lista de 500 viajes abiertos no cambiaba (594 y 599 ms). No se añaden índices.
+- La E2E de GitHub detectó que la primera versión de CR-05 negaba (403) un POD con otra disposición de clave (`HIST6-001`); ahora solo se descarta el prefijo de la empresa.
