@@ -9,7 +9,15 @@
 export const EXTERNAL_AI_PROVIDER = "DeepSeek";
 export const EXTERNAL_AI_PROVIDER_COUNTRY = "China";
 /** Sube cuando cambia el proveedor, los datos enviados o el texto: los consentimientos viejos dejan de valer. */
-export const EXTERNAL_AI_CONSENT_VERSION = 1;
+export const EXTERNAL_AI_CONSENT_VERSION = 2;
+
+/**
+ * Freno de plataforma: hasta que exista revisión legal (Ley 81) nadie puede usar ni autorizar la IA externa, aunque
+ * haya clave configurada. Solo se enciende con `AI_EXTERNAL_LEGAL_REVIEW=approved` (ADR-068).
+ */
+export function isExternalAiAllowed(): boolean {
+  return process.env.AI_EXTERNAL_LEGAL_REVIEW === "approved";
+}
 
 export type ExternalAiConsent = {
   version: number;

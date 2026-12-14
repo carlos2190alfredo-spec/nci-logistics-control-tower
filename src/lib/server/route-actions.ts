@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { estimateRoute, getRouteProviderStatus } from "@/lib/routes";
+import { createRouteProvider } from "@/lib/routes";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
 import type { RoutePoint, RouteStop } from "@/lib/routes";
 
 export async function calculateRouteEstimateAction(formData: FormData) {
@@ -48,22 +49,42 @@ export async function calculateRouteEstimateAction(formData: FormData) {
     point: { latitude: s.latitude!, longitude: s.longitude!, label: s.label ?? undefined },
   }));
 
-  const result = await estimateRoute({
+  const request = {
     tenantId: tenant.id,
     tripId: trip.id,
     origin,
     destination,
     waypoints,
     departureTime: trip.scheduledAt,
-  });
+  };
+  const provider = createRouteProvider();
+  const providerRequestHash = provider.requestHash(request);
 
+  // INT-10: lo ya calculado no se vuelve a pedir; Google cobra cada llamada.
   const existing = await db.tripRouteEstimate.findFirst({
-    where: { tenantId: tenant.id, tripId: trip.id, providerRequestHash: result.providerRequestHash },
+    where: { tenantId: tenant.id, tripId: trip.id, providerRequestHash, status: "ESTIMATED" },
+    select: { id: true },
   });
+  if (existing) return;
 
-  if (existing && existing.status === "ESTIMATED") {
-    return;
+  if (provider.name === "GOOGLE_ROUTES") {
+    const limits = [
+      await enforceRateLimit({ scope: "cost.routes.user", key: `${tenant.id}:${user.id}`, limit: 10, windowSeconds: 600 }),
+      await enforceRateLimit({ scope: "cost.routes.day", key: tenant.id, limit: 200, windowSeconds: 86_400 }),
+    ];
+    if (limits.some((outcome) => !outcome.allowed)) {
+      await db.tripRouteEstimate.create({
+        data: {
+          tenantId: tenant.id, tripId: trip.id, provider: provider.name, status: "FAILED", providerRequestHash,
+          errorCode: "RATE_LIMITED", safeErrorMessage: "Se alcanzó el límite de estimaciones. Intente más tarde.",
+        },
+      });
+      revalidatePath(`/t/${tenantSlug}`);
+      return;
+    }
   }
+
+  const result = await provider.estimate(request);
 
   const estimate = await db.tripRouteEstimate.create({
     data: {
@@ -112,15 +133,6 @@ export async function calculateRouteEstimateAction(formData: FormData) {
 
   revalidatePath(`/t/${tenantSlug}`);
   return;
-}
-
-export async function getRouteStatusAction(formData: FormData) {
-  const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER",
-  ]);
-
-  getRouteProviderStatus();
 }
 
 export async function saveTripStopsAction(formData: FormData) {

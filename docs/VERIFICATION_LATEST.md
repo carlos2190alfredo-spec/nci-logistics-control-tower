@@ -1,5 +1,48 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — Lote 9: copiloto e integraciones (ADR-068), rama `fase5/lote9-ia-integraciones`
+
+Todo en local (base `nci_audit`), proveedor de IA simulado, sin tocar la nube y sin costo.
+
+| Verificación | Resultado |
+|---|---|
+| Nueve pruebas del copiloto con base contra el código anterior | 9 de 9 fallan |
+| Pruebas unitarias nuevas contra el código anterior | 4 de 5 fallan (la quinta describe el caso permitido) |
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test` | 2249 de 2249 |
+| `pnpm test:db` | 204 de 204 |
+| `pnpm build`, `security:check`, `security:audit` | Correctos (76 comprobaciones; 10 avisos aceptados, 0 sin excepción) |
+| Migración | No hay |
+| E2E completa contra `next start` en UTC, máquina muy cargada (23 min) | 169 pasan, 3 fallan, 1 con reintento, 6 sin correr por los fallos |
+| Repetición de los cuatro archivos afectados | 32 pasan; `STREAM-DUP-001` pasa al reintento; `HAZ-001` falla |
+| `HAZ-001` | La prueba pulsaba «Avanzar estado» antes de que la pantalla reflejara la aprobación. Con la espera añadida, su archivo 7 de 7. El lote no cambia ese código |
+| No verificado | DeepSeek real, staging, Production |
+
+---
+
+## 2026-12-13 — Fusión del PR #30, migración y despliegue
+
+Comprobado por esta sesión en GitHub:
+
+| Verificación | Resultado |
+|---|---|
+| CI, E2E y auditoría de dependencias del PR sobre `a61adad` | En verde |
+| Fusión | `9a15d6793712077b487feb8a5f1f1b8024ef74e3`, 2026-12-13 22:44 UTC |
+| CI y E2E de `main` sobre `9a15d67` | En curso al registrar: sin resultado |
+
+Informado por la sesión principal, que lo ejecutó (no repetido aquí):
+
+| Verificación | Resultado |
+|---|---|
+| Respaldo previo `backups/2026-12-13_22-42-50` | Cifrado, verificado y restaurado en local: 76 tablas |
+| Migración en la nube | Aplicada: 2 índices únicos, 4 disparadores, 4 restricciones; sin pendientes |
+| RLS y privilegios | 76/76 tablas con RLS; 0 privilegios de `anon`/`authenticated` |
+| Production | Vercel `success`; `/login`, `liveness` y `health?scope=core` 200; `health` 503 (antivirus); CSP con clave por petición |
+| Service worker | Registrado en Chromium sin errores (caché `nci-lct-v5`) |
+| No verificado | Acceso con MFA en Production (lo prueba el dueño) |
+
+---
+
 ## 2026-12-13 — Lote 8: operación en la nube y defensa en profundidad (ADR-067), rama `fase5/lote8-operacion`
 
 Todo en local (base `nci_audit`), sin tocar la nube.
@@ -25,7 +68,8 @@ Todo en local (base `nci_audit`), sin tocar la nube.
 | Ensayo de copia externa contra el MinIO local | Subir, releer, bajar, base restaurada (76 tablas) y 51 archivos |
 | CI del commit `e4cd3f8` | **No corrió**: `ci.yml` y `e2e.yml` no se podían leer (un nombre de paso con «: » sin comillas). Corregido y vigilado por `scripts/lib/workflows.test.ts` (fallaba en los dos) |
 | Pasos de CI en copia limpia, sin `.env.local` y con base vacía | Migración, lint, tipos, 2244 unitarias, `security:check`, build, `security:audit` y semilla dos veces: correctos |
-| No verificado | R2 real, correo real de alertas, monitor externo, tarea `launchd`, restaurar sobre un proyecto nuevo, clave MFA de Vercel, nada en staging ni Production |
+| `db:precheck` en la nube (solo lectura, autorizado) | 0 filas en las 20 comprobaciones; a la vista 30 líneas financieras, 1 tarifa, 2 órdenes, 0 cargos, 10 conductores y 16 viajes |
+| No verificado | R2 real, correo real de alertas, monitor externo, tarea `launchd`, restaurar sobre un proyecto nuevo, clave MFA de Vercel, nada desplegado ni migrado en staging ni Production |
 
 ---
 

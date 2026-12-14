@@ -1,3 +1,4 @@
+import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import { Settings } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
@@ -56,7 +57,7 @@ export default async function PlatformPlansPage() {
                   <TableHeaderCell className="text-right">Max documentos</TableHeaderCell>
                   <TableHeaderCell>Portal</TableHeaderCell>
                   <TableHeaderCell>Driver app</TableHeaderCell>
-                  <TableHeaderCell>Integraciones</TableHeaderCell>
+                  {INTEGRATIONS_AVAILABLE ? <TableHeaderCell>Integraciones</TableHeaderCell> : null}
                   <TableHeaderCell className="text-right">Tenants</TableHeaderCell>
                 </tr>
               </TableHead>
@@ -76,9 +77,11 @@ export default async function PlatformPlansPage() {
                     <TableCell>
                       <StatusBadge label={p.driverAppEnabled ? "Si" : "No"} tone={p.driverAppEnabled ? "success" : "neutral"} />
                     </TableCell>
-                    <TableCell>
-                      <StatusBadge label={p.integrationsEnabled ? "Si" : "No"} tone={p.integrationsEnabled ? "success" : "neutral"} />
-                    </TableCell>
+                    {INTEGRATIONS_AVAILABLE ? (
+                      <TableCell>
+                        <StatusBadge label={p.integrationsEnabled ? "Si" : "No"} tone={p.integrationsEnabled ? "success" : "neutral"} />
+                      </TableCell>
+                    ) : null}
                     <TableCell className="text-right" numeric>{p._count.tenants}</TableCell>
                   </TableRow>
                 ))}

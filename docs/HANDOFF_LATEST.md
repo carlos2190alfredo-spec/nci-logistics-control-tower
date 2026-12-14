@@ -1,10 +1,29 @@
 # HANDOFF LATEST
 
+## 2026-12-13 — Lote 9 en PR (copiloto, integraciones, rutas)
+
+- Rama `fase5/lote9-ia-integraciones` desde `9a15d67`. Sin migración. No fusionado, nada tocado en la nube.
+- Variables nuevas, ambas opcionales y sin configurar: `AI_EXTERNAL_LEGAL_REVIEW` (vacía = IA externa apagada) y `AI_DAILY_REQUEST_LIMIT`.
+- Al desplegar, la sección Integraciones deja de verse. El resumen local funciona aunque `AI_PROVIDER=disabled`, si la empresa tiene el motor IA encendido.
+- Lleva los registros del cierre del lote 8. Después sigue el lote 10 (aprobado).
+
+---
+
+## 2026-12-13 — PR #30 (lote 8) fusionado, migrado y desplegado
+
+- `main` = `9a15d67`. La sesión principal respaldó (`backups/2026-12-13_22-42-50`: cifrado, verificado y restaurado en local, 76 tablas), aplicó `20261214000000_tenant_integrity_and_rls` y fusionó, con la respuesta del dueño («Sí, migra y fusiona»).
+- **Pendiente del dueño:** probar un acceso con MFA; activar el respaldo diario y las alertas (`docs/OPERATIONS_BACKUP_AND_ALERTS.md`).
+- `health?scope=core` responde 200 en Production: ya sirve para el monitor. `health` completo sigue en 503 por el antivirus (D2 sin decidir).
+- Este registro y la nota del conteo previo (`e2aaf66`) están en commits locales de `fase5/lote8-operacion`: llevarlos en el PR del próximo lote.
+- **No empezar otro lote sin decisión del dueño.**
+
+---
+
 ## 2026-12-13 — Lote 8: operación en la nube y defensa en profundidad (ADR-067) — rama `fase5/lote8-operacion`, PR en borrador
 
 - Leer `docs/decisions/ADR-067-cloud-operations-and-defense-in-depth.md`.
-- **Para fusionar, en orden:** (1) con permiso, `pnpm db:precheck` contra la nube; (2) respaldo y `pnpm db:deploy` de `20261214000000_tenant_integrity_and_rls`; (3) fusionar; (4) probar un acceso con MFA.
-- Duplicados a limpiar: 0 en local y 0 en la nube (contados por la sesión principal en solo lectura; no contó importes negativos).
+- **Para fusionar, en orden:** (1) `pnpm db:precheck` contra la nube: hecho el 2026-12-13, 0 en las 20; (2) respaldo y `pnpm db:deploy` de `20261214000000_tenant_integrity_and_rls`; (3) fusionar; (4) probar un acceso con MFA.
+- Duplicados a limpiar: 0 en local y 0 en la nube; importes negativos en la nube: 0.
 - Decidido por el dueño: copia externa gratuita (R2), correo + monitor gratuito, firmas antiguas se conservan. Las cuentas, claves y tareas las crea él: `docs/OPERATIONS_BACKUP_AND_ALERTS.md`.
 - Variables y tareas nuevas en la nube: ninguna.
 

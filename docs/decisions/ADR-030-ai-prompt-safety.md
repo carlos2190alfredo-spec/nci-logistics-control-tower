@@ -1,5 +1,8 @@
 # ADR-030: AI Prompt Safety and Content Sanitization
 
+> **ADR-068:** al proveedor externo ya no se envía texto escrito por personas ni nombres; la IA externa está apagada hasta la revisión legal.
+
+
 **Estado:** Aceptada  
 **Fecha:** 2026-07-14  
 **Contexto:** ADR-029

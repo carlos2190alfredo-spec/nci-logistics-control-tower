@@ -350,7 +350,8 @@ export function TripOperationsCard({
           </Collapsible>
         ) : null}
 
-        {/* Estimacion de ruta */}
+        {/* Estimacion de ruta: solo con paradas o una estimación previa; hoy no hay pantalla para crear paradas. */}
+        {(trip.stops?.length ?? 0) >= 2 || (trip.routeEstimates?.length ?? 0) > 0 ? (
         <Collapsible icon={<Route />} summary="Estimación de ruta">
           {trip.routeEstimates && trip.routeEstimates.length > 0 ? (
             <div className="grid gap-2 text-sm">
@@ -404,7 +405,7 @@ export function TripOperationsCard({
               })()}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Sin estimación de ruta. Agregue paradas con coordenadas para calcular.</p>
+            <p className="text-sm text-muted-foreground">Sin estimación de ruta todavía.</p>
           )}
           {trip.stops && trip.stops.length >= 2 ? (
             <form action={calculateRouteEstimateAction} className="mt-3">
@@ -416,6 +417,7 @@ export function TripOperationsCard({
             </form>
           ) : null}
         </Collapsible>
+        ) : null}
 
         {/* Recomendacion de conductor */}
         <Collapsible icon={<Brain />} summary="Recomendación de conductor">

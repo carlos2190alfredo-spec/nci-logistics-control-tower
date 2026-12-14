@@ -1,3 +1,4 @@
+import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import {
   Activity,
   Gauge,
@@ -185,7 +186,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
             <Card>
               <CardHeader description="Modulos habilitados segun el plan contratado." icon={<ToggleRight />} title="Funciones" />
               <div className="mt-4 flex flex-wrap gap-2">
-                {fullTenant.features.map((feature) => (
+                {fullTenant.features.filter((feature) => INTEGRATIONS_AVAILABLE || feature.key !== "integrations").map((feature) => (
                   <Badge key={feature.id} tone={feature.enabled ? "success" : "neutral"}>
                     {featureLabel[feature.key] ?? feature.key}: {feature.enabled ? "Activa" : "Inactiva"}
                   </Badge>
