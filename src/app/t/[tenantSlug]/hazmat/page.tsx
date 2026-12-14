@@ -36,6 +36,8 @@ import {
   hazmatStatusTone,
 } from "@/lib/ui/hazmat";
 
+export const metadata = { title: "Carga peligrosa" };
+
 export const dynamic = "force-dynamic";
 
 export default async function HazmatPage({

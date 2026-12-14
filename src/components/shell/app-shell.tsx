@@ -32,7 +32,7 @@ export function AppShell({
         Saltar al contenido principal
       </a>
       {supportMode ? (
-        <div className="flex items-center justify-center gap-2 bg-accent px-4 py-2 text-center text-sm font-semibold text-white" role="status">
+        <div className="flex items-center justify-center gap-2 bg-accent-hover px-4 py-2 text-center text-sm font-semibold text-white" role="status">
           <ShieldAlert aria-hidden className="size-4 shrink-0" />
           Modo soporte de NCI Automation activo. Toda acción queda auditada.
         </div>

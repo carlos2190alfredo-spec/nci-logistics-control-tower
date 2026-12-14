@@ -79,13 +79,13 @@ export class DeepSeekProvider implements IAiProvider {
 
       if (err.status === 401) {
         errorCode = "AUTH_ERROR";
-        safeMessage = "API key de DeepSeek invalida o expirada";
+        safeMessage = "API key de DeepSeek inválida o expirada";
       } else if (err.status === 429) {
         errorCode = "RATE_LIMITED";
         safeMessage = "DeepSeek: límite de solicitudes alcanzado, reintente en unos minutos";
       } else if (err.status && err.status >= 500) {
         errorCode = "SERVER_ERROR";
-        safeMessage = "DeepSeek: error del servidor, reintente mas tarde";
+        safeMessage = "DeepSeek: error del servidor, reintente más tarde";
       } else if (err.code === "ECONNABORTED" || err.message?.includes("timeout")) {
         errorCode = "TIMEOUT";
         safeMessage = `DeepSeek: timeout después de ${this.config.timeoutMs}ms`;

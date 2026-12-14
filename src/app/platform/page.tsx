@@ -33,6 +33,8 @@ import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { tenantStatusLabel, tenantStatusTone } from "@/lib/ui/status";
 
+export const metadata = { title: "Plataforma" };
+
 export default async function PlatformPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
   const db = getDb();
@@ -171,7 +173,7 @@ export default async function PlatformPage() {
                   ))}
                 </SelectField>
                 <TextArea
-                  help="El motivo queda registrado en la bitacora de auditoria."
+                  help="El motivo queda registrado en la bitácora de auditoría."
                   label="Motivo obligatorio"
                   name="reason"
                   required

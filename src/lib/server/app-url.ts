@@ -68,7 +68,7 @@ export function resolveAppBaseUrl(env: Env, local: boolean): string {
   try {
     url = new URL(configured.raw);
   } catch {
-    throw new AppUrlError(`${configured.source} no es una URL valida.`);
+    throw new AppUrlError(`${configured.source} no es una URL válida.`);
   }
 
   if (url.protocol !== "https:" && url.protocol !== "http:") {

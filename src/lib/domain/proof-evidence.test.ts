@@ -48,6 +48,11 @@ describe("proof evidence visibility (AT-05)", () => {
   it("reconoce el POD por su clave de objeto, no por el MIME", () => {
     expect(isPodObjectKey("tenants/acme/trips/TR-1/pod/TR-1-pod.pdf")).toBe(true);
     expect(isPodObjectKey("tenants/acme/trips/TR-1/evidence/acta.pdf")).toBe(false);
+    // CR-05: una empresa llamada «pod» no convierte sus evidencias en POD.
+    expect(isPodObjectKey("tenants/pod/trips/TR-1/evidence/a.jpg")).toBe(false);
+    expect(isPodObjectKey("tenants/pod/trips/TR-1/pod/TR-1-pod.pdf")).toBe(true);
+    // Un POD guardado con otra disposición sigue siéndolo.
+    expect(isPodObjectKey("tenants/acme/pod/TR-1.pdf")).toBe(true);
   });
 
   it("publishes nothing when the proof has no pending evidence", () => {

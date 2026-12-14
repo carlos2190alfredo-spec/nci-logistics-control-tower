@@ -19,7 +19,7 @@ import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Errores", robots: { index: false } };
 
 const severityTone: Record<string, "danger" | "warning" | "neutral"> = {
   P0: "danger",

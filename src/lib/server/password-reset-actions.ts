@@ -65,14 +65,14 @@ export async function resetPasswordAction(_: unknown, formData: FormData) {
   });
   if (!parsed.success) {
     await constantDelay();
-    return { error: "INVALID_PAYLOAD" as const, message: parsed.error.issues[0]?.message ?? "Datos invalidos." };
+    return { error: "INVALID_PAYLOAD" as const, message: parsed.error.issues[0]?.message ?? "Datos inválidos." };
   }
 
   const ip = await clientIp();
   const rate = await enforceRateLimit({ scope: "auth.password_reset.consume", key: ip, limit: 10, windowSeconds: 15 * 60 });
   if (!rate.allowed) {
     await constantDelay();
-    return { error: "RATE_LIMITED" as const, message: "Demasiados intentos. Reintente mas tarde." };
+    return { error: "RATE_LIMITED" as const, message: "Demasiados intentos. Reintente más tarde." };
   }
 
   const outcome = await consumeResetToken(parsed.data.token, parsed.data.password);

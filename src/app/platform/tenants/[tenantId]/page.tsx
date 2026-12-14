@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/ids";
 import Link from "next/link";
 import {
   Building2,
@@ -46,7 +47,7 @@ import {
 } from "@/lib/server/support-data";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Empresa", robots: { index: false } };
 
 export default async function TenantDetailPage({
   params,
@@ -55,6 +56,7 @@ export default async function TenantDetailPage({
 }) {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
   const { tenantId } = await params;
+  if (!isUuid(tenantId)) notFound();
   const db = getDb();
 
   const tenant = await db.tenant.findUnique({
@@ -195,7 +197,7 @@ export default async function TenantDetailPage({
 
             {/* Modulos habilitados */}
             <Card>
-              <CardHeader icon={<ShieldCheck />} title="Modulos y límites del plan" />
+              <CardHeader icon={<ShieldCheck />} title="Módulos y límites del plan" />
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <DItem label="Max usuarios" value={String(tenant.plan.maxUsers)} />
                 <DItem label="Max conductores" value={String(tenant.plan.maxDrivers)} />
@@ -206,7 +208,7 @@ export default async function TenantDetailPage({
               <div className="mt-4 flex flex-wrap gap-2">
                 {tenant.features.map((f) => (
                   <Badge key={f.id} tone={f.enabled ? "success" : "neutral"}>
-                    {f.key}: {f.enabled ? "Si" : "No"}
+                    {f.key}: {f.enabled ? "Sí" : "No"}
                   </Badge>
                 ))}
               </div>
@@ -274,7 +276,7 @@ export default async function TenantDetailPage({
                 <DItem label="Equipos" value={String(tenant._count.equipment)} />
                 <DItem label="Documentos" value={String(tenant._count.documents)} />
                 <DItem label="Integraciones" value={String(tenant._count.tenantIntegrations)} />
-                <DItem label="Registros de auditoria" value={String(tenant._count.auditLogs)} />
+                <DItem label="Registros de auditoría" value={String(tenant._count.auditLogs)} />
               </dl>
             </Card>
 

@@ -4,7 +4,7 @@ import { getPartialSession } from "@/lib/server/auth";
 import { MfaVerifyForm } from "@/components/mfa-verify-form";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: "noindex, nofollow" };
+export const metadata = { title: "Verificación en dos pasos", robots: "noindex, nofollow" };
 
 export default async function MfaVerifyPage() {
   const session = await getPartialSession();

@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/ids";
 import { Edit } from "lucide-react";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
@@ -18,7 +19,7 @@ import { updateDriverAction } from "@/lib/server/tenant-user-actions";
 import { linkDriverUserAction } from "@/lib/server/driver-link-actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Editar conductor", robots: { index: false } };
 
 const LINK_NOTICES: Record<string, { tone: "success" | "warning"; message: string }> = {
   vinculado: { tone: "success", message: "Cuenta vinculada. El conductor ya ve sus viajes en la app." },
@@ -34,6 +35,7 @@ export default async function EditDriverPage({
   searchParams: Promise<{ aviso?: string | string[] }>;
 }) {
   const { tenantSlug, driverId } = await params;
+  if (!isUuid(driverId)) notFound();
   const { aviso } = await searchParams;
   const notice = typeof aviso === "string" ? LINK_NOTICES[aviso] : undefined;
   const { user, tenant } = await requireTenantRole(tenantSlug, [

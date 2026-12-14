@@ -19,7 +19,7 @@ const db = {
   trip: { findFirst: vi.fn() },
   driver: { findFirst: vi.fn() },
   user: { findUnique: vi.fn() },
-  proofOfDelivery: { upsert: vi.fn() },
+  proofOfDelivery: { upsert: vi.fn(), update: vi.fn() },
   document: { create: vi.fn(), updateMany: vi.fn() },
   fileAttachment: { findMany: vi.fn() },
   serviceType: { findFirst: vi.fn() },
@@ -95,6 +95,7 @@ vi.mock("@/lib/server/storage", () => ({
 
 import { sendLocalNotification } from "@/lib/providers/notifications";
 import { audit } from "@/lib/server/audit";
+import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
 import { generateProofOfDeliveryPdf } from "@/lib/server/pod-pdf";
 import {
   approveProofAction,
@@ -276,6 +277,23 @@ describe("evidence visibility (AT-05)", () => {
       proofId: PROOF_ID,
       visibility: "INTERNAL",
     });
+  });
+
+  it("COD-22: si el archivo no llega a guardarse, una prueba rechazada no pasa a «enviada»", async () => {
+    asRole("DRIVER");
+    db.trip.findFirst.mockResolvedValue(trip({ status: "EVIDENCE_PENDING" }));
+    db.proofOfDelivery.upsert.mockResolvedValue({ id: PROOF_ID });
+    db.fileAttachment.findMany.mockResolvedValue([]);
+    vi.mocked(processUploadThroughPipeline).mockResolvedValueOnce({ verdict: "INFECTED", objectKey: null, fileAttachmentId: "fa-x" } as never);
+    const data = { tripId: TRIP_ID, receiverName: "Receptor", signatureData: "data:image/png;base64,xxx" };
+    const file = new File(["png-bytes"], "a.png", { type: "image/png" }) as unknown as string;
+
+    const result = await submitProofAction("acme", { status: "idle" }, form({ ...data, evidenceFile: file }));
+
+    expect(result.status).toBe("error");
+    expect(db.proofOfDelivery.upsert.mock.lastCall?.[0].update).not.toHaveProperty("status");
+    expect(db.proofOfDelivery.upsert.mock.lastCall?.[0].update).not.toHaveProperty("rejectionReason");
+    expect(db.proofOfDelivery.update).not.toHaveBeenCalled();
   });
 
   const evidence = (id: string, overrides: Record<string, unknown> = {}) => ({

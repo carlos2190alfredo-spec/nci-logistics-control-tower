@@ -25,6 +25,8 @@ import { getDb } from "@/lib/server/db";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { cn } from "@/lib/utils";
 
+export const metadata = { title: "Configuración" };
+
 const featureLabel: Record<string, string> = {
   portal: "Portal del cliente",
   driver_app: "PWA del conductor",
@@ -184,7 +186,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
             <ModulesCard enabled={resolveEnabledModules(fullTenant.features)} tenantSlug={tenantSlug} />
 
             <Card>
-              <CardHeader description="Modulos habilitados segun el plan contratado." icon={<ToggleRight />} title="Funciones" />
+              <CardHeader description="Módulos habilitados según el plan contratado." icon={<ToggleRight />} title="Funciones" />
               <div className="mt-4 flex flex-wrap gap-2">
                 {fullTenant.features.filter((feature) => INTEGRATIONS_AVAILABLE || feature.key !== "integrations").map((feature) => (
                   <Badge key={feature.id} tone={feature.enabled ? "success" : "neutral"}>

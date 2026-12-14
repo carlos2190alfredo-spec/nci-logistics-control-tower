@@ -1,4 +1,6 @@
+import { isUuid } from "@/lib/ids";
 import { Calendar, Clock, Plus } from "lucide-react";
+import { notFound } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
 import {
   Card,
@@ -31,6 +33,8 @@ import {
 import { Collapsible } from "@/components/ui/collapsible";
 import { DAY_LABELS, WEEK_DAYS } from "@/lib/drivers/schedule";
 
+export const metadata = { title: "Horario del conductor" };
+
 const EXCEPTION_TYPE_LABELS: Record<string, string> = {
   DAY_OFF: "Día libre",
   VACATION: "Vacaciones",
@@ -45,6 +49,7 @@ export default async function DriverSchedulePage({
   params: Promise<{ tenantSlug: string; driverId: string }>;
 }) {
   const { tenantSlug, driverId } = await params;
+  if (!isUuid(driverId)) notFound();
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER",
     "TENANT_ADMIN",
@@ -53,9 +58,10 @@ export default async function DriverSchedulePage({
 
   const db = getDb();
 
-  const driver = await db.driver.findFirstOrThrow({
+  const driver = await db.driver.findFirst({
     where: { id: driverId, tenantId: tenant.id },
   });
+  if (!driver) notFound();
 
   const schedules = await db.driverWorkSchedule.findMany({
     where: { tenantId: tenant.id, driverId: driver.id },

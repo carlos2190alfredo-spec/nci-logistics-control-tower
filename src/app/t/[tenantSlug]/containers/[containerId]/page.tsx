@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/ids";
 import { notFound } from "next/navigation";
 import { ArrowRight, Boxes, DollarSign, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -48,6 +49,8 @@ import { chargeTime } from "@/lib/containers/clocks";
 import { eventDay } from "@/lib/datetime";
 import { formatEventDay } from "@/lib/utils";
 
+export const metadata = { title: "Contenedor" };
+
 export const dynamic = "force-dynamic";
 
 export default async function ContainerDetailPage({
@@ -56,6 +59,7 @@ export default async function ContainerDetailPage({
   params: Promise<{ tenantSlug: string; containerId: string }>;
 }) {
   const { tenantSlug, containerId } = await params;
+  if (!isUuid(containerId)) notFound();
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER",
     "TENANT_ADMIN",

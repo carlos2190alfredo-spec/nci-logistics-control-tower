@@ -21,6 +21,8 @@ import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { tenantRoleLabel } from "@/lib/ui/status";
 
+export const metadata = { title: "Operaciones IA" };
+
 interface InsightItem {
   title: string;
   description: string;
@@ -168,7 +170,7 @@ export default async function OperationsInsightsPage({
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[{ label: tenant.name }, { label: "Administración" }, { label: "Operaciones IA" }]}
-          description="Insights operativos generados automaticamente para optimizar la asignación de recursos."
+          description="Insights operativos generados automáticamente para optimizar la asignación de recursos."
           title="Operaciones e Inteligencia"
         />
 

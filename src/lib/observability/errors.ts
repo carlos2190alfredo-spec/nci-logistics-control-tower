@@ -18,7 +18,7 @@ const CATEGORY_CODES: Record<ErrorCategory, string> = {
 };
 
 const CATEGORY_MESSAGES: Record<ErrorCategory, string> = {
-  validation: "Los datos proporcionados no son validos.",
+  validation: "Los datos proporcionados no son válidos.",
   auth: "Se requiere autenticación.",
   forbidden: "No tiene permiso para esta acción.",
   not_found: "El recurso solicitado no existe.",

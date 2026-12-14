@@ -40,6 +40,8 @@ import {
 import { serviceDueSummary } from "@/lib/fleet/service-due";
 import { formatCalendarDate, formatDateShort } from "@/lib/utils";
 
+export const metadata = { title: "Mantenimiento" };
+
 export const dynamic = "force-dynamic";
 
 export default async function MaintenancePage({

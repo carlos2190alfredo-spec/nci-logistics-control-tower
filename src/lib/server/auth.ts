@@ -69,7 +69,7 @@ export async function signIn(email: string, password: string): Promise<{ ok: tru
   if (!user || !user.active) {
     // SEG-06: misma carga de trabajo que con una cuenta real, para que el tiempo no revele si el correo existe.
     await verifyPassword(await getDummyPasswordHash(), password);
-    return { ok: false, message: "Credenciales invalidas." };
+    return { ok: false, message: "Credenciales inválidas." };
   }
 
   const valid = await verifyPassword(user.passwordHash, password);
@@ -78,7 +78,7 @@ export async function signIn(email: string, password: string): Promise<{ ok: tru
       where: { id: user.id },
       data: { failedLoginAttempts: { increment: 1 } },
     });
-    return { ok: false, message: "Credenciales invalidas." };
+    return { ok: false, message: "Credenciales inválidas." };
   }
 
   const cookieStore = await cookies();

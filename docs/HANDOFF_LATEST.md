@@ -1,8 +1,21 @@
 # HANDOFF LATEST
 
-## 2026-12-13 — Lote 9 en PR (copiloto, integraciones, rutas)
+## 2026-12-13 — Lote 10 en PR (accesibilidad y detalles)
 
-- Rama `fase5/lote9-ia-integraciones` desde `9a15d67`. Sin migración. No fusionado, nada tocado en la nube.
+- Rama `fase5/lote10-accesibilidad` desde `9a15d67`, con `main` (`da8f33a`) ya fusionado. Sin migración. PR #32 sin fusionar; lo fusiona la sesión principal cuando esté en verde. Nada tocado en la nube.
+- Pendiente: CR-06 cubre direcciones y descargas, no los ids manipulados en formularios (dan error genérico); la lista de viajes activos no está paginada (600 ms con 500 abiertos, medido en local); no se puede reasignar unidad o conductor de un viaje en ruta (decisión del dueño, COD-22).
+
+---
+
+## 2026-12-13 — PR #31 (lote 9) fusionado
+
+- `main` = `da8f33a`. El dueño aprobó fusionar #31 y #32 (transmitido por la sesión principal, que fusionó el #31). No se comprobó el despliegue desde esta sesión.
+
+---
+
+## 2026-12-13 — Lote 9 (copiloto, integraciones, rutas)
+
+- Rama `fase5/lote9-ia-integraciones` desde `9a15d67`. Sin migración. Fusionado después como PR #31.
 - Variables nuevas, ambas opcionales y sin configurar: `AI_EXTERNAL_LEGAL_REVIEW` (vacía = IA externa apagada) y `AI_DAILY_REQUEST_LIMIT`.
 - Al desplegar, la sección Integraciones deja de verse. El resumen local funciona aunque `AI_PROVIDER=disabled`, si la empresa tiene el motor IA encendido.
 - Lleva los registros del cierre del lote 8. Después sigue el lote 10 (aprobado).

@@ -24,7 +24,7 @@ import { tenantStatusLabel, tenantStatusTone } from "@/lib/ui/status";
 import type { Prisma, SubscriptionStatus, TenantPlanCode, TenantStatus } from "@/generated/prisma";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Empresas", robots: { index: false } };
 
 export default async function TenantsPage({
   searchParams,

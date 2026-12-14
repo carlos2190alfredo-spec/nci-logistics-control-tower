@@ -13,7 +13,7 @@ const errorMessage: Record<string, string> = {
   SESSION_EXPIRED: "Su sesión caducó. Vuelva a iniciar sesión para continuar.",
   RATE_LIMITED: "Servidor ocupado. Se reintentará automáticamente.",
   NETWORK_ERROR: "Sin conexión con el servidor. Se reintentará cuando vuelva.",
-  BAD_RESPONSE: "Respuesta invalida del servidor. Se reintentará.",
+  BAD_RESPONSE: "Respuesta inválida del servidor. Se reintentará.",
   MISSING_RESULT: "El servidor no devolvió el resultado del comando.",
   STATE_CONFLICT: "El estado del viaje cambió antes de sincronizar.",
   ASSIGNMENT_CHANGED: "El viaje ya no le pertenece.",
@@ -75,7 +75,7 @@ export function PendingActionsPanel({ className }: { className?: string }) {
                   ) : null}
                   {record.nextRetryAt ? (
                     <p className="mt-0.5 text-[11px] tabular-nums text-faint-foreground">
-                      Proximo intento:{" "}
+                      Próximo intento:{" "}
                       {new Date(record.nextRetryAt).toLocaleTimeString("es-PA", { hour: "numeric", minute: "2-digit" })}
                     </p>
                   ) : null}

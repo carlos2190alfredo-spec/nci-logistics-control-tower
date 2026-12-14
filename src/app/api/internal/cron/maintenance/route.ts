@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   if (!secret) {
     logger.error("cron.maintenance.not_configured", {
       service: "maintenance",
-      safeMessage: "CRON_SECRET no esta configurado o es demasiado corto",
+      safeMessage: "CRON_SECRET no está configurado o es demasiado corto",
     });
     return NextResponse.json({ error: "CRON_NOT_CONFIGURED" }, { status: 503, headers });
   }

@@ -145,10 +145,7 @@ export function GlobalSearch({ groups, endpoint }: { groups: ShellNavGroup[]; en
   );
 
   const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      close();
-    } else if (event.key === "ArrowDown") {
+    if (event.key === "ArrowDown") {
       event.preventDefault();
       setActive((index) => (rows.length ? (index + 1) % rows.length : 0));
     } else if (event.key === "ArrowUp") {
@@ -178,7 +175,8 @@ export function GlobalSearch({ groups, endpoint }: { groups: ShellNavGroup[]; en
     <>
       <button
         aria-haspopup="dialog"
-        aria-label="Buscar (Ctrl+K)"
+        aria-keyshortcuts="Control+K Meta+K"
+        aria-label="Buscar Ctrl K"
         className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-muted-foreground shadow-xs transition-colors hover:bg-muted hover:text-foreground sm:min-h-9"
         onClick={() => setOpen(true)}
         ref={triggerRef}
@@ -196,6 +194,11 @@ export function GlobalSearch({ groups, endpoint }: { groups: ShellNavGroup[]; en
             aria-labelledby={labelId}
             aria-modal="true"
             className="anim-scale-in relative flex max-h-[78vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-lg"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              close();
+            }}
             ref={dialogRef}
             role="dialog"
           >

@@ -13,7 +13,7 @@ import { getDb } from "@/lib/server/db";
  */
 function assertLocalDemoEnv() {
   if (!isLocalEnv()) {
-    throw new Error("Las acciones demo solo estan disponibles con APP_ENV=local.");
+    throw new Error("Las acciones demo solo están disponibles con APP_ENV=local.");
   }
 }
 
@@ -24,7 +24,7 @@ function assertLocalDemoEnv() {
 function demoTenantPassword() {
   const password = process.env.DEMO_TENANT_PASSWORD ?? "";
   if (password.length < 12) {
-    throw new Error("Defina DEMO_TENANT_PASSWORD (minimo 12 caracteres) en .env.local para crear el tenant demo.");
+    throw new Error("Defina DEMO_TENANT_PASSWORD (mínimo 12 caracteres) en .env.local para crear el tenant demo.");
   }
   return password;
 }

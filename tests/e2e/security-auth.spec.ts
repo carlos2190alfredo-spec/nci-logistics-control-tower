@@ -129,7 +129,7 @@ test.describe.serial("SEC-AUTH session rotation and management", () => {
     await pageA.goto("/account/sessions");
     await expect(pageA.getByText("Sesión actual")).toBeVisible();
 
-    await pageA.getByRole("button", { name: "Cerrar todas las demas" }).click();
+    await pageA.getByRole("button", { name: "Cerrar todas las demás" }).click();
     await pageA.waitForLoadState("networkidle");
 
     // Pagina B queda invalidada.

@@ -325,7 +325,7 @@ export async function createServiceRequestAction(
     channel: "PORTAL",
     recipient: "operations",
     subject: `Nueva solicitud ${request.reference}`,
-    body: `${customerAccount.name} solicito transporte de ${request.origin} a ${request.destination}.`,
+    body: `${customerAccount.name} solicitó transporte de ${request.origin} a ${request.destination}.`,
   });
   await sendLocalNotification({
     tenantId: tenant.id,
@@ -333,7 +333,7 @@ export async function createServiceRequestAction(
     channel: "EMAIL",
     recipient: tenant.branding?.supportMail ?? "",
     subject: `Solicitud ${request.reference} enviada`,
-    body: `${customerAccount.name} envio una solicitud ${request.priority} para ${request.origin} -> ${request.destination}.`,
+    body: `${customerAccount.name} envió una solicitud ${request.priority} para ${request.origin} -> ${request.destination}.`,
   });
   await sendLocalNotification({
     tenantId: tenant.id,
@@ -413,7 +413,7 @@ export async function assignTripAction(
 
   const authorizations = Array.isArray(driver.authorizations) ? driver.authorizations.map(String) : [];
   if (authorizations.length > 0 && !authorizations.includes(trip.serviceType.code)) {
-    return actionError(`El conductor ${driver.code} no esta autorizado para el servicio "${trip.serviceType.name}".`);
+    return actionError(`El conductor ${driver.code} no está autorizado para el servicio "${trip.serviceType.name}".`);
   }
 
   const now = new Date();
@@ -489,7 +489,7 @@ export async function assignTripAction(
 
   // Hora de pared de Panama (no la zona del servidor). Sin fecha, se conserva la del viaje.
   const scheduledAt = parsed.scheduledAt ? parseTenantLocal(parsed.scheduledAt) : trip.scheduledAt;
-  if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) return actionError("La fecha programada no es valida.");
+  if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) return actionError("La fecha programada no es válida.");
   const requested = { start: scheduledAt, durationSeconds: trip.expectedDuration };
 
   // Seccion critica: se bloquean (FOR UPDATE) el viaje y los tres recursos en
@@ -598,7 +598,7 @@ export async function assignTripAction(
   }
   if (outcome.kind === "conflict") {
     return actionError(
-      `Conflicto de agenda: ${outcome.resource} ya esta asignado al viaje ${outcome.reference}, a menos de ${ASSIGNMENT_CONFLICT_WINDOW_MS / 3_600_000} h o todavia sin terminar.`,
+      `Conflicto de agenda: ${outcome.resource} ya está asignado al viaje ${outcome.reference}, a menos de ${ASSIGNMENT_CONFLICT_WINDOW_MS / 3_600_000} h o todavía sin terminar.`,
     );
   }
 
@@ -661,7 +661,7 @@ export async function transitionTripAction(
   let driverId: string | null = null;
   if (role === "DRIVER") {
     const driver = await db.driver.findFirst({ where: { tenantId: tenant.id, userId: user.id } });
-    if (!driver || trip.driverId !== driver.id) return actionError("Este viaje no esta asignado a usted.");
+    if (!driver || trip.driverId !== driver.id) return actionError("Este viaje no está asignado a usted.");
     driverId = driver.id;
   }
   if (!tripStatusLabel[nextStatus]) return actionError("Seleccione un estado válido.");
@@ -808,7 +808,7 @@ export async function submitProofAction(
   if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
 
   const driver = await db.driver.findFirst({ where: { tenantId: tenant.id, userId: user.id } });
-  if (membership.role === "DRIVER" && trip.driverId !== driver?.id) return actionError("Este viaje no esta asignado a usted.");
+  if (membership.role === "DRIVER" && trip.driverId !== driver?.id) return actionError("Este viaje no está asignado a usted.");
   if (!EVIDENCE_SUBMITTABLE_STATUSES.includes(trip.status)) {
     return actionError(`No se puede registrar evidencia con el viaje en "${tripStatusLabel[trip.status]}".`);
   }
@@ -840,7 +840,8 @@ export async function submitProofAction(
       signatureSvg: signatureData,
       status: "SUBMITTED",
     },
-    update: { receiverName, observation, signatureSvg: signatureData, status: "SUBMITTED", rejectionReason: null },
+    // COD-22: el estado y el motivo de rechazo cambian solo cuando el archivo ya subió.
+    update: { receiverName, observation, signatureSvg: signatureData },
   });
 
   const targetKey = `tenants/${tenant.slug}/trips/${trip.reference}/evidence/${Date.now()}-${randomUUID().slice(0, 8)}-${filename}`;
@@ -863,6 +864,7 @@ export async function submitProofAction(
     });
     return actionError("El archivo fue bloqueado por el antivirus. Capture otra fotografía.");
   }
+  await db.proofOfDelivery.update({ where: { id: proof.id }, data: { status: "SUBMITTED", rejectionReason: null } });
 
   if (pipelineResult.objectKey) {
     await db.document.create({
@@ -956,7 +958,7 @@ export async function submitProofAction(
     channel: "PORTAL",
     recipient: "operations",
     subject: `Evidencia recibida ${trip.reference}`,
-    body: `El conductor envio evidencia para ${trip.reference}.`,
+    body: `El conductor envió evidencia para ${trip.reference}.`,
   });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
@@ -1178,7 +1180,7 @@ export async function rejectProofAction(
           actorId: user.id,
           fromStatus: trip.status,
           toStatus: "EVIDENCE_PENDING",
-          note: "Evidencia rechazada; se solicito nueva captura.",
+          note: "Evidencia rechazada; se solicitó nueva captura.",
           reason,
           visibleToCustomer: false,
         },
@@ -1202,5 +1204,5 @@ export async function rejectProofAction(
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   revalidatePath(`/t/${tenantSlug}/portal`);
-  return actionOk("Evidencia rechazada. El conductor debera capturarla de nuevo.");
+  return actionOk("Evidencia rechazada. El conductor deberá capturarla de nuevo.");
 }

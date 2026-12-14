@@ -89,7 +89,7 @@ describe("resolveAppBaseUrl", () => {
   it("rechaza valores que no son URL", () => {
     expect(() =>
       resolveAppBaseUrl({ NEXT_PUBLIC_APP_URL: "no-es-una-url" }, false),
-    ).toThrow(/URL valida/);
+    ).toThrow(/URL válida/);
     expect(() =>
       resolveAppBaseUrl({ NEXT_PUBLIC_APP_URL: "javascript:alert(1)" }, true),
     ).toThrow(/http/);

@@ -30,6 +30,8 @@ import {
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 
+export const metadata = { title: "Viajes" };
+
 export const dynamic = "force-dynamic";
 
 /** Referencia de viaje valida para mostrar: nunca se refleja texto arbitrario del query string. */

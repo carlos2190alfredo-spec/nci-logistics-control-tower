@@ -529,3 +529,10 @@ details > summary::-webkit-details-marker {
 form:has(select[name="serviceTypeId"] option:checked:not([data-container])) [data-container-fields] {
   display: none;
 }
+
+/* UI-12: al recorrer con Tab, el foco no queda debajo de la barra inferior del teléfono. */
+@media (max-width: 1023px) {
+  html:has([data-bottom-nav]) {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}

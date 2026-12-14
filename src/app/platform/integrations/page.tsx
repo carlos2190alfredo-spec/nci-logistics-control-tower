@@ -23,7 +23,7 @@ import { CONNECTOR_CATALOG } from "@/lib/integrations";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Integraciones", robots: { index: false } };
 
 export default async function PlatformIntegrationsPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
@@ -132,7 +132,7 @@ export default async function PlatformIntegrationsPage() {
                         />
                       </TableCell>
                       <TableCell>
-                        <StatusBadge label={ti.enabled ? "Si" : "No"} tone={ti.enabled ? "success" : "neutral"} />
+                        <StatusBadge label={ti.enabled ? "Sí" : "No"} tone={ti.enabled ? "success" : "neutral"} />
                       </TableCell>
                       <TableCell className="text-sm" numeric>{ti._count.credentials}</TableCell>
                       <TableCell className="text-sm" numeric>{ti._count.events}</TableCell>

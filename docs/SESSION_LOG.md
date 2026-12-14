@@ -486,3 +486,14 @@
 - El dueño aprobó los lotes 9 y 10 (transmitido por la sesión principal).
 - Copiloto con informe visible, IA externa con freno legal y topes, integraciones ocultas, ruta con caché y límite, código sin salida retirado.
 - Al probar INT-04 se confirmó que una frase sospechosa en una incidencia anulaba el resumen entero; ya no, porque el texto libre no sale.
+
+## 2026-12-13 — Lote 10: accesibilidad, errores y detalles (UI-10 a UI-16, COD-22, CR-05, CR-06, DB-10)
+
+- Pruebas nuevas: `tests/e2e/accessibility.spec.ts` (axe en las pantallas principales), `tests/db/flow-details.db.test.ts`, ids, tildes y evidencia.
+- DB-10 medido con 160 000 eventos en una base local aparte: un viaje suelto pasaba de 8 ms a 0,1 ms con índice por `trip_id`, y la lista de 500 viajes abiertos no cambiaba (594 y 599 ms). No se añaden índices.
+- La E2E de GitHub detectó que la primera versión de CR-05 negaba (403) un POD con otra disposición de clave (`HIST6-001`); ahora solo se descarta el prefijo de la empresa.
+
+## 2026-12-13 — PR #31 fusionado; conflictos del PR #32 resueltos
+
+- El dueño aprobó fusionar #31 y #32; la sesión principal fusionó el #31 (`da8f33a`) y pidió poner al día el #32.
+- Conflictos en los cuatro documentos (se conservan ambas entradas) y en `platform/plans/page.tsx` (columna condicional con «Sí»).

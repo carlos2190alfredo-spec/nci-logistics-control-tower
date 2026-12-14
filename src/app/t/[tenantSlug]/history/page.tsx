@@ -23,6 +23,8 @@ import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel, tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDateShort } from "@/lib/utils";
 
+export const metadata = { title: "Historial" };
+
 export const dynamic = "force-dynamic";
 
 export default async function TenantHistoryPage({
@@ -66,7 +68,7 @@ export default async function TenantHistoryPage({
             total === 0
               ? query.search
                 ? "Ningún servicio cerrado coincide con la búsqueda."
-                : "Aun no hay servicios cerrados."
+                : "Aún no hay servicios cerrados."
               : `${total} servicio(s) cerrado(s) o cancelado(s).`
           }
           title="Historial de servicios"
@@ -143,7 +145,7 @@ export default async function TenantHistoryPage({
                 </TableBody>
               </DataTable>
             ) : (
-              <EmptyState icon={<History />} title={query.search ? "Sin resultados" : "Aun no hay servicios cerrados"} />
+              <EmptyState icon={<History />} title={query.search ? "Sin resultados" : "Aún no hay servicios cerrados"} />
             )}
           </div>
           <div className="mt-4">
