@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-23 — D9: ver el viaje sin señal (ADR-071), rama `claude/conductor-sin-senal`
+
+- Decidido por el dueño («que vea su viaje», transmitido por la sesión principal). PR aparte del #33, sin fusionar, sin migración y sin tocar la nube.
+- `CACHE_VERSION` sube a `nci-lct-v6`. El conductor tiene que abrir «Mis viajes» una vez con señal tras el despliegue.
+- Falta probarlo en un teléfono real con la app instalada.
+- El #33 y este PR escriben al principio de los mismos documentos: el segundo en fusionarse resuelve ese conflicto.
+
+---
+
 ## 2026-12-13 — Lote 10 en PR (accesibilidad y detalles)
 
 - Rama `fase5/lote10-accesibilidad` desde `9a15d67`, con `main` (`da8f33a`) ya fusionado. Sin migración. PR #32 sin fusionar; lo fusiona la sesión principal cuando esté en verde. Nada tocado en la nube.

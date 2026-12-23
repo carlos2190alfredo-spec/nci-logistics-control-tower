@@ -1,5 +1,13 @@
 # SESSION LOG
 
+## 2026-12-23 — D9: app del conductor sin señal (ADR-071)
+
+- Segunda tarea de la sesión principal, aprobada por el dueño. Rama `claude/conductor-sin-senal` desde `6de6aa8`.
+- La prueba de reabrir sin señal falló contra el código anterior (no se guardaba nada) y pasa después.
+- Sin migración, sin tocar la nube y sin fusionar.
+
+---
+
 ## 2026-12-13 — Fusión del PR #29 registrada
 
 - El dueño respondió «Sí, cuando pase»; la sesión principal fusionó (`ed92e49`) con los 5 checks en verde sobre `f56ea0a`. Vercel completó el despliegue. Registro en commit local, para que viaje con el próximo lote. No se empezó otro lote ni se tocó la nube.

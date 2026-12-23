@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, UserPlus } from "lucide-react";
 import { AcceptInvitationForm } from "@/components/auth/accept-invitation-form";
+import { ForgetDriverView } from "@/components/offline/driver-view-snapshot";
 import { Alert } from "@/components/ui/alert";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { DefinitionList } from "@/components/ui/definition-list";
@@ -25,6 +26,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
 
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
+      <ForgetDriverView />
       <div className="anim-page w-full max-w-md">
         <Link className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" href="/login">
           <ArrowLeft aria-hidden className="size-4" />
