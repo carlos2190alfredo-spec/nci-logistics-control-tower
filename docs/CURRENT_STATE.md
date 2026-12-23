@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-23
 
+> **En revisión, URGENTE (rama `claude/firma-en-pod`, sin migración):** desde el PR #33 los comprobantes de entrega se generan sin la firma del receptor en la app compilada. El arreglo está en PR. Los comprobantes ya generados no se corrigen solos.
+
 > **En revisión (rama `claude/seguridad-reporta-incidencias`, sin migración) — cambio a ADR-070:** por decisión del dueño, el responsable de seguridad vuelve a registrar incidencias. No hace el seguimiento.
 
 > **En revisión (rama `claude/viajes-activos-paginados`, sin migración, sin tocar la nube) — ADR-069:** la lista de viajes activos se pagina de 20 en 20 con totales reales (también el tablero, con «Ver N más en la lista»), y los enlaces directos abren la página donde está el viaje. Un formulario con un id cambiado, inexistente o de otra empresa contesta en el propio formulario, con el mismo mensaje en los tres casos. Los 10 lotes anteriores están fusionados (último PR #32, `6de6aa8`).
