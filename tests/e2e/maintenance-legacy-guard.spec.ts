@@ -84,7 +84,8 @@ test.afterAll(async () => {
 test("MAINT-LEGACY-001 una orden antigua con otras mayúsculas y espacios bloquea la asignación de punta a punta", async ({ page }) => {
   test.setTimeout(240_000);
   await login(page, ...OPERATIONS);
-  await page.goto(`/t/${ids.slug}/trips`, { waitUntil: "domcontentloaded" });
+  // ADR-069: la lista se pagina; `?viaje=` abre la página donde está este viaje.
+  await page.goto(`/t/${ids.slug}/trips?viaje=${ids.tripId}`, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
   const card = page.getByTestId(`trip-card-${ids.tripId}`);
 
@@ -106,7 +107,7 @@ test("MAINT-LEGACY-001 una orden antigua con otras mayúsculas y espacios bloque
 
   // 3) Al completar la orden, la asignación procede.
   await db.maintenanceOrder.update({ where: { id: ids.orderId }, data: { status: "COMPLETADO", completedAt: new Date() } });
-  await page.goto(`/t/${ids.slug}/trips`, { waitUntil: "domcontentloaded" });
+  await page.goto(`/t/${ids.slug}/trips?viaje=${ids.tripId}`, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
   const card2 = page.getByTestId(`trip-card-${ids.tripId}`);
   await card2.getByLabel("Vehículo").selectOption(ids.vehicleId);

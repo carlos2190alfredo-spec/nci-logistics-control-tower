@@ -16,7 +16,7 @@ const errorMessage: Record<string, string> = {
   BAD_RESPONSE: "Respuesta inválida del servidor. Se reintentará.",
   MISSING_RESULT: "El servidor no devolvió el resultado del comando.",
   STATE_CONFLICT: "El estado del viaje cambió antes de sincronizar.",
-  ASSIGNMENT_CHANGED: "El viaje ya no le pertenece.",
+  ASSIGNMENT_CHANGED: "El viaje fue reasignado: este paso no se aplicó.",
   PAYLOAD_TAMPERED: "El contenido de la acción fue alterado.",
   SYNC_REJECTED: "La acción fue rechazada por el servidor.",
   RESOURCE_NOT_FOUND: "El viaje no existe o ya no le pertenece.",

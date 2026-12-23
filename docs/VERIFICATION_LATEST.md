@@ -19,6 +19,115 @@ Todo en local (base propia `nci_vivo`), sin tocar la nube.
 
 ---
 
+## 2026-12-23 — PR #36 al día con `main` en `f014560` (PR #42, Neon y R2)
+
+El #42 solo trae guiones (`scripts/neon/`) y documentos; `src`, `tests`, `prisma` y las dependencias no cambian.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2272 de 2272 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| `test:db` y E2E en local | No se repitieron (258 y 196 de 196 con el mismo código); los corre GitHub |
+
+---
+
+## 2026-12-23 — PR #36 al día con `main` en `81e2548` (PR #39 y #41)
+
+Chocaban solo los cuatro documentos; se conservan todas las entradas.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2272 de 2272 |
+| `pnpm test:db` | 258 de 258 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa local, `next start` en UTC | 196 de 196 (10,4 min), sin reintentos |
+| No verificado | Staging, Production, un teléfono físico |
+| Migración | No hay |
+
+---
+
+## 2026-12-23 — PR #36 al día con `main` en `1e1ecc4` (PR #37 y #40)
+
+Chocaban solo los cuatro documentos; se conservan todas las entradas.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2271 de 2271 |
+| `pnpm test:db` | 256 de 256 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa local, `next start` en UTC | 196 de 196 (10,8 min), sin reintentos y sin el aviso `signature embed failed` |
+| No verificado | Staging, Production, un teléfono físico |
+| Migración | No hay |
+
+---
+
+## 2026-12-23 — PR #36: aviso del incidente tardío, con `main` en `170115a` (PR #35 fusionado)
+
+| Verificación | Resultado |
+|---|---|
+| Prueba de base del incidente tardío contra el código anterior | Falla (no se creaba el aviso); con el cambio pasa |
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2266 de 2266 |
+| `pnpm test:db` | 256 de 256 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| Fusión de `main` (`170115a`) | Sin cambios de archivos: el #35 ya estaba en la rama |
+| E2E completa local, primera corrida | 189 bien, 1 inestable (`PWA-E2E-003`, pasó al reintentar) y 1 fallo (`MAINT-LEGACY-001` buscaba su viaje en la primera página; la demo local tenía 29 activos) |
+| E2E completa local tras abrir ese viaje con `?viaje=`, `next start` en UTC | 191 de 191 (12,1 min), sin reintentos |
+| No verificado | Staging, Production, un teléfono físico |
+| Migración | No hay |
+
+---
+
+## 2026-12-23 — PR #36 al día con `main` (`9bc3e9d`) y con el PR #35
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2266 de 2266 |
+| `pnpm test:db` | 256 de 256 |
+| Relevo mientras el anterior sube la evidencia (prueba de base nueva) | Sin la guarda el envío movía el viaje y la prueba falla; con ella pasa |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa local, `next start` en UTC | 191 de 191 (16,5 min) |
+| Migración | No hay |
+
+---
+
+## 2026-12-23 — Incidentes en cola del conductor anterior (ADR-072, punto 8), PR #36
+
+| Verificación | Resultado |
+|---|---|
+| Prueba de base del incidente tardío contra el código anterior | Falla (se rechazaba); con el cambio pasa |
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2260 de 2260 |
+| `pnpm test:db` | 230 de 230 |
+| Navegador `RUTA-001`: incidente sin señal, relevo, vuelve la señal | Pasa |
+| Prueba de «documento vencido» de #36 | Dependía de la hora (fallaba después de la 1:00 de Panamá); corregida |
+| No verificado | Staging, Production, un teléfono físico |
+| Migración | No hay |
+
+---
+
+## 2026-12-23 — Cambio de unidad o conductor en ruta (ADR-072), rama `claude/reasignar-en-ruta`
+
+Todo en local (base propia `nci_viajes`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2260 de 2260 |
+| `pnpm test:db` | 228 de 228 (8 nuevas en `reassign-in-route.db.test.ts`; la función no existía antes) |
+| Navegador `RUTA-001` contra `next start` en UTC | Pasa: cambio con motivo, el anterior deja de ver el viaje, el nuevo lo ve y la foto tomada antes entra marcada |
+| `security:check` en una copia de trabajo con `node_modules` enlazado | Todo pasa salvo «sin errores de tipos», que ahí no puede ejecutar `pnpm`; `tsc` directo sin errores |
+| E2E completa local, `next start` en UTC | 191 de 191 (10,6 min) |
+| GitHub (PR #36) | 5 de 5 checks en verde sobre el último commit de código |
+| No verificado | Cola de fotos real de un teléfono que recupera señal después del cambio (se prueba la ruta de subida), staging, Production |
+| Migración | No hay |
+
+---
+
 ## 2026-12-23 — Neon y R2 en Production
 
 Ejecutado: conteos por tabla iguales tras restaurar; 2 archivos verificados por SHA-256; en la app publicada salud `scope=core` 200, inicio de sesión, descarga desde R2 y cron (`job_runs` en Neon, 401 sin clave); respaldo programado y restauración de prueba. No ejecutado: subida desde la interfaz publicada.
@@ -126,7 +235,7 @@ Todo en local (base propia `nci_viajes`), sin tocar la nube.
 | `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
 | Consulta de la lista con 500 viajes abiertos | 96 ms y 637 kB antes; 26 ms y 26 kB por página (capa de datos, no la pantalla completa) |
 | E2E completa local, `next start` en UTC | 191 de 191, corrida sobre `claude/reasignar-en-ruta`, que incluye estos commits |
-| GitHub (PR #35) | 5 de 5 checks en verde sobre el commit anterior a esta nota |
+| GitHub (PR #35) | 5 de 5 checks en verde sobre el último commit de código |
 | Migración | No hay |
 
 ---
