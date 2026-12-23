@@ -8,7 +8,7 @@ Fecha: 2026-12-23 · Estado: **Aceptado** (rama en PR, sin fusionar). Cierra el 
 - **Entrada:** contraseña → sesión pendiente (`PARTIAL_MFA_PENDING`) → código, código de recuperación **o** llave. No hay entrada sin contraseña.
 - **Alta:** pide otra vez la contraseña **y** el código del autenticador.
 - **Baja:** contraseña y código del autenticador **o** un código de recuperación (que se gasta), porque lo habitual es haber perdido el teléfono. Cierra las demás sesiones de la cuenta. Máximo 10 llaves por cuenta.
-- **Intentos:** 10 cada 15 minutos, con los mismos nombres de límite que el PR #33 (`auth.mfa.manage` para volver a pedir contraseña o código, `auth.mfa.verify` para entrar), así se cuentan juntos cuando ambos estén en `main`. Al empezar por `auth.` fallan **cerrados** si no se pueden contar.
+- **Intentos:** 10 cada 15 minutos, con los mismos nombres de límite que el TOTP desde el PR #33 (`auth.mfa.manage` para volver a pedir contraseña o código, `auth.mfa.verify` para entrar), así se cuentan juntos. Al empezar por `auth.` fallan **cerrados** si no se pueden contar.
 - Activar un TOTP nuevo borra cualquier llave anterior. Si las llaves no se pueden leer, la pantalla de verificación sigue ofreciendo el código.
 - **Repetición del desafío:** cada desafío queda ligado a cuenta, sesión y propósito, vence en 5 minutos, solo vale el último y se consume antes de verificar con una actualización condicional. El contador de la llave solo avanza.
 - **Dominio:** el `rpID` y el origen salen de la URL pública configurada (`NEXT_PUBLIC_APP_URL`), nunca de la cabecera `Host`.
