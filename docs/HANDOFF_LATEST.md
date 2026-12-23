@@ -6,8 +6,15 @@
 - **Orden de despliegue:** respaldar, aplicar la migración y después fusionar: la pantalla de verificación de MFA consulta las llaves.
 - Si este PR y el de ubicación en vivo se fusionan, el segundo tendrá conflictos sencillos en `schema.prisma`, `account-claim.ts`, `cron-maintenance.ts` y estos documentos (se conservan ambas partes).
 - Pendiente del dueño (ADR-074): probar con su huella en el dominio real; fijar el dominio antes de que la gente registre llaves.
+- **Con ADR-075:** En Neon (ADR-075) esta migración se aplica con el rol `nci_app` por la conexión directa (sin `-pooler`). Las tablas nuevas activan RLS sin políticas: solo su dueño las usa. Si las crea el usuario propietario de Neon, `nci_app` no tendrá permisos sobre ellas (`scripts/neon/rol.sql` no concede privilegios por defecto). No probado contra Neon.
 
 ---
+
+## 2026-12-23 — Migración a Neon y R2 (ADR-075)
+
+- Production y Preview apuntan a Neon y R2; detalle, pruebas y vuelta atrás en `docs/NEON_R2_MIGRATION.md`.
+- Pendiente del dueño: pausar o borrar Supabase, borrar la clave S3 temporal `migracion-r2-temporal`, revisar Fly (antivirus sin responder y posible cobro) y guardar `BACKUP_ENCRYPTION_KEY` fuera del equipo.
+- Las migraciones de los PR #34 y #38 deben aplicarse en Neon.
 
 ## 2026-12-23 — Guion para regenerar comprobantes sin firma (rama `claude/regenerar-pod`)
 

@@ -30,3 +30,7 @@ Fecha: 2026-12-23 · Estado: **Aceptado** (rama en PR, sin fusionar). Cierra el 
 | 1 | ¿Permitir la llave como único segundo factor (sin TOTP)? | No por ahora |
 | 2 | ¿Exigir huella o PIN en el aparato (`userVerification: required`)? | No; revisar si se usa para aprobar acciones sensibles |
 | 3 | ¿Habrá dominio propio pronto? Las llaves registradas en `*.vercel.app` no sirven en otro dominio | Fijarlo antes de pedir que la gente registre llaves |
+
+## Despliegue en Neon
+
+En Neon (ADR-075) esta migración se aplica con el rol `nci_app` por la conexión directa (sin `-pooler`). Las tablas nuevas activan RLS sin políticas: solo su dueño las usa. Si las crea el usuario propietario de Neon, `nci_app` no tendrá permisos sobre ellas (`scripts/neon/rol.sql` no concede privilegios por defecto). No probado contra Neon.
