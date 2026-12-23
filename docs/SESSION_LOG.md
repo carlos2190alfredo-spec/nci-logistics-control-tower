@@ -1,5 +1,11 @@
 # SESSION LOG
 
+## 2026-12-23 — Firma ausente en el comprobante de entrega
+
+- El registro de una E2E completa mostró `signature embed failed`; ya salía en la corrida del PR #33 y no se había leído. Se amplió `EVIDENCE-001`, falló contra `main` y pasa con el arreglo.
+
+---
+
 ## 2026-12-23 — D9: app del conductor sin señal (ADR-071)
 
 - Segunda tarea de la sesión principal, aprobada por el dueño. Rama `claude/conductor-sin-senal` desde `6de6aa8`.

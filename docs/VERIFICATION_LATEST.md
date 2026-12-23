@@ -1,5 +1,22 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Comprobante de entrega sin firma, rama `claude/firma-en-pod`
+
+Todo en local (base `nci_pend`), sin tocar la nube. Desde `main` `170115a`.
+
+| Verificación | Resultado |
+|---|---|
+| `EVIDENCE-001` ampliada contra `main`, app compilada | Falla: el POD no lleva la firma (`m.readFileSync is not a function`) |
+| La misma con el arreglo | `evidence-review.spec.ts` 4 de 4, sin el aviso `signature embed failed` |
+| `lint`, `tsc --noEmit` | Sin errores |
+| `pnpm test` | 2258 de 2258 |
+| `pnpm test:db` | 245 de 245 |
+| E2E completa | No se repitió en local; la corre GitHub |
+| Migración | No hay |
+| No verificado | Cuántos comprobantes de Production quedaron sin firma |
+
+---
+
 ## 2026-12-23 — D9: ver el viaje sin señal (ADR-071), rama `claude/conductor-sin-senal`
 
 Todo en local (base `nci_pend`), sin tocar la nube.
