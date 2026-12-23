@@ -46,4 +46,4 @@ Ver `docs/VERIFICATION_LATEST.md` (unitarias, `tests/db/live-location.db.test.ts
 
 ## Despliegue en Neon
 
-En Neon (ADR-075) esta migración se aplica con el rol `nci_app` por la conexión directa (sin `-pooler`). Las tablas nuevas activan RLS sin políticas: solo su dueño las usa. Si las crea el usuario propietario de Neon, `nci_app` no tendrá permisos sobre ellas (`scripts/neon/rol.sql` no concede privilegios por defecto). No probado contra Neon.
+En Neon (ADR-075) esta migración se aplica con el rol `nci_app` por la conexión directa (sin `-pooler`); con otro rol falla (ensayado en local, no contra Neon). Pasos, comprobación y vuelta atrás: `docs/MERGE_PLAN_PR34_PR38.md`.

@@ -7,7 +7,7 @@
 - No se puede encender sin `LIVE_LOCATION_LEGAL_REVIEW="2026-12-live-v1"`, que solo se pone cuando un abogado apruebe el texto.
 - Pendiente del dueño (propuestas en ADR-073): piloto de Traccar en teléfonos reales; si el despachador la ve; 7 días y tope para viajes olvidados; revisión legal; migrar y fusionar apagado.
 - La revisión independiente encontró que «Pausar» no detenía a Traccar, que el código del teléfono sobrevivía al cierre de sesión y que retirar podía dejar puntos; corregido con pruebas.
-- **Con ADR-075:** En Neon (ADR-075) esta migración se aplica con el rol `nci_app` por la conexión directa (sin `-pooler`). Las tablas nuevas activan RLS sin políticas: solo su dueño las usa. Si las crea el usuario propietario de Neon, `nci_app` no tendrá permisos sobre ellas (`scripts/neon/rol.sql` no concede privilegios por defecto). No probado contra Neon.
+- **Con ADR-075:** En Neon (ADR-075) esta migración se aplica con el rol `nci_app` por la conexión directa (sin `-pooler`); con otro rol falla (ensayado en local, no contra Neon). Pasos, comprobación y vuelta atrás: `docs/MERGE_PLAN_PR34_PR38.md`.
 
 ---
 
