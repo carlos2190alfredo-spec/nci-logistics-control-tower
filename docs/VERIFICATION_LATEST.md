@@ -1,5 +1,23 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069), rama `claude/viajes-activos-paginados`
+
+Todo en local (base propia `nci_viajes`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Cuatro pruebas de navegador de paginación contra el código anterior | 4 de 4 fallan; con el cambio pasan |
+| Seis pruebas de base de ids manipulados contra el código anterior | 6 de 6 fallan; con el cambio pasan |
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2252 de 2252 |
+| `pnpm test:db` | 220 de 220 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| Consulta de la lista con 500 viajes abiertos | 96 ms y 637 kB antes; 26 ms y 26 kB por página (capa de datos, no la pantalla completa) |
+| E2E completa local | Pendiente: el puerto 3000 lo estaban usando otras sesiones |
+| Migración | No hay |
+
+---
+
 ## 2026-12-13 — PR #32 al día con `main` (`da8f33a`, incluye el lote 9)
 
 | Verificación | Resultado |
