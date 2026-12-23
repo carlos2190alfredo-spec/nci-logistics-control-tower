@@ -80,6 +80,43 @@ Todo en local (base propia `nci_viajes`), sin tocar la nube.
 
 ---
 
+## 2026-12-23 — Guion de regeneración de comprobantes, rama `claude/regenerar-pod`
+
+Todo en local, sin tocar la nube. Desde `main` `57075bc`.
+
+| Verificación | Resultado |
+|---|---|
+| Prueba unitaria de firma dibujada sin el arreglo del #40 | Falla; con el arreglo pasa |
+| `tests/db/pod-regeneration.db.test.ts` (almacenamiento en memoria) | Pasa: lista sin escribir, regenera solo los afectados, copia y auditoría |
+| `pnpm pod:regenerate` contra la base local y MinIO | Encontró 1 comprobante real sin firma, `--apply` lo regeneró y al listar de nuevo salió correcto |
+| `--apply` con una base no local sin `--confirm-host` | Se niega |
+| `lint`, `tsc --noEmit` | Sin errores |
+| `pnpm test` / `pnpm test:db` | 2259 de 2259 / 246 de 246 |
+| E2E completa | No se repitió en local; la corre GitHub |
+| No verificado | Ejecución contra Production o staging; cuántos comprobantes hay afectados allí |
+
+---
+
+## 2026-12-23 — Seguridad registra incidencias (ADR-070), rama `claude/seguridad-reporta-incidencias`
+
+Todo en local (base `nci_pend`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Dos pruebas de base nuevas contra el código anterior | 2 de 2 fallan; con el cambio pasan |
+| E2E completa contra `next start` en UTC, sobre `9bc3e9d` | 184 pasan y 1 inestable que pasa al reintentar (`SVC-KM-002`, sin relación) |
+| Con `main` (`170115a`) traído: `lint`, `tsc --noEmit` | Sin errores |
+| `pnpm test` | 2258 de 2258 |
+| `pnpm test:db` | 246 de 246 |
+| E2E sobre la fusión | No se repitió en local; la corre GitHub |
+| Migración | No hay |
+
+El registro de esa E2E muestra `signature embed failed` al generar el POD. No es de este cambio; se revisa aparte.
+
+PR #37 al día con `main` (`7e60d89`): `lint` y `tsc` sin errores, `pnpm test` 2263 de 2263, `pnpm test:db` 245 de 245.
+
+---
+
 ## 2026-12-23 — Comprobante de entrega sin firma, rama `claude/firma-en-pod`
 
 Todo en local (base `nci_pend`), sin tocar la nube. Desde `main` `170115a`.

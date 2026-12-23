@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/server/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { pdfText } from "../../../tests/helpers/pdf-text";
+import { pdfText } from "./pdf-text";
 import { generateFinancePdf } from "./finance-pdf";
 import { generateProofOfDeliveryPdf } from "./pod-pdf";
 
@@ -40,6 +40,28 @@ describe("prueba de entrega (COD-10)", () => {
     expect(text).not.toContain("2026-12-01");
     expect(text).not.toContain("IN_TRANSIT");
     expect(text).not.toContain("Nota solo para la oficina");
+  });
+});
+
+describe("firma del receptor", () => {
+  it("queda dibujada en el comprobante", async () => {
+    const stroke = await sharp({ create: { width: 200, height: 80, channels: 3, background: "#10233b" } }).png({ compressionLevel: 0 }).toBuffer();
+    const pdf = await generateProofOfDeliveryPdf({
+      id: "t3",
+      reference: "TR-3",
+      origin: "a",
+      destination: "b",
+      scheduledAt: LATE,
+      tenant: { name: "Empresa", branding: null },
+      customerAccount: { name: "Cliente" },
+      serviceType: { name: "Carga" },
+      proof: { receiverName: "Ana", deliveredAt: LATE, approvedAt: LATE, observation: null, signatureSvg: `data:image/png;base64,${stroke.toString("base64")}` },
+      documents: [],
+      fileAttachments: [],
+      events: [],
+    } as never);
+    expect(pdfText(pdf)).toContain("Firma capturada digitalmente por Ana");
+    expect(pdf.toString("latin1")).toContain("/Subtype /Image");
   });
 });
 
