@@ -1,5 +1,21 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — PR #36 al día con `main` en `1e1ecc4` (PR #37 y #40)
+
+Chocaban solo los cuatro documentos; se conservan todas las entradas.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2271 de 2271 |
+| `pnpm test:db` | 256 de 256 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa local, `next start` en UTC | 196 de 196 (10,8 min), sin reintentos y sin el aviso `signature embed failed` |
+| No verificado | Staging, Production, un teléfono físico |
+| Migración | No hay |
+
+---
+
 ## 2026-12-23 — PR #36: aviso del incidente tardío, con `main` en `170115a` (PR #35 fusionado)
 
 | Verificación | Resultado |
