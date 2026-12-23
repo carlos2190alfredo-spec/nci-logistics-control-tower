@@ -150,7 +150,7 @@ describe("confirmRequestAsTripAction", () => {
     expect(db.$transaction.mock.calls[0][1]).toEqual({ timeout: 10_000, maxWait: 5_000 });
   });
 
-  it("el viaje nace CONFIRMED, sin ETA (ADR-058), con ruta demo y evento visible", async () => {
+  it("el viaje nace CONFIRMED, sin ETA (ADR-058), sin ruta inventada y con evento visible", async () => {
     lastTripNumber = 41;
     await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
     const requestedDate = new Date("2026-12-01T15:00:00.000Z");
@@ -166,11 +166,7 @@ describe("confirmRequestAsTripAction", () => {
         destination: "Puerto de Balboa",
         scheduledAt: requestedDate,
         eta: null,
-        routePoints: [
-          { label: "Manzanillo International Terminal", lat: 9.36, lng: -79.88 },
-          { label: "Las Cumbres", lat: 9.09, lng: -79.54 },
-          { label: "Puerto de Balboa", lat: 8.95, lng: -79.56 },
-        ],
+        routePoints: [],
         customerVisibleStatus: "Servicio confirmado",
         events: {
           create: {

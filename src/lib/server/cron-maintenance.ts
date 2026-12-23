@@ -146,6 +146,7 @@ export async function publishPromotedDocument(fileAttachmentId: string, objectKe
       tenantId: true,
       tripId: true,
       proofId: true,
+      rejectedAt: true,
       filename: true,
       mimeType: true,
       sizeBytes: true,
@@ -175,7 +176,8 @@ export async function publishPromotedDocument(fileAttachmentId: string, objectKe
         tenantId: attachment.tenantId,
         customerAccountId: trip.customerAccountId,
         tripId: attachment.tripId,
-        proofId: attachment.proofId,
+        // CR-03: un archivo que operaciones rechazó mientras esperaba el análisis no vuelve a la prueba.
+        proofId: attachment.rejectedAt ? null : attachment.proofId,
         filename: attachment.filename,
         mimeType: attachment.mimeType,
         sizeBytes: attachment.sizeBytes,

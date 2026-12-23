@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "@/lib/server/like";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -40,8 +41,8 @@ export default async function LocationsPage({
   if (estado === "inactivos") where.active = false;
   if (pg.search) {
     where.OR = [
-      { name: { contains: pg.search, mode: "insensitive" } },
-      { address: { contains: pg.search, mode: "insensitive" } },
+      { name: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+      { address: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
     ];
   }
   const db = getDb();

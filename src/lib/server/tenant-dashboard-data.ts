@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "@/lib/server/like";
 import type { TenantRole } from "@/generated/prisma";
 import { OPERATIONS_INBOX_REQUEST_STATUSES } from "@/lib/domain/request-state-machine";
 import { getDb } from "@/lib/server/db";
@@ -87,7 +88,7 @@ export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { 
   const where = {
     tenantId: viewer.tenantId,
     status: { in: ["CLOSED", "CANCELLED"] as ("CLOSED" | "CANCELLED")[] },
-    ...(options.search ? { reference: { contains: options.search, mode: "insensitive" as const } } : {}),
+    ...(options.search ? { reference: { contains: escapeLikePattern(options.search), mode: "insensitive" as const } } : {}),
   };
   const total = await db.trip.count({ where });
   const bounds = pageBounds(total, options.page, LIST_PAGE_SIZE);

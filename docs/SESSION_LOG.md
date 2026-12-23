@@ -9,6 +9,14 @@
 
 ---
 
+## 2026-12-23 — Cierre de pendientes de la auditoría (ADR-070)
+
+- Encargo de la sesión principal. Rama `claude/pendientes-cierre` desde `6de6aa8`. Se registró la fusión del PR #32.
+- Inventario de `BACKLOG.md`, «Pendiente» y la auditoría contra el código; cada arreglo con una prueba que fallaba antes.
+- Sin migración, sin tocar la nube, sin costos y sin fusionar.
+
+---
+
 ## 2026-12-13 — Fusión del PR #29 registrada
 
 - El dueño respondió «Sí, cuando pase»; la sesión principal fusionó (`ed92e49`) con los 5 checks en verde sobre `f56ea0a`. Vercel completó el despliegue. Registro en commit local, para que viaje con el próximo lote. No se empezó otro lote ni se tocó la nube.

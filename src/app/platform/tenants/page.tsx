@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "@/lib/server/like";
 import Link from "next/link";
 import { ArrowRight, Building2, PlusCircle } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -42,10 +43,10 @@ export default async function TenantsPage({
   const where: Prisma.TenantWhereInput = {};
   if (params.search) {
     where.OR = [
-      { name: { contains: params.search, mode: "insensitive" } },
-      { legalName: { contains: params.search, mode: "insensitive" } },
-      { slug: { contains: params.search, mode: "insensitive" } },
-      { contactEmail: { contains: params.search, mode: "insensitive" } },
+      { name: { contains: escapeLikePattern(params.search), mode: "insensitive" } },
+      { legalName: { contains: escapeLikePattern(params.search), mode: "insensitive" } },
+      { slug: { contains: escapeLikePattern(params.search), mode: "insensitive" } },
+      { contactEmail: { contains: escapeLikePattern(params.search), mode: "insensitive" } },
     ];
   }
   if (params.filters.status) {

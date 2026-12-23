@@ -278,7 +278,7 @@ const checks: Check[] = [
     name: "MFA verify rate limited (10/15min)",
     run: () => {
       const source = readFileSync("src/lib/server/mfa-actions.ts", "utf8");
-      const ok = source.includes('"mfa.verify"') && source.includes("enforceRateLimit");
+      const ok = source.includes('"auth.mfa.verify"') && source.includes("enforceRateLimit");
       return { ok, detail: ok ? "" : "verifyMfaLoginAction sin rate limit." };
     },
   },

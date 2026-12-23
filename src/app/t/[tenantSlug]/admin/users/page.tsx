@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "@/lib/server/like";
 import Link from "next/link";
 import { PlusCircle, Users } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -53,8 +54,8 @@ export default async function TenantUsersPage({
   if (pg.search) {
     where.user = {
       OR: [
-        { name: { contains: pg.search, mode: "insensitive" } },
-        { email: { contains: pg.search, mode: "insensitive" } },
+        { name: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+        { email: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
       ],
     };
   }

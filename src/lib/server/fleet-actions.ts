@@ -1,5 +1,6 @@
 "use server";
 
+import { escapeLikePattern } from "@/lib/server/like";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { parseForm } from "@/lib/catalog/form";
@@ -21,7 +22,7 @@ import { lockTenantForCreate } from "@/lib/server/trip-creation";
  */
 
 const TX_OPTIONS = { timeout: 15_000, maxWait: 5_000 } as const;
-const insensitive = (value: string) => ({ equals: value, mode: "insensitive" as const });
+const insensitive = (value: string) => ({ equals: escapeLikePattern(value), mode: "insensitive" as const });
 
 export async function createVehicleAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");

@@ -129,3 +129,38 @@ export async function markTripBilledAction(tenantSlug: string, tripId: string, _
   revalidatePath(`/t/${tenantSlug}/finance/billing`);
   redirect(`/t/${tenantSlug}/finance/billing?aviso=${notice}`);
 }
+
+const annulSchema = z.object({
+  reason: z
+    .string({ error: "Escriba el motivo de la anulación." })
+    .trim()
+    .min(3, "Escriba el motivo de la anulación (mínimo 3 caracteres).")
+    .max(300, "El motivo admite hasta 300 caracteres."),
+});
+
+/**
+ * Deshace una marca de «facturado» (FIN-09): el viaje vuelve a «Listos para facturar» y puede marcarse de nuevo.
+ * La marca se quita; quién, cuándo, por qué y lo que tenía quedan en la auditoría.
+ */
+export async function annulBillingMarkAction(tenantSlug: string, tripId: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { user, tenant, membership } = await authorize(tenantSlug);
+  const parsed = parseForm(annulSchema, formData);
+  if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
+  if (!z.string().uuid().safeParse(tripId).success) return actionError("Ese viaje no está marcado como facturado.");
+  const db = getDb();
+  const mark = await db.tripBillingMark.findFirst({
+    where: { tripId, tenantId: tenant.id },
+    select: { id: true, amountMinor: true, currency: true, invoiceRef: true, markedById: true, markedAt: true, trip: { select: { reference: true } } },
+  });
+  if (!mark) return actionError("Ese viaje no está marcado como facturado.");
+  const removed = await db.tripBillingMark.deleteMany({ where: { id: mark.id, tenantId: tenant.id } });
+  if (removed.count === 0) return actionError("Esa marca ya estaba anulada.");
+  await audit({
+    tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+    action: "trip.billing_mark.annul", entity: "Trip", entityId: tripId,
+    before: { reference: mark.trip.reference, amountMinor: mark.amountMinor, currency: mark.currency, invoiceRef: mark.invoiceRef, markedById: mark.markedById, markedAt: mark.markedAt.toISOString() },
+    after: { reason: parsed.data.reason },
+  });
+  revalidatePath(`/t/${tenantSlug}/finance/billing`);
+  redirect(`/t/${tenantSlug}/finance/billing?aviso=marca-anulada`);
+}

@@ -2,6 +2,9 @@ import type { TenantRole } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { tripStatusLabel } from "@/lib/ui/status";
+import { escapeLikePattern } from "@/lib/server/like";
+
+export { escapeLikePattern };
 
 /**
  * Búsqueda global del centro de control (ADR-056). El tenant y el rol llegan de la sesión verificada en
@@ -29,14 +32,6 @@ export function normalizeSearchQuery(raw: string | null | undefined): string | n
   const text = (raw ?? "").replace(/\s+/g, " ").trim();
   if (text.length < SEARCH_MIN_LENGTH || text.length > SEARCH_MAX_LENGTH) return null;
   return text;
-}
-
-/**
- * Prisma pasa `contains` a un `LIKE`/`ILIKE` sin escapar: «%» y «_» del usuario actuarían como comodines
- * (buscar «%%» devolvía todo). Se escapan junto con la barra invertida, el carácter de escape de PostgreSQL.
- */
-export function escapeLikePattern(text: string): string {
-  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 export async function searchTenantRecords(viewer: SearchViewer, rawQuery: string | null | undefined): Promise<SearchHit[]> {

@@ -6,6 +6,13 @@ import type { IncidentStatus, TenantRole } from "@/generated/prisma";
 
 export const INCIDENT_FOLLOWUP_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER"] as const satisfies readonly TenantRole[];
 
+/** Quién registra incidencias (AUTZ-01). El conductor, además, solo sobre un viaje suyo sin cerrar. */
+export const INCIDENT_REPORT_ROLES = [...INCIDENT_FOLLOWUP_ROLES, "DRIVER"] as const satisfies readonly TenantRole[];
+
+export function canReportIncidents(role: TenantRole) {
+  return (INCIDENT_REPORT_ROLES as readonly TenantRole[]).includes(role);
+}
+
 export type IncidentFollowUp = "IN_PROGRESS" | "RESOLVED";
 
 export const incidentFollowUpLabel: Record<IncidentFollowUp, string> = {

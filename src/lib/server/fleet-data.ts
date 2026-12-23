@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "@/lib/server/like";
 import type { Prisma } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
 import { paginatedResult, type PaginationParams } from "@/lib/pagination";
@@ -18,9 +19,9 @@ export async function listVehicles(tenantId: string, pg: PaginationParams, statu
   const where: Prisma.VehicleWhereInput = { tenantId, ...statusWhere(status) };
   if (pg.search) {
     where.OR = [
-      { plate: { contains: pg.search, mode: "insensitive" } },
-      { code: { contains: pg.search, mode: "insensitive" } },
-      { type: { contains: pg.search, mode: "insensitive" } },
+      { plate: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+      { code: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+      { type: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
     ];
   }
   const db = getDb();
@@ -35,8 +36,8 @@ export async function listEquipment(tenantId: string, pg: PaginationParams, stat
   const where: Prisma.EquipmentWhereInput = { tenantId, ...statusWhere(status) };
   if (pg.search) {
     where.OR = [
-      { code: { contains: pg.search, mode: "insensitive" } },
-      { type: { contains: pg.search, mode: "insensitive" } },
+      { code: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+      { type: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
     ];
   }
   const db = getDb();
