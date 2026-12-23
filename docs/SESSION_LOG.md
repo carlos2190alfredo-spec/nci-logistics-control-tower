@@ -6,6 +6,11 @@
 - Pendiente del dueño: pausar o borrar Supabase, borrar la clave S3 temporal `migracion-r2-temporal`, revisar Fly (antivirus sin responder y posible cobro) y guardar `BACKUP_ENCRYPTION_KEY` fuera del equipo.
 - Las migraciones de los PR #34 y #38 deben aplicarse en Neon.
 
+## 2026-12-23 — Guion para regenerar comprobantes sin firma
+
+- Encargo de la sesión principal. Rama `claude/regenerar-pod` desde `57075bc`. Probado con una base y un almacenamiento locales.
+- Corrección sobre el #40: el fallo no dependía de compilar la app; faltaba una prueba que comprobara la firma dibujada. Se añadió.
+
 ---
 
 ## 2026-12-23 — Seguridad registra incidencias (ADR-070)

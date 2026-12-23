@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 // Copia el bucket de Supabase a R2 (no borra nada) y verifica cada objeto por SHA-256.
 // Uso: set -a; . ./.env.neon; set +a; node scripts/neon/copiar-archivos.cjs
 const { createHash } = require("node:crypto");

@@ -6,7 +6,7 @@ import { DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { PrismaClient } from "../../src/generated/prisma";
 import { login } from "./helpers/auth";
 import { createThrowawayMember, createThrowawayTenant, destroyThrowawayTenant, type ThrowawayTenant } from "./helpers/tenant-factory";
-import { pdfText } from "../helpers/pdf-text";
+import { pdfText } from "../../src/lib/server/pdf-text";
 
 /** ADR-059: operaciones ve la evidencia antes de aprobarla; nadie más (rol u otra empresa) puede abrirla. */
 

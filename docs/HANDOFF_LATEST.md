@@ -6,6 +6,14 @@
 - Pendiente del dueño: pausar o borrar Supabase, borrar la clave S3 temporal `migracion-r2-temporal`, revisar Fly (antivirus sin responder y posible cobro) y guardar `BACKUP_ENCRYPTION_KEY` fuera del equipo.
 - Las migraciones de los PR #34 y #38 deben aplicarse en Neon.
 
+## 2026-12-23 — Guion para regenerar comprobantes sin firma (rama `claude/regenerar-pod`)
+
+- #40 ya fusionado y desplegado (`57075bc`, 14:26:20 UTC). No se ha ejecutado nada contra la nube.
+- Pasos, con aprobación del dueño: respaldo; exportar `DATABASE_URL`, `APP_ENV`, `STORAGE_REGION` y `MINIO_*` de Production; `pnpm pod:regenerate` (solo lista); revisar la lista; `pnpm pod:regenerate --apply --confirm-host=<host>`; volver a listar.
+- Deja una copia `…-pod.sin-firma.pdf` junto a cada comprobante regenerado y una auditoría `proof.pod.regenerate`.
+
+---
+
 ## 2026-12-23 — Seguridad registra incidencias (ADR-070), rama `claude/seguridad-reporta-incidencias`
 
 - Decisión del dueño sobre el PR #33 (ya fusionado en `9bc3e9d` y desplegado, según la sesión principal). Se devuelve solo el registro; atender y resolver siguen sin ser del responsable de seguridad.

@@ -2,7 +2,7 @@ import { inflateSync } from "node:zlib";
 
 /**
  * Texto visible de un PDF de pdfkit con las fuentes estándar (cadenas hexadecimales WinAnsi dentro de flujos
- * comprimidos). Cada operación de texto queda en una línea. Solo para pruebas.
+ * comprimidos). Cada operación de texto queda en una línea.
  */
 export function pdfText(pdf: Buffer): string {
   const source = pdf.toString("latin1");
