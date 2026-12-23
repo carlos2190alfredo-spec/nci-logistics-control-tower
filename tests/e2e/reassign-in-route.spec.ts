@@ -92,7 +92,10 @@ test("RUTA-001 cambiar el conductor en ruta con motivo y recibir la foto que tom
   await open(beto, "/driver");
   await expect(beto.getByText(reference).filter({ visible: true }).first()).toBeVisible();
 
-  // Lo que hace el teléfono de Ana al recuperar señal: sube la foto con la hora en que la tomó.
+  // La entrega ya está enviada cuando el teléfono de Ana recupera señal: la foto entra en esa revisión.
+  await db.proofOfDelivery.create({ data: { tenantId: tenant.id, tripId, receiverName: "Recepción ZLC", signatureSvg: "data:," } });
+
+  // Lo que hace ese teléfono: sube la foto con la hora en que la tomó.
   const photo = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#336699" } }).jpeg().toBuffer();
   const upload = await ana.request.post(`/api/t/${tenant.slug}/driver/attachment`, {
     headers: { Origin: new URL(ana.url()).origin },
