@@ -4,6 +4,10 @@ Fecha: 2026-12-23
 
 > **En PR en borrador (rama `feat/ubicacion-en-vivo`, con migración sin aplicar en la nube) — ADR-073:** ubicación en vivo del conductor. Módulo `live_position` apagado y **bloqueado** hasta que se declare revisado el texto de consentimiento (`LIVE_LOCATION_LEGAL_REVIEW`). Consentimiento propio y revocable, pausa en el servidor, solo durante un viaje en curso, borrado antes de 7 días, visible para propietario, administrador y operaciones. Envía la pantalla abierta o Traccar Client (**sin probar en un teléfono**). La migración se aplica antes de fusionar. No fusionado.
 
+> **2026-12-23, hecho — ADR-075:** la app publicada usa Neon (Postgres) y Cloudflare R2 (archivos) en vez de Supabase. Respaldo diario fuera del equipo instalado y restauración probada. El proyecto de Supabase sigue sin borrar ni pausar. El antivirus de Fly no responde (ya fallaba antes del cambio).
+
+> **En revisión (rama `claude/seguridad-reporta-incidencias`, sin migración) — cambio a ADR-070:** por decisión del dueño, el responsable de seguridad vuelve a registrar incidencias. No hace el seguimiento.
+
 > **En revisión (rama `claude/regenerar-pod`, sin migración, sin tocar la nube):** guion de una sola vez para regenerar esos comprobantes (`pnpm pod:regenerate`, por defecto solo lista). Ejecutarlo contra la nube necesita aprobación del dueño.
 
 > **PR #39 fusionado en `main` (`b26f9bb`) (rama `claude/seguridad-reporta-incidencias`, sin migración) — cambio a ADR-070:** por decisión del dueño, el responsable de seguridad vuelve a registrar incidencias. No hace el seguimiento.

@@ -43,3 +43,7 @@ ADR-057 descartaba el «seguimiento continuo desde la PWA» porque se corta al b
 
 ## Verificación
 Ver `docs/VERIFICATION_LATEST.md` (unitarias, `tests/db/live-location.db.test.ts`, `tests/e2e/live-location.spec.ts`).
+
+## Despliegue en Neon
+
+En Neon (ADR-075) esta migración se aplica con el rol `nci_app` por la conexión directa (sin `-pooler`). Las tablas nuevas activan RLS sin políticas: solo su dueño las usa. Si las crea el usuario propietario de Neon, `nci_app` no tendrá permisos sobre ellas (`scripts/neon/rol.sql` no concede privilegios por defecto). No probado contra Neon.
