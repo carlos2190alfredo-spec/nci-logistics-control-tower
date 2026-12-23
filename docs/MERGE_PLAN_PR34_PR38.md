@@ -112,7 +112,7 @@ No fusionar mientras el paso 5 no salga bien.
 
 1. **Código** (lo normal): en Vercel, promover el despliegue anterior a la fusión y revertir el PR en Git, o el
    siguiente push lo vuelve a publicar. Tiene que ser un despliegue **posterior al paso a Neon (PR #42)**; uno anterior
-   apuntaría a Supabase. El código anterior ignora las tablas nuevas, así que se pueden dejar.
+   apunta a Supabase, que se borró el 2026-12-23 (PR #43). El código anterior ignora las tablas nuevas, así que se pueden dejar.
 2. **Tablas** (no hace falta): solo después de revertir el código, y sabiendo que se pierden las llaves registradas o los
    consentimientos y posiciones. Con `nci_app`: `DROP TABLE` de las tablas de ese PR y
    `DELETE FROM _prisma_migrations WHERE migration_name = '<migración>'`.
