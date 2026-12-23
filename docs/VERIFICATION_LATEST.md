@@ -1,5 +1,9 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Neon y R2 en Production
+
+Ejecutado: conteos por tabla iguales tras restaurar; 2 archivos verificados por SHA-256; en la app publicada salud `scope=core` 200, inicio de sesión, descarga desde R2 y cron (`job_runs` en Neon, 401 sin clave); respaldo programado y restauración de prueba. No ejecutado: subida desde la interfaz publicada.
+
 ## 2026-12-23 — Seguridad registra incidencias (ADR-070), rama `claude/seguridad-reporta-incidencias`
 
 Todo en local (base `nci_pend`), sin tocar la nube.

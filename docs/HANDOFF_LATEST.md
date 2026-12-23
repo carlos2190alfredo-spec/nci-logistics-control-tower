@@ -1,5 +1,11 @@
 # HANDOFF LATEST
 
+## 2026-12-23 — Migración a Neon y R2 (ADR-075)
+
+- Production y Preview apuntan a Neon y R2; detalle, pruebas y vuelta atrás en `docs/NEON_R2_MIGRATION.md`.
+- Pendiente del dueño: pausar o borrar Supabase, borrar la clave S3 temporal `migracion-r2-temporal`, revisar Fly (antivirus sin responder y posible cobro) y guardar `BACKUP_ENCRYPTION_KEY` fuera del equipo.
+- Las migraciones de los PR #34 y #38 deben aplicarse en Neon.
+
 ## 2026-12-23 — Seguridad registra incidencias (ADR-070), rama `claude/seguridad-reporta-incidencias`
 
 - Decisión del dueño sobre el PR #33 (ya fusionado en `9bc3e9d` y desplegado, según la sesión principal). Se devuelve solo el registro; atender y resolver siguen sin ser del responsable de seguridad.
