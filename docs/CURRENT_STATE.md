@@ -4,11 +4,11 @@ Fecha: 2026-12-23
 
 > **En PR en borrador (rama `feat/llaves-webauthn`, con migración sin aplicar en la nube) — ADR-074:** huella o llave de acceso (WebAuthn) como segundo factor adicional al código TOTP; el TOTP y los códigos de recuperación no cambian. Alta y baja piden contraseña y código; los desafíos son de un solo uso. Las llaves quedan atadas al dominio configurado. La migración se aplica antes de fusionar. No probado con un aparato físico. No fusionado.
 
+> **En revisión (rama `claude/reasignar-en-ruta`, sin migración, sin tocar la nube) — ADR-072:** con el viaje en ruta se puede cambiar unidad, equipo o conductor, con motivo interno obligatorio y las mismas guardas de la asignación. El viaje conserva su estado; el conductor anterior deja de verlo y sus pasos en cola se rechazan. Las fotos y los incidentes que registró antes del cambio entran hasta 72 h después, marcados como subidos tras el cambio (la hora la declara su teléfono y puede falsearse: riesgo aceptado por el dueño). Un incidente tardío avisa a operaciones (decisión del dueño); su mensaje al cliente no se publica.
+
 > **2026-12-23, hecho — ADR-075:** la app publicada usa Neon (Postgres) y Cloudflare R2 (archivos) en vez de Supabase. Respaldo diario fuera del equipo instalado y restauración probada. El proyecto de Supabase sigue sin borrar ni pausar. El antivirus de Fly no responde (ya fallaba antes del cambio).
 
-> **En revisión (rama `claude/seguridad-reporta-incidencias`, sin migración) — cambio a ADR-070:** por decisión del dueño, el responsable de seguridad vuelve a registrar incidencias. No hace el seguimiento.
-
-> **En revisión (rama `claude/regenerar-pod`, sin migración, sin tocar la nube):** guion de una sola vez para regenerar esos comprobantes (`pnpm pod:regenerate`, por defecto solo lista). Ejecutarlo contra la nube necesita aprobación del dueño.
+> **PR #41 fusionado en `main` (`81e2548`, sin migración; guion no ejecutado en la nube):** guion de una sola vez para regenerar esos comprobantes (`pnpm pod:regenerate`, por defecto solo lista). Ejecutarlo contra la nube necesita aprobación del dueño.
 
 > **PR #39 fusionado en `main` (`b26f9bb`) (rama `claude/seguridad-reporta-incidencias`, sin migración) — cambio a ADR-070:** por decisión del dueño, el responsable de seguridad vuelve a registrar incidencias. No hace el seguimiento.
 

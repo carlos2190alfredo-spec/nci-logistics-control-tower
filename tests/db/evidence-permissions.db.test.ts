@@ -182,6 +182,20 @@ describe("registrar evidencia (AUTZ-02)", () => {
   });
 });
 
+describe("relevo mientras sube la evidencia (ADR-072)", () => {
+  it("el envío del conductor relevado no mueve el viaje", async () => {
+    const target = await trip("IN_TRANSIT", { driverId, vehicleId });
+    await db.trip.update({ where: { id: target.id }, data: { status: "EVIDENCE_PENDING" } });
+    actAs(members.driver);
+    hooks.duringEvidenceUpload = async () => {
+      await db.trip.update({ where: { id: target.id }, data: { driverId: otherDriverId } });
+    };
+    expect(await submitProofAction(tenant.slug, idleActionResult, evidenceForm(target.id))).toMatchObject({ status: "error" });
+    hooks.duringEvidenceUpload = null;
+    expect((await db.trip.findUniqueOrThrow({ where: { id: target.id } })).status).toBe("EVIDENCE_PENDING");
+  });
+});
+
 describe("«Unidad asignada» (AUTZ-03)", () => {
   it("«Avanzar» no la alcanza: hace falta asignar", async () => {
     const target = await trip("SCHEDULED");

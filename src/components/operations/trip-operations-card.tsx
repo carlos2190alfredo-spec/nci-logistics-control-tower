@@ -4,10 +4,12 @@ import { summarizeCargo } from "@/lib/domain/cargo-summary";
 import { ArrowRight, Ban, Brain, CalendarClock, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Route, TriangleAlert, Truck, User } from "lucide-react";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
 import { dispatchPhaseOf, tripStateLayers } from "@/lib/domain/dispatch-phase";
+import { IN_ROUTE_REASSIGN_ROLES, IN_ROUTE_REASSIGNABLE_STATUSES, isInRouteReassignEvent, wasUploadedAfterChange } from "@/lib/domain/reassign";
 import { ASSIGNABLE_TRIP_STATUSES, ETA_EDITABLE_TRIP_STATUSES, exceptionStatuses, nextStatuses } from "@/lib/domain/state-machine";
 import { TripExceptionFields } from "@/components/operations/trip-exception-fields";
 import { toTenantLocalInput } from "@/lib/datetime";
 import { isRescheduleEvent, RESCHEDULABLE_TRIP_STATUSES, RESCHEDULE_ROLES } from "@/lib/domain/reschedule";
+import { reassignInRouteAction } from "@/lib/server/reassign-actions";
 import { rescheduleTripAction } from "@/lib/server/reschedule-actions";
 import { setTripEtaAction } from "@/lib/server/trip-eta-actions";
 import {
@@ -49,6 +51,7 @@ export type OperationsTrip = Prisma.TripGetPayload<{
     documents: true;
     fileAttachments: { select: { id: true; filename: true; status: true; proofId: true } };
     events: true;
+    assignments: { select: { createdAt: true; driver: { select: { userId: true } } } };
     stops: true;
     routeEstimates: true;
     driverRecommendations: true;
@@ -100,6 +103,9 @@ export function TripOperationsCard({
   const next = nextStatuses(trip.status, role);
   const exceptions = exceptionStatuses(trip.status, role);
   const canAssign = ASSIGNABLE_TRIP_STATUSES.includes(trip.status);
+  const canReassignInRoute =
+    IN_ROUTE_REASSIGNABLE_STATUSES.includes(trip.status) && (IN_ROUTE_REASSIGN_ROLES as readonly string[]).includes(role);
+  const assignmentSpans = trip.assignments.map((row) => ({ createdAt: row.createdAt, driverUserId: row.driver.userId }));
   const canReschedule =
     RESCHEDULABLE_TRIP_STATUSES.includes(trip.status) && (RESCHEDULE_ROLES as readonly string[]).includes(role);
   const canSetEta =
@@ -216,7 +222,7 @@ export function TripOperationsCard({
                   isLast={eventIndex === trip.events.length - 1}
                   key={event.id}
                   meta={event.reason ? `${formatDateShort(event.createdAt)} · Motivo: ${event.reason}` : formatDateShort(event.createdAt)}
-                  title={isRescheduleEvent(event) ? "Reprogramado" : tripStatusLabel[event.toStatus]}
+                  title={isRescheduleEvent(event) ? "Reprogramado" : isInRouteReassignEvent(event) ? event.note : tripStatusLabel[event.toStatus]}
                   tone={tripStatusTone[event.toStatus]}
                 />
               ))}
@@ -272,6 +278,54 @@ export function TripOperationsCard({
             <TextArea label="Notas de asignación" name="notes" rows={1} />
             <SubmitButton>Asignar</SubmitButton>
           </ActionForm>
+        ) : null}
+
+        {canReassignInRoute ? (
+          <Collapsible icon={<Truck />} summary="Cambiar unidad o conductor">
+            <ActionForm action={reassignInRouteAction.bind(null, tenantSlug)} className="grid gap-2.5">
+              <input name="tripId" type="hidden" value={trip.id} />
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <SelectField defaultValue={trip.vehicleId ?? ""} label="Vehículo" name="vehicleId">
+                  {vehicles.map((vehicle) => {
+                    const isBlocked = blockedAssets?.has(`VEHICULO:${normalizeFleetCode(vehicle.code)}`) ?? false;
+                    return (
+                      <option disabled={isBlocked} key={vehicle.id} value={vehicle.id}>
+                        {vehicle.code}
+                        {isBlocked ? " · en mantenimiento" : ""}
+                      </option>
+                    );
+                  })}
+                </SelectField>
+                <SelectField defaultValue={trip.equipmentId ?? ""} label="Equipo" name="equipmentId">
+                  {requiresEquipment ? null : <option value="">Sin equipo</option>}
+                  {equipment.map((item) => {
+                    const isBlocked = blockedAssets?.has(`EQUIPO:${normalizeFleetCode(item.code)}`) ?? false;
+                    return (
+                      <option disabled={isBlocked} key={item.id} value={item.id}>
+                        {item.code}
+                        {isBlocked ? " · en mantenimiento" : ""}
+                      </option>
+                    );
+                  })}
+                </SelectField>
+                <SelectField defaultValue={trip.driverId ?? ""} label="Conductor" name="driverId">
+                  {drivers.map((driver) => (
+                    <option key={driver.id} value={driver.id}>
+                      {driver.code}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+              <TextArea
+                help="Obligatorio e interno: el cliente no lo ve. El viaje sigue en el mismo estado y el conductor anterior deja de verlo."
+                label="Por qué se cambia"
+                name="reason"
+                required
+                rows={2}
+              />
+              <SubmitButton variant="secondary">Guardar el cambio</SubmitButton>
+            </ActionForm>
+          </Collapsible>
         ) : null}
 
         {canSetEta ? (
@@ -505,6 +559,7 @@ export function TripOperationsCard({
                 {proofDocuments.map((document) => (
                   <li className="flex min-w-0 items-center justify-between gap-2" key={document.id}>
                     <span className="min-w-0 truncate font-mono">{document.filename}</span>
+                    {wasUploadedAfterChange(assignmentSpans, document) ? <StatusBadge label="Subida tras el cambio" tone="warning" /> : null}
                     {canViewEvidence ? (
                       // <a> y no <Link>: cada apertura queda auditada, no debe precargarse.
                       <a

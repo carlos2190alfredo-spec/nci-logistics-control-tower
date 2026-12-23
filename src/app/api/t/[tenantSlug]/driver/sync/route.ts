@@ -16,6 +16,8 @@ function errorResponse(code: keyof typeof ErrorCodes, status: number, extra?: Re
 
 export async function POST(request: Request, context: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await context.params;
+  // Antes de leer el cuerpo: referencia para corregir el reloj del teléfono (ADR-072).
+  const receivedAt = new Date();
 
   const origin = verifyMutationOrigin(request);
   if (!origin.ok) return errorResponse("ORIGIN_MISMATCH", 403);
@@ -81,6 +83,7 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
       tenantSlug,
       driverId: driver.id,
       role: membership.role,
+      clock: { sentAt: parsed.sentAt, receivedAt },
     },
     parsed.commands,
   );

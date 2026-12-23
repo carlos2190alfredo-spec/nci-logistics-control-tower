@@ -80,6 +80,8 @@ export type OfflineSyncRequest = z.infer<typeof offlineSyncRequestSchema>;
 
 const offlineSyncEnvelopeSchema = z.object({
   schemaVersion: z.literal(OFFLINE_SCHEMA_VERSION),
+  /** «Ahora» según el teléfono al enviar: corrige su reloj para lo registrado antes de un cambio en ruta (ADR-072). */
+  sentAt: isoDate.optional().catch(undefined),
   commands: z.array(z.unknown()).min(1).max(25),
 });
 
@@ -89,7 +91,7 @@ const offlineSyncEnvelopeSchema = z.object({
  */
 export function parseOfflineSyncRequest(
   body: unknown,
-): { schemaVersion: number; commands: OfflineCommand[]; invalid: OfflineCommandResult[] } | null {
+): { schemaVersion: number; sentAt?: string; commands: OfflineCommand[]; invalid: OfflineCommandResult[] } | null {
   const envelope = offlineSyncEnvelopeSchema.safeParse(body);
   if (!envelope.success) return null;
   const commands: OfflineCommand[] = [];
@@ -110,7 +112,7 @@ export function parseOfflineSyncRequest(
       retryable: false,
     });
   }
-  return { schemaVersion: envelope.data.schemaVersion, commands, invalid };
+  return { schemaVersion: envelope.data.schemaVersion, sentAt: envelope.data.sentAt, commands, invalid };
 }
 
 /** Códigos de resultado por comando devueltos por el endpoint. */

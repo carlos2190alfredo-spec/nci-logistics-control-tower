@@ -22,6 +22,8 @@ const db = {
   proofOfDelivery: { upsert: vi.fn(), update: vi.fn() },
   document: { create: vi.fn(), updateMany: vi.fn() },
   fileAttachment: { findMany: vi.fn() },
+  // Sin cambios de conductor en ruta: no hay fotos de un conductor anterior que ligar (ADR-072).
+  tripAssignment: { findMany: vi.fn(async () => []) },
   serviceType: { findFirst: vi.fn() },
   serviceRequest: { findFirst: vi.fn() },
   $transaction: vi.fn(),
