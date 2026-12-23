@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-23 — Cambio en ruta (ADR-072)
+
+- El dueño aprobó («Sí, con motivo»), respondió las reglas de estados, reconfirmación y visibilidad, y sobre las fotos eligió «entran marcadas» tras saber que la hora del teléfono no se puede garantizar.
+- Al revisar el historial se vio que el PDF de entrega del cliente imprimía los eventos internos; ahora solo los visibles.
+
+---
+
 ## 2026-12-13 — Fusión del PR #29 registrada
 
 - El dueño respondió «Sí, cuando pase»; la sesión principal fusionó (`ed92e49`) con los 5 checks en verde sobre `f56ea0a`. Vercel completó el despliegue. Registro en commit local, para que viaje con el próximo lote. No se empezó otro lote ni se tocó la nube.

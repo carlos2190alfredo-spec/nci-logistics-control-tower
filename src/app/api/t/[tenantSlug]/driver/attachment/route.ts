@@ -7,6 +7,7 @@ import { logger } from "@/lib/server/logger";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom, verifyMutationOrigin } from "@/lib/server/http-security";
 import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
+import { authorizeLatePhoto, recordLatePhoto } from "@/lib/server/late-evidence";
 import { decideExistingReceipt } from "@/lib/server/attachment-receipt";
 import { EVIDENCE_DOCUMENT_VISIBILITY } from "@/lib/domain/proof-evidence";
 import {
@@ -28,12 +29,15 @@ function errorJson(code: string, message: string, status: number) {
  * POST /api/t/[tenantSlug]/driver/attachment
  *
  * Multipart upload for driver evidence photos with idempotency via AttachmentReceipt.
- * Expects FormData with: idempotencyKey, tripId, contentHash, file.
+ * Expects FormData with: idempotencyKey, tripId, contentHash, file, capturedAt, deviceNow.
+ * The previous driver of an in-route change may still upload photos taken before it (ADR-072): upload only.
  *
  * Returns the receipt status and fileAttachmentId if already processed.
  */
 export async function POST(request: Request, context: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await context.params;
+  // Antes de leer el cuerpo: es la referencia para corregir el desfase del reloj del teléfono (ADR-072).
+  const receivedAt = new Date();
 
   const origin = verifyMutationOrigin(request);
   if (!origin.ok) return errorJson("ORIGIN_MISMATCH", "Origin no permitido", 403);
@@ -99,12 +103,27 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
     return errorJson("FILE_TOO_LARGE", "Archivo excede 3 MB", 413);
   }
 
-  const trip = await db.trip.findFirst({
+  let trip = await db.trip.findFirst({
     where: { id: toRecordId(tripId), tenantId: tenant.id, driverId: driver.id },
     select: { id: true, reference: true },
   });
+  let lateProofId: string | null = null;
+  let late = false;
   if (!trip) {
-    return errorJson("TRIP_NOT_FOUND", "Viaje no encontrado o no asignado", 404);
+    const verdict = await authorizeLatePhoto({
+      tenantId: tenant.id,
+      tripId: toRecordId(tripId),
+      userId: user.id,
+      capturedAtDevice: Number(formData.get("capturedAt") ?? Number.NaN),
+      deviceNow: Number(formData.get("deviceNow") ?? Number.NaN),
+      receivedAt,
+    });
+    if (verdict.kind === "stranger") return errorJson("TRIP_NOT_FOUND", "Viaje no encontrado o no asignado", 404);
+    // El mismo código que un archivo rechazado: el teléfono muestra el motivo y no reintenta.
+    if (verdict.kind === "refused") return errorJson("UPLOAD_REJECTED", verdict.message, 400);
+    trip = verdict.trip;
+    lateProofId = verdict.proofId;
+    late = true;
   }
 
   const existingReceipt = await db.attachmentReceipt.findUnique({
@@ -198,8 +217,11 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
           // approveProofAction la liga a la prueba y la publican al cliente.
           visibility: EVIDENCE_DOCUMENT_VISIBILITY,
           uploadedById: user.id,
+          // Llegó con la evidencia ya enviada: entra en la misma revisión, marcada en la tarjeta.
+          proofId: lateProofId,
         },
       });
+      if (late) await recordLatePhoto({ tenantId: tenant.id, tripId: trip.id, userId: user.id, userRole: membership.role, fileAttachmentId: result.fileAttachmentId });
     }
 
     logger.info("attachment upload complete", {

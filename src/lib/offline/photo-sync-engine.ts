@@ -110,6 +110,9 @@ async function uploadSinglePhoto(
     formData.append("idempotencyKey", photo.idempotencyKey);
     formData.append("tripId", photo.tripId);
     if (photo.contentHash) formData.append("contentHash", photo.contentHash);
+    // ADR-072: si el viaje cambió de conductor, el servidor decide con estas dos horas si la foto es de antes.
+    formData.append("capturedAt", String(photo.createdAt));
+    formData.append("deviceNow", String(Date.now()));
     formData.append("file", photo.blob, photo.filename);
 
     const response = await fetch(`/api/t/${owner.tenantSlug}/driver/attachment`, {

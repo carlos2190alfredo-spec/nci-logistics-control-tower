@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-23 — Cambio de unidad o conductor en ruta (ADR-072) — rama `claude/reasignar-en-ruta`
+
+- Cierra COD-22 con las decisiones del dueño (2026-12-23). Sin migración, sin variables, sin tocar la nube. PR sin fusionar.
+- La rama parte de `claude/viajes-activos-paginados`: fusionar primero ese PR.
+- `assignTripAction` comparte ahora las guardas con el cambio en ruta (`lib/server/dispatch-gates.ts`). Si la rama `claude/pendientes-cierre` toca la asignación, el conflicto se resuelve ahí.
+- Fuera de la decisión y sin cambiar: los incidentes en cola del conductor anterior se rechazan.
+
+---
+
 ## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069) — rama `claude/viajes-activos-paginados`
 
 - Sesión derivada, desde `origin/main` `6de6aa8`. Sin migración, sin variables, sin tocar la nube. PR sin fusionar: lo decide el dueño.

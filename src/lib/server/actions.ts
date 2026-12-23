@@ -28,9 +28,9 @@ import {
 import { parseTenantLocal } from "@/lib/datetime";
 import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
-import { blockingDocumentsNow, unverifiedDocumentsNow } from "@/lib/compliance/eligibility";
-import { hasActiveException } from "@/lib/compliance/exceptions";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
+import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
+import { linkPreviousDriverEvidence } from "@/lib/server/late-evidence";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
 import { signatureHasInk } from "@/lib/server/signature-ink";
 import { audit } from "@/lib/server/audit";
@@ -61,7 +61,6 @@ import {
   validateUploadedFile,
 } from "@/lib/server/storage";
 import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
-import { findBlockingOrderCodes } from "@/lib/server/maintenance-data";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -405,88 +404,12 @@ export async function assignTripAction(
   if (!vehicle || !driver || (parsed.equipmentId && !equipment)) {
     return actionError("Vehículo, equipo o conductor no encontrado en esta empresa.");
   }
-  const unavailable = [
-    vehicle.status !== "AVAILABLE" ? `vehículo ${vehicle.code}` : null,
-    equipment && equipment.status !== "AVAILABLE" ? `equipo ${equipment.code}` : null,
-    driver.status !== "AVAILABLE" ? `conductor ${driver.code}` : null,
-  ].filter(Boolean);
-  if (unavailable.length > 0) return actionError(`No disponible: ${unavailable.join(", ")}.`);
-
-  const authorizations = Array.isArray(driver.authorizations) ? driver.authorizations.map(String) : [];
-  if (authorizations.length > 0 && !authorizations.includes(trip.serviceType.code)) {
-    return actionError(`El conductor ${driver.code} no está autorizado para el servicio "${trip.serviceType.name}".`);
-  }
-
   const now = new Date();
-  const assetKeys = [
-    `VEHICULO:${vehicle.code}`,
-    ...(equipment ? [`EQUIPO:${equipment.code}`] : []),
-    `CONDUCTOR:${driver.code}`,
-  ];
-  const exceptionCandidates = await db.complianceException.findMany({
-    where: {
-      tenantId: tenant.id,
-      revokedAt: null,
-      OR: [
-        { scope: "TRIP", targetKey: trip.id },
-        { scope: "ASSET", targetKey: { in: assetKeys } },
-      ],
-    },
-    select: { gate: true, scope: true, targetKey: true, expiresAt: true, revokedAt: true },
+  const gates = await checkDispatchGates({
+    tenantId: tenant.id, tripId: trip.id, serviceType: trip.serviceType, vehicle, equipment, driver, now,
   });
-  const targetKeys = { tripId: trip.id, assetKeys };
-  const maintenanceExempt = hasActiveException(exceptionCandidates, "MAINTENANCE", targetKeys, now);
-  const complianceExempt = hasActiveException(exceptionCandidates, "COMPLIANCE", targetKeys, now);
-
-  // Guarda determinista: un activo con orden abierta bloqueante no puede asignarse.
-  if (!maintenanceExempt) {
-    const blockingCodes = await findBlockingOrderCodes(tenant.id, vehicle.code, equipment?.code);
-    if (blockingCodes.length > 0) {
-      const codes = blockingCodes.join(", ");
-      return actionError(
-        `Mantenimiento bloqueante abierto para ${codes}. Cierre la orden o registre una excepción aprobada.`,
-      );
-    }
-  }
-
-  // Guarda determinista: documentos de cumplimiento bloqueantes vencidos/suspendidos
-  // /rechazados impiden la asignación, salvo excepción aprobada vigente. Los que siguen sin
-  // verificar solo avisan (D5).
-  let unverifiedNotice = "";
-  if (!complianceExempt) {
-    const complianceDocs = await db.complianceDocument.findMany({
-      where: {
-        tenantId: tenant.id,
-        blocksDispatch: true,
-        OR: [
-          // Sin distinguir mayúsculas, como el semáforo y hazmat.
-          { entityType: "CONDUCTOR", entityId: { in: [driver.code].filter(Boolean), mode: "insensitive" } },
-          { entityType: "VEHICULO", entityId: { in: [vehicle.code, vehicle.plate].filter(Boolean), mode: "insensitive" } },
-          ...(equipment
-            ? [{ entityType: "EQUIPO" as const, entityId: { in: [equipment.code].filter(Boolean), mode: "insensitive" as const } }]
-            : []),
-        ],
-      },
-      select: {
-        status: true,
-        expiresAt: true,
-        alertDaysBefore: true,
-        blocksDispatch: true,
-        entityType: true,
-        entityId: true,
-        name: true,
-      },
-    });
-    const blockingCompliance = blockingDocumentsNow(complianceDocs, now);
-    if (blockingCompliance.length > 0) {
-      const names = blockingCompliance.map((doc) => `${doc.name} (${doc.entityId})`).join(", ");
-      return actionError(`Documentos de cumplimiento bloqueantes: ${names}. Renuévelos o registre una excepción aprobada.`);
-    }
-    const unverified = unverifiedDocumentsNow(complianceDocs, now);
-    if (unverified.length > 0) {
-      unverifiedNotice = ` Aviso: documentos sin verificar: ${unverified.map((doc) => `${doc.name} (${doc.entityId})`).join(", ")}.`;
-    }
-  }
+  if (!gates.ok) return actionError(gates.message);
+  const { maintenanceExempt, unverifiedNotice } = gates;
 
   // Hora de pared de Panama (no la zona del servidor). Sin fecha, se conserva la del viaje.
   const scheduledAt = parsed.scheduledAt ? parseTenantLocal(parsed.scheduledAt) : trip.scheduledAt;
@@ -509,27 +432,8 @@ export async function assignTripAction(
       SELECT status FROM trips WHERE id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
     const lockedStatus = locked[0]?.status ?? null;
     if (!lockedStatus || !ASSIGNABLE_TRIP_STATUSES.includes(lockedStatus)) return { kind: "stale", status: lockedStatus };
-    await tx.$queryRaw`SELECT id FROM vehicles WHERE id = ${vehicle.id}::uuid FOR UPDATE`;
-    if (equipment) await tx.$queryRaw`SELECT id FROM equipment WHERE id = ${equipment.id}::uuid FOR UPDATE`;
-    await tx.$queryRaw`SELECT id FROM drivers WHERE id = ${driver.id}::uuid FOR UPDATE`;
-
-    // DB-06: lo leído antes de la transacción pudo cambiar (baja del activo o una orden de taller nueva). Con las
-    // filas ya bloqueadas se relee y manda lo de ahora.
-    const current = await Promise.all([
-      tx.vehicle.findFirst({ where: { id: vehicle.id, tenantId: tenant.id }, select: { code: true, status: true } }),
-      equipment ? tx.equipment.findFirst({ where: { id: equipment.id, tenantId: tenant.id }, select: { code: true, status: true } }) : null,
-      tx.driver.findFirst({ where: { id: driver.id, tenantId: tenant.id }, select: { code: true, status: true } }),
-    ]);
-    const gone = [
-      current[0]?.status !== "AVAILABLE" ? `vehículo ${vehicle.code}` : null,
-      equipment && current[1]?.status !== "AVAILABLE" ? `equipo ${equipment.code}` : null,
-      current[2]?.status !== "AVAILABLE" ? `conductor ${driver.code}` : null,
-    ].filter(Boolean);
-    if (gone.length > 0) return { kind: "unavailable", names: gone.join(", ") };
-    if (!maintenanceExempt) {
-      const blocking = await findBlockingOrderCodes(tenant.id, vehicle.code, equipment?.code, tx);
-      if (blocking.length > 0) return { kind: "maintenance", codes: blocking.join(", ") };
-    }
+    const changed = await lockAndRecheckResources(tx, { tenantId: tenant.id, vehicle, equipment, driver, maintenanceExempt });
+    if (changed) return changed;
 
     const conflict = await findResourceConflict(tx, {
       tenantId: tenant.id,
@@ -919,6 +823,8 @@ export async function submitProofAction(
     }
   }
 
+  await linkPreviousDriverEvidence(tenant.id, trip.id, proof.id);
+
   const submitted = await db.$transaction(async (tx) => {
     const result = await tx.trip.updateMany({
       where: { id: trip.id, tenantId: tenant.id, status: { in: [...EVIDENCE_SUBMITTABLE_STATUSES] } },
@@ -1008,6 +914,8 @@ export async function approveProofAction(
   // aprobacion publica, aunque en BD sigan INTERNAL hasta la transaccion.
   const pdfBuffer = await generateProofOfDeliveryPdf({
     ...trip,
+    // El cliente descarga este PDF: su línea de tiempo no lleva notas internas (rechazos, cambios en ruta).
+    events: trip.events.filter((event) => event.visibleToCustomer),
     documents: trip.documents.map((document) =>
       published.has(document.id) ? { ...document, visibility: "CUSTOMER_VISIBLE" as const } : document,
     ),
