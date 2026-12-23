@@ -16,6 +16,8 @@ import {
   TableHeaderCell,
   TableRow,
   ConfirmSubmit,
+  ActionForm,
+  SubmitButton,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { requireTenantRole } from "@/lib/server/auth";
@@ -164,7 +166,7 @@ export default async function TenantUsersPage({
                         <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${basePath}/${m.id}/edit`}>
                           Editar
                         </Link>
-                        <form action={toggleMembershipAction}>
+                        <ActionForm action={toggleMembershipAction}>
                           <input name="tenantSlug" type="hidden" value={tenantSlug} />
                           <input name="membershipId" type="hidden" value={m.id} />
                           {m.active ? (
@@ -175,11 +177,11 @@ export default async function TenantUsersPage({
                               size="sm"
                             />
                           ) : (
-                            <button className="text-sm font-semibold text-warning-strong hover:underline" type="submit">
+                            <SubmitButton className="min-h-0 px-0 text-sm text-warning-strong hover:bg-transparent hover:text-warning-strong hover:underline" size="sm" variant="ghost">
                               Activar
-                            </button>
+                            </SubmitButton>
                           )}
-                        </form>
+                        </ActionForm>
                       </div>
                     </TableCell>
                   </TableRow>

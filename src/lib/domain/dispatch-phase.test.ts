@@ -4,10 +4,9 @@ import {
   DISPATCH_PHASES,
   countByDispatchPhase,
   dispatchPhaseOf,
-  filterByDispatchPhase,
-  groupByDispatchPhase,
   parseTripsView,
   isDispatchPhaseKey,
+  statusesOfPhase,
   tripStateLayers,
 } from "@/lib/domain/dispatch-phase";
 
@@ -35,10 +34,15 @@ describe("fases de despacho (ADR-039)", () => {
     expect([...idx].sort((a, b) => a - b)).toEqual(idx);
   });
 
-  it("filtra por fase y sin fase devuelve todo", () => {
-    const trips = [{ status: "CONFIRMED" as const }, { status: "DELIVERY_FAILED" as const }];
-    expect(filterByDispatchPhase(trips, "requiere_atencion")).toEqual([{ status: "DELIVERY_FAILED" }]);
-    expect(filterByDispatchPhase(trips, null)).toHaveLength(2);
+  it("los estados de cada fase son los mismos que la cuentan, sin terminales ni repetidos (filtro en la base)", () => {
+    const listed = DISPATCH_PHASES.flatMap((phase) => statusesOfPhase(phase.key));
+    expect([...listed].sort()).toEqual(ALL.filter((status) => status !== "CLOSED" && status !== "CANCELLED").sort());
+    for (const phase of DISPATCH_PHASES) for (const status of statusesOfPhase(phase.key)) expect(dispatchPhaseOf(status)).toBe(phase.key);
+  });
+
+  it("suma las filas ya agrupadas por estado", () => {
+    expect(countByDispatchPhase([{ status: "CONFIRMED", count: 40 }, { status: "SCHEDULED", count: 2 }, { status: "IN_TRANSIT", count: 7 }]))
+      .toMatchObject({ por_asignar: 42, en_ruta: 7, asignado: 0 });
   });
 
   it("valida la clave de fase que llega por la URL", () => {
@@ -50,20 +54,6 @@ describe("fases de despacho (ADR-039)", () => {
     expect(tripStateLayers("DRIVER_CONFIRMED")).toEqual({ customer: "Unidad asignada", phase: "Asignado", technical: "DRIVER_CONFIRMED" });
     expect(tripStateLayers("CLOSED").phase).toBe("Cerrado");
     expect(tripStateLayers("CANCELLED").phase).toBe("Cancelado");
-  });
-
-  it("agrupa por fase conservando el orden, con todas las columnas y sin terminales", () => {
-    const trips = [
-      { id: "a", status: "IN_TRANSIT" as const },
-      { id: "b", status: "CONFIRMED" as const },
-      { id: "c", status: "CLOSED" as const },
-      { id: "d", status: "SCHEDULED" as const },
-    ];
-    const groups = groupByDispatchPhase(trips);
-    expect(Object.keys(groups)).toEqual(DISPATCH_PHASES.map((p) => p.key));
-    expect(groups.por_asignar.map((t) => t.id)).toEqual(["b", "d"]);
-    expect(groups.en_ruta.map((t) => t.id)).toEqual(["a"]);
-    expect(Object.values(groups).flat()).toHaveLength(3);
   });
 
   it("la vista solo acepta «tablero»; cualquier otro valor cae en la lista", () => {

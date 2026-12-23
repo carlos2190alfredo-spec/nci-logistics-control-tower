@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { revalidatePath } from "next/cache";
 import { isInPast, parseTenantLocal } from "@/lib/datetime";
 import { ETA_EDITABLE_TRIP_STATUSES } from "@/lib/domain/state-machine";
@@ -20,7 +21,7 @@ export async function setTripEtaAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["DISPATCHER", "TENANT_OWNER", "OPERATIONS_MANAGER"]);
-  const tripId = String(formData.get("tripId") ?? "");
+  const tripId = toRecordId(formData.get("tripId"));
   const raw = String(formData.get("eta") ?? "").trim();
   if (!tripId) return actionError("El viaje no existe o no pertenece a esta empresa.");
 

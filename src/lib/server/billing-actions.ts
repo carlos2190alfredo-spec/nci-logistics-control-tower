@@ -1,11 +1,12 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { BILLING_CURRENCY, parseMoneyToMinor } from "@/lib/finance/billing";
 import { parseForm } from "@/lib/catalog/form";
-import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
+import { actionError, actionOk, type ActionResult, idleActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -76,15 +77,16 @@ export async function saveRateCardAction(tenantSlug: string, _previous: ActionRe
 }
 
 /** Activa o desactiva una tarifa. Desactivada = el par queda «sin tarifa» (no se borra el historial). */
-export async function setRateCardActiveAction(tenantSlug: string, rateCardId: string, active: boolean): Promise<void> {
+export async function setRateCardActiveAction(tenantSlug: string, rateCardId: string, active: boolean): Promise<ActionResult> {
   const { user, tenant, membership } = await authorize(tenantSlug);
-  const result = await getDb().rateCard.updateMany({ where: { id: rateCardId, tenantId: tenant.id }, data: { active } });
-  if (result.count === 0) return;
+  const result = await getDb().rateCard.updateMany({ where: { id: toRecordId(rateCardId), tenantId: tenant.id }, data: { active } });
+  if (result.count === 0) return actionError("La tarifa no existe en su empresa.");
   await audit({
     tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
     action: active ? "rate_card.activate" : "rate_card.deactivate", entity: "RateCard", entityId: rateCardId,
   });
   revalidatePath(`/t/${tenantSlug}/finance/billing`);
+  return idleActionResult;
 }
 
 /**
@@ -98,7 +100,7 @@ export async function markTripBilledAction(tenantSlug: string, tripId: string, _
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const db = getDb();
   const trip = await db.trip.findFirst({
-    where: { id: tripId, tenantId: tenant.id },
+    where: { id: toRecordId(tripId), tenantId: tenant.id },
     select: { id: true, reference: true, status: true, customerAccountId: true, serviceTypeId: true },
   });
   if (!trip) return actionError("El viaje no existe en su empresa.");

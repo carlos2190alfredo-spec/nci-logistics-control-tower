@@ -19,6 +19,7 @@ import {
   TableRow,
   TextArea,
   ConfirmSubmit,
+  ActionForm,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
@@ -343,7 +344,7 @@ export default async function CompliancePage({
                       </TableCell>
                       {canApproveExceptions ? (
                         <TableCell>
-                          <form action={revokeComplianceExceptionAction.bind(null, tenantSlug)}>
+                          <ActionForm action={revokeComplianceExceptionAction.bind(null, tenantSlug)}>
                             <input name="exceptionId" type="hidden" value={ex.id} />
                             <ConfirmSubmit
                               confirmLabel="Sí, revocar"
@@ -351,7 +352,7 @@ export default async function CompliancePage({
                               message="¿Revocar esta excepción? El bloqueo vuelve a aplicarse de inmediato."
                               size="sm"
                             />
-                          </form>
+                          </ActionForm>
                         </TableCell>
                       ) : null}
                     </TableRow>

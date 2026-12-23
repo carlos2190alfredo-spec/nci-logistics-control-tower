@@ -1,5 +1,7 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
+import { actionError, idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { revalidatePath } from "next/cache";
 import type { AiRecommendationStatus, Prisma } from "@/generated/prisma";
 import { audit } from "@/lib/server/audit";
@@ -15,21 +17,22 @@ import {
 } from "@/lib/ai/external-consent";
 import { RulesBasedRecommendationEngine } from "@/lib/ai/recommendations";
 
-export async function changeRecommendationStatusAction(formData: FormData) {
+export async function changeRecommendationStatusAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const recommendationId = String(formData.get("recommendationId") ?? "");
+  const recommendationId = toRecordId(formData.get("recommendationId"));
   const newStatus = String(formData.get("status") ?? "") as AiRecommendationStatus;
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
   ]);
 
   const validStatuses: AiRecommendationStatus[] = ["PENDING", "VIEWED", "ACTED", "DISMISSED"];
-  if (!validStatuses.includes(newStatus)) return;
+  if (!validStatuses.includes(newStatus)) return idleActionResult;
 
   const db = getDb();
-  const rec = await db.aiRecommendation.findFirstOrThrow({
+  const rec = await db.aiRecommendation.findFirst({
     where: { id: recommendationId, tenantId: tenant.id },
   });
+  if (!rec) return actionError("La recomendación no existe en su empresa.");
 
   const now = new Date();
   await db.aiRecommendation.update({
@@ -54,6 +57,7 @@ export async function changeRecommendationStatusAction(formData: FormData) {
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/recommendations`);
+  return idleActionResult;
 }
 
 export async function generateRecommendationsAction(formData: FormData) {

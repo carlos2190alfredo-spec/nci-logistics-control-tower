@@ -20,6 +20,7 @@ import {
   TableHeaderCell,
   TableCell,
   ConfirmSubmit,
+  ActionForm,
 } from "@/components/ui";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { requireTenantRole } from "@/lib/server/auth";
@@ -257,7 +258,7 @@ export default async function DriverSchedulePage({
                       </TableCell>
                       <TableCell>{exc.reason ?? "—"}</TableCell>
                       <TableCell>
-                        <form action={deleteAvailabilityExceptionAction}>
+                        <ActionForm action={deleteAvailabilityExceptionAction}>
                           <input name="tenantSlug" type="hidden" value={tenantSlug} />
                           <input name="exceptionId" type="hidden" value={exc.id} />
                           <ConfirmSubmit
@@ -266,7 +267,7 @@ export default async function DriverSchedulePage({
                             message="¿Eliminar esta excepción de agenda? No se puede recuperar."
                             size="sm"
                           />
-                        </form>
+                        </ActionForm>
                       </TableCell>
                     </TableRow>
                   ))}

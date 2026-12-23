@@ -42,6 +42,7 @@ import {
 } from "@/lib/server/copilot-actions";
 import { saveIntegrationConfigAction, testIntegrationAction, toggleIntegrationAction } from "@/lib/server/integration-actions";
 import { calculateRouteEstimateAction } from "@/lib/server/route-actions";
+import { idleActionResult } from "@/lib/server/action-result";
 import { connectTestDb } from "./helpers/db";
 import {
   createBasics, createTestTenant, createTestUser, destroyTestTenant, destroyTestUsers, sweepStaleTestTenants,
@@ -222,8 +223,8 @@ describe("estimación de ruta (INT-10)", () => {
     );
     vi.stubGlobal("fetch", calls);
     try {
-      await calculateRouteEstimateAction(form({ tripId }));
-      await calculateRouteEstimateAction(form({ tripId }));
+      await calculateRouteEstimateAction(idleActionResult, form({ tripId }));
+      await calculateRouteEstimateAction(idleActionResult, form({ tripId }));
     } finally {
       vi.unstubAllGlobals();
     }

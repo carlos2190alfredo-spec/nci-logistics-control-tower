@@ -1,8 +1,11 @@
 "use client";
 
+import { useActionState } from "react";
 import { OfflineForm } from "@/components/offline/offline-form";
+import { Alert } from "@/components/ui/alert";
 import { SubmitButton } from "@/components/ui/button";
 import { TextArea } from "@/components/ui/field";
+import { idleActionResult, type ActionResult } from "@/lib/server/action-result";
 
 /**
  * Formulario de incidencia para operaciones. Usa la cola offline generica:
@@ -15,11 +18,12 @@ export function OperationsIncidentForm({
   action,
 }: {
   tripId: string;
-  action: (formData: FormData) => Promise<unknown> | unknown;
+  action: (previous: ActionResult, formData: FormData) => Promise<ActionResult>;
 }) {
+  const [result, submit] = useActionState(action, idleActionResult);
   return (
     <OfflineForm
-      action={action}
+      action={submit}
       actionId="incident.report"
       className="grid gap-2.5"
       offlineLabel="Registrar incidencia"
@@ -34,6 +38,7 @@ export function OperationsIncidentForm({
         name="customerMessage"
       />
       <SubmitButton variant="accent">Registrar incidencia</SubmitButton>
+      {result.status === "error" ? <Alert tone="danger">{result.message}</Alert> : null}
     </OfflineForm>
   );
 }

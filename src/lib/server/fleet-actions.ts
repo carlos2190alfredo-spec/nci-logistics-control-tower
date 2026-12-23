@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { parseForm } from "@/lib/catalog/form";
@@ -74,6 +75,7 @@ export async function updateVehicleAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
+  vehicleId = toRecordId(vehicleId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
   const parsed = parseForm(vehicleUpdateSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
@@ -160,6 +162,7 @@ export async function updateEquipmentAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
+  equipmentId = toRecordId(equipmentId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
   const parsed = parseForm(equipmentUpdateSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
@@ -186,6 +189,7 @@ export async function setAssetActiveAction(
   assetId: string,
   active: boolean,
 ): Promise<void> {
+  assetId = toRecordId(assetId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
   const back = `/t/${tenantSlug}/fleet/${kind === "vehicle" ? "vehicles" : "equipment"}/${assetId}`;
   const list = `/t/${tenantSlug}/fleet?vista=${kind === "vehicle" ? "vehiculos" : "equipos"}`;

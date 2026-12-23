@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { parseForm } from "@/lib/catalog/form";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
@@ -110,25 +111,27 @@ const transitionSchema = z.object({
   nextStatus: z.string().min(2).max(40),
 });
 
-export async function transitionContainerAction(tenantSlug: string, formData: FormData) {
+export async function transitionContainerAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
   await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     redirect(`/t/${tenantSlug}/containers`);
   }
-  const parsed = transitionSchema.parse({
-    containerId: formData.get("containerId"),
+  const form = transitionSchema.safeParse({
+    containerId: toRecordId(formData.get("containerId")),
     nextStatus: formData.get("nextStatus"),
   });
+  if (!form.success) return actionError("Elija el nuevo estado.");
+  const parsed = form.data;
   const nextStatus = parsed.nextStatus as ContainerStatus;
 
   const container = await getDb().container.findFirst({
     where: { id: parsed.containerId, tenantId: tenant.id },
   });
-  if (!container) redirect(`/t/${tenantSlug}/containers`);
+  if (!container) return actionError("El contenedor no existe en su empresa.");
 
   // Validación determinista de la transición.
-  if (!canTransitionContainer(container!.status, nextStatus)) {
+  if (!canTransitionContainer(container.status, nextStatus)) {
     redirect(`/t/${tenantSlug}/containers/${parsed.containerId}`);
   }
 
@@ -137,7 +140,7 @@ export async function transitionContainerAction(tenantSlug: string, formData: Fo
     where: { id: parsed.containerId },
     data: {
       status: nextStatus,
-      ...(stampField && !container![stampField] ? { [stampField]: new Date() } : {}),
+      ...(stampField && !container[stampField] ? { [stampField]: new Date() } : {}),
     },
   });
 
@@ -148,7 +151,7 @@ export async function transitionContainerAction(tenantSlug: string, formData: Fo
     action: "container.transition",
     entity: "Container",
     entityId: parsed.containerId,
-    before: { status: container!.status },
+    before: { status: container.status },
     after: { status: nextStatus },
   });
 
@@ -169,23 +172,25 @@ const releaseSchema = z.object({
  * (liberado / rechazado / retenido). El motivo queda auditado. Determinista;
  * no sustituye a la autoridad, solo registra el resultado verificado.
  */
-export async function setContainerReleaseAction(tenantSlug: string, formData: FormData) {
+export async function setContainerReleaseAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
   await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     redirect(`/t/${tenantSlug}/containers`);
   }
-  const parsed = releaseSchema.parse({
-    containerId: formData.get("containerId"),
+  const form = releaseSchema.safeParse({
+    containerId: toRecordId(formData.get("containerId")),
     releaseStatus: formData.get("releaseStatus"),
     reason: formData.get("reason")?.toString()?.trim() || undefined,
   });
+  if (!form.success) return actionError("Revise el estado de liberación y el motivo (hasta 500 caracteres).");
+  const parsed = form.data;
 
   const container = await getDb().container.findFirst({
     where: { id: parsed.containerId, tenantId: tenant.id },
     select: { id: true, releaseStatus: true },
   });
-  if (!container) redirect(`/t/${tenantSlug}/containers`);
+  if (!container) return actionError("El contenedor no existe en su empresa.");
 
   await getDb().container.update({
     where: { id: parsed.containerId },
@@ -199,7 +204,7 @@ export async function setContainerReleaseAction(tenantSlug: string, formData: Fo
     action: "container.release.update",
     entity: "Container",
     entityId: parsed.containerId,
-    before: { releaseStatus: container!.releaseStatus },
+    before: { releaseStatus: container.releaseStatus },
     after: { releaseStatus: parsed.releaseStatus, reason: parsed.reason ?? null },
   });
 
@@ -228,6 +233,7 @@ export async function addContainerChargeAction(
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     return actionError("Su rol no puede registrar cargos.");
   }
+  formData.set("containerId", toRecordId(formData.get("containerId")));
   const form = parseForm(chargeSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
@@ -235,14 +241,14 @@ export async function addContainerChargeAction(
   const container = await getDb().container.findFirst({
     where: { id: parsed.containerId, tenantId: tenant.id },
   });
-  if (!container) redirect(`/t/${tenantSlug}/containers`);
+  if (!container) return actionError("El contenedor no existe en su empresa.");
 
   // Sin días propios, demora y detención toman los pactados del contenedor.
   const contracted =
     parsed.type === "DEMURRAGE"
-      ? (container!.demurrageFreeDays ?? container!.freeDays)
+      ? (container.demurrageFreeDays ?? container.freeDays)
       : parsed.type === "DETENTION"
-        ? (container!.detentionFreeDays ?? container!.freeDays)
+        ? (container.detentionFreeDays ?? container.freeDays)
         : null;
 
   const created = await getDb().containerCharge.create({

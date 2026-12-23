@@ -1,5 +1,7 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
+import { actionError, idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { tenantCalendarDate, tenantDayBounds } from "@/lib/datetime";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
@@ -11,22 +13,23 @@ import { hasActiveException } from "@/lib/compliance/exceptions";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS, DELIVERED_TRIP_STATUSES } from "@/lib/domain/resource-conflict";
 import type { DriverCandidate, DriverStats, AssignedTrip } from "@/lib/ai/driver-recommendation";
 
-export async function generateDriverRecommendationAction(formData: FormData) {
+export async function generateDriverRecommendationAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const tripId = String(formData.get("tripId") ?? "");
+  const tripId = toRecordId(formData.get("tripId"));
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER",
   ]);
 
   const db = getDb();
 
-  const trip = await db.trip.findFirstOrThrow({
+  const trip = await db.trip.findFirst({
     where: { id: tripId, tenantId: tenant.id },
     include: {
       serviceType: true,
       routeEstimates: { orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
+  if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
 
   const drivers = await db.driver.findMany({
     where: { tenantId: tenant.id },
@@ -239,4 +242,5 @@ export async function generateDriverRecommendationAction(formData: FormData) {
   });
 
   revalidatePath(`/t/${tenantSlug}`);
+  return idleActionResult;
 }

@@ -15,6 +15,7 @@ import {
   TableHead,
   TableHeaderCell,
   TableRow,
+  ActionForm,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -237,22 +238,22 @@ export default async function TenantRecommendationsPage({
                           <TableCell>
                             {r.status === "PENDING" && (
                               <div className="flex gap-1">
-                                <form action={changeRecommendationStatusAction}>
+                                <ActionForm action={changeRecommendationStatusAction}>
                                   <input type="hidden" name="tenantSlug" value={tenantSlug} />
                                   <input type="hidden" name="recommendationId" value={r.id} />
                                   <input type="hidden" name="status" value="ACTED" />
-                                  <button className="text-xs font-semibold text-success hover:text-success/80 px-1.5 py-0.5" type="submit">
+                                  <SubmitButton className="min-h-0 rounded-md px-1.5 py-0.5 text-success hover:bg-transparent hover:text-success/80" size="sm" variant="ghost">
                                     Actuar
-                                  </button>
-                                </form>
-                                <form action={changeRecommendationStatusAction}>
+                                  </SubmitButton>
+                                </ActionForm>
+                                <ActionForm action={changeRecommendationStatusAction}>
                                   <input type="hidden" name="tenantSlug" value={tenantSlug} />
                                   <input type="hidden" name="recommendationId" value={r.id} />
                                   <input type="hidden" name="status" value="DISMISSED" />
-                                  <button className="text-xs font-semibold text-faint-foreground hover:text-foreground px-1.5 py-0.5" type="submit">
+                                  <SubmitButton className="min-h-0 rounded-md px-1.5 py-0.5 text-faint-foreground hover:bg-transparent" size="sm" variant="ghost">
                                     Descartar
-                                  </button>
-                                </form>
+                                  </SubmitButton>
+                                </ActionForm>
                               </div>
                             )}
                           </TableCell>

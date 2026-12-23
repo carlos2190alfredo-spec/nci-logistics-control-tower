@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { parseForm } from "@/lib/catalog/form";
@@ -74,6 +75,7 @@ export async function updateCustomerAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
+  customerId = toRecordId(customerId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
   const parsed = parseForm(customerUpdateSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
@@ -112,6 +114,7 @@ export async function updateCustomerAction(
  * reactiva (cada usuario se reactiva por separado). Reactivar cuenta contra el limite del plan.
  */
 export async function setCustomerActiveAction(tenantSlug: string, customerId: string, active: boolean): Promise<void> {
+  customerId = toRecordId(customerId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
   const base = `/t/${tenantSlug}/customers/${customerId}`;
   let notice: string;

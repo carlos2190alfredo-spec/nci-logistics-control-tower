@@ -1,5 +1,7 @@
-import type { TenantRole } from "@/generated/prisma";
+import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
+import { countByDispatchPhase, DISPATCH_PHASES, statusesOfPhase, type DispatchPhaseKey } from "@/lib/domain/dispatch-phase";
 import { OPERATIONS_INBOX_REQUEST_STATUSES } from "@/lib/domain/request-state-machine";
+import { isUuid } from "@/lib/ids";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 
@@ -30,33 +32,132 @@ export async function getTenantRequests(viewer: TenantViewer) {
   });
 }
 
-export async function getTenantActiveTrips(viewer: TenantViewer) {
-  assertCanViewOperations(viewer);
-  const trips = await getDb().trip.findMany({
-    where: { tenantId: viewer.tenantId, status: { notIn: ["CLOSED", "CANCELLED"] } },
-    include: {
-      customerAccount: true,
-      driver: true,
-      vehicle: true,
-      equipment: true,
-      serviceType: { select: { name: true, code: true, requiresEquipment: true } },
-      serviceRequest: { select: { cargoDetails: true, priority: true, source: true, internalNotes: true, customerNotes: true } },
-      proof: true,
-      documents: true,
-      // Estado de cada archivo de evidencia (ADR-055): el propietario ve si sigue en revisión de seguridad.
-      fileAttachments: { select: { id: true, filename: true, status: true, proofId: true }, orderBy: { createdAt: "asc" } },
-      // La tarjeta toma el último como «el más reciente»: sin orden era cualquiera (COD-22).
-      events: { orderBy: { createdAt: "asc" } },
-      stops: { orderBy: { sequence: "asc" } },
-      routeEstimates: { orderBy: { createdAt: "asc" } },
-      driverRecommendations: true,
-    },
-    orderBy: { scheduledAt: "asc" },
-  });
-  // El motivo de las excepciones es interno: solo lo ven los roles con
-  // `tenant.exceptions.view` (mando y seguridad), no el despachador.
+const TERMINAL_TRIP_STATUSES: TripStatus[] = ["CLOSED", "CANCELLED"];
+
+const activeTripInclude = {
+  customerAccount: true,
+  driver: true,
+  vehicle: true,
+  equipment: true,
+  serviceType: { select: { name: true, code: true, requiresEquipment: true } },
+  serviceRequest: { select: { cargoDetails: true, priority: true, source: true, internalNotes: true, customerNotes: true } },
+  proof: true,
+  documents: true,
+  // Estado de cada archivo de evidencia (ADR-055): el propietario ve si sigue en revisión de seguridad.
+  fileAttachments: { select: { id: true, filename: true, status: true, proofId: true }, orderBy: { createdAt: "asc" } },
+  // La tarjeta toma el último como «el más reciente»: sin orden era cualquiera (COD-22).
+  events: { orderBy: { createdAt: "asc" } },
+  stops: { orderBy: { sequence: "asc" } },
+  routeEstimates: { orderBy: { createdAt: "asc" } },
+  driverRecommendations: true,
+} satisfies Prisma.TripInclude;
+
+/** `id` desempata los viajes con la misma hora: sin orden total una página podría repetir u omitir filas. */
+const activeTripOrder = [{ scheduledAt: "asc" }, { id: "asc" }] satisfies Prisma.TripOrderByWithRelationInput[];
+
+function activeTripWhere(viewer: TenantViewer, phase: DispatchPhaseKey | null): Prisma.TripWhereInput {
+  return {
+    tenantId: viewer.tenantId,
+    status: phase ? { in: statusesOfPhase(phase) } : { notIn: TERMINAL_TRIP_STATUSES },
+  };
+}
+
+/** El motivo de las excepciones es interno: solo lo ven los roles con `tenant.exceptions.view`, no el despachador. */
+function redactExceptionReasons<T extends { events: { reason: string | null }[] }>(viewer: TenantViewer, trips: T[]): T[] {
   if (hasPermission(viewer.role, "tenant.exceptions.view")) return trips;
   return trips.map((trip) => ({ ...trip, events: trip.events.map((event) => ({ ...event, reason: null })) }));
+}
+
+export async function getTenantActiveTrips(viewer: TenantViewer) {
+  assertCanViewOperations(viewer);
+  const trips = await getDb().trip.findMany({ where: activeTripWhere(viewer, null), include: activeTripInclude, orderBy: activeTripOrder });
+  return redactExceptionReasons(viewer, trips);
+}
+
+/** Totales reales por estado de los viajes activos (una sola consulta): alimenta pestañas, tablero y paginador. */
+async function activeTripCounts(viewer: TenantViewer) {
+  const rows = await getDb().trip.groupBy({ by: ["status"], where: activeTripWhere(viewer, null), _count: { _all: true } });
+  const phaseCounts = countByDispatchPhase(rows.map((row) => ({ status: row.status, count: row._count._all })));
+  return { phaseCounts, totalActive: rows.reduce((sum, row) => sum + row._count._all, 0) };
+}
+
+/**
+ * Página en la que cae un viaje concreto (enlaces `?viaje=` y `?creado=`, ADR-069). Solo se busca dentro de
+ * la empresa y del filtro actual: un identificador ajeno, inventado o de un viaje ya cerrado no devuelve nada.
+ */
+async function pageOfTrip(viewer: TenantViewer, phase: DispatchPhaseKey | null, target: { tripId?: string | null; reference?: string | null }) {
+  const identity = target.tripId && isUuid(target.tripId) ? { id: target.tripId } : target.reference ? { reference: target.reference } : null;
+  if (!identity) return null;
+  const db = getDb();
+  const where = activeTripWhere(viewer, phase);
+  const trip = await db.trip.findFirst({ where: { ...where, ...identity }, select: { id: true, scheduledAt: true } });
+  if (!trip) return null;
+  const before = await db.trip.count({
+    where: { ...where, OR: [{ scheduledAt: { lt: trip.scheduledAt } }, { scheduledAt: trip.scheduledAt, id: { lt: trip.id } }] },
+  });
+  return Math.floor(before / LIST_PAGE_SIZE) + 1;
+}
+
+/**
+ * Viajes activos de una página (ADR-069). Los totales son los de toda la empresa, no los de la página.
+ * `page` explícita manda; sin ella se abre la página del viaje enlazado, o la primera.
+ */
+export async function getTenantActiveTripsPage(
+  viewer: TenantViewer,
+  options: { page: number | null; phase: DispatchPhaseKey | null; tripId?: string | null; reference?: string | null },
+) {
+  assertCanViewOperations(viewer);
+  const { phaseCounts, totalActive } = await activeTripCounts(viewer);
+  const total = options.phase ? phaseCounts[options.phase] : totalActive;
+  const requested = options.page ?? (await pageOfTrip(viewer, options.phase, options)) ?? 1;
+  const bounds = pageBounds(total, requested, LIST_PAGE_SIZE);
+  const trips = await getDb().trip.findMany({
+    where: activeTripWhere(viewer, options.phase),
+    include: activeTripInclude,
+    orderBy: activeTripOrder,
+    skip: bounds.skip,
+    take: bounds.take,
+  });
+  return {
+    trips: redactExceptionReasons(viewer, trips),
+    total,
+    totalActive,
+    phaseCounts,
+    page: bounds.page,
+    pageCount: bounds.pageCount,
+    pageSize: bounds.pageSize,
+  };
+}
+
+/**
+ * Tablero de despacho: cada columna trae su total real y las primeras `LIST_PAGE_SIZE` tarjetas, que son
+ * exactamente la primera página de la lista filtrada por esa fase; el resto se ve allí.
+ */
+export async function getTenantDispatchBoard(viewer: TenantViewer) {
+  assertCanViewOperations(viewer);
+  const { phaseCounts, totalActive } = await activeTripCounts(viewer);
+  const columns = await Promise.all(
+    DISPATCH_PHASES.map(async (phase) => {
+      const trips = phaseCounts[phase.key]
+        ? await getDb().trip.findMany({
+            where: activeTripWhere(viewer, phase.key),
+            select: {
+              id: true,
+              reference: true,
+              status: true,
+              origin: true,
+              destination: true,
+              scheduledAt: true,
+              customerAccount: { select: { name: true } },
+            },
+            orderBy: activeTripOrder,
+            take: LIST_PAGE_SIZE,
+          })
+        : [];
+      return [phase.key, { total: phaseCounts[phase.key], trips }] as const;
+    }),
+  );
+  return { totalActive, columns: Object.fromEntries(columns) as Record<DispatchPhaseKey, (typeof columns)[number][1]> };
 }
 
 export async function getTenantClosedTrips(viewer: TenantViewer, take = 20) {

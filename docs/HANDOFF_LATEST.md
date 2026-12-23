@@ -1,5 +1,15 @@
 # HANDOFF LATEST
 
+## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069) — rama `claude/viajes-activos-paginados`
+
+- Sesión derivada, desde `origin/main` `6de6aa8`. Sin migración, sin variables, sin tocar la nube. PR sin fusionar: lo decide el dueño.
+- Cierra los dos pendientes del lote 10: la paginación de viajes activos y el resto de CR-06 en formularios.
+- La rama `claude/pendientes-cierre` toca varios archivos comunes (acciones y formularios): el segundo PR que se fusione tendrá que resolver conflictos.
+- Sigue pendiente la decisión del dueño sobre reasignar unidad o conductor de un viaje en ruta (COD-22).
+- La pantalla Resumen aún lee todos los viajes abiertos.
+
+---
+
 ## 2026-12-13 — Lote 10 en PR (accesibilidad y detalles)
 
 - Rama `fase5/lote10-accesibilidad` desde `9a15d67`, con `main` (`da8f33a`) ya fusionado. Sin migración. PR #32 sin fusionar; lo fusiona la sesión principal cuando esté en verde. Nada tocado en la nube.
