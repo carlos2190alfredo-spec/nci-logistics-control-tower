@@ -13,7 +13,8 @@ Todo en local (base propia `nci_viajes`), sin tocar la nube.
 | `pnpm test:db` | 220 de 220 |
 | `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
 | Consulta de la lista con 500 viajes abiertos | 96 ms y 637 kB antes; 26 ms y 26 kB por página (capa de datos, no la pantalla completa) |
-| E2E completa local | Pendiente: el puerto 3000 lo estaban usando otras sesiones |
+| E2E completa local, `next start` en UTC | 191 de 191, corrida sobre `claude/reasignar-en-ruta`, que incluye estos commits |
+| GitHub (PR #35) | 5 de 5 checks en verde sobre el commit anterior a esta nota |
 | Migración | No hay |
 
 ---
