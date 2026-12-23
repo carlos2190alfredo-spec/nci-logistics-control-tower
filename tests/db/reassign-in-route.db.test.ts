@@ -209,15 +209,12 @@ describe("incidentes del conductor anterior", () => {
     userId: who[key].userId, userName: key, tenantId: tenant.id, tenantSlug: tenant.slug, driverId: who[key].driverId, role: "DRIVER" as const,
     clock: { sentAt: sent ? new Date().toISOString() : undefined, receivedAt: new Date() },
   });
-  const notices = () => db.notificationDelivery.count({ where: { tenantId: tenant.id } });
-
-  it("entra el registrado antes del cambio: marcado, interno, sin avisos, sin mover el viaje y sin datos suyos", async () => {
+  it("entra el registrado antes del cambio: marcado, interno, avisa a operaciones, sin mover el viaje y sin datos suyos", async () => {
     const trip = await tripInRoute();
     const queued = incident(trip.id, Date.now() - HOUR);
     expect(await change(trip.id)).toMatchObject({ status: "success" });
     const { sendLocalNotification } = await import("@/lib/providers/notifications");
     vi.mocked(sendLocalNotification).mockClear();
-    const before = await notices();
     const events = await db.tripEvent.count({ where: { tripId: trip.id } });
 
     const [first] = await processOfflineBatch(ctx("ana"), [queued]);
@@ -228,13 +225,18 @@ describe("incidentes del conductor anterior", () => {
       tenantId: tenant.id, visibleToCustomer: false, status: "OPEN",
       internalDescription: "[Subido tras el cambio] Llanta pinchada", customerMessage: "Vamos con retraso",
     });
-    expect(sendLocalNotification).not.toHaveBeenCalled();
-    expect(await notices()).toBe(before);
+    // Un solo aviso, a operaciones: nada para el cliente y sin su mensaje dentro.
+    expect(vi.mocked(sendLocalNotification).mock.calls).toEqual([[{
+      tenantId: tenant.id, customerAccountId: trip.customerAccountId, channel: "PORTAL", recipient: "operations",
+      subject: `Incidencia offline ${trip.reference}`,
+      body: "El conductor anterior reportó una incidencia, subida tras el cambio: Retraso.",
+    }]]);
     expect(await db.tripEvent.count({ where: { tripId: trip.id } })).toBe(events);
     expect(await db.trip.findUniqueOrThrow({ where: { id: trip.id } })).toMatchObject({ status: "IN_TRANSIT", driverId: who.beto.driverId });
 
     expect((await processOfflineBatch(ctx("ana"), [queued]))[0]).toMatchObject({ status: "DUPLICATE" });
     expect(await db.incident.count({ where: { tripId: trip.id } })).toBe(1);
+    expect(sendLocalNotification).toHaveBeenCalledTimes(1);
   });
 
   it("rechaza el posterior, el que no trae hora de envío, el de quien no lo llevó y el de una entrega aprobada", async () => {
@@ -242,6 +244,8 @@ describe("incidentes del conductor anterior", () => {
     expect(await change(trip.id)).toMatchObject({ status: "success" });
     await db.tripAssignment.updateMany({ where: { tripId: trip.id, active: true }, data: { createdAt: new Date(Date.now() - HOUR) } });
     const refused = { status: "REJECTED", errorCode: "ASSIGNMENT_CHANGED" };
+    const { sendLocalNotification } = await import("@/lib/providers/notifications");
+    vi.mocked(sendLocalNotification).mockClear();
 
     expect((await processOfflineBatch(ctx("ana"), [incident(trip.id, Date.now() - HOUR / 6)]))[0]).toMatchObject(refused);
     expect((await processOfflineBatch(ctx("ana", false), [incident(trip.id, Date.now() - 2 * HOUR)]))[0]).toMatchObject(refused);
@@ -249,6 +253,7 @@ describe("incidentes del conductor anterior", () => {
     await db.proofOfDelivery.create({ data: { tenantId: tenant.id, tripId: trip.id, receiverName: "R", signatureSvg: "x", status: "APPROVED" } });
     expect((await processOfflineBatch(ctx("ana"), [incident(trip.id, Date.now() - 2 * HOUR)]))[0]).toMatchObject(refused);
     expect(await db.incident.count({ where: { tripId: trip.id } })).toBe(0);
+    expect(sendLocalNotification).not.toHaveBeenCalled();
   });
 });
 

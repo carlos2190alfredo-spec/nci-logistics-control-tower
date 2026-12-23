@@ -36,17 +36,17 @@ conductor indispuesto en la vía no había forma de reflejar quién llevaba real
    (prefijo en la descripción interna, sin columna nueva), no cambia el estado del viaje y la respuesta no trae datos
    suyos. Un teléfono con una versión vieja de la app no envía `sentAt` y su incidente se rechaza.
 
-### Efectos del incidente: apagados hasta que el dueño decida
+### Efectos del incidente (decisión del dueño: «Sí, avisar»)
 
 | Efecto de un incidente normal | En uno recibido tras el cambio |
 |---|---|
-| Aviso interno a operaciones (registro «Incidencia offline …») | No se crea |
+| Aviso interno a operaciones (registro «Incidencia offline …», en «Actividad») | Se crea, y su texto dice que lo reportó el conductor anterior y se subió tras el cambio |
 | Mensaje al cliente en su portal | No se publica; se guarda y operaciones lo ve como «sin publicar» |
-| Lista y contador de incidencias abiertas | Sí aparece: es la forma de que operaciones lo vea |
+| Lista y contador de incidencias abiertas | Sí aparece |
 | Bloqueo del viaje | Ningún incidente bloquea el viaje |
 
-Propuesta: activar el aviso interno a operaciones y dejar el mensaje al cliente sin publicar (hoy la app no tiene
-botón para publicarlo después).
+El aviso se crea una sola vez: un reenvío responde `DUPLICATE` y un incidente rechazado no avisa. La app no tiene
+botón para publicar después el mensaje al cliente.
 
 ## Límite conocido y aceptado
 

@@ -5,7 +5,7 @@
 - Cierra COD-22 con las decisiones del dueño (2026-12-23). Sin migración, sin variables, sin tocar la nube. PR sin fusionar.
 - La rama parte de `claude/viajes-activos-paginados`: fusionar primero ese PR.
 - `assignTripAction` comparte ahora las guardas con el cambio en ruta (`lib/server/dispatch-gates.ts`). Si la rama `claude/pendientes-cierre` toca la asignación, el conflicto se resuelve ahí.
-- El dueño decidió aceptar también los incidentes en cola. Pendiente de su decisión: activar o no el aviso a operaciones y la publicación del mensaje al cliente de un incidente tardío (hoy apagados).
+- El dueño decidió aceptar también los incidentes en cola y que avisen a operaciones («Sí, avisar»). El mensaje al cliente de un incidente tardío se guarda sin publicar.
 
 ---
 

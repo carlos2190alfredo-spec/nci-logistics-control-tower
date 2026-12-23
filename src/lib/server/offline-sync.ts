@@ -322,8 +322,8 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
     select: { id: true, driverId: true, tenantId: true, customerAccountId: true, reference: true, status: true },
   });
   if (!trip) return reject(command, ErrorCodes.RESOURCE_NOT_FOUND);
-  // ADR-072: quien ya no lleva el viaje puede entregar el incidente que registró antes del cambio. Entra marcado e
-  // interno: ni aviso a operaciones ni mensaje al cliente, y la respuesta no trae datos del viaje.
+  // ADR-072: quien ya no lleva el viaje puede entregar el incidente que registró antes del cambio. Entra marcado y
+  // avisa a operaciones; el mensaje al cliente no se publica y la respuesta no trae datos del viaje.
   const late = trip.driverId !== ctx.driverId;
   if (late) {
     const verdict = await authorizeLateUpload({
@@ -403,16 +403,16 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
     throw error;
   }
 
-  if (!late) {
-    await sendLocalNotification({
-      tenantId: ctx.tenantId,
-      customerAccountId: trip.customerAccountId,
-      channel: "PORTAL",
-      recipient: "operations",
-      subject: `Incidencia offline ${trip.reference}`,
-      body: `Conductor reporto incidencia sincronizada offline: ${category}.`,
-    });
-  }
+  await sendLocalNotification({
+    tenantId: ctx.tenantId,
+    customerAccountId: trip.customerAccountId,
+    channel: "PORTAL",
+    recipient: "operations",
+    subject: `Incidencia offline ${trip.reference}`,
+    body: late
+      ? `El conductor anterior reportó una incidencia, subida tras el cambio: ${category}.`
+      : `Conductor reporto incidencia sincronizada offline: ${category}.`,
+  });
 
   await audit({
     tenantId: ctx.tenantId,
