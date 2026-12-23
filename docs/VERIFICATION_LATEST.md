@@ -1,5 +1,22 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — PR #36: aviso del incidente tardío, con `main` en `170115a` (PR #35 fusionado)
+
+| Verificación | Resultado |
+|---|---|
+| Prueba de base del incidente tardío contra el código anterior | Falla (no se creaba el aviso); con el cambio pasa |
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2266 de 2266 |
+| `pnpm test:db` | 256 de 256 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| Fusión de `main` (`170115a`) | Sin cambios de archivos: el #35 ya estaba en la rama |
+| E2E completa local, primera corrida | 189 bien, 1 inestable (`PWA-E2E-003`, pasó al reintentar) y 1 fallo (`MAINT-LEGACY-001` buscaba su viaje en la primera página; la demo local tenía 29 activos) |
+| E2E completa local tras abrir ese viaje con `?viaje=`, `next start` en UTC | 191 de 191 (12,1 min), sin reintentos |
+| No verificado | Staging, Production, un teléfono físico |
+| Migración | No hay |
+
+---
+
 ## 2026-12-23 — PR #36 al día con `main` (`9bc3e9d`) y con el PR #35
 
 | Verificación | Resultado |

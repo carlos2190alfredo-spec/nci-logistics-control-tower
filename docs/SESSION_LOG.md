@@ -7,6 +7,7 @@
 - El dueño pidió aceptar también los incidentes en cola del conductor anterior. Sus efectos hacia operaciones y el cliente quedaron apagados a la espera de su decisión.
 - Una prueba de #36 dependía de la hora del día (documento vencido «hace una hora»); corregida.
 - El dueño decidió «Sí, avisar»: el incidente tardío ya crea el aviso interno a operaciones; el mensaje al cliente sigue sin publicarse.
+- El dueño aprobó y la sesión principal fusionó el #35 (`170115a`); traído `main` a #36. Otra prueba (`MAINT-LEGACY-001`) suponía la primera página; corregida.
 - Fusionado el PR #33 en `main`, se trajo a #35 y después a #36. `trip-exceptions` suponía que sus viajes cabían en la primera página; corregida. E2E completa: 191 de 191.
 
 ---
