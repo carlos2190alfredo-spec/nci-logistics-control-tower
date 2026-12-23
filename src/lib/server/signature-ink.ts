@@ -57,8 +57,8 @@ export async function signatureHasInk(dataUrl: string): Promise<boolean> {
  * Vuelve a codificar una firma guardada antes de meterla en un PDF. pdfkit descomprime el PNG de forma asíncrona:
  * con datos dañados lanzaba fuera de todo `try` y la aprobación quedaba colgada. `null` si no se puede leer.
  *
- * Devuelve un data URL, no un `Buffer`: en la app compilada pdfkit no reconoce el `Buffer` de Node, lo toma por una
- * ruta de archivo y el comprobante salía sin firma.
+ * Devuelve un data URL, no un `Buffer`: `pdfkit.standalone` trae su propio `Buffer`, no reconoce el de Node, lo toma
+ * por una ruta de archivo y el comprobante salía sin firma.
  */
 export async function cleanSignaturePng(dataUrl: string): Promise<string | null> {
   const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);

@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-23 — Guion para regenerar comprobantes sin firma
+
+- Encargo de la sesión principal. Rama `claude/regenerar-pod` desde `57075bc`. Probado con una base y un almacenamiento locales.
+- Corrección sobre el #40: el fallo no dependía de compilar la app; faltaba una prueba que comprobara la firma dibujada. Se añadió.
+
+---
+
 ## 2026-12-23 — Seguridad registra incidencias (ADR-070)
 
 - El dueño decidió, sobre el PR #33, que el responsable de seguridad sí registra incidencias. Rama `claude/seguridad-reporta-incidencias` desde `9bc3e9d`, con dos pruebas que fallaban antes.

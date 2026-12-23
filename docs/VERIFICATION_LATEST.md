@@ -1,5 +1,22 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Guion de regeneración de comprobantes, rama `claude/regenerar-pod`
+
+Todo en local, sin tocar la nube. Desde `main` `57075bc`.
+
+| Verificación | Resultado |
+|---|---|
+| Prueba unitaria de firma dibujada sin el arreglo del #40 | Falla; con el arreglo pasa |
+| `tests/db/pod-regeneration.db.test.ts` (almacenamiento en memoria) | Pasa: lista sin escribir, regenera solo los afectados, copia y auditoría |
+| `pnpm pod:regenerate` contra la base local y MinIO | Encontró 1 comprobante real sin firma, `--apply` lo regeneró y al listar de nuevo salió correcto |
+| `--apply` con una base no local sin `--confirm-host` | Se niega |
+| `lint`, `tsc --noEmit` | Sin errores |
+| `pnpm test` / `pnpm test:db` | 2259 de 2259 / 246 de 246 |
+| E2E completa | No se repitió en local; la corre GitHub |
+| No verificado | Ejecución contra Production o staging; cuántos comprobantes hay afectados allí |
+
+---
+
 ## 2026-12-23 — Seguridad registra incidencias (ADR-070), rama `claude/seguridad-reporta-incidencias`
 
 Todo en local (base `nci_pend`), sin tocar la nube.
