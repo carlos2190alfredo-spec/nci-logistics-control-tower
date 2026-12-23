@@ -1,5 +1,22 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Cambio de unidad o conductor en ruta (ADR-072), rama `claude/reasignar-en-ruta`
+
+Todo en local (base propia `nci_viajes`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2260 de 2260 |
+| `pnpm test:db` | 228 de 228 (8 nuevas en `reassign-in-route.db.test.ts`; la función no existía antes) |
+| Navegador `RUTA-001` contra `next start` en UTC | Pasa: cambio con motivo, el anterior deja de ver el viaje, el nuevo lo ve y la foto tomada antes entra marcada |
+| `security:check` en una copia de trabajo con `node_modules` enlazado | Todo pasa salvo «sin errores de tipos», que ahí no puede ejecutar `pnpm`; `tsc` directo sin errores |
+| E2E completa local | Pendiente al abrir el PR |
+| No verificado | Cola de fotos real de un teléfono que recupera señal después del cambio (se prueba la ruta de subida), staging, Production |
+| Migración | No hay |
+
+---
+
 ## 2026-12-13 — PR #32 al día con `main` (`da8f33a`, incluye el lote 9)
 
 | Verificación | Resultado |
