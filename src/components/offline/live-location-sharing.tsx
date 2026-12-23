@@ -22,7 +22,7 @@ const STATUS_TEXT: Record<Status, string> = {
 const STALE_REASONS = new Set(["UNAVAILABLE", "NOT_DRIVER", "NO_CONSENT", "PAUSED", "NO_ACTIVE_TRIP"]);
 
 /**
- * Envío desde la pantalla del conductor (ADR-069): solo mientras está abierta y visible, con un viaje en curso.
+ * Envío desde la pantalla del conductor (ADR-073): solo mientras está abierta y visible, con un viaje en curso.
  * El navegador no deja leer la ubicación con la pantalla bloqueada o desde otra aplicación; para eso está
  * Traccar Client. Se pide mantener la pantalla encendida mientras comparte.
  */

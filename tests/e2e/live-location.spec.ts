@@ -6,7 +6,7 @@ import { login } from "./helpers/auth";
 import { createThrowawayMember, createThrowawayTenant, destroyThrowawayTenant, type ThrowawayTenant } from "./helpers/tenant-factory";
 
 /**
- * ADR-069: ubicación en vivo del conductor, de punta a punta en un tenant descartable. El módulo nace apagado.
+ * ADR-073: ubicación en vivo del conductor, de punta a punta en un tenant descartable. El módulo nace apagado.
  * El servidor de pruebas declara la revisión legal (ver `playwright.config.ts`); el bloqueo sin ella lo cubren
  * las pruebas unitarias y de base de datos. Locators con `:visible` por la copia oculta del streaming de Next.
  */

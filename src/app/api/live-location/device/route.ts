@@ -6,7 +6,7 @@ import { recordLivePoint, resolveDeviceCode, touchDevice } from "@/lib/server/li
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 /**
- * Recibe los puntos de Traccar Client (ADR-069): un POST de formulario con `id`, `lat`, `lon`, `timestamp` y
+ * Recibe los puntos de Traccar Client (ADR-073): un POST de formulario con `id`, `lat`, `lon`, `timestamp` y
  * `accuracy`. No usa cookies: la empresa y la cuenta salen del código del teléfono, que viaja en el cuerpo y
  * nunca en la URL (no queda en registros de acceso).
  *

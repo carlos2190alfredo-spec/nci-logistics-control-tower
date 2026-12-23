@@ -1,4 +1,4 @@
-# ADR-069 — Ubicación en vivo del conductor
+# ADR-073 — Ubicación en vivo del conductor
 
 Fecha: 2026-12-23 · Estado: **Aceptado para construir; apagado y bloqueado** (no se puede encender sin revisión legal).
 Construye la parte «ubicación en vivo» de ADR-057. No toca ADR-044 (lectura puntual por cambio de estado) ni ADR-043 (enlace público).

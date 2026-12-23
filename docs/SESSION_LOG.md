@@ -498,7 +498,7 @@
 - El dueño aprobó fusionar #31 y #32; la sesión principal fusionó el #31 (`da8f33a`) y pidió poner al día el #32.
 - Conflictos en los cuatro documentos (se conservan ambas entradas) y en `platform/plans/page.tsx` (columna condicional con «Sí»).
 
-## 2026-12-23 — Ubicación en vivo del conductor (ADR-069)
+## 2026-12-23 — Ubicación en vivo del conductor (ADR-073)
 
 - Sesión derivada; rama `feat/ubicacion-en-vivo` desde `6de6aa8`, en PR en borrador.
 - Se reutilizó lo existente (módulos opcionales, permisos, cron, patrón de código opaco) y la parte de ubicación de ADR-057.

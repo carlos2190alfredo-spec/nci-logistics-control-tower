@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-13
 
-> **En PR en borrador (rama `feat/ubicacion-en-vivo`, con migración sin aplicar en la nube) — ADR-069:** ubicación en vivo del conductor. Módulo `live_position` apagado y **bloqueado** hasta que se declare revisado el texto de consentimiento (`LIVE_LOCATION_LEGAL_REVIEW`). Consentimiento propio y revocable, pausa en el servidor, solo durante un viaje en curso, borrado antes de 7 días, visible para propietario, administrador y operaciones. Envía la pantalla abierta o Traccar Client (**sin probar en un teléfono**). La migración se aplica antes de fusionar. No fusionado.
+> **En PR en borrador (rama `feat/ubicacion-en-vivo`, con migración sin aplicar en la nube) — ADR-073:** ubicación en vivo del conductor. Módulo `live_position` apagado y **bloqueado** hasta que se declare revisado el texto de consentimiento (`LIVE_LOCATION_LEGAL_REVIEW`). Consentimiento propio y revocable, pausa en el servidor, solo durante un viaje en curso, borrado antes de 7 días, visible para propietario, administrador y operaciones. Envía la pantalla abierta o Traccar Client (**sin probar en un teléfono**). La migración se aplica antes de fusionar. No fusionado.
 
 > **En revisión (rama `fase5/lote10-accesibilidad`, sin migración):** lote 10 del plan de arreglos. Contraste del botón naranja y de las pestañas, foco sobre la barra inferior, un título por pantalla, «Página no encontrada» ante ids rotos o inexistentes con salida al panel, Esc en el buscador, tablas alcanzables con teclado, tildes, evidencia que no cambia de estado si el archivo no sube, y el identificador de empresa «pod» reservado. Índices (DB-10) medidos y no añadidos.
 

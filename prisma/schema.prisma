@@ -1421,7 +1421,7 @@ model TripStatusPosition {
   @@map("trip_status_positions")
 }
 
-/// Consentimiento de la ubicación en vivo (ADR-069): distinto del de la lectura puntual (ADR-044).
+/// Consentimiento de la ubicación en vivo (ADR-073): distinto del de la lectura puntual (ADR-044).
 model DriverLiveLocationConsent {
   id          String    @id @default(uuid()) @db.Uuid
   tenantId    String    @map("tenant_id") @db.Uuid

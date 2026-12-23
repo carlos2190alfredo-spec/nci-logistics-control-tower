@@ -1,5 +1,5 @@
 /**
- * Reglas puras de la ubicación en vivo del conductor (ADR-069). Sin base de datos ni `process.env`.
+ * Reglas puras de la ubicación en vivo del conductor (ADR-073). Sin base de datos ni `process.env`.
  *
  * Es otra cosa que la lectura puntual al cambiar de estado (ADR-044): tiene su propio módulo, su propio
  * consentimiento y su propia caducidad. Solo hay datos mientras el conductor tiene un viaje en curso.

@@ -3,7 +3,7 @@
 Fecha: 2026-12-06 · Estado: **BORRADOR** (pendiente de las decisiones del dueño) · Fuentes y precios: `docs/ROUTES_AND_LIVE_LOCATION_RESEARCH.md`.
 Solo la sección «Fase 0» está implementada (rama `fase4/rutas-ubicacion`, módulo **apagado**). Nada más se ha construido ni activado: sin cuentas, sin claves, sin costos.
 
-> **2026-12-23:** la parte «ubicación en vivo» se construyó (apagada y bloqueada) en ADR-069. Lo relativo a rutas y ETA sigue en borrador.
+> **2026-12-23:** la parte «ubicación en vivo» se construyó (apagada y bloqueada) en ADR-073. Lo relativo a rutas y ETA sigue en borrador.
 
 ## Pedido
 «Conectar con Google Maps o Waze para la estimación de ruta» y «usar la ubicación del celular del conductor para ver en tiempo real la carga (si no hay conexión con el GPS del vehículo)».

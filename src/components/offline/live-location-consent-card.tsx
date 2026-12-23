@@ -8,7 +8,7 @@ import { LIVE_LOCATION_CONSENT_PARAGRAPHS, LIVE_LOCATION_CONSENT_TITLE } from "@
 import { acceptLiveConsentAction, revokeLiveConsentAction } from "@/lib/server/live-location-actions";
 
 /**
- * Consentimiento de la ubicación en vivo (ADR-069). Voluntario: sin aceptar, el conductor trabaja igual.
+ * Consentimiento de la ubicación en vivo (ADR-073). Voluntario: sin aceptar, el conductor trabaja igual.
  * `withdrawable` = hay un consentimiento guardado aunque el módulo ya esté apagado o el texto haya cambiado:
  * retirarlo tiene que seguir siendo posible.
  */

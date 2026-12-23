@@ -18,7 +18,7 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 /**
- * Decisiones del propio conductor sobre su ubicación en vivo (ADR-069). La cuenta sale de la sesión y la empresa
+ * Decisiones del propio conductor sobre su ubicación en vivo (ADR-073). La cuenta sale de la sesión y la empresa
  * de la ruta y la membresía; nada del formulario decide a quién afecta. Aceptar y crear un código exigen el
  * módulo encendido (y por tanto la revisión legal); retirar siempre se puede.
  */

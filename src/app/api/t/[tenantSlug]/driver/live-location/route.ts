@@ -6,7 +6,7 @@ import { requireJsonContentType, verifyMutationOrigin } from "@/lib/server/http-
 import { recordLivePoint } from "@/lib/server/live-location";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 
-/** Un punto enviado por la pantalla del conductor mientras está abierta (ADR-069). La sesión decide quién es. */
+/** Un punto enviado por la pantalla del conductor mientras está abierta (ADR-073). La sesión decide quién es. */
 const MAX_BODY_BYTES = 1024;
 
 const pointSchema = z.object({

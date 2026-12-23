@@ -162,7 +162,7 @@ describe("seguimiento y posición del conductor (ADR-043, ADR-044)", () => {
   });
 });
 
-describe("tenant.livePosition.view (ADR-069)", () => {
+describe("tenant.livePosition.view (ADR-073)", () => {
   it("la ubicación en vivo (dato personal) solo la ve el mando: ni despachadores, ni seguridad, ni conductores", () => {
     expect([...getRolesForPermission("tenant.livePosition.view")].sort()).toEqual(["OPERATIONS_MANAGER", "TENANT_ADMIN", "TENANT_OWNER"]);
     for (const role of ["DISPATCHER", "SAFETY_MANAGER", "DRIVER"] as const) {

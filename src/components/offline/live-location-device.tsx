@@ -8,7 +8,7 @@ import { idleActionResult } from "@/lib/server/action-result";
 import { createDeviceCodeAction, removeDeviceCodeAction, type DeviceCodeResult } from "@/lib/server/live-location-actions";
 
 /**
- * Envío con el teléfono bloqueado: la aplicación gratuita Traccar Client apuntando a esta plataforma (ADR-069).
+ * Envío con el teléfono bloqueado: la aplicación gratuita Traccar Client apuntando a esta plataforma (ADR-073).
  * El código se muestra una sola vez; en la base solo queda su huella.
  */
 export function LiveLocationDevice({ tenantSlug, status }: { tenantSlug: string; status: string | null }) {

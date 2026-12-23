@@ -16,7 +16,7 @@ import {
 
 const NOW = new Date("2026-12-22T15:00:00Z");
 
-describe("ubicación en vivo: reglas puras (ADR-069)", () => {
+describe("ubicación en vivo: reglas puras (ADR-073)", () => {
   it("solo hay envío con un viaje en curso: de «en camino» a «entregando»; una entrega fallida lo detiene", () => {
     expect([...LIVE_LOCATION_ACTIVE_STATUSES].sort()).toEqual(
       [

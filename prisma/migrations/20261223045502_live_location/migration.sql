@@ -1,4 +1,4 @@
--- ADR-069: ubicación en vivo del conductor. Solo crea tablas nuevas: no toca ni borra filas existentes.
+-- ADR-073: ubicación en vivo del conductor. Solo crea tablas nuevas: no toca ni borra filas existentes.
 
 -- CreateTable
 CREATE TABLE "driver_live_location_consents" (

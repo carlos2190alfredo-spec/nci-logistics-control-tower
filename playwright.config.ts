@@ -29,7 +29,7 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 120_000,
-    // Solo en pruebas: declara revisado el texto de la ubicación en vivo para poder recorrer el módulo (ADR-069).
+    // Solo en pruebas: declara revisado el texto de la ubicación en vivo para poder recorrer el módulo (ADR-073).
     // En cualquier despliegue la variable está vacía y el módulo no se puede encender.
     env: { LIVE_LOCATION_LEGAL_REVIEW: "2026-12-live-v1" },
   },

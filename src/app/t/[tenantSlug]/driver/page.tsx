@@ -88,7 +88,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
     : null;
   const consentAccepted = hasActiveConsent(positionConsent);
 
-  // Ubicación en vivo (ADR-069): módulo apagado y bloqueado por defecto. La tarjeta sigue visible con el módulo
+  // Ubicación en vivo (ADR-073): módulo apagado y bloqueado por defecto. La tarjeta sigue visible con el módulo
   // apagado si queda un consentimiento que el conductor pueda retirar.
   const liveOn = enabledModules.includes("live_position");
   const live = membership.role === "DRIVER" ? await getDriverLiveState(tenant.id, user.id) : null;

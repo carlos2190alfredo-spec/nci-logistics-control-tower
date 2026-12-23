@@ -62,7 +62,7 @@ export type PruneSummary = {
   syncReceipts: number | null;
   /** Posiciones del conductor pasado su plazo de retención (ADR-044). */
   tripPositions?: number | null;
-  /** Puntos de ubicación en vivo pasados los días de retención (ADR-069). */
+  /** Puntos de ubicación en vivo pasados los días de retención (ADR-073). */
   livePositions?: number | null;
   /** Enlaces de seguimiento vencidos o revocados hace más de 30 días (ADR-043). */
   trackingLinks?: number | null;

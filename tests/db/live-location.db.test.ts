@@ -28,7 +28,7 @@ import {
   type TestTenant,
 } from "./helpers/tenants";
 
-/** Ubicación en vivo del conductor (ADR-069) contra PostgreSQL real. */
+/** Ubicación en vivo del conductor (ADR-073) contra PostgreSQL real. */
 const db = connectTestDb();
 let a: TestTenant;
 let b: TestTenant;

@@ -1,5 +1,5 @@
 /**
- * Ubicación en vivo del conductor (ADR-069). Un solo lugar recibe los puntos, venga de la pantalla del conductor
+ * Ubicación en vivo del conductor (ADR-073). Un solo lugar recibe los puntos, venga de la pantalla del conductor
  * o de Traccar Client: la empresa y el conductor salen de la sesión o del código del teléfono, y el viaje lo
  * decide el servidor. Nada de lo que mande el teléfono elige a quién pertenece un punto.
  *

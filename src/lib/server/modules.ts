@@ -5,7 +5,7 @@ import { resolveEnabledModules, type OptionalModuleKey } from "@/lib/modules";
 
 /**
  * La ubicación en vivo no existe hasta que alguien con criterio legal apruebe su texto y el despliegue declare esa
- * versión en `LIVE_LOCATION_LEGAL_REVIEW` (ADR-069). Vale aunque la empresa tenga la fila del módulo encendida.
+ * versión en `LIVE_LOCATION_LEGAL_REVIEW` (ADR-073). Vale aunque la empresa tenga la fila del módulo encendida.
  */
 export function isModuleLocked(key: OptionalModuleKey): boolean {
   return key === "live_position" && !isLiveLocationLegallyApproved(process.env.LIVE_LOCATION_LEGAL_REVIEW);
