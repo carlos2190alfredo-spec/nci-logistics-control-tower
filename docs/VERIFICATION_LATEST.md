@@ -34,6 +34,24 @@ Todo en local (base `nci_pend`), sin tocar la nube. Desde `main` `170115a`.
 
 ---
 
+## 2026-12-23 — D9: ver el viaje sin señal (ADR-071), rama `claude/conductor-sin-senal`
+
+Todo en local (base `nci_pend`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| E2E `D9-001` contra el código anterior | Falla: no se guarda ninguna copia |
+| `offline-driver-view.spec.ts` y `offline-app.spec.ts` contra `next start` en UTC | 16 de 16 |
+| `tsc --noEmit`, `lint`, `security:check` | Correctos |
+| `pnpm test` | 2257 de 2257 |
+| Pantalla a 375 px | Sin desbordamiento ni errores; fecha como en el resto de la app |
+| E2E completa y base de datos | No se repitieron en local; las corre GitHub sobre el PR |
+| No verificado | Teléfono real, app instalada, Staging, Production |
+
+La prueba reabre la app descargando la pestaña (`about:blank`) o recargando: Playwright no simula la falta de señal para el service worker en una pestaña nueva.
+
+---
+
 ## 2026-12-23 — PR #35 al día con `main` (`9bc3e9d`, PR #33)
 
 | Verificación | Resultado |

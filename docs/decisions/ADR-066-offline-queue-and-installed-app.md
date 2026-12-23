@@ -33,7 +33,7 @@
 
 ### Fuera de alcance
 
-- **D9 sigue sin decidir:** abrir la app del conductor sin señal pide guardar un «cascarón» en el teléfono. Hoy,
+- **D9 (decidido después, ver ADR-071).** En el momento de este ADR seguía sin decidir: abrir la app del conductor sin señal pide guardar un «cascarón» en el teléfono. Hoy,
   recargar sin señal muestra «Sin conexión»; lo guardado sobrevive y se envía al volver.
 - Las exportaciones y el PDF son navegaciones del navegador y siguen redirigiendo a `/login`.
 - La limpieza al salir depende del botón «Salir»: una sesión que caduca no borra nada, para no perder lo pendiente.
