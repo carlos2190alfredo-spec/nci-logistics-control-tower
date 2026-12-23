@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "@/lib/server/like";
 import Link from "next/link";
 import { MessageSquare } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -63,9 +64,9 @@ export default async function PlatformFeedbackPage({
 
   if (pg.search) {
     where.OR = [
-      { title: { contains: pg.search, mode: "insensitive" } },
-      { description: { contains: pg.search, mode: "insensitive" } },
-      { tenant: { name: { contains: pg.search, mode: "insensitive" } } },
+      { title: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+      { description: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+      { tenant: { name: { contains: escapeLikePattern(pg.search), mode: "insensitive" } } },
     ];
   }
   if (pg.filters.status) {

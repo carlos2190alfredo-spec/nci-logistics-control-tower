@@ -38,7 +38,7 @@ describe("password-reset (static contract)", () => {
 
   it("responde silenciosamente si el usuario no existe (sin filtracion)", () => {
     // El path del usuario inexistente NO debe hacer create ni sendMail.
-    const guard = source.match(/if \(!user \|\| !user\.active\) \{[\s\S]+?return;\s*\}/);
+    const guard = source.match(/if \(!user \|\| !user\.active\) \{[\s\S]+?return null;\s*\}/);
     expect(guard).toBeTruthy();
     expect(guard?.[0]).not.toContain("sendMail");
     expect(guard?.[0]).not.toContain("passwordResetToken.create");

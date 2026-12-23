@@ -1,3 +1,4 @@
+import { LIST_CAP } from "@/lib/ui/list-cap";
 import { ShieldCheck, TriangleAlert, FileWarning, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
@@ -72,8 +73,10 @@ export default async function CompliancePage({
   const exceptions = await getDb().complianceException.findMany({
     where: { tenantId: tenant.id, revokedAt: null },
     orderBy: [{ approvedAt: "desc" }],
-    take: 50,
+    take: 51,
   });
+  const moreExceptions = exceptions.length > 50;
+  if (moreExceptions) exceptions.pop();
   const overview = await getComplianceOverview(tenant.id);
   const canVerify = hasPermission(membership.role, "tenant.compliance.verify");
   const unverified = overview.documents.filter(
@@ -213,6 +216,9 @@ export default async function CompliancePage({
         <Card>
           <CardHeader description="Documentos registrados y su estado efectivo." icon={<ShieldCheck />} title="Documentos" />
           <div className="mt-4 overflow-x-auto">
+            {overview.documents.length > LIST_CAP ? (
+              <p className="mb-2 text-sm text-muted-foreground">Se muestran {LIST_CAP.toLocaleString("es-PA")} de {overview.documents.length.toLocaleString("es-PA")} documentos; las cifras de arriba cuentan todos.</p>
+            ) : null}
             {overview.documents.length ? (
               <DataTable caption="Documentos de cumplimiento">
                 <TableHead>
@@ -227,7 +233,7 @@ export default async function CompliancePage({
                   </tr>
                 </TableHead>
                 <TableBody>
-                  {overview.documents.map((doc) => (
+                  {overview.documents.slice(0, LIST_CAP).map((doc) => (
                     <TableRow key={doc.id}>
                       <TableCell>
                         <span className="font-medium text-foreground">{complianceEntityLabel[doc.entityType]}</span>
@@ -315,6 +321,7 @@ export default async function CompliancePage({
             title="Excepciones vigentes"
           />
           <div className="mt-4 overflow-x-auto">
+            {moreExceptions ? <p className="mb-2 text-sm text-muted-foreground">Se muestran las 50 excepciones más recientes.</p> : null}
             {exceptions.length ? (
               <DataTable caption="Excepciones aprobadas">
                 <TableHead>

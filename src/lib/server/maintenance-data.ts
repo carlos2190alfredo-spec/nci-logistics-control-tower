@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "@/lib/server/like";
 import { getDb } from "@/lib/server/db";
 import { summarizeAssetMaintenance } from "@/lib/fleet/maintenance";
 import { computeServicesDue, odometerKey, type OdometerReading, type ServiceDue } from "@/lib/fleet/service-due";
@@ -149,14 +150,14 @@ export async function findFleetAssetCandidates(
     return db.vehicle.findMany({
       where: {
         tenantId,
-        OR: [{ code: { equals: wanted, mode: "insensitive" } }, { plate: { equals: wanted, mode: "insensitive" } }],
+        OR: [{ code: { equals: escapeLikePattern(wanted), mode: "insensitive" } }, { plate: { equals: escapeLikePattern(wanted), mode: "insensitive" } }],
       },
       select: { code: true, plate: true },
       take: 10,
     });
   }
   return db.equipment.findMany({
-    where: { tenantId, code: { equals: wanted, mode: "insensitive" } },
+    where: { tenantId, code: { equals: escapeLikePattern(wanted), mode: "insensitive" } },
     select: { code: true },
     take: 10,
   });

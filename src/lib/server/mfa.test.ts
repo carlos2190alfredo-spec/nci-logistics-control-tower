@@ -188,7 +188,7 @@ describe("MFA actions security invariants", () => {
   const actionsSource = readFileSync("src/lib/server/mfa-actions.ts", "utf8");
 
   it("rate limits MFA verify attempts", () => {
-    expect(actionsSource).toContain("mfa.verify");
+    expect(actionsSource).toContain("auth.mfa.verify");
     expect(actionsSource).toContain("enforceRateLimit");
     expect(actionsSource).toContain("limit: 10");
     expect(actionsSource).toContain("windowSeconds: 900");

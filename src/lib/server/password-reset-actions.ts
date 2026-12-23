@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { consumeResetToken, pruneStaleResetTokens, requestPasswordReset, RESET_MAX_PASSWORD_LENGTH, RESET_MIN_PASSWORD_LENGTH } from "@/lib/server/password-reset";
@@ -40,7 +41,8 @@ export async function requestResetAction(_: unknown, formData: FormData) {
   }
 
   try {
-    await requestPasswordReset(email, ip);
+    const deliver = await requestPasswordReset(email, ip);
+    if (deliver) after(deliver);
   } catch (error) {
     logger.error("password reset request error", { error: error instanceof Error ? error.message : "unknown" });
   }

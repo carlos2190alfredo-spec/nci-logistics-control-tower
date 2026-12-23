@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "@/lib/server/like";
 import { getDb } from "@/lib/server/db";
 import { computeExpiry, reconcileStatus } from "@/lib/compliance/expiry";
 import {
@@ -11,7 +12,6 @@ export async function getHazmatShipments(tenantId: string): Promise<HazmatShipme
   return getDb().hazmatShipment.findMany({
     where: { tenantId },
     orderBy: { createdAt: "desc" },
-    take: 1000,
   });
 }
 
@@ -40,7 +40,7 @@ export async function computeHazmatReadiness(
     const docs = await getDb().complianceDocument.findMany({
       where: {
         tenantId,
-        OR: refs.map((r) => ({ entityType: r.entityType, entityId: { equals: r.entityId.trim(), mode: "insensitive" as const } })),
+        OR: refs.map((r) => ({ entityType: r.entityType, entityId: { equals: escapeLikePattern(r.entityId.trim()), mode: "insensitive" as const } })),
       },
       take: 500,
     });

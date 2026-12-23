@@ -10,6 +10,20 @@
 
 ---
 
+## 2026-12-23 — Pendientes de la auditoría (ADR-070), rama `claude/pendientes-cierre`
+
+- Sin migración, sin tocar la nube. PR sin fusionar: lo aprueba el dueño.
+- Las decisiones que quedan están agrupadas al principio de `docs/BACKLOG.md`.
+- Otra sesión lleva en paralelo la paginación de viajes activos y los errores de formulario por id, y toca varios de los mismos archivos: el segundo PR que se fusione tendrá que resolver conflictos.
+
+---
+
+## 2026-12-23 — PR #32 (lote 10) fusionado y desplegado
+
+- `main` = `6de6aa8`. Datos de la sesión principal: Vercel success; `/login`, liveness y `health?scope=core` 200; `health` 503 por el antivirus (D2 sin decidir). No se repitió desde esta sesión.
+
+---
+
 ## 2026-12-13 — Lote 10 en PR (accesibilidad y detalles)
 
 - Rama `fase5/lote10-accesibilidad` desde `9a15d67`, con `main` (`da8f33a`) ya fusionado. Sin migración. PR #32 sin fusionar; lo fusiona la sesión principal cuando esté en verde. Nada tocado en la nube.

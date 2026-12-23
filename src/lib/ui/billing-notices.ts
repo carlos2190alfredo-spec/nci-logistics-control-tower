@@ -4,6 +4,7 @@ import type { PageNoticeMessages } from "@/components/ui/page-notice";
 export const billingNotices: PageNoticeMessages = {
   facturado: { tone: "success", message: "Viaje marcado como facturado. Su monto quedó congelado y ya no aparece en «Listos para facturar»." },
   "ya-facturado": { tone: "info", message: "Ese viaje ya estaba marcado como facturado." },
+  "marca-anulada": { tone: "success", message: "Marca anulada. El viaje vuelve a «Listos para facturar»." },
 };
 
 /** Avisos de las líneas financieras (`?aviso=`, ADR-063). */

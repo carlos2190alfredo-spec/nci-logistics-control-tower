@@ -28,7 +28,6 @@ export async function getTripsEligibility(
 
   const docs = await getDb().complianceDocument.findMany({
     where: { tenantId },
-    take: 2000,
   });
 
   for (const trip of trips) {
@@ -60,7 +59,6 @@ export async function getComplianceOverview(
   const docs = await getDb().complianceDocument.findMany({
     where: { tenantId },
     orderBy: [{ expiresAt: "asc" }, { createdAt: "desc" }],
-    take: 1000,
   });
   return summarizeCompliance(docs, now);
 }

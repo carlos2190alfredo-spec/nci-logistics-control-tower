@@ -4,15 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { IntegrationConnectorType } from "@/generated/prisma";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { encryptCredential } from "@/lib/integrations/credential-crypto";
 import { assertConnectorAvailable, CONNECTOR_CATALOG } from "@/lib/integrations/registry";
 
 export async function saveIntegrationConfigAction(tenantSlug: string, formData: FormData) {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.integrations.manage");
 
   const connectorType = formData.get("connectorType") as string;
   const catalogEntry = CONNECTOR_CATALOG.find((c) => c.type === connectorType);
@@ -103,9 +101,7 @@ export async function saveIntegrationConfigAction(tenantSlug: string, formData: 
 export async function toggleIntegrationAction(formData: FormData) {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const integrationId = String(formData.get("integrationId") ?? "");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.integrations.manage");
 
   const db = getDb();
   const integration = await db.tenantIntegration.findFirstOrThrow({
@@ -140,9 +136,7 @@ export async function toggleIntegrationAction(formData: FormData) {
 export async function testIntegrationAction(formData: FormData) {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const integrationId = String(formData.get("integrationId") ?? "");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.integrations.manage");
 
   const db = getDb();
   const integration = await db.tenantIntegration.findFirstOrThrow({
