@@ -15,6 +15,7 @@ Todo en local (base propia `nci_llaves`), sin tocar la nube.
 | E2E completa contra `next start` en UTC | 184 pasan y 2 inestables que pasan al reintentar (`A11Y-005`, `PWA-E2E-002`; máquina muy cargada). Solas y sin reintentos: 2 de 2 |
 | CI y E2E de GitHub | Verdes antes de traer `main` `b26f9bb` |
 | Con `main` `b26f9bb` traído | `lint`, `tsc`, `build`, `security:check` correctos; `pnpm test` 2265 de 2265; `pnpm test:db` 257 de 257. E2E no repetida en local: la corre GitHub |
+| Con `main` `40bbe85` traído (#36 y #43) | `lint`, `tsc`, `build`, `security:check`, `security:audit` correctos; `pnpm test` 2274 de 2274; `pnpm test:db` 269 de 269; E2E completa local 197 de 197 |
 | No verificado | Huella o llave física; staging y Production |
 
 ---
