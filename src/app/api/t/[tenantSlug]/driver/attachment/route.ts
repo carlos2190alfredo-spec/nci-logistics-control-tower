@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { toRecordId } from "@/lib/ids";
 import { getApiTenantAccess } from "@/lib/server/api-tenant";
 import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
@@ -99,7 +100,7 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
   }
 
   const trip = await db.trip.findFirst({
-    where: { id: tripId, tenantId: tenant.id, driverId: driver.id },
+    where: { id: toRecordId(tripId), tenantId: tenant.id, driverId: driver.id },
     select: { id: true, reference: true },
   });
   if (!trip) {

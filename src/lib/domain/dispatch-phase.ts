@@ -53,34 +53,28 @@ export function isDispatchPhaseKey(value: unknown): value is DispatchPhaseKey {
   return typeof value === "string" && DISPATCH_PHASES.some((phase) => phase.key === value);
 }
 
-/** Cuenta viajes por fase (todas las fases aparecen, aunque sea con 0). */
-export function countByDispatchPhase(trips: ReadonlyArray<{ status: TripStatus }>): Record<DispatchPhaseKey, number> {
-  const counts = Object.fromEntries(DISPATCH_PHASES.map((phase) => [phase.key, 0])) as Record<DispatchPhaseKey, number>;
-  for (const trip of trips) {
-    const phase = dispatchPhaseOf(trip.status);
-    if (phase) counts[phase] += 1;
-  }
-  return counts;
+/** Estados técnicos que caen en una fase: el filtro `?fase=` se resuelve en la base de datos (ADR-069). */
+export function statusesOfPhase(phase: DispatchPhaseKey): TripStatus[] {
+  return (Object.keys(PHASE_BY_STATUS) as TripStatus[]).filter((status) => PHASE_BY_STATUS[status] === phase);
 }
 
-/** Agrupa los viajes activos por fase (todas las fases presentes, en orden; terminales fuera). */
-export function groupByDispatchPhase<T extends { status: TripStatus }>(trips: readonly T[]): Record<DispatchPhaseKey, T[]> {
-  const groups = Object.fromEntries(DISPATCH_PHASES.map((phase) => [phase.key, [] as T[]])) as Record<DispatchPhaseKey, T[]>;
-  for (const trip of trips) {
-    const phase = dispatchPhaseOf(trip.status);
-    if (phase) groups[phase].push(trip);
+/**
+ * Cuenta viajes por fase (todas las fases aparecen, aunque sea con 0). Acepta viajes sueltos o filas ya
+ * agregadas por estado (`count`), como las de un `groupBy`.
+ */
+export function countByDispatchPhase(rows: ReadonlyArray<{ status: TripStatus; count?: number }>): Record<DispatchPhaseKey, number> {
+  const counts = Object.fromEntries(DISPATCH_PHASES.map((phase) => [phase.key, 0])) as Record<DispatchPhaseKey, number>;
+  for (const row of rows) {
+    const phase = dispatchPhaseOf(row.status);
+    if (phase) counts[phase] += row.count ?? 1;
   }
-  return groups;
+  return counts;
 }
 
 /** Vista de `/trips`: lista de tarjetas (por defecto) o tablero por columnas. Valor del query validado. */
 export type TripsView = "lista" | "tablero";
 export function parseTripsView(value: unknown): TripsView {
   return value === "tablero" ? "tablero" : "lista";
-}
-
-export function filterByDispatchPhase<T extends { status: TripStatus }>(trips: readonly T[], phase: DispatchPhaseKey | null): T[] {
-  return phase ? trips.filter((trip) => dispatchPhaseOf(trip.status) === phase) : [...trips];
 }
 
 /** Las tres capas de un estado, para mostrar la misma verdad a cada perfil. */

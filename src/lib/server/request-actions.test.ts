@@ -35,6 +35,8 @@ import { requestStatusLabel } from "@/lib/ui/status";
 import { audit } from "@/lib/server/audit";
 import { confirmRequestAsTripAction, reviewRequestAction } from "./request-actions";
 
+/** Los ids reales son UUID: uno con otra forma ya no llega a la consulta (ADR-069). */
+const REQUEST_ID = "5a000000-0000-4000-8000-000000000001";
 const TENANT = { id: "tenant-1", slug: "acme", branding: null as { supportMail: string } | null };
 const USER = { id: "user-1", name: "Ana" };
 const IDLE = { status: "idle" } as const;
@@ -47,7 +49,7 @@ function form(fields: Record<string, string>) {
 
 function sampleRequest(overrides: Record<string, unknown> = {}) {
   return {
-    id: "sr-1",
+    id: REQUEST_ID,
     tenantId: TENANT.id,
     customerAccountId: "cust-1",
     serviceTypeId: "svc-1",
@@ -119,14 +121,14 @@ beforeEach(() => {
 
 describe("confirmRequestAsTripAction", () => {
   it("solo OPERATIONS_MANAGER, DISPATCHER y TENANT_OWNER convierten (TENANT_ADMIN queda fuera como hoy)", async () => {
-    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
     expect(auth.requireTenantRole).toHaveBeenCalledWith("acme", ["OPERATIONS_MANAGER", "DISPATCHER", "TENANT_OWNER"]);
   });
 
   it("lee la solicitud acotada al tenant de la sesion, nunca a uno que venga del formulario", async () => {
-    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1", tenantId: "tenant-ajeno" }));
+    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID, tenantId: "tenant-ajeno" }));
     expect(db.serviceRequest.findFirst).toHaveBeenCalledWith({
-      where: { id: "sr-1", tenantId: "tenant-1" },
+      where: { id: REQUEST_ID, tenantId: "tenant-1" },
       include: { trip: true, customerAccount: true, serviceType: true },
     });
     expect(tx.serviceRequest.updateMany.mock.calls[0][0].where).toMatchObject({ tenantId: "tenant-1" });
@@ -135,30 +137,30 @@ describe("confirmRequestAsTripAction", () => {
 
   it("reclama la solicitud, bloquea el tenant, lee el maximo y crea el viaje, en ese orden y con tx", async () => {
     lastTripNumber = 12;
-    const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+    const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
 
     expect(result).toEqual({ status: "success", message: "Solicitud convertida en el viaje ACME-TR-0013." });
     expect(events).toEqual(["claim", "lock", "max", "create"]);
     expect(tx.serviceRequest.updateMany).toHaveBeenCalledWith({
-      where: { id: "sr-1", tenantId: "tenant-1", status: { in: ["REQUESTED", "UNDER_REVIEW", "CONFIRMED"] } },
+      where: { id: REQUEST_ID, tenantId: "tenant-1", status: { in: ["REQUESTED", "UNDER_REVIEW", "CONFIRMED"] } },
       data: { status: "CONVERTED", statusReason: null },
     });
   });
 
   it("la transaccion lleva margen de tiempo para esperar el bloqueo del tenant", async () => {
-    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
     expect(db.$transaction.mock.calls[0][1]).toEqual({ timeout: 10_000, maxWait: 5_000 });
   });
 
   it("el viaje nace CONFIRMED, sin ETA (ADR-058), sin ruta inventada y con evento visible", async () => {
     lastTripNumber = 41;
-    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
     const requestedDate = new Date("2026-12-01T15:00:00.000Z");
     expect(tx.trip.create.mock.calls[0][0]).toStrictEqual({
       data: {
         tenantId: "tenant-1",
         customerAccountId: "cust-1",
-        serviceRequestId: "sr-1",
+        serviceRequestId: REQUEST_ID,
         serviceTypeId: "svc-1",
         reference: "ACME-TR-0042",
         status: "CONFIRMED",
@@ -183,13 +185,13 @@ describe("confirmRequestAsTripAction", () => {
 
   it("la referencia sale del maximo, no del conteo de viajes (sobrevive a borrados)", async () => {
     lastTripNumber = 13; // p. ej. se borraron tres referencias E2E: contar filas daria 10
-    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
     expect(tx.trip.create.mock.calls[0][0].data.reference).toBe("ACME-TR-0014");
   });
 
   it("audita y notifica DESPUES de la transaccion, con los mismos textos de siempre", async () => {
     lastTripNumber = 12;
-    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
 
     expect(audit).toHaveBeenCalledTimes(1);
     const auditInput = vi.mocked(audit).mock.calls[0][0];
@@ -233,7 +235,7 @@ describe("confirmRequestAsTripAction", () => {
       tenant: { ...TENANT, branding: { supportMail: "operaciones@acme.test" } },
       membership: { role: "TENANT_OWNER" },
     });
-    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
     expect(vi.mocked(sendLocalNotification).mock.calls[0][0]).toMatchObject({
       channel: "EMAIL",
       recipient: "operaciones@acme.test",
@@ -241,7 +243,7 @@ describe("confirmRequestAsTripAction", () => {
   });
 
   it("refresca las vistas del tenant, las solicitudes y el portal", async () => {
-    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+    await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
       ["/t/acme", "layout"],
       ["/t/acme/requests"],
@@ -256,7 +258,7 @@ describe("confirmRequestAsTripAction", () => {
         .mockImplementationOnce(async () => sampleRequest())
         .mockImplementationOnce(async () => ({ status: "CANCELLED" }));
 
-      const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+      const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
 
       expect(result).toEqual({
         status: "error",
@@ -274,7 +276,7 @@ describe("confirmRequestAsTripAction", () => {
       db.serviceRequest.findFirst
         .mockImplementationOnce(async () => sampleRequest())
         .mockImplementationOnce(async () => null);
-      const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+      const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
       expect(result).toEqual({ status: "error", message: "La solicitud cambió mientras trabajaba. Recargue la página." });
     });
 
@@ -282,7 +284,7 @@ describe("confirmRequestAsTripAction", () => {
       tx.trip.create.mockRejectedValue(
         Object.assign(new Error("Unique constraint failed"), { code: "P2002", meta: { target: ["tenant_id", "reference"] } }),
       );
-      const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+      const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
       expect(result).toEqual({
         status: "error",
         message: "Otro usuario registro un viaje al mismo tiempo. Intente de nuevo.",
@@ -293,7 +295,7 @@ describe("confirmRequestAsTripAction", () => {
 
     it("un error inesperado no se traga: se relanza y no se audita", async () => {
       tx.trip.create.mockRejectedValue(new Error("conexion perdida"));
-      await expect(confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }))).rejects.toThrow("conexion perdida");
+      await expect(confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }))).rejects.toThrow("conexion perdida");
       expect(audit).not.toHaveBeenCalled();
     });
   });
@@ -318,7 +320,7 @@ describe("confirmRequestAsTripAction", () => {
       ],
     ])("%s", async (_caso, lookup, message) => {
       db.serviceRequest.findFirst.mockImplementation(lookup);
-      const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: "sr-1" }));
+      const result = await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
       expect(result).toEqual({ status: "error", message });
       expect(db.$transaction).not.toHaveBeenCalled();
       expect(audit).not.toHaveBeenCalled();
@@ -337,7 +339,7 @@ describe("reviewRequestAction (mensajes y roles sin cambios)", () => {
     [{ decision: "reject", reason: "no" }, "Escriba el motivo del rechazo (el cliente lo vera)."],
     [{ decision: "request_info", reason: "no" }, "Escriba que información necesita del cliente."],
   ])("%j => %s", async (fields, message) => {
-    const result = await reviewRequestAction("acme", IDLE, form({ requestId: "sr-1", ...fields }));
+    const result = await reviewRequestAction("acme", IDLE, form({ requestId: REQUEST_ID, ...fields }));
     expect(result).toEqual({ status: "error", message });
     expect(db.serviceRequest.findFirst).not.toHaveBeenCalled();
   });
