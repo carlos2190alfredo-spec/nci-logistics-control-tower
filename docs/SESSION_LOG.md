@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-23 — Guion para regenerar comprobantes sin firma
+
+- Encargo de la sesión principal. Rama `claude/regenerar-pod` desde `57075bc`. Probado con una base y un almacenamiento locales.
+- Corrección sobre el #40: el fallo no dependía de compilar la app; faltaba una prueba que comprobara la firma dibujada. Se añadió.
+
+---
+
 ## 2026-12-23 — Firma ausente en el comprobante de entrega
 
 - El registro de una E2E completa mostró `signature embed failed`; ya salía en la corrida del PR #33 y no se había leído. Se amplió `EVIDENCE-001`, falló contra `main` y pasa con el arreglo.
