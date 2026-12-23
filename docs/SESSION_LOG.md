@@ -1,5 +1,22 @@
 # SESSION LOG
 
+## 2026-12-23 — Cambio en ruta (ADR-072)
+
+- El dueño aprobó («Sí, con motivo»), respondió las reglas de estados, reconfirmación y visibilidad, y sobre las fotos eligió «entran marcadas» tras saber que la hora del teléfono no se puede garantizar.
+- Al revisar el historial se vio que el PDF de entrega del cliente imprimía los eventos internos; el PR #33 lo corrigió a la vez (COD-10) y queda su versión.
+- El dueño pidió aceptar también los incidentes en cola del conductor anterior. Sus efectos hacia operaciones y el cliente quedaron apagados a la espera de su decisión.
+- Una prueba de #36 dependía de la hora del día (documento vencido «hace una hora»); corregida.
+- El dueño decidió «Sí, avisar»: el incidente tardío ya crea el aviso interno a operaciones; el mensaje al cliente sigue sin publicarse.
+- Fusionados el #40 y el #37, se trajo `main` (`1e1ecc4`) a #36; chocaban solo los documentos.
+- Fusionados el #39 y el #41, se volvió a traer `main` (`81e2548`); chocaban solo los documentos.
+- Entró el #42 (Neon y R2) y se trajo `main` (`f014560`); solo guiones y documentos.
+- El dueño aprobó y la sesión principal fusionó el #35 (`170115a`); traído `main` a #36. Otra prueba (`MAINT-LEGACY-001`) suponía la primera página; corregida.
+- Fusionado el PR #33 en `main`, se trajo a #35 y después a #36. `trip-exceptions` suponía que sus viajes cabían en la primera página; corregida. E2E completa: 191 de 191.
+
+---
+
+---
+
 ## 2026-12-23 — Migración a Neon y R2 (ADR-075)
 
 - Production y Preview apuntan a Neon y R2; detalle, pruebas y vuelta atrás en `docs/NEON_R2_MIGRATION.md`.

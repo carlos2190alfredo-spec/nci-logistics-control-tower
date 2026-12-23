@@ -1,5 +1,16 @@
 # HANDOFF LATEST
 
+## 2026-12-23 — Cambio de unidad o conductor en ruta (ADR-072) — rama `claude/reasignar-en-ruta`
+
+- Cierra COD-22 con las decisiones del dueño (2026-12-23). Sin migración, sin variables, sin tocar la nube. PR sin fusionar.
+- La rama partía de `claude/viajes-activos-paginados`; ese PR (#35) ya está fusionado (`170115a`) y `main` está al día en la rama.
+- `assignTripAction` comparte ahora las guardas con el cambio en ruta (`lib/server/dispatch-gates.ts`). Si la rama `claude/pendientes-cierre` toca la asignación, el conflicto se resuelve ahí.
+- El dueño decidió aceptar también los incidentes en cola y que avisen a operaciones («Sí, avisar»). El mensaje al cliente de un incidente tardío se guarda sin publicar.
+
+---
+
+---
+
 ## 2026-12-23 — Migración a Neon y R2 (ADR-075)
 
 - Production y Preview apuntan a Neon y R2; detalle, pruebas y vuelta atrás en `docs/NEON_R2_MIGRATION.md`.

@@ -1,6 +1,7 @@
 import { Eye, EyeOff } from "lucide-react";
 import { ActionForm, Badge, Collapsible, SelectField, StatusBadge, SubmitButton, TextArea } from "@/components/ui";
 import { incidentFollowUpLabel, incidentFollowUps } from "@/lib/domain/incident-followup";
+import { LATE_INCIDENT_PREFIX } from "@/lib/domain/reassign";
 import { followUpIncidentAction } from "@/lib/server/incident-actions";
 import {
   incidentPriorityLabel,
@@ -22,15 +23,22 @@ export function IncidentCard({
   followUpSlug?: string;
 }) {
   const followUps = followUpSlug ? incidentFollowUps(incident.status) : [];
+  // ADR-072: lo entregó quien ya no llevaba el viaje; su mensaje al cliente no se publicó.
+  const late = incident.internalDescription.startsWith(LATE_INCIDENT_PREFIX);
+  const description = late
+    ? incident.internalDescription.slice(LATE_INCIDENT_PREFIX.length)
+    : (incident.customerMessage ?? incident.internalDescription);
   return (
     <div className="rounded-lg border border-border p-3.5" data-testid={`incident-card-${incident.id}`}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">{incident.category}</p>
         <StatusBadge label={incidentStatusLabel[incident.status]} tone={incidentStatusTone[incident.status]} />
       </div>
-      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-        {incident.customerMessage ?? incident.internalDescription}
-      </p>
+      {late ? <StatusBadge label="Subido tras el cambio" tone="warning" /> : null}
+      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{description}</p>
+      {late && incident.customerMessage ? (
+        <p className="mt-1 text-xs text-muted-foreground">Mensaje para el cliente, sin publicar: {incident.customerMessage}</p>
+      ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint-foreground">
         <Badge tone={incidentPriorityTone[incident.priority]}>
           {incidentPriorityLabel[incident.priority]}
