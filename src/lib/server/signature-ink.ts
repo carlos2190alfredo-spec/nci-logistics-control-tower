@@ -52,3 +52,18 @@ export async function signatureHasInk(dataUrl: string): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Vuelve a codificar una firma guardada antes de meterla en un PDF. pdfkit descomprime el PNG de forma asíncrona:
+ * con datos dañados lanzaba fuera de todo `try` y la aprobación quedaba colgada. `null` si no se puede leer.
+ */
+export async function cleanSignaturePng(dataUrl: string): Promise<Buffer | null> {
+  const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) return null;
+  try {
+    const sharp = await loadSharp();
+    return await sharp(Buffer.from(match[1], "base64"), { limitInputPixels: SIGNATURE_MAX_PIXELS * 4 }).png().toBuffer();
+  } catch {
+    return null;
+  }
+}

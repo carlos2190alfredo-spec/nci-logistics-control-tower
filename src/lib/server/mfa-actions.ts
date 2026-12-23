@@ -35,13 +35,22 @@ const recoverySchema = z.object({
   code: z.string().min(10),
 });
 
+const TOO_MANY_ATTEMPTS = "Demasiados intentos. Espere unos minutos.";
+
+/** Tope de intentos de contraseña y código sobre la propia cuenta (SEG-07): una sesión robada no puede probar sin fin. */
+async function tooManyAccountAttempts(userId: string) {
+  const rate = await enforceRateLimit({ scope: "auth.mfa.manage", key: userId, limit: 10, windowSeconds: 900 });
+  if (!rate.allowed) logger.warn("mfa manage rate limited", { userId });
+  return !rate.allowed;
+}
+
 export async function verifyMfaLoginAction(_: { error: string } | null, formData: FormData) {
   const session = await getPartialSession();
   if (!session) redirect("/login");
   if (session.authLevel !== "PARTIAL_MFA_PENDING") redirect("/login");
 
   const userRate = await enforceRateLimit({
-    scope: "mfa.verify",
+    scope: "auth.mfa.verify",
     key: session.userId,
     limit: 10,
     windowSeconds: 900,
@@ -142,6 +151,7 @@ export async function activateMfaAction(_: { error: string } | { recoveryCodes: 
 
   const parsed = totpSchema.safeParse({ code: formData.get("code") });
   if (!parsed.success) return { error: "Ingrese un código de 6 dígitos." };
+  if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
 
   const result = await verifyAndActivateMfa(user.id, parsed.data.code);
   if ("error" in result) {
@@ -166,6 +176,7 @@ export async function deactivateMfaAction(_: { error: string } | { ok: boolean }
 
   const password = formData.get("password");
   if (!password || typeof password !== "string") return { error: "Ingrese su contraseña." };
+  if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
 
   const dbUser = await getDb().user.findUnique({ where: { id: user.id } });
   if (!dbUser) return { error: "Error interno." };
@@ -190,6 +201,7 @@ export async function regenerateCodesAction(_: { error: string } | { recoveryCod
 
   const password = formData.get("password");
   if (!password || typeof password !== "string") return { error: "Ingrese su contraseña." };
+  if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
 
   const dbUser = await getDb().user.findUnique({ where: { id: user.id } });
   if (!dbUser) return { error: "Error interno." };
@@ -234,6 +246,7 @@ export async function requireRecentMfaOrPasswordAction(_: unknown, formData: For
 
     const code = formData.get("code");
     if (!code || typeof code !== "string") return { error: "Ingrese su código MFA." };
+    if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
 
     const mfaResult = await verifyMfaCode(user.id, code);
     if (!mfaResult.valid) return { error: "Código incorrecto." };
@@ -253,6 +266,7 @@ export async function requireRecentMfaOrPasswordAction(_: unknown, formData: For
 
   const password = formData.get("password");
   if (!password || typeof password !== "string") return { error: "Ingrese su contraseña." };
+  if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
 
   const dbUser = await getDb().user.findUnique({ where: { id: user.id } });
   if (!dbUser) return { error: "Error interno." };

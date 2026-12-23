@@ -1,51 +1,54 @@
 # BACKLOG
 
-## Producción — bloqueantes externos (fuera del alcance del código)
+## Requiere decisión del dueño (2026-12-23)
 
-- Configurar remote Git (GitHub/GitLab) y conectar CI (workflows ya listos en `.github/workflows/`).
-- Provisionar PostgreSQL managed (RDS/Cloud SQL/Supabase).
-- Provisionar bucket S3 con acceso privado y CORS.
-- Configurar proveedor SMTP transaccional (SES/SendGrid/Postmark/Resend) con dominio verificado.
-- Provisionar dominio + certificado TLS.
-- Configurar vault de secretos (SSM/Doppler/Vault).
-- Programar backups automatizados y DR drill trimestral.
-- Programar `pnpm demo:reset` con cron si se mantienen tenants demo en un entorno compartido.
-- Configurar sink de logs (CloudWatch/Datadog/Grafana Cloud).
+Detalle y propuesta en una línea. Nada de esto se ha implementado.
 
-**Nota:** el rate-limit ya es multi-instancia (persistido en PostgreSQL,
-`RateLimitProvider` conmutable). Redis solo seria una optimizacion de
-rendimiento, no un requisito de correccion.
+### Operación y permisos
+- **Antivirus (D2), decidido el 2026-12-23:** sigue apagado («solo fotos»). Queda una consecuencia: los PDF siguen en cuarentena y se puede aprobar una evidencia sin ningún archivo liberado (COD-09). Propuesta: exigir al menos una foto liberada.
+- **Decidido el 2026-12-23:** reasignar en un viaje en ruta, sí (lo lleva otra sesión); ver el viaje sin señal (D9), sí (PR aparte); ubicación en vivo, para después.
+- **Texto de consentimiento (D10, ADR-057):** pendiente de revisión.
+- **TENANT_ADMIN** no asigna ni aprueba evidencia, y ve el feedback aunque la matriz no lo diga igual en todas las pantallas (AUTZ-07). Propuesta: que la matriz de permisos sea la única fuente.
+- **Responsable de seguridad y incidencias:** con ADR-069 ya no las registra. Propuesta: confirmarlo o añadir el rol.
+- **Bloquear un equipo al vencer su servicio** (hoy solo bloquea una orden abierta). Propuesta: solo avisar.
+- **Mensaje del conductor visible al cliente sin revisión.** Propuesta: que operaciones lo apruebe.
 
-Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
+### Cuentas y planes
+- Funciones de plan que no se aplican (AUTZ-06). Propuesta: aplicarlas al vender planes distintos.
+- Revalidación reciente (ADR-019) sin usar en acciones sensibles (SEG-08). Propuesta: exigirla en roles, integraciones y anulaciones.
+- Un código TOTP se puede reutilizar dentro de su ventana (SEG-07): pide una columna y migrar la nube.
 
-## Decisiones del dueño pendientes (2026-12-05)
+### Datos y modelo
+- Estado de activos como enum y documentos de cumplimiento enlazados por UUID: piden migración.
+- Unir facturación y rentabilidad (FIN-13).
 
-- **ADR-054 (fusionado, PR #13, interruptor encendido el 2026-12-05):** confirmar la primera liberación real en Production (foto «disponible» o cron con re-escaneados).
-- **PDF sin antivirus:** siguen en cuarentena mientras ClamAV esté apagado. Opción B gratuita: ClamAV en Oracle Cloud Always Free (mantenimiento propio); opción de pago: reactivar Fly.io.
+### Producto
+- Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.
+- Integraciones reales, WhatsApp y WebAuthn/FIDO2.
+- Revisión legal de la IA externa (D7) y de los consentimientos.
 
-## Hallazgos del recorrido con sesión (2026-12-05, detalle en VERIFICATION_LATEST)
+### Del dueño, fuera del código
+- Probar un acceso con MFA en Production; activar el respaldo diario y las alertas (`OPERATIONS_BACKUP_AND_ALERTS.md`); sink de logs y dominio propio.
+- Cargar reglas regulatorias (`ComplianceRule`) y registrar odómetros.
+- Demostración: nombre de la empresa, correo del propietario y plan de Supabase.
+- Borrar en staging el viaje TR-0011 y la tarifa de 100.00 USD del recorrido del 2026-12-05.
 
-> Tildes, fechas, estado de archivos y precarga: corregidos en `fase4/ui-hallazgos` (ADR-055), pendiente de fusionar. Quedan: descarga de evidencia desde el centro de control y la carga pegada de los botones.
+## Pendiente técnico
 
-- Tildes y eñes que faltan en la interfaz (login, Resumen, Viajes, Configuración, conductor).
-- Fechas: lista de viajes en formato mes/día; unificar a día/mes (es-PA) con el helper de `datetime.ts`.
-- Botones «Asignar»/«Avanzar» con carga pegada de forma intermitente: reproducir con un clic humano; los datos sí se guardan.
-- Mostrar al propietario el estado de cada archivo de evidencia y permitir bajarlo (hoy solo el portal del cliente).
-- Precarga excesiva de variantes de `/trips`.
-- Datos de prueba de este recorrido: viaje TR-0011 y una tarifa de 100.00 USD en Panatruck Demo (staging).
+- `@smithy/core` 3.29.2 sigue marcada como obsoleta (fallo al ocultar datos con un logger propio). Ningún cliente S3 del proyecto usa logger propio: sin exposición. Subirlo con el próximo salto del SDK de AWS, probando contra el almacenamiento real.
+- `service-workflow.spec.ts`: 1 falla intermitente de 9 corridas sin causa registrada.
+- Listados de contenedores, carga peligrosa y cumplimiento sin paginar (se dibujan 1 000 filas).
+- Mejora del render visual de la firma en el POD PDF.
+- `actions.ts` demasiado grande (solo refactor; no se recomienda ahora).
 
-## Evidencia (ADR-059, 2026-12-07)
+## Resuelto (entradas anteriores, comprobadas el 2026-12-23)
 
-- Ofrecer la evidencia en el historial de viajes cerrados.
-
-## Mejoras post-lanzamiento
-
-- Actualizar `@smithy/core` (3.29.1/3.29.2 marcadas como obsoletas por un fallo de ocultamiento en loggers personalizados; la app no usa logger personalizado en el cliente S3, revisar igualmente).
-- `service-workflow.spec.ts`: 1 falla intermitente de 9 corridas sin registrar la causa (tras endurecer la línea 175).
-
-- **WebAuthn/FIDO2** como segundo factor adicional (MFA-VULN-008).
-- Mejora del render visual de firma en el POD PDF.
-- Conectar WhatsApp real (hoy es integracion `disabled` conmutable en el registry).
+- ~~Remoto Git y CI, PostgreSQL y almacenamiento gestionados, SMTP, secretos y despliegue~~ (ADR-036, staging/Production; quedan los puntos del dueño de arriba).
+- ~~ADR-054: primera liberación real~~ queda como comprobación del dueño junto con D2.
+- ~~Tildes y fechas día/mes~~ (ADR-055) · ~~botones con carga pegada~~ (ADR-060, Next 16.5.1) · ~~estado y descarga de evidencia~~ (ADR-059) · ~~precarga de `/trips`~~ (PR #14).
+- ~~Ofrecer la evidencia en el historial~~ (ADR-065).
+- ~~Escapar `%`/`_` en las búsquedas~~ y ~~dejar de guardar puntos de demostración en viajes reales~~ (ADR-069).
+- ~~`STREAM-DUP-001` supera los 30 s con la máquina cargada~~ (ADR-069: plazo de 120 s).
 
 ## Programa Panamá — pendientes (post-piloto)
 
@@ -79,7 +82,3 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 - ~~Modo soporte auditado con banner visible y cierre auditado~~ (2026-07-22 — sección 22 del spec)
 - ~~E2E de módulos Panamá (cumplimiento, contenedores, hazmat, mantenimiento, finanzas, tenant isolation)~~ (2026-07-22 — 10/10 verde)
 - ~~Estabilización E2E contra rate-limit MFA~~ (2026-07-23 — globalSetup + retries + beforeEach por spec)
-
-> Rediseño responsive (ADR-056, rama `fase4/ui-premium`): quedan unificar el menú de administración con el operativo (decisión del dueño), reducir el HTML de `/trips` (1,55 MB con 34 viajes), escapar `%`/`_` en las listas con `?q=`, auditar con sesión la plataforma y llevar barra inferior/búsqueda al portal del cliente.
-
-> ETA y mapa (ADR-058): dejar de guardar los puntos de demostración en `routePoints` de viajes reales (fase de rutas); la ETA escrita no se actualiza sola.

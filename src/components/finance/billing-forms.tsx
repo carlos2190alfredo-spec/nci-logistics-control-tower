@@ -46,3 +46,13 @@ export function VoidLineForm({ action, label }: { action: Action; label: string 
     </ServerForm>
   );
 }
+
+/** Deshace una marca de «facturado» con su motivo (FIN-09). */
+export function AnnulMarkForm({ action, reference }: { action: Action; reference: string }) {
+  return (
+    <ServerForm action={action} className="flex flex-wrap items-end gap-2" label={`Anular la marca de ${reference}`} testId={`annul-mark-${reference}`}>
+      <Field className="w-52" label="Motivo" maxLength={300} name="reason" />
+      <SubmitButton size="sm" variant="outline">Anular marca</SubmitButton>
+    </ServerForm>
+  );
+}

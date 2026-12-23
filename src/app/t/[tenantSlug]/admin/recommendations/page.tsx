@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "@/lib/server/like";
 import { Brain, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
@@ -88,8 +89,8 @@ export default async function TenantRecommendationsPage({
 
   if (pg.search) {
     baseWhere.OR = [
-      { title: { contains: pg.search, mode: "insensitive" } },
-      { description: { contains: pg.search, mode: "insensitive" } },
+      { title: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+      { description: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
     ];
   }
   if (pg.filters.status) {

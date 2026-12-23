@@ -1,5 +1,24 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Pendientes de la auditoría (ADR-069), rama `claude/pendientes-cierre`
+
+Todo en local (base `nci_pend`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas nuevas contra el código anterior | Permisos y evidencia: 8 de 9 fallan (la novena, CR-03, falla al revertir solo ese arreglo). Dinero: 8 de 8. PDF y CSV: 5. Cuenta, permisos, búsquedas y topes: 8 de 8. Firma dañada: se cuelga. Rutas demo: fallan |
+| `lint`, `tsc --noEmit` | Sin errores |
+| `pnpm test` | 2258 de 2258 |
+| `pnpm test:db` | 232 de 232 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| `pnpm build` y E2E completa contra `next start` en UTC | 185 de 185 (12,2 min). Un primer intento no llegó a correr por falta de variables locales |
+| Migración | No hay |
+| No verificado | Staging, Production, teléfono real, envío real de correo |
+
+PR #32 (lote 10): fusionado (`6de6aa8`) y desplegado según la sesión principal (Vercel success; `/login`, liveness y `health?scope=core` 200; `health` 503 por antivirus). No se repitió aquí.
+
+---
+
 ## 2026-12-13 — PR #32 al día con `main` (`da8f33a`, incluye el lote 9)
 
 | Verificación | Resultado |
