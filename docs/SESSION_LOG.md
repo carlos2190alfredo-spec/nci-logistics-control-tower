@@ -8,6 +8,7 @@
 - Una prueba de #36 dependía de la hora del día (documento vencido «hace una hora»); corregida.
 - El dueño decidió «Sí, avisar»: el incidente tardío ya crea el aviso interno a operaciones; el mensaje al cliente sigue sin publicarse.
 - Fusionados el #40 y el #37, se trajo `main` (`1e1ecc4`) a #36; chocaban solo los documentos.
+- Fusionados el #39 y el #41, se volvió a traer `main` (`81e2548`); chocaban solo los documentos.
 - El dueño aprobó y la sesión principal fusionó el #35 (`170115a`); traído `main` a #36. Otra prueba (`MAINT-LEGACY-001`) suponía la primera página; corregida.
 - Fusionado el PR #33 en `main`, se trajo a #35 y después a #36. `trip-exceptions` suponía que sus viajes cabían en la primera página; corregida. E2E completa: 191 de 191.
 
