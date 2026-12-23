@@ -1,5 +1,18 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — PR #36 al día con `main` en `f014560` (PR #42, Neon y R2)
+
+El #42 solo trae guiones (`scripts/neon/`) y documentos; `src`, `tests`, `prisma` y las dependencias no cambian.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2272 de 2272 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| `test:db` y E2E en local | No se repitieron (258 y 196 de 196 con el mismo código); los corre GitHub |
+
+---
+
 ## 2026-12-23 — PR #36 al día con `main` en `81e2548` (PR #39 y #41)
 
 Chocaban solo los cuatro documentos; se conservan todas las entradas.
