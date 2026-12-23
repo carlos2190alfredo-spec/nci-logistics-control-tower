@@ -1,5 +1,13 @@
 # HANDOFF LATEST
 
+## 2026-12-23 — Comprobante de entrega sin firma (rama `claude/firma-en-pod`)
+
+- Lo introdujo el PR #33 (`9bc3e9d`), que ya está desplegado según la sesión principal.
+- El POD se guarda al aprobar: los aprobados mientras tanto siguen sin firma aunque se despliegue el arreglo. La firma sigue guardada en la base, así que se pueden volver a generar; hacerlo toca la nube y lo decide el dueño.
+- Buscar en los registros de Vercel el aviso `signature embed failed` dice qué viajes quedaron así.
+
+---
+
 ## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069) — rama `claude/viajes-activos-paginados`
 
 - Sesión derivada, desde `origin/main` `6de6aa8`. Sin migración, sin variables, sin tocar la nube. PR sin fusionar: lo decide el dueño.

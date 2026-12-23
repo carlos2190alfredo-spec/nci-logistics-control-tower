@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-23 — Firma ausente en el comprobante de entrega
+
+- El registro de una E2E completa mostró `signature embed failed`; ya salía en la corrida del PR #33 y no se había leído. Se amplió `EVIDENCE-001`, falló contra `main` y pasa con el arreglo.
+- Sin migración, sin tocar la nube y sin fusionar.
+
+---
+
 ## 2026-12-23 — Cierre de pendientes de la auditoría (ADR-070)
 
 - Encargo de la sesión principal. Rama `claude/pendientes-cierre` desde `6de6aa8`. Se registró la fusión del PR #32.

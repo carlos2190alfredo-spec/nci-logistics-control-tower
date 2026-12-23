@@ -6,6 +6,7 @@ import { DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { PrismaClient } from "../../src/generated/prisma";
 import { login } from "./helpers/auth";
 import { createThrowawayMember, createThrowawayTenant, destroyThrowawayTenant, type ThrowawayTenant } from "./helpers/tenant-factory";
+import { pdfText } from "../helpers/pdf-text";
 
 /** ADR-059: operaciones ve la evidencia antes de aprobarla; nadie más (rol u otra empresa) puede abrirla. */
 
@@ -149,7 +150,12 @@ test("EVIDENCE-001 operaciones ve foto, firma y observación antes de aprobar", 
   expect(podResponse.status()).toBe(303);
   const podFile = await page.request.get(podResponse.headers().location);
   expect(podFile.headers()["content-disposition"]).toContain("attachment");
-  expect((await podFile.body()).subarray(0, 4).toString()).toBe("%PDF");
+  const podBytes = await podFile.body();
+  expect(podBytes.subarray(0, 4).toString()).toBe("%PDF");
+  // La firma va dibujada en el POD de la app compilada: allí pdfkit usa otro `Buffer` que en las pruebas unitarias.
+  expect(pdfText(podBytes)).toContain("Firma capturada digitalmente por Ana Receptora");
+  expect(pdfText(podBytes)).not.toContain("no representable");
+  expect(podBytes.toString("latin1")).toContain("/Subtype /Image");
 });
 
 test("EVIDENCE-002 el despachador ve el nombre del archivo, pero no puede abrirlo", async ({ page }) => {
