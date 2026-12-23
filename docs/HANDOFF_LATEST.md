@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-23 — Huella o llave de acceso en PR en borrador (ADR-074)
+
+- Rama `feat/llaves-webauthn` desde `6de6aa8`, independiente de la de ubicación en vivo. Migración `20261223060000_passkeys` (dos tablas nuevas), aplicada solo en una base local propia. Dos paquetes nuevos (`@simplewebauthn`, MIT); sin servicios ni costos.
+- **Orden de despliegue:** respaldar, aplicar la migración y después fusionar: la pantalla de verificación de MFA consulta las llaves.
+- Si este PR y el de ubicación en vivo se fusionan, el segundo tendrá conflictos sencillos en `schema.prisma`, `account-claim.ts`, `cron-maintenance.ts` y estos documentos (se conservan ambas partes).
+- Pendiente del dueño (ADR-074): probar con su huella en el dominio real; fijar el dominio antes de que la gente registre llaves.
+
+---
+
 ## 2026-12-13 — Lote 10 en PR (accesibilidad y detalles)
 
 - Rama `fase5/lote10-accesibilidad` desde `9a15d67`, con `main` (`da8f33a`) ya fusionado. Sin migración. PR #32 sin fusionar; lo fusiona la sesión principal cuando esté en verde. Nada tocado en la nube.

@@ -1,5 +1,14 @@
 # SESSION LOG
 
+## 2026-12-23 — Huella o llave de acceso (ADR-074)
+
+- Pedido por el dueño (relayado por la sesión coordinadora). Rama `feat/llaves-webauthn` desde `origin/main` `6de6aa8`, base local propia, PR en borrador sin fusionar.
+- Las pruebas unitarias y de base de datos fallaron antes de escribir el código. Una revisión independiente del diff no encontró forma de saltarse el segundo factor y sí tres fallos que se corrigieron (llave que podía revivir al reactivar el TOTP, baja imposible sin el teléfono, verificación dependiente de la tabla de llaves). El límite de intentos de las acciones MFA antiguas lo añade el PR #33; aquí las llaves usan sus mismos nombres de límite y no se duplica.
+- Queda abierto SEG-07: un código TOTP se puede reutilizar mientras está vigente.
+- No probado con un aparato físico. Sin tocar la nube.
+
+---
+
 ## 2026-12-13 — Fusión del PR #29 registrada
 
 - El dueño respondió «Sí, cuando pase»; la sesión principal fusionó (`ed92e49`) con los 5 checks en verde sobre `f56ea0a`. Vercel completó el despliegue. Registro en commit local, para que viaje con el próximo lote. No se empezó otro lote ni se tocó la nube.

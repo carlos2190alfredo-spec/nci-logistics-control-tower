@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-13
 
+> **En PR en borrador (rama `feat/llaves-webauthn`, con migración sin aplicar en la nube) — ADR-074:** huella o llave de acceso (WebAuthn) como segundo factor adicional al código TOTP; el TOTP y los códigos de recuperación no cambian. Alta y baja piden contraseña y código; los desafíos son de un solo uso. Las llaves quedan atadas al dominio configurado. La migración se aplica antes de fusionar. No probado con un aparato físico. No fusionado.
+
 > **En revisión (rama `fase5/lote10-accesibilidad`, sin migración):** lote 10 del plan de arreglos. Contraste del botón naranja y de las pestañas, foco sobre la barra inferior, un título por pantalla, «Página no encontrada» ante ids rotos o inexistentes con salida al panel, Esc en el buscador, tablas alcanzables con teclado, tildes, evidencia que no cambia de estado si el archivo no sube, y el identificador de empresa «pod» reservado. Índices (DB-10) medidos y no añadidos.
 
 > **PR #31 fusionado en `main` (`da8f33a`, 2026-12-13, sin migración) — ADR-068:** lote 9 del plan de arreglos. El copiloto muestra un informe calculado aquí (INT-03); la IA externa queda apagada hasta la revisión legal y, cuando se encienda, sin nombres ni texto libre, con topes (INT-04, INT-05, INT-07); las integraciones sin proveedor se ocultan y se rechazan (INT-09); la ruta no se vuelve a pedir (INT-10) y se retiran controles sin salida (COD-21). No probado contra DeepSeek real.

@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { getPartialSession } from "@/lib/server/auth";
 import { MfaVerifyForm } from "@/components/mfa-verify-form";
+import { PasskeyLogin } from "@/components/security/passkey-login";
+import { logger } from "@/lib/server/logger";
+import { countPasskeys } from "@/lib/server/passkeys";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Verificación en dos pasos", robots: "noindex, nofollow" };
@@ -10,6 +13,13 @@ export default async function MfaVerifyPage() {
   const session = await getPartialSession();
   if (!session) redirect("/login");
   if (session.authLevel !== "PARTIAL_MFA_PENDING") redirect("/login");
+  // Si las llaves no se pueden leer, el código de 6 dígitos tiene que seguir funcionando.
+  const hasPasskey = await countPasskeys(session.userId)
+    .then((count) => count > 0)
+    .catch((error: unknown) => {
+      logger.error("passkeys unavailable", { service: "auth", outcome: "DEGRADED", reason: error instanceof Error ? error.message : "unknown" });
+      return false;
+    });
 
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
@@ -27,7 +37,8 @@ export default async function MfaVerifyPage() {
           <p className="mt-4 text-sm text-muted-foreground">
             Ingrese el código de 6 dígitos de su aplicación autenticadora para completar el inicio de sesión.
           </p>
-          <div className="mt-6">
+          <div className="mt-6 grid gap-4">
+            {hasPasskey ? <PasskeyLogin /> : null}
             <MfaVerifyForm />
           </div>
         </div>

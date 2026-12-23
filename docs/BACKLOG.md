@@ -43,7 +43,7 @@ Ver [`DEPLOYMENT.md`](DEPLOYMENT.md).
 - Actualizar `@smithy/core` (3.29.1/3.29.2 marcadas como obsoletas por un fallo de ocultamiento en loggers personalizados; la app no usa logger personalizado en el cliente S3, revisar igualmente).
 - `service-workflow.spec.ts`: 1 falla intermitente de 9 corridas sin registrar la causa (tras endurecer la línea 175).
 
-- **WebAuthn/FIDO2** como segundo factor adicional (MFA-VULN-008).
+- ~~**WebAuthn/FIDO2** como segundo factor adicional (MFA-VULN-008)~~: hecho en ADR-074.
 - Mejora del render visual de firma en el POD PDF.
 - Conectar WhatsApp real (hoy es integracion `disabled` conmutable en el registry).
 
