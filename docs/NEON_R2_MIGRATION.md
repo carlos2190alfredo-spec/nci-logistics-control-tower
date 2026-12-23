@@ -4,7 +4,7 @@ Objetivo del dueño: que la app de demostración no cueste nada. No hay clientes
 
 ## Estado al 2026-12-23
 
-**Production y Preview usan Neon y R2** (ADR-075). Supabase ya no recibe tráfico de la app publicada; no se ha borrado ni pausado.
+**Production y Preview usan Neon y R2** (ADR-075). El proyecto de Supabase `nci-lct-staging` se **borró** el 2026-12-23 con el OK del dueño.
 
 | Comprobación | Resultado |
 |---|---|
@@ -18,7 +18,7 @@ Objetivo del dueño: que la app de demostración no cueste nada. No hay clientes
 
 No probado: subir un archivo desde la interfaz publicada.
 
-Vuelta atrás: promover en Vercel un despliegue anterior al cambio (conserva las variables de Supabase). Los datos escritos después en Neon no vuelven.
+Sin vuelta atrás a Supabase. Última copia cifrada de su base: `~/nci-lct-respaldo/backups/supabase-final` (los archivos ya están en R2).
 
 ## Respaldo
 

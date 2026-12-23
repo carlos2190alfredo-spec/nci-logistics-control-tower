@@ -15,4 +15,4 @@ El dueño quiere que sus proyectos no cuesten. El proyecto Supabase de esta app 
 - Neon Free: 100 CU-horas al mes, 1 GB, 6 horas de restauración, sin SLA; al agotar las horas la base se suspende.
 - Ningún monitor debe llamar a `/api/internal/health`: solo a `/api/internal/liveness`.
 - El respaldo diario sale de una Mac del dueño (launchd) y necesita Docker.
-- Vuelta atrás: promover en Vercel un despliegue anterior al 2026-12-23 (conserva sus variables) mientras Supabase exista.
+- El proyecto de Supabase se borró el 2026-12-23: no hay vuelta atrás a él.
