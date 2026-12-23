@@ -14,6 +14,8 @@ import {
 export type TripProfitability = {
   tripId: string;
   reference: string;
+  customerId: string;
+  customerCode: string;
   customerName: string;
   route: string;
   driverId: string;
@@ -116,7 +118,8 @@ export async function getTenantProfitability(
         reference: true,
         origin: true,
         destination: true,
-        customerAccount: { select: { name: true } },
+        customerAccountId: true,
+        customerAccount: { select: { name: true, code: true } },
         driverId: true,
         driver: { select: { name: true, code: true } },
         vehicle: { select: { code: true } },
@@ -174,6 +177,8 @@ export async function getTenantProfitability(
     string,
     {
       reference: string;
+      customerId: string;
+      customerCode: string;
       customerName: string;
       route: string;
       driverId: string;
@@ -187,6 +192,8 @@ export async function getTenantProfitability(
   for (const e of entries) {
     const cur = byTrip.get(e.tripId) ?? {
       reference: e.trip.reference,
+      customerId: e.trip.customerAccountId,
+      customerCode: e.trip.customerAccount?.code ?? "",
       customerName: e.trip.customerAccount?.name ?? "",
       route: `${e.trip.origin} → ${e.trip.destination}`,
       driverId: e.trip.driverId ?? "",
@@ -213,6 +220,8 @@ export async function getTenantProfitability(
     trips.push({
       tripId,
       reference: data.reference,
+      customerId: data.customerId,
+      customerCode: data.customerCode,
       customerName: data.customerName,
       route: data.route,
       driverId: data.driverId,
@@ -227,9 +236,13 @@ export async function getTenantProfitability(
   // Desempate por referencia: el orden de los viajes con el mismo margen no depende del orden de lectura.
   trips.sort((a, b) => b.summary.margin - a.summary.margin || a.reference.localeCompare(b.reference));
   const total = aggregateProfitability(trips.map((t) => t.summary));
-  const byClient = groupBy(trips, (t) => ({ key: t.customerName || "—", label: t.customerName || "Sin cliente" }));
+  // Por cliente y por conductor se agrupa por id (dos pueden llamarse igual).
+  const byClient = disambiguate(
+    groupBy(trips, (t) => ({ key: t.customerId, label: t.customerName || "Sin cliente" })),
+    new Map(trips.map((t) => [t.customerId, t.customerCode])),
+  );
   const byRoute = groupBy(trips, (t) => ({ key: t.route, label: t.route }));
-  // Por conductor se agrupa por id (dos conductores pueden llamarse igual); si dos filas comparten nombre se añade el código.
+  // Si dos filas comparten nombre se añade el código.
   const byDriver = disambiguate(
     groupBy(trips, (t) => ({ key: t.driverId || "—", label: t.driverName || "Sin conductor" })),
     new Map(trips.filter((t) => t.driverId).map((t) => [t.driverId, t.driverCode])),

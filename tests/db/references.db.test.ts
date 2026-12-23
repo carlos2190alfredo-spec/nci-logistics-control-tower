@@ -286,9 +286,8 @@ describe("Nuevo viaje (solicitud CONVERTED + viaje CONFIRMED en una transacción
         [1, "PICKUP", t.id],
         [2, "DELIVERY", t.id],
       ]);
-      const points = stored.routePoints as { label: string }[];
-      expect(points).toHaveLength(3);
-      expect([points[0].label, points[2].label]).toEqual(["Colón", "Balboa"]);
+      // Empresa real: no se guardan coordenadas inventadas.
+      expect(stored.routePoints).toEqual([]);
     } finally {
       await destroyTestTenant(db, t.id);
     }

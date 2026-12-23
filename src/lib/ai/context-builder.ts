@@ -15,7 +15,7 @@ export async function buildTenantContext(tenantId: string): Promise<TenantContex
     vehiclesWithTrips,
     totalDrivers,
     activeDrivers,
-    incidentsByDriver,
+    recentIncidents,
     tripsLast7d,
     tripsLast30d,
     deliveredLast7d,
@@ -34,10 +34,9 @@ export async function buildTenantContext(tenantId: string): Promise<TenantContex
     }),
     db.driver.count({ where: { tenantId } }),
     db.driver.count({ where: { tenantId, status: "AVAILABLE" } }),
-    db.incident.groupBy({
-      by: ["tripId"],
-      where: { tenantId, createdAt: { gte: d30 } },
-      _count: true,
+    db.incident.findMany({
+      where: { tenantId, createdAt: { gte: d30 }, trip: { driverId: { not: null } } },
+      select: { trip: { select: { driverId: true, driver: { select: { name: true } } } } },
     }),
     db.trip.count({ where: { tenantId, createdAt: { gte: d7 } } }),
     db.trip.count({ where: { tenantId, createdAt: { gte: d30 } } }),
@@ -87,10 +86,19 @@ export async function buildTenantContext(tenantId: string): Promise<TenantContex
   });
 
   const recurringAlerts = await db.operationalAlert.findMany({
-    where: { status: "ACTIVE", occurrenceCount: { gte: 3 } },
+    where: { tenantId, status: "ACTIVE", occurrenceCount: { gte: 3 } },
     select: { title: true, occurrenceCount: true },
     take: 10,
   });
+
+  // Por conductor, no por viaje: la regla habla de conductores.
+  const incidentsByDriver = new Map<string, { driverId: string; name: string; count: number }>();
+  for (const { trip } of recentIncidents) {
+    if (!trip?.driverId || !trip.driver) continue;
+    const current = incidentsByDriver.get(trip.driverId) ?? { driverId: trip.driverId, name: trip.driver.name, count: 0 };
+    current.count += 1;
+    incidentsByDriver.set(trip.driverId, current);
+  }
 
   const fileGrowthPercent = totalFiles30dAgo > 0
     ? Math.round(((totalFilesNow - totalFiles30dAgo) / totalFiles30dAgo) * 100)
@@ -107,11 +115,7 @@ export async function buildTenantContext(tenantId: string): Promise<TenantContex
     drivers: {
       totalDrivers,
       activeDrivers,
-      driversWithIncidentsLast30d: incidentsByDriver.map((g) => ({
-        driverId: g.tripId ?? "unknown",
-        name: "N/A",
-        count: g._count,
-      })),
+      driversWithIncidentsLast30d: [...incidentsByDriver.values()],
       idleDrivers,
     },
     operations: {

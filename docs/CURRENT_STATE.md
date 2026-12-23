@@ -1,10 +1,12 @@
 # CURRENT STATE
 
-Fecha: 2026-12-13
+Fecha: 2026-12-23
 
 > **En revisión (rama `claude/conductor-sin-senal`, sin migración, sin servicios nuevos) — ADR-071 (D9):** el conductor puede cerrar y abrir la app sin señal y ve sus viajes en solo lectura, desde una copia mínima en el teléfono que se borra al salir o al entrar otra persona o empresa y caduca a las 24 horas. No se guarda ninguna página con sesión. Sin probar en un teléfono real.
 
-> **En revisión (rama `fase5/lote10-accesibilidad`, sin migración):** lote 10 del plan de arreglos. Contraste del botón naranja y de las pestañas, foco sobre la barra inferior, un título por pantalla, «Página no encontrada» ante ids rotos o inexistentes con salida al panel, Esc en el buscador, tablas alcanzables con teclado, tildes, evidencia que no cambia de estado si el archivo no sube, y el identificador de empresa «pod» reservado. Índices (DB-10) medidos y no añadidos.
+> **En revisión (rama `claude/pendientes-cierre`, sin migración, sin servicios nuevos) — ADR-070:** cierre de los pendientes de la auditoría: permisos de estado, incidencias y evidencia; dinero, fechas y topes de exportación; intentos sobre la cuenta, restablecimiento, integraciones solo del propietario, aislamiento del contexto de IA, búsquedas con `%`/`_`, firma dañada en el POD y puntos de ruta solo en demos. Las decisiones que quedan están en `BACKLOG.md`. Nada tocado en la nube.
+
+> **PR #32 fusionado en `main` (`6de6aa8`) y desplegado (sin migración):** lote 10 del plan de arreglos. Contraste del botón naranja y de las pestañas, foco sobre la barra inferior, un título por pantalla, «Página no encontrada» ante ids rotos o inexistentes con salida al panel, Esc en el buscador, tablas alcanzables con teclado, tildes, evidencia que no cambia de estado si el archivo no sube, y el identificador de empresa «pod» reservado. Índices (DB-10) medidos y no añadidos. Comprobación tras el despliegue, hecha por la sesión principal (no repetida aquí): Vercel success; `/login`, liveness y `health?scope=core` 200; `health` 503 por el antivirus.
 
 > **PR #31 fusionado en `main` (`da8f33a`, 2026-12-13, sin migración) — ADR-068:** lote 9 del plan de arreglos. El copiloto muestra un informe calculado aquí (INT-03); la IA externa queda apagada hasta la revisión legal y, cuando se encienda, sin nombres ni texto libre, con topes (INT-04, INT-05, INT-07); las integraciones sin proveedor se ocultan y se rechazan (INT-09); la ruta no se vuelve a pedir (INT-10) y se retiran controles sin salida (COD-21). No probado contra DeepSeek real.
 

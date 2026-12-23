@@ -274,7 +274,7 @@ export default async function ContainerDetailPage({
                     </SelectField>
                     <Field help="Vacío: los del contenedor (demora o detención)." label="Días libres" min="0" name="freeDays" required={false} type="number" />
                     <Field inputMode="decimal" label="Tarifa por día" min="0" name="ratePerDay" placeholder="150.00" required={false} step="0.01" type="number" />
-                    <Field label="Moneda" name="currency" placeholder="USD" required={false} />
+                    
                     <Field help="Vacío: disponible (demora) o gate-out (detención)." label="Inicio del conteo" name="startAt" required={false} type="date" />
                     <label className="flex items-center gap-2 self-end text-sm text-foreground">
                       <input className="size-4 rounded border-border accent-primary" defaultChecked name="billable" type="checkbox" />

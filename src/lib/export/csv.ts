@@ -1,5 +1,6 @@
 /**
  * Serializador CSV conforme a RFC 4180.
+ * - Fechas en hora de la empresa (FIN-08): `AAAA-MM-DD HH:mm`; un campo de solo fecha conserva su día.
  * - Separador coma, fin de linea CRLF.
  * - Envuelve en comillas cualquier campo con coma, comilla, salto de linea.
  * - Escapa comillas duplicandolas.
@@ -10,12 +11,21 @@
  * ejecute el contenido como formula.
  */
 
+import { eventDay, toTenantLocalInput } from "@/lib/datetime";
+
+const DAY_MS = 86_400_000;
+
+function formatInstant(value: Date) {
+  if (value.getTime() % DAY_MS === 0) return eventDay(value);
+  return toTenantLocalInput(value).replace("T", " ");
+}
+
 const UTF8_BOM = "﻿";
 const FORMULA_TRIGGERS = ["=", "+", "-", "@", "\t", "\r"];
 
 function sanitizeCell(value: unknown): string {
   if (value === null || value === undefined) return "";
-  let str = value instanceof Date ? value.toISOString() : String(value);
+  let str = value instanceof Date ? formatInstant(value) : String(value);
 
   // Neutraliza inyeccion de formulas.
   if (str.length > 0 && FORMULA_TRIGGERS.includes(str[0])) {

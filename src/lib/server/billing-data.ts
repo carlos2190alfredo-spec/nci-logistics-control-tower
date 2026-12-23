@@ -95,3 +95,29 @@ export async function getBillingBoard(tenantId: string, options: { page?: number
   const board = buildBillingBoard(trips, rates as BillingRate[], new Set());
   return { ...board, billedCount, readyCount, readyTotalMinor, missingCount, page, pageCount, pageSize };
 }
+
+/** «Facturados» (FIN-09): marcas del tenant, las más recientes primero. */
+export async function getBilledTrips(tenantId: string, options: { page?: number; pageSize?: number } = {}) {
+  const db = getDb();
+  const pageSize = Math.max(1, Math.floor(options.pageSize ?? BILLING_PAGE_SIZE));
+  const total = await db.tripBillingMark.count({ where: { tenantId } });
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, Math.floor(options.page ?? 1)), pageCount);
+  const marks = await db.tripBillingMark.findMany({
+    where: { tenantId },
+    orderBy: [{ markedAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    include: { trip: { select: { reference: true, customerAccount: { select: { name: true } } } } },
+  });
+  const rows = marks.map((mark) => ({
+    tripId: mark.tripId,
+    reference: mark.trip.reference,
+    customerName: mark.trip.customerAccount.name,
+    amountMinor: mark.amountMinor,
+    currency: mark.currency,
+    invoiceRef: mark.invoiceRef,
+    markedAt: mark.markedAt,
+  }));
+  return { rows, total, page, pageCount, pageSize };
+}

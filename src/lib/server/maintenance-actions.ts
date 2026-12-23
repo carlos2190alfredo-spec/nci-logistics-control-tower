@@ -146,6 +146,11 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, formD
     action: formData.get("action"),
   });
 
+  // FIN-10: el costo real suele saberse al terminar. Opcional; mal escrito, la orden no se completa.
+  const rawCost = parsed.action === "complete" ? String(formData.get("cost") ?? "").trim() : "";
+  const cost = rawCost ? parseAmount(rawCost) : null;
+  if (rawCost && cost === null) redirect(`/t/${tenantSlug}/maintenance?aviso=costo-invalido`);
+
   const db = getDb();
   const order = await db.maintenanceOrder.findFirst({
     where: { id: parsed.orderId, tenantId: tenant.id },
@@ -173,6 +178,7 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, formD
         status: nextStatus,
         ...(parsed.action === "start" ? { startedAt: new Date() } : {}),
         ...(parsed.action === "complete" ? { completedAt: new Date() } : {}),
+        ...(cost !== null ? { cost } : {}),
       },
     });
     if (moved.count === 0) return { moved: false as const };

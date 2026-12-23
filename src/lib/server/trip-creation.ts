@@ -173,7 +173,7 @@ export type TripStopInput = {
 
 export type CreateTripFromRequestInput = {
   /** Ya resuelto por `requireTenantRole`/`requireTenantPermission`; nunca viene del navegador. */
-  tenant: { id: string; slug: string };
+  tenant: { id: string; slug: string; isDemo?: boolean };
   /** Autor del evento inicial (`TripEvent.actorId`). */
   actorId: string;
   request: Pick<
@@ -188,7 +188,7 @@ export type CreateTripFromRequestInput = {
   eta?: Date | null;
   /** Por defecto: el valor por defecto de la columna (3600 s). */
   expectedDurationSec?: number;
-  /** Por defecto: los tres puntos de demostración (`buildDefaultRoutePoints`). */
+  /** Por defecto: ninguno; solo una empresa de demostración recibe los tres puntos (`buildDefaultRoutePoints`). */
   routePoints?: Prisma.InputJsonValue;
   /** Por defecto: ninguna parada. Se numeran desde 1 en el orden recibido. */
   stops?: TripStopInput[];
@@ -256,7 +256,8 @@ export async function createTripFromRequest(tx: Tx, input: CreateTripFromRequest
       scheduledAt,
       eta,
       ...(expectedDurationSec === undefined ? {} : { expectedDuration: expectedDurationSec }),
-      routePoints: input.routePoints ?? buildDefaultRoutePoints(request.origin, request.destination),
+      // Coordenadas inventadas solo donde se muestran (empresas de demostración); un viaje real no las guarda.
+      routePoints: input.routePoints ?? (tenant.isDemo ? buildDefaultRoutePoints(request.origin, request.destination) : []),
       customerVisibleStatus: customerVisibleStatus.CONFIRMED,
       ...(stops.length === 0
         ? {}

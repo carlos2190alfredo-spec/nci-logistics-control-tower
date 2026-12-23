@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
+import { hasPermission } from "@/lib/server/tenant-permissions";
 import { getDb } from "@/lib/server/db";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { CONNECTOR_CATALOG, INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
@@ -69,9 +70,10 @@ export default async function TenantIntegrationsPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant } = await requireTenantRole(tenantSlug, [
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN",
   ]);
+  const canManage = hasPermission(membership.role, "tenant.integrations.manage");
   // Sin ningún proveedor real la sección no existe (INT-09).
   if (!INTEGRATIONS_AVAILABLE) notFound();
   const db = getDb();
@@ -217,13 +219,15 @@ export default async function TenantIntegrationsPage({
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <Link
-                            className="text-sm font-semibold text-primary hover:text-primary-hover"
-                            href={`/t/${tenantSlug}/admin/integrations/${c.type.toLowerCase()}`}
-                          >
-                            Configurar
-                          </Link>
-                          {ti && (
+                          {canManage ? (
+                            <Link
+                              className="text-sm font-semibold text-primary hover:text-primary-hover"
+                              href={`/t/${tenantSlug}/admin/integrations/${c.type.toLowerCase()}`}
+                            >
+                              Configurar
+                            </Link>
+                          ) : null}
+                          {ti && canManage && (
                             <>
                               <form action={toggleIntegrationAction}>
                                 <input type="hidden" name="tenantSlug" value={tenantSlug} />

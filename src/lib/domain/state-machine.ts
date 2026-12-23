@@ -42,8 +42,8 @@ type Transition = {
   dedicatedFlow?: DedicatedTripFlow;
 };
 
-/** Flujos con logica propia que mueven el viaje por los estados de evidencia. */
-export type DedicatedTripFlow = "SUBMIT_PROOF" | "APPROVE_PROOF";
+/** Flujos con logica propia: asignar recursos y mover el viaje por los estados de evidencia. */
+export type DedicatedTripFlow = "ASSIGN" | "SUBMIT_PROOF" | "APPROVE_PROOF";
 
 /**
  * Próximo hito, en lenguaje natural, para mostrar al cliente en el portal.
@@ -95,6 +95,9 @@ export const EVIDENCE_SUBMITTABLE_STATUSES: readonly TripStatus[] = [
   "EVIDENCE_SUBMITTED",
 ];
 
+/** Quién registra evidencia de entrega (AUTZ-02): el conductor y quienes operan el viaje desde la misma pantalla. */
+export const EVIDENCE_SUBMITTER_ROLES: readonly TenantRole[] = ["DRIVER", "DISPATCHER", "OPERATIONS_MANAGER", "TENANT_OWNER"];
+
 /** Estados en los que tiene sentido una hora estimada de llegada: confirmado y todavía sin llegar (ADR-058). */
 export const ETA_EDITABLE_TRIP_STATUSES: readonly TripStatus[] = [
   "CONFIRMED",
@@ -133,7 +136,9 @@ export const tripTransitions: Transition[] = [
   { from: "REQUESTED", to: "UNDER_REVIEW", roles: ["OPERATIONS_MANAGER", "DISPATCHER", "TENANT_OWNER"] },
   { from: "UNDER_REVIEW", to: "CONFIRMED", roles: ["OPERATIONS_MANAGER", "DISPATCHER", "TENANT_OWNER"] },
   { from: "CONFIRMED", to: "SCHEDULED", roles: ["DISPATCHER", "TENANT_OWNER"] },
-  { from: "SCHEDULED", to: "ASSIGNED", roles: ["DISPATCHER", "TENANT_OWNER"] },
+  // AUTZ-03: «Unidad asignada» solo la alcanza `assignTripAction`, que exige conductor y vehículo y comprueba
+  // cumplimiento, mantenimiento y choques de horario.
+  { from: "SCHEDULED", to: "ASSIGNED", roles: ["DISPATCHER", "TENANT_OWNER"], dedicatedFlow: "ASSIGN" },
   { from: "ASSIGNED", to: "DRIVER_CONFIRMED", roles: DRIVER_FLOW_ROLES },
   { from: "DRIVER_CONFIRMED", to: "EN_ROUTE_TO_ORIGIN", roles: DRIVER_FLOW_ROLES },
   { from: "EN_ROUTE_TO_ORIGIN", to: "ARRIVED_AT_ORIGIN", roles: DRIVER_FLOW_ROLES },
@@ -200,7 +205,7 @@ export const DEDICATED_FLOW_TARGET_STATUSES: readonly TripStatus[] = tripTransit
   .filter((transition) => transition.dedicatedFlow)
   .map((transition) => transition.to);
 
-/** true si `to` solo se alcanza por un flujo dedicado (evidencia enviada o aprobada). */
+/** true si `to` solo se alcanza por un flujo dedicado (asignación, evidencia enviada o aprobada). */
 export function requiresDedicatedFlow(to: TripStatus) {
   return DEDICATED_FLOW_TARGET_STATUSES.includes(to);
 }
