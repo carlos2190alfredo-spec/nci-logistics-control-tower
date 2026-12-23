@@ -1,24 +1,29 @@
 # VERIFICATION LATEST
 
-<<<<<<< HEAD
 ## 2026-12-23 — Cambio de unidad o conductor en ruta (ADR-072), rama `claude/reasignar-en-ruta`
-=======
-## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069), rama `claude/viajes-activos-paginados`
->>>>>>> claude/viajes-activos-paginados
 
 Todo en local (base propia `nci_viajes`), sin tocar la nube.
 
 | Verificación | Resultado |
 |---|---|
-<<<<<<< HEAD
 | `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
 | `pnpm test` | 2260 de 2260 |
 | `pnpm test:db` | 228 de 228 (8 nuevas en `reassign-in-route.db.test.ts`; la función no existía antes) |
 | Navegador `RUTA-001` contra `next start` en UTC | Pasa: cambio con motivo, el anterior deja de ver el viaje, el nuevo lo ve y la foto tomada antes entra marcada |
 | `security:check` en una copia de trabajo con `node_modules` enlazado | Todo pasa salvo «sin errores de tipos», que ahí no puede ejecutar `pnpm`; `tsc` directo sin errores |
-| E2E completa local | Pendiente al abrir el PR |
+| E2E completa local, `next start` en UTC | 191 de 191 (10,6 min) |
+| GitHub (PR #36) | 5 de 5 checks en verde sobre el último commit de código |
 | No verificado | Cola de fotos real de un teléfono que recupera señal después del cambio (se prueba la ruta de subida), staging, Production |
-=======
+| Migración | No hay |
+
+---
+
+## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069), rama `claude/viajes-activos-paginados`
+
+Todo en local (base propia `nci_viajes`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
 | Cuatro pruebas de navegador de paginación contra el código anterior | 4 de 4 fallan; con el cambio pasan |
 | Seis pruebas de base de ids manipulados contra el código anterior | 6 de 6 fallan; con el cambio pasan |
 | `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
@@ -27,8 +32,7 @@ Todo en local (base propia `nci_viajes`), sin tocar la nube.
 | `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
 | Consulta de la lista con 500 viajes abiertos | 96 ms y 637 kB antes; 26 ms y 26 kB por página (capa de datos, no la pantalla completa) |
 | E2E completa local, `next start` en UTC | 191 de 191, corrida sobre `claude/reasignar-en-ruta`, que incluye estos commits |
-| GitHub (PR #35) | 5 de 5 checks en verde sobre el commit anterior a esta nota |
->>>>>>> claude/viajes-activos-paginados
+| GitHub (PR #35) | 5 de 5 checks en verde sobre el último commit de código |
 | Migración | No hay |
 
 ---
