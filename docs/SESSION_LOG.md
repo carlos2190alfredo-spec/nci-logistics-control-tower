@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-23 — Seguridad registra incidencias (ADR-070)
+
+- El dueño decidió, sobre el PR #33, que el responsable de seguridad sí registra incidencias. Rama `claude/seguridad-reporta-incidencias` desde `9bc3e9d`, con dos pruebas que fallaban antes.
+- Sin migración, sin tocar la nube y sin fusionar.
+
+---
+
 ## 2026-12-23 — Cierre de pendientes de la auditoría (ADR-070)
 
 - Encargo de la sesión principal. Rama `claude/pendientes-cierre` desde `6de6aa8`. Se registró la fusión del PR #32.

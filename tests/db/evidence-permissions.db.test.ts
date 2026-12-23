@@ -39,6 +39,7 @@ vi.mock("@/lib/server/signature-ink", () => ({ signatureHasInk: async () => true
 import { approveProofAction, rejectProofAction, reportIncidentAction, submitProofAction, transitionTripAction } from "@/lib/server/actions";
 import { idleActionResult } from "@/lib/server/action-result";
 import { publishPromotedDocument } from "@/lib/server/cron-maintenance";
+import { followUpIncidentAction } from "@/lib/server/incident-actions";
 import { processSyncActionBatch } from "@/lib/server/sync-actions/processor";
 
 const db = connectTestDb();
@@ -114,13 +115,38 @@ describe("incidencias (AUTZ-01)", () => {
     expect(await db.incident.count({ where: { tripId: { in: [foreign.id, closed.id] } } })).toBe(0);
   });
 
-  it("seguridad no publica mensajes al cliente", async () => {
+  it("seguridad registra por los dos caminos, pero no hace el seguimiento", async () => {
     const target = await trip("IN_TRANSIT", { driverId });
     actAs(members.safety);
-    await redirected(reportIncidentAction(tenant.slug, form({ tripId: target.id, customerMessage: "texto" })));
+    await redirected(reportIncidentAction(tenant.slug, form({ tripId: target.id, internalDescription: "casi accidente" })));
     const [result] = await syncIncident(members.safety, "SAFETY_MANAGER", target.id);
-    expect(result.status).toBe("UNAUTHORIZED");
-    expect(await db.incident.count({ where: { tripId: target.id } })).toBe(0);
+    expect(result.status).toBe("ACCEPTED");
+    const incidents = await db.incident.findMany({ where: { tripId: target.id } });
+    expect(incidents).toHaveLength(2);
+
+    const followUp = form({ incidentId: incidents[0]!.id, status: "RESOLVED", note: "cerrada por seguridad" });
+    await redirected(followUpIncidentAction(tenant.slug, idleActionResult, followUp));
+    expect((await db.incident.findUniqueOrThrow({ where: { id: incidents[0]!.id } })).status).toBe(incidents[0]!.status);
+  });
+
+  it("seguridad no registra sobre un viaje de otra empresa", async () => {
+    const other = await createTestTenant(db);
+    try {
+      const otherBasics = await createBasics(db, other.id);
+      const foreign = await db.trip.create({
+        data: {
+          tenantId: other.id, customerAccountId: otherBasics.customerId, serviceTypeId: otherBasics.serviceTypeId, reference: "EP-X1",
+          origin: "Colón", destination: "Balboa", scheduledAt: new Date(), status: "IN_TRANSIT",
+        },
+      });
+      actAs(members.safety);
+      await redirected(reportIncidentAction(tenant.slug, form({ tripId: foreign.id, customerMessage: "texto" })));
+      const [result] = await syncIncident(members.safety, "SAFETY_MANAGER", foreign.id);
+      expect(result.status).toBe("REJECTED");
+      expect(await db.incident.count({ where: { tripId: foreign.id } })).toBe(0);
+    } finally {
+      await destroyTestTenant(db, other.id);
+    }
   });
 
   it("el despachador y el conductor del viaje sí registran", async () => {
