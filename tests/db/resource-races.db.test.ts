@@ -238,7 +238,7 @@ describe("reemplazar sin perder ni duplicar (DB-14)", () => {
         await tx.driverAssignmentRecommendation.deleteMany({ where: { tripId: journey.id } });
         await tx.driverAssignmentRecommendation.create({ data: suggestion });
       },
-      () => generateDriverRecommendationAction(form({ tenantSlug: tenant.slug, tripId: journey.id })),
+      () => generateDriverRecommendationAction(idleActionResult, form({ tenantSlug: tenant.slug, tripId: journey.id })),
     );
     const rows = await db.driverAssignmentRecommendation.findMany({ where: { tripId: journey.id, status: "GENERATED" }, select: { driverId: true } });
     expect(new Set(rows.map((row) => row.driverId)).size).toBe(rows.length);

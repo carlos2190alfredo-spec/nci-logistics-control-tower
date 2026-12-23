@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { parseForm } from "@/lib/catalog/form";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { optionalText, requiredText } from "@/lib/server/form-schemas";
@@ -125,18 +126,18 @@ export async function createHazmatShipmentAction(
 // ---------------------------------------------------------------------------
 const idSchema = z.object({ shipmentId: z.string().uuid() });
 
-export async function refreshHazmatComplianceAction(tenantSlug: string, formData: FormData) {
+export async function refreshHazmatComplianceAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
   await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.manage")) {
     redirect(`/t/${tenantSlug}/hazmat`);
   }
-  const { shipmentId } = idSchema.parse({ shipmentId: formData.get("shipmentId") });
+  const { shipmentId } = idSchema.parse({ shipmentId: toRecordId(formData.get("shipmentId")) });
 
   const shipment = await getDb().hazmatShipment.findFirst({ where: { id: shipmentId, tenantId: tenant.id } });
-  if (!shipment) redirect(`/t/${tenantSlug}/hazmat`);
+  if (!shipment) return actionError("El embarque no existe en su empresa.");
 
-  const readiness = await computeHazmatReadiness(tenant.id, shipment!);
+  const readiness = await computeHazmatReadiness(tenant.id, shipment);
   await getDb().hazmatShipment.update({
     where: { id: shipmentId },
     data: { complianceState: readiness.state },

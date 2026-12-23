@@ -1,5 +1,7 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
+import { actionError, type ActionResult } from "@/lib/server/action-result";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -16,17 +18,19 @@ const startSchema = z.object({
 });
 
 /** Inicia una sesión de soporte para un tenant. Auditada; expira a los N min. */
-export async function startSupportSessionAction(formData: FormData) {
+export async function startSupportSessionAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requirePlatformRole([...ALLOWED_ROLES]);
-  const parsed = startSchema.parse({
-    tenantId: formData.get("tenantId"),
+  const form = startSchema.safeParse({
+    tenantId: toRecordId(formData.get("tenantId")),
     reason: formData.get("reason"),
     durationMinutes: formData.get("durationMinutes") ?? "60",
   });
+  if (!form.success) return actionError("Revise la empresa, el motivo (de 4 a 500 caracteres) y la duración.");
+  const parsed = form.data;
 
   const db = getDb();
   const tenant = await db.tenant.findFirst({ where: { id: parsed.tenantId } });
-  if (!tenant) redirect("/platform/tenants");
+  if (!tenant) return actionError("La empresa no existe.");
 
   // Cerrar automáticamente cualquier sesión previa aún activa del mismo usuario
   // sobre el mismo tenant, para mantener el estado de auditoría consistente.
@@ -55,7 +59,7 @@ export async function startSupportSessionAction(formData: FormData) {
   });
 
   revalidatePath(`/platform/tenants/${parsed.tenantId}`);
-  revalidatePath(`/t/${tenant!.slug}`);
+  revalidatePath(`/t/${tenant.slug}`);
   // La sesión de soporte es una constancia, no una membresía: un usuario de plataforma no entra al espacio de la
   // empresa (rebotaba al login), así que vuelve a la ficha de la empresa (AUTZ-05).
   redirect(`/platform/tenants/${parsed.tenantId}`);
@@ -66,19 +70,21 @@ const endSchema = z.object({
   closeNotes: z.string().max(500).optional(),
 });
 
-export async function endSupportSessionAction(formData: FormData) {
+export async function endSupportSessionAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requirePlatformRole([...ALLOWED_ROLES]);
-  const parsed = endSchema.parse({
-    sessionId: formData.get("sessionId"),
+  const form = endSchema.safeParse({
+    sessionId: toRecordId(formData.get("sessionId")),
     closeNotes: formData.get("closeNotes")?.toString()?.trim() || undefined,
   });
+  if (!form.success) return actionError("Las notas de cierre admiten hasta 500 caracteres.");
+  const parsed = form.data;
 
   const db = getDb();
   const existing = await db.tenantSupportSession.findUnique({
     where: { id: parsed.sessionId },
     select: { id: true, tenantId: true, endedAt: true, userId: true, tenant: { select: { slug: true } } },
   });
-  if (!existing) redirect("/platform/tenants");
+  if (!existing) return actionError("La sesión de soporte no existe.");
   if (existing.endedAt) redirect(`/platform/tenants/${existing.tenantId}`);
   // Solo quien la abrió o un super administrador la cierra: soporte no cierra la sesión de otra persona.
   if (existing.userId !== user.id && user.platformRole !== "PLATFORM_SUPER_ADMIN") {

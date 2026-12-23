@@ -27,20 +27,22 @@ const headTone = {
  * Tablero de despacho en columnas (Fase 2, ADR-039): una columna por fase con tarjetas compactas.
  * Cada tarjeta enlaza a la lista filtrada por esa fase, anclada en la tarjeta operativa completa
  * (donde están las acciones), así que el tablero no duplica ninguna acción ni permiso.
+ * Cada columna muestra el total real y como mucho una página de tarjetas (ADR-069).
  * Solo recibe datos que el servidor ya filtró por tenant.
  */
-export function DispatchBoard({ basePath, groups }: { basePath: string; groups: Record<DispatchPhaseKey, BoardTrip[]> }) {
+export function DispatchBoard({ basePath, columns }: { basePath: string; columns: Record<DispatchPhaseKey, { total: number; trips: BoardTrip[] }> }) {
   return (
     <div aria-label="Tablero de despacho" className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="dispatch-board" role="region">
       {DISPATCH_PHASES.map((phase) => {
-        const trips = groups[phase.key];
+        const { total, trips } = columns[phase.key];
+        const hidden = total - trips.length;
         return (
           <section className={`min-w-0 rounded-lg border border-border border-t-2 bg-surface-sunken p-2 ${headTone[phase.tone]}`} data-testid={`board-col-${phase.key}`} key={phase.key}>
             <header className="flex items-baseline justify-between gap-2 px-1 pb-2">
               <h3 className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground" title={phase.hint}>
                 {phase.label}
               </h3>
-              <span className="text-sm font-bold tabular-nums text-foreground">{trips.length}</span>
+              <span className="text-sm font-bold tabular-nums text-foreground">{total}</span>
             </header>
             {trips.length === 0 ? (
               <p className="px-1 py-3 text-xs text-faint-foreground">Sin viajes</p>
@@ -70,6 +72,16 @@ export function DispatchBoard({ basePath, groups }: { basePath: string; groups: 
                 ))}
               </ul>
             )}
+            {hidden > 0 ? (
+              // La columna es la primera página de la lista de esa fase: el resto empieza en la página 2 (ADR-069).
+              <Link
+                className="mt-2 flex min-h-10 items-center justify-center rounded-md border border-dashed border-border px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted"
+                href={`${basePath}?fase=${phase.key}&page=2`}
+                prefetch={false}
+              >
+                Ver {hidden} más en la lista
+              </Link>
+            ) : null}
           </section>
         );
       })}

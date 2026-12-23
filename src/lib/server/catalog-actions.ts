@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { parseForm } from "@/lib/catalog/form";
@@ -61,11 +62,14 @@ export async function updateLocationAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
+  locationId = toRecordId(locationId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
   const parsed = parseForm(locationInputSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const input = parsed.data;
   const db = getDb();
+  const current = await db.location.findFirst({ where: { id: locationId, tenantId: tenant.id }, select: { id: true } });
+  if (!current) return actionError("El lugar no existe en su empresa.");
   const clash = await db.location.findFirst({
     where: { tenantId: tenant.id, id: { not: locationId }, name: insensitive(input.name) },
     select: { id: true },
@@ -91,6 +95,7 @@ export async function updateLocationAction(
 }
 
 export async function setLocationActiveAction(tenantSlug: string, locationId: string, active: boolean): Promise<void> {
+  locationId = toRecordId(locationId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
   const result = await getDb().location.updateMany({ where: { id: locationId, tenantId: tenant.id }, data: { active } });
   if (result.count === 0) redirect(`/t/${tenantSlug}/locations?aviso=registro-no-existe`);
@@ -145,6 +150,7 @@ export async function updateServiceTypeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
+  serviceTypeId = toRecordId(serviceTypeId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
   const parsed = parseForm(serviceTypeInputSchema, formData, { booleans: ["requiresEquipment", "requiresContainerData"] });
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
@@ -163,6 +169,7 @@ export async function updateServiceTypeAction(
 }
 
 export async function setServiceTypeActiveAction(tenantSlug: string, serviceTypeId: string, active: boolean): Promise<void> {
+  serviceTypeId = toRecordId(serviceTypeId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
   const db = getDb();
   const back = `/t/${tenantSlug}/services/${serviceTypeId}`;

@@ -11,8 +11,11 @@ Tras los 10 lotes quedaban hallazgos parciales y entradas viejas del backlog. Se
 ### Permisos y prueba de entrega
 - A «Asignado» solo se llega con «Asignar» (flujo dedicado); el avance genérico lo rechaza (AUTZ-03).
 - Cambiar el estado de un viaje exige el segundo factor a propietario y administrador (SEG-05).
-- Registrar incidencias: propietario, administrador, operaciones, despacho y el conductor sobre su viaje sin cerrar (AUTZ-01). Enviar la prueba de entrega: conductor, despacho, gerente de operaciones y propietario (AUTZ-02). Con esto el responsable de seguridad ya no registra incidencias.
+- Registrar incidencias: propietario, administrador, operaciones, despacho, el responsable de seguridad y el conductor sobre su viaje sin cerrar (AUTZ-01). Enviar la prueba de entrega: conductor, despacho, gerente de operaciones y propietario (AUTZ-02).
+- **Cambio del 2026-12-23 (decisión del dueño):** la primera versión dejó fuera al responsable de seguridad y se le devuelve. Recupera solo el registro, por el formulario y por la cola sin conexión, incluido el mensaje opcional visible al cliente que ese formulario ya tenía. El seguimiento (atender y resolver) sigue sin ser suyo.
 - Una evidencia aprobada no se puede reemplazar; envío y aprobación bloquean las mismas filas (DB-11). Una foto rechazada por la limpieza no vuelve a quedar ligada a la prueba (CR-03).
+
+- **Corrección del 2026-12-23:** el arreglo de la firma dañada entregaba a pdfkit un `Buffer` y, en la app compilada, el comprobante salía sin la firma («Firma capturada pero no representable»). Ahora recibe un data URL. Las pruebas unitarias no lo veían porque ahí pdfkit corre sin empaquetar; la prueba de navegador `EVIDENCE-001` ya lo comprueba.
 
 ### Dinero y exportaciones
 - Se opera solo en USD; el tipo de una línea lo decide su categoría (FIN-06, FIN-07).

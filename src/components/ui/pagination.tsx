@@ -10,9 +10,11 @@ type PaginationProps = {
   total: number;
   pageSize: number;
   buildUrl: (page: number) => string;
+  /** `false` en listas cuya página es cara de calcular: no se precargan las páginas vecinas. */
+  prefetch?: boolean;
 };
 
-export function Pagination({ page, totalPages, hasNext, hasPrev, total, pageSize, buildUrl }: PaginationProps) {
+export function Pagination({ page, totalPages, hasNext, hasPrev, total, pageSize, buildUrl, prefetch }: PaginationProps) {
   if (totalPages <= 1) return null;
 
   const start = (page - 1) * pageSize + 1;
@@ -26,7 +28,7 @@ export function Pagination({ page, totalPages, hasNext, hasPrev, total, pageSize
         {start}–{end} de {total}
       </p>
       <div className="flex items-center gap-1">
-        <PaginationLink disabled={!hasPrev} href={buildUrl(page - 1)} label="Anterior">
+        <PaginationLink disabled={!hasPrev} href={buildUrl(page - 1)} label="Anterior" prefetch={prefetch}>
           <ChevronLeft className="size-4" />
         </PaginationLink>
 
@@ -34,13 +36,13 @@ export function Pagination({ page, totalPages, hasNext, hasPrev, total, pageSize
           p === "…" ? (
             <span key={`ellipsis-${i}`} className="px-2 text-sm text-muted-foreground">…</span>
           ) : (
-            <PaginationLink key={p} active={p === page} href={buildUrl(p as number)} label={`Página ${p}`}>
+            <PaginationLink key={p} active={p === page} href={buildUrl(p as number)} label={`Página ${p}`} prefetch={prefetch}>
               {p}
             </PaginationLink>
           ),
         )}
 
-        <PaginationLink disabled={!hasNext} href={buildUrl(page + 1)} label="Siguiente">
+        <PaginationLink disabled={!hasNext} href={buildUrl(page + 1)} label="Siguiente" prefetch={prefetch}>
           <ChevronRight className="size-4" />
         </PaginationLink>
       </div>
@@ -54,12 +56,14 @@ function PaginationLink({
   label,
   active,
   disabled,
+  prefetch,
 }: {
   href: string;
   children: React.ReactNode;
   label: string;
   active?: boolean;
   disabled?: boolean;
+  prefetch?: boolean;
 }) {
   const base = "inline-flex size-8 items-center justify-center rounded-md text-sm font-medium transition-colors duration-100";
   if (disabled) {
@@ -80,6 +84,7 @@ function PaginationLink({
           : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
       href={href}
+      prefetch={prefetch}
     >
       {children}
     </Link>

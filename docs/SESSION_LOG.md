@@ -1,5 +1,26 @@
 # SESSION LOG
 
+## 2026-12-23 — Seguridad registra incidencias (ADR-070)
+
+- El dueño decidió, sobre el PR #33, que el responsable de seguridad sí registra incidencias. Rama `claude/seguridad-reporta-incidencias` desde `9bc3e9d`, con dos pruebas que fallaban antes.
+- Sin migración, sin tocar la nube y sin fusionar.
+
+---
+
+## 2026-12-23 — Firma ausente en el comprobante de entrega
+
+- El registro de una E2E completa mostró `signature embed failed`; ya salía en la corrida del PR #33 y no se había leído. Se amplió `EVIDENCE-001`, falló contra `main` y pasa con el arreglo.
+
+---
+
+## 2026-12-23 — D9: app del conductor sin señal (ADR-071)
+
+- Segunda tarea de la sesión principal, aprobada por el dueño. Rama `claude/conductor-sin-senal` desde `6de6aa8`.
+- La prueba de reabrir sin señal falló contra el código anterior (no se guardaba nada) y pasa después.
+- Sin migración, sin tocar la nube y sin fusionar.
+
+---
+
 ## 2026-12-23 — Cierre de pendientes de la auditoría (ADR-070)
 
 - Encargo de la sesión principal. Rama `claude/pendientes-cierre` desde `6de6aa8`. Se registró la fusión del PR #32.
@@ -512,3 +533,13 @@
 - Se reutilizó lo existente (módulos opcionales, permisos, cron, patrón de código opaco) y la parte de ubicación de ADR-057.
 - Revisión independiente del diff: se corrigieron la pausa que no detenía a Traccar, el código del teléfono vivo tras cerrar sesión, el borrado incompleto al retirar, la pantalla que seguía leyendo tras un rechazo, la entrega fallida sin fin, las instrucciones de Traccar y el plazo real de borrado.
 - `next start` en local necesita `APP_ENV=local`; sin él `appUrl` exige https.
+
+---
+
+## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069)
+
+- Sesión derivada; rama `claude/viajes-activos-paginados` desde `origin/main` `6de6aa8`, base local nueva `nci_viajes`.
+- Paginación de viajes activos y tablero con totales reales; enlaces directos (`?viaje=`, `?creado=`) resueltos en el servidor.
+- Los ids con forma inválida siguen el mismo camino que los inexistentes; 20 acciones que lanzaban o callaban ahora contestan en su formulario.
+- Las pruebas nuevas se ejecutaron contra el código anterior y fallaron.
+

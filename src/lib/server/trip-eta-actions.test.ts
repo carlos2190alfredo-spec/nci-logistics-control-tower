@@ -15,7 +15,10 @@ const IDLE = { status: "idle" } as const;
 const NOW = new Date("2026-12-06T15:00:00.000Z"); // 10:00 en Panamá
 const SCHEDULED = new Date("2026-12-07T13:00:00.000Z"); // 7 dic, 08:00 en Panamá
 
-function form(eta: string, tripId = "trip-1") {
+/** Los ids reales son UUID: uno con otra forma ya no llega a la consulta (ADR-069). */
+const TRIP_ID = "7a000000-0000-4000-8000-000000000001";
+
+function form(eta: string, tripId = TRIP_ID) {
   const data = new FormData();
   data.set("tripId", tripId);
   data.set("eta", eta);
@@ -23,7 +26,7 @@ function form(eta: string, tripId = "trip-1") {
 }
 
 function sampleTrip(overrides: Record<string, unknown> = {}) {
-  return { id: "trip-1", reference: "ACME-TR-0001", status: "CONFIRMED", scheduledAt: SCHEDULED, eta: null, ...overrides };
+  return { id: TRIP_ID, reference: "ACME-TR-0001", status: "CONFIRMED", scheduledAt: SCHEDULED, eta: null, ...overrides };
 }
 
 beforeEach(() => {
@@ -45,12 +48,12 @@ describe("setTripEtaAction (ADR-058)", () => {
 
     expect(result).toEqual({ status: "success", message: "ACME-TR-0001: hora de llegada guardada." });
     expect(auth.requireTenantRole).toHaveBeenCalledWith("acme", ["DISPATCHER", "TENANT_OWNER", "OPERATIONS_MANAGER"]);
-    expect(db.trip.findFirst.mock.calls[0][0].where).toEqual({ id: "trip-1", tenantId: "tenant-1" });
+    expect(db.trip.findFirst.mock.calls[0][0].where).toEqual({ id: TRIP_ID, tenantId: "tenant-1" });
     expect(db.trip.updateMany.mock.calls[0][0]).toMatchObject({
-      where: { id: "trip-1", tenantId: "tenant-1" },
+      where: { id: TRIP_ID, tenantId: "tenant-1" },
       data: { eta: new Date("2026-12-07T19:30:00.000Z") },
     });
-    expect(vi.mocked(audit).mock.calls[0][0]).toMatchObject({ action: "trip.eta.update", entityId: "trip-1" });
+    expect(vi.mocked(audit).mock.calls[0][0]).toMatchObject({ action: "trip.eta.update", entityId: TRIP_ID });
   });
 
   it("un campo vacío quita la hora", async () => {
