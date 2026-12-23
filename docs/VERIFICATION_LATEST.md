@@ -1,5 +1,22 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — PR #35 al día con `main` (`9bc3e9d`, PR #33)
+
+| Verificación | Resultado |
+|---|---|
+| Choques (acciones, costo de mantenimiento, documentos) | Resueltos conservando ambos cambios |
+| `tsc --noEmit`, `lint` | Correctos |
+| `pnpm test` | 2258 de 2258 |
+| `pnpm test:db` | 245 de 245 |
+| GitHub (PR #35) | 5 de 5 checks en verde sobre la fusión |
+| E2E completa local | 191 de 191 (16,5 min), sobre `claude/reasignar-en-ruta`, que incluye esta rama |
+
+La primera E2E local tras la fusión dio 187 pasadas, 1 fallo y 3 sin correr: `trip-exceptions.spec.ts` esperaba sus
+viajes en la primera página y, con 19 activos previos en la demo local, caían en la segunda. Era la prueba, no el
+producto: ahora abre cada viaje con `?viaje=`.
+
+---
+
 ## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069), rama `claude/viajes-activos-paginados`
 
 Todo en local (base propia `nci_viajes`), sin tocar la nube.
