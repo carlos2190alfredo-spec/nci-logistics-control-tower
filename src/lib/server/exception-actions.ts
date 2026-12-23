@@ -9,6 +9,7 @@ import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { requireModuleEnabled } from "@/lib/server/modules";
 import { parseTenantLocal } from "@/lib/datetime";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 
@@ -32,6 +33,8 @@ export async function approveComplianceExceptionAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...APPROVE_ROLES]);
+  // La pantalla es del módulo Cumplimiento: apagado, sus acciones tampoco existen (AUTZ-07).
+  await requireModuleEnabled(tenant.id, "compliance");
   if (!hasPermission(membership.role, "tenant.exceptions.approve")) {
     return actionError("Su rol no puede aprobar excepciones.");
   }
@@ -75,6 +78,7 @@ const revokeSchema = z.object({ exceptionId: z.string().uuid() });
 
 export async function revokeComplianceExceptionAction(tenantSlug: string, formData: FormData) {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...APPROVE_ROLES]);
+  await requireModuleEnabled(tenant.id, "compliance");
   if (!hasPermission(membership.role, "tenant.exceptions.approve")) {
     redirect(`/t/${tenantSlug}/compliance`);
   }

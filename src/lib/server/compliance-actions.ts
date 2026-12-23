@@ -1,5 +1,6 @@
 "use server";
 
+import { escapeLikePattern } from "@/lib/server/like";
 import { parseForm } from "@/lib/catalog/form";
 import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { revalidatePath } from "next/cache";
@@ -143,8 +144,8 @@ export async function verifyComplianceDocumentAction(
         tenantId: tenant.id,
         id: { not: doc.id },
         entityType: doc.entityType,
-        entityId: { equals: doc.entityId, mode: "insensitive" },
-        documentType: { equals: doc.documentType, mode: "insensitive" },
+        entityId: { equals: escapeLikePattern(doc.entityId), mode: "insensitive" },
+        documentType: { equals: escapeLikePattern(doc.documentType), mode: "insensitive" },
         status: "VIGENTE",
       },
       select: { expiresAt: true },

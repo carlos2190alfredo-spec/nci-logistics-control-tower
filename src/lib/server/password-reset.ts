@@ -90,14 +90,17 @@ async function sendResetEmail(email: string, token: string) {
  * Solicita un token de restablecimiento. Nunca revela si el correo existe:
  * ejecuta el mismo trabajo aparente si el usuario no existe (delay artificial
  * y sin generar token). El llamador aplica su propio delay constante.
+ *
+ * El correo no se envía aquí: se devuelve la tarea para que el llamador la ejecute DESPUÉS de responder; esperar
+ * al servidor de correo solo cuando la cuenta existe la delataba por el tiempo de respuesta (SEG-06).
  */
-export async function requestPasswordReset(email: string, requesterIp: string): Promise<void> {
+export async function requestPasswordReset(email: string, requesterIp: string): Promise<(() => Promise<void>) | null> {
   const normalized = email.trim().toLowerCase();
   const db = getDb();
   const user = await db.user.findUnique({ where: { email: normalized } });
   if (!user || !user.active) {
     logger.info("password reset requested for unknown user", { emailHash: keyedHash(normalized, "reset-email") });
-    return;
+    return null;
   }
 
   const token = await createResetToken(user.id, TOKEN_TTL_MINUTES * 60 * 1000, requesterIp);
@@ -110,8 +113,12 @@ export async function requestPasswordReset(email: string, requesterIp: string): 
     entityId: user.id,
   });
 
+  return () => deliverResetEmail(user.email, token);
+}
+
+async function deliverResetEmail(email: string, token: string): Promise<void> {
   try {
-    await sendResetEmail(user.email, token);
+    await sendResetEmail(email, token);
     // Si una alerta previa por fallo de correo sigue activa, el envio exitoso la cierra.
     await resolveAlert("mail.password_reset.failed").catch(() => undefined);
   } catch (error) {

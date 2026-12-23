@@ -13,7 +13,10 @@ import type {
   TripEvent,
   Vehicle,
 } from "@/generated/prisma";
+import { customerVisibleStatus } from "@/lib/domain/state-machine";
 import { logger } from "@/lib/server/logger";
+import { pdfDate } from "@/lib/server/pdf-date";
+import { cleanSignaturePng } from "@/lib/server/signature-ink";
 
 type PodTrip = Trip & {
   tenant: Tenant & { branding: TenantBranding | null };
@@ -70,7 +73,7 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
   doc.text(`Tipo de servicio: ${trip.serviceType.name}`);
   doc.text(`Origen: ${trip.origin}`);
   doc.text(`Destino: ${trip.destination}`);
-  doc.text(`Fecha programada: ${trip.scheduledAt.toISOString()}`);
+  doc.text(`Fecha programada: ${pdfDate(trip.scheduledAt)}`);
   doc.text(`Vehículo: ${trip.vehicle?.code ?? "No asignado"}`);
   doc.text(`Equipo: ${trip.equipment?.code ?? "No asignado"}`);
   doc.text(`Conductor: ${trip.driver?.name ?? "No asignado"}`);
@@ -79,20 +82,22 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
   doc.fontSize(12).fillColor("#0f2d46").text("Entrega");
   doc.fontSize(10).fillColor("#334155");
   doc.text(`Receptor: ${proof?.receiverName ?? "Pendiente"}`);
-  doc.text(`Entregado: ${proof?.deliveredAt.toISOString() ?? "Pendiente"}`);
+  doc.text(`Entregado: ${proof ? pdfDate(proof.deliveredAt) : "Pendiente"}`);
   doc.text(`Observación: ${proof?.observation ?? "Sin observación"}`);
   doc.moveDown();
 
   doc.fontSize(12).fillColor("#0f2d46").text("Firma del receptor");
   if (proof && isValidSignatureDataUrl(proof.signatureSvg)) {
     try {
+      const image = await cleanSignaturePng(proof.signatureSvg);
+      if (!image) throw new Error("signature image is not readable");
       const y = doc.y;
       doc.rect(48, y, 260, 90).stroke("#dce3ee");
-      doc.image(proof.signatureSvg, 52, y + 4, { fit: [252, 82] });
+      doc.image(image, 52, y + 4, { fit: [252, 82] });
       doc.moveDown();
       doc.y = y + 96;
       doc.fontSize(9).fillColor("#64748b").text(
-        `Firma capturada digitalmente por ${proof.receiverName} el ${(proof.approvedAt ?? proof.deliveredAt).toISOString()}.`,
+        `Firma capturada digitalmente por ${proof.receiverName} el ${pdfDate(proof.approvedAt ?? proof.deliveredAt)}.`,
       );
     } catch (error) {
       logger.warn("signature embed failed", { tripId: trip.id, error: error instanceof Error ? error.message : "unknown" });
@@ -125,11 +130,14 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
   doc.moveDown();
 
   doc.fontSize(12).fillColor("#0f2d46").text("Línea de tiempo");
-  trip.events.forEach((event) => {
-    doc.fontSize(9).fillColor("#334155").text(`${event.createdAt.toISOString()} - ${event.toStatus} - ${event.note ?? ""}`);
-  });
+  // El documento es para el cliente: solo sus eventos visibles y con los nombres que ve en el portal (COD-10).
+  trip.events
+    .filter((event) => event.visibleToCustomer)
+    .forEach((event) => {
+      doc.fontSize(9).fillColor("#334155").text(`${pdfDate(event.createdAt)} - ${customerVisibleStatus[event.toStatus]} - ${event.note ?? ""}`);
+    });
   doc.moveDown();
-  doc.fontSize(8).fillColor("#64748b").text(`Generado: ${new Date().toISOString()}`);
+  doc.fontSize(8).fillColor("#64748b").text(`Generado: ${pdfDate(new Date())}`);
   doc.end();
 
   return finished;

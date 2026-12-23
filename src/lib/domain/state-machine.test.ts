@@ -102,7 +102,7 @@ describe("trip state machine", () => {
 
   describe("evidence pipeline (AT-06)", () => {
     it("never lets a plain status change reach EVIDENCE_SUBMITTED or EVIDENCE_APPROVED", () => {
-      expect(DEDICATED_FLOW_TARGET_STATUSES).toEqual(["EVIDENCE_SUBMITTED", "EVIDENCE_APPROVED"]);
+      expect(DEDICATED_FLOW_TARGET_STATUSES).toEqual(["ASSIGNED", "EVIDENCE_SUBMITTED", "EVIDENCE_APPROVED"]);
       for (const role of ALL_ROLES) {
         expect(canTransition("EVIDENCE_PENDING", "EVIDENCE_SUBMITTED", role), `${role} submit`).toBe(false);
         expect(canTransition("EVIDENCE_SUBMITTED", "EVIDENCE_APPROVED", role), `${role} approve`).toBe(false);
@@ -130,10 +130,17 @@ describe("trip state machine", () => {
       expect(nextStatuses("EVIDENCE_SUBMITTED", "TENANT_OWNER")).toEqual([]);
     });
 
-    it("flags exactly the evidence states as dedicated-flow targets", () => {
-      expect(requiresDedicatedFlow("EVIDENCE_SUBMITTED")).toBe(true);
-      expect(requiresDedicatedFlow("EVIDENCE_APPROVED")).toBe(true);
-      for (const status of ALL_STATUSES.filter((s) => s !== "EVIDENCE_SUBMITTED" && s !== "EVIDENCE_APPROVED")) {
+    it("AUTZ-03: «Unidad asignada» solo por la asignación, nunca por «Avanzar»", () => {
+      for (const role of ALL_ROLES) {
+        for (const from of ALL_STATUSES) expect(canTransition(from, "ASSIGNED", role), `${from} (${role})`).toBe(false);
+        expect(nextStatuses("SCHEDULED", role), role).toEqual([]);
+      }
+    });
+
+    it("flags exactly assignment and the evidence states as dedicated-flow targets", () => {
+      const dedicated: TripStatus[] = ["ASSIGNED", "EVIDENCE_SUBMITTED", "EVIDENCE_APPROVED"];
+      for (const status of dedicated) expect(requiresDedicatedFlow(status), status).toBe(true);
+      for (const status of ALL_STATUSES.filter((s) => !dedicated.includes(s))) {
         expect(requiresDedicatedFlow(status), status).toBe(false);
       }
     });

@@ -1,3 +1,4 @@
+import { LIST_CAP } from "@/lib/ui/list-cap";
 import Link from "next/link";
 import { Flame, ShieldAlert, TriangleAlert, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -157,6 +158,9 @@ export default async function HazmatPage({
         <Card>
           <CardHeader description="Órdenes registradas y su aptitud de cumplimiento." icon={<Flame />} title="Órdenes" />
           <div className="mt-4 overflow-x-auto">
+            {shipments.length > LIST_CAP ? (
+              <p className="mb-2 text-sm text-muted-foreground">Se muestran {LIST_CAP.toLocaleString("es-PA")} de {shipments.length.toLocaleString("es-PA")} órdenes; las cifras de arriba cuentan todos.</p>
+            ) : null}
             {shipments.length ? (
               <DataTable caption="Órdenes de carga peligrosa">
                 <TableHead>
@@ -169,7 +173,7 @@ export default async function HazmatPage({
                   </tr>
                 </TableHead>
                 <TableBody>
-                  {shipments.map((s) => (
+                  {shipments.slice(0, LIST_CAP).map((s) => (
                     <TableRow key={s.id}>
                       <TableCell>
                         <Link

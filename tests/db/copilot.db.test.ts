@@ -9,6 +9,7 @@ const auth = async () => ({
 vi.mock("@/lib/server/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/server/auth")>()),
   requireTenantRole: vi.fn(() => auth()),
+  requireTenantPermission: vi.fn(() => auth()),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 

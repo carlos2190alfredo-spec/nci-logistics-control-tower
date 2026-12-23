@@ -30,6 +30,7 @@ import { Collapsible } from "@/components/ui/collapsible";
 import { Field, SelectField, TextArea } from "@/components/ui/field";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { OperationsIncidentForm } from "@/components/tenant/operations-incident-form";
+import { canReportIncidents } from "@/lib/domain/incident-followup";
 import {
   complianceLightLabel,
   complianceLightTone,
@@ -460,9 +461,11 @@ export function TripOperationsCard({
           </form>
         </Collapsible>
 
-        <Collapsible icon={<TriangleAlert />} summary="Registrar incidencia" tone="warning">
-          <OperationsIncidentForm action={reportIncidentAction.bind(null, tenantSlug)} tripId={trip.id} />
-        </Collapsible>
+        {canReportIncidents(role) ? (
+          <Collapsible icon={<TriangleAlert />} summary="Registrar incidencia" tone="warning">
+            <OperationsIncidentForm action={reportIncidentAction.bind(null, tenantSlug)} tripId={trip.id} />
+          </Collapsible>
+        ) : null}
 
         {trip.proof ? (
           <div className="grid gap-2.5 rounded-lg border border-success/30 bg-success-soft/60 p-3.5">
