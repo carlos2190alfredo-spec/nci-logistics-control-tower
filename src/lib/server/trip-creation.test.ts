@@ -309,11 +309,7 @@ describe("createTripFromRequest: valores por defecto = confirmRequestAsTripActio
     destination: "Puerto de Balboa",
     scheduledAt: request.requestedDate,
     eta: null,
-    routePoints: [
-      { label: "Manzanillo International Terminal", lat: 9.36, lng: -79.88 },
-      { label: "Las Cumbres", lat: 9.09, lng: -79.54 },
-      { label: "Puerto de Balboa", lat: 8.95, lng: -79.56 },
-    ],
+    routePoints: [],
     customerVisibleStatus: "Servicio confirmado",
     events: {
       create: {
@@ -324,6 +320,12 @@ describe("createTripFromRequest: valores por defecto = confirmRequestAsTripActio
         visibleToCustomer: true,
       },
     },
+  });
+
+  it("solo una empresa de demostración recibe los puntos de ruta inventados", async () => {
+    const { tx, raw } = fakeTx({ trips: lastNumber(12) });
+    await createTripFromRequest(tx, { ...baseInput, tenant: { ...TENANT, isDemo: true } });
+    expect(raw.trip.create.mock.calls[0][0].data.routePoints).toHaveLength(3);
   });
 
   it("crea exactamente el mismo registro (sin claves de mas: ni stops, ni expectedDuration)", async () => {

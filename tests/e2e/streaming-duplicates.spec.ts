@@ -10,6 +10,8 @@ import { waitForStreamSettled } from "./helpers/streaming";
  */
 test.describe("STREAM-DUP streaming no deja copias visibles", () => {
   test("STREAM-DUP-001 la copia extra de la pagina siempre esta oculta y se retira", async ({ page }) => {
+    // 25 navegaciones: con la máquina cargada pasaban de los 30 s por defecto y la prueba fallaba sin defecto alguno.
+    test.setTimeout(120_000);
     await login(page, "conductor1@panatruck.local", "Conductor2026!");
 
     // El observador corre desde el primer byte: la ventana de duplicado dura decenas de ms.

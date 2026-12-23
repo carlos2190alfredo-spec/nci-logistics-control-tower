@@ -3,6 +3,7 @@ import type { Tenant, TenantBranding } from "@/generated/prisma";
 import type { GroupProfitability, TripProfitability } from "@/lib/server/finance-data";
 import type { ProfitabilitySummary } from "@/lib/finance/profitability";
 import type { AssetProfitability } from "@/lib/finance/asset-profitability";
+import { pdfDate } from "@/lib/server/pdf-date";
 
 export type FinancePdfInput = {
   tenant: Tenant & { branding: TenantBranding | null };
@@ -48,7 +49,7 @@ export async function generateFinancePdf(input: FinancePdfInput): Promise<Buffer
   doc.fontSize(9).fillColor("#64748b").text("Tecnología desarrollada por NCI Automation");
   doc.moveDown(0.5);
   doc.fontSize(16).fillColor("#0f172a").text("Reporte financiero");
-  doc.fontSize(9).fillColor("#64748b").text(`Generado: ${input.generatedAt.toISOString().slice(0, 16).replace("T", " ")}`);
+  doc.fontSize(9).fillColor("#64748b").text(`Generado: ${pdfDate(input.generatedAt)}`);
   doc.fontSize(10).fillColor("#0f172a").text(`Periodo: ${input.periodLabel}`);
   doc.moveDown();
 
@@ -111,7 +112,7 @@ export async function generateFinancePdf(input: FinancePdfInput): Promise<Buffer
     }
     if (rows.length > limit) {
       doc.moveDown(0.2);
-      doc.fontSize(9).fillColor("#64748b").text(`… y ${rows.length - limit} más. Descargue el CSV para el detalle completo.`);
+      doc.fontSize(9).fillColor("#64748b").text(`… y ${rows.length - limit} más. Vea la pantalla de Rentabilidad para el detalle completo.`);
     }
     doc.moveDown();
   }
@@ -189,6 +190,11 @@ export async function generateFinancePdf(input: FinancePdfInput): Promise<Buffer
     doc.fillColor("#334155");
     doc.moveDown(0.4);
     if (doc.y > 720) doc.addPage();
+  }
+
+  if (input.trips.length > 30) {
+    doc.moveDown(0.2);
+    doc.fontSize(9).fillColor("#64748b").text(`… y ${input.trips.length - 30} viaje(s) más. Descargue el CSV para verlos todos.`, 48);
   }
 
   doc.end();

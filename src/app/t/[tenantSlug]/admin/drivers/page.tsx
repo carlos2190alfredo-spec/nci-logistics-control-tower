@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "@/lib/server/like";
 import Link from "next/link";
 import { PlusCircle, Truck } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -46,9 +47,9 @@ export default async function TenantDriversPage({
 
   if (pg.search) {
     where.OR = [
-      { name: { contains: pg.search, mode: "insensitive" } },
-      { code: { contains: pg.search, mode: "insensitive" } },
-      { license: { contains: pg.search, mode: "insensitive" } },
+      { name: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+      { code: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+      { license: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
     ];
   }
   if (pg.filters.status) {

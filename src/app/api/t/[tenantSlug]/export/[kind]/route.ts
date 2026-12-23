@@ -28,6 +28,11 @@ import { resolvePeriod } from "@/lib/finance/period";
 import { getBillingBoard, MAX_BILLING_EXPORT } from "@/lib/server/billing-data";
 import { itbmsMinor, minorToPlain } from "@/lib/finance/billing";
 
+/** Tope de filas de un CSV (se arma en memoria): si hay más se rechaza en lugar de entregar una parte (DB-15). */
+const MAX_EXPORT_ROWS = 5000;
+const tooMany = () =>
+  new NextResponse(`Hay más de ${MAX_EXPORT_ROWS} registros y el archivo saldría incompleto. Pida a soporte una extracción completa.`, { status: 422 });
+
 const EXPORTABLE = ["trips", "incidents", "containers", "hazmat", "finance", "billing"] as const;
 type ExportKind = (typeof EXPORTABLE)[number];
 
@@ -92,8 +97,9 @@ export async function GET(
       where: { tenantId: tenant.id },
       include: { customerAccount: true, driver: true, vehicle: true },
       orderBy: { createdAt: "desc" },
-      take: 5000,
+      take: MAX_EXPORT_ROWS + 1,
     });
+    if (trips.length > MAX_EXPORT_ROWS) return tooMany();
     const columns: CsvColumn<(typeof trips)[number]>[] = [
       { header: "Referencia", value: (t) => t.reference },
       { header: "Estado", value: (t) => tripStatusLabel[t.status] ?? t.status },
@@ -112,8 +118,9 @@ export async function GET(
     const containers = await db.container.findMany({
       where: { tenantId: tenant.id },
       orderBy: { createdAt: "desc" },
-      take: 5000,
+      take: MAX_EXPORT_ROWS + 1,
     });
+    if (containers.length > MAX_EXPORT_ROWS) return tooMany();
     const columns: CsvColumn<(typeof containers)[number]>[] = [
       { header: "Referencia", value: (c) => c.reference },
       { header: "Contenedor", value: (c) => c.containerNumber ?? "" },
@@ -138,8 +145,9 @@ export async function GET(
     const shipments = await db.hazmatShipment.findMany({
       where: { tenantId: tenant.id },
       orderBy: { createdAt: "desc" },
-      take: 5000,
+      take: MAX_EXPORT_ROWS + 1,
     });
+    if (shipments.length > MAX_EXPORT_ROWS) return tooMany();
     const columns: CsvColumn<(typeof shipments)[number]>[] = [
       { header: "Referencia", value: (s) => s.reference },
       { header: "Producto", value: (s) => s.productName },
@@ -200,8 +208,9 @@ export async function GET(
       where: { tenantId: tenant.id },
       include: { trip: { select: { reference: true } } },
       orderBy: { createdAt: "desc" },
-      take: 5000,
+      take: MAX_EXPORT_ROWS + 1,
     });
+    if (incidents.length > MAX_EXPORT_ROWS) return tooMany();
     const columns: CsvColumn<(typeof incidents)[number]>[] = [
       { header: "Categoria", value: (i) => i.category },
       { header: "Estado", value: (i) => incidentStatusLabel[i.status] ?? i.status },

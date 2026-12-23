@@ -21,7 +21,20 @@ describe("csv serializer", () => {
     expect(csv.startsWith(BOM)).toBe(true);
     const lines = csv.slice(BOM.length).split("\r\n");
     expect(lines[0]).toBe("Nombre,Cantidad,Nota,Fecha");
-    expect(lines[1]).toBe("Pedro,3,ok,2026-07-16T00:00:00.000Z");
+    expect(lines[1]).toBe("Pedro,3,ok,2026-07-16");
+  });
+
+  it("FIN-08: escribe la hora de Panamá, no la UTC; una fecha sin hora conserva su día", () => {
+    const csv = toCsv(
+      [
+        { name: "a", qty: 1, note: null, when: new Date("2026-12-01T02:30:00.000Z") },
+        { name: "b", qty: 1, note: null, when: new Date("2026-12-01T00:00:00.000Z") },
+      ],
+      cols,
+    );
+    const lines = csv.slice(BOM.length).split("\r\n");
+    expect(lines[1]).toBe("a,1,,2026-11-30 21:30");
+    expect(lines[2]).toBe("b,1,,2026-12-01");
   });
 
   it("escapa comas y comillas envolviendo en comillas", () => {
@@ -32,7 +45,7 @@ describe("csv serializer", () => {
   it("representa null como celda vacia", () => {
     const csv = toCsv([{ name: "X", qty: 0, note: null, when: new Date(0) }], cols);
     const line = csv.slice(BOM.length).split("\r\n")[1];
-    expect(line).toBe("X,0,,1970-01-01T00:00:00.000Z");
+    expect(line).toBe("X,0,,1970-01-01");
   });
 
   it("neutraliza inyeccion de formulas prefijando con comilla", () => {

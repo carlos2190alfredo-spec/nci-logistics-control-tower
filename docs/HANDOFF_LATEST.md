@@ -4,9 +4,23 @@
 
 - Sesión derivada, desde `origin/main` `6de6aa8`. Sin migración, sin variables, sin tocar la nube. PR sin fusionar: lo decide el dueño.
 - Cierra los dos pendientes del lote 10: la paginación de viajes activos y el resto de CR-06 en formularios.
-- La rama `claude/pendientes-cierre` toca varios archivos comunes (acciones y formularios): el segundo PR que se fusione tendrá que resolver conflictos.
+- El PR #33 (`9bc3e9d`) ya está en `main` y traído a esta rama con los choques resueltos conservando ambos cambios.
 - Sigue pendiente la decisión del dueño sobre reasignar unidad o conductor de un viaje en ruta (COD-22).
 - La pantalla Resumen aún lee todos los viajes abiertos.
+
+---
+
+## 2026-12-23 — Pendientes de la auditoría (ADR-070), rama `claude/pendientes-cierre`
+
+- Sin migración, sin tocar la nube. PR sin fusionar: lo aprueba el dueño.
+- Las decisiones que quedan están agrupadas al principio de `docs/BACKLOG.md`.
+- Otra sesión lleva en paralelo la paginación de viajes activos y los errores de formulario por id, y toca varios de los mismos archivos: el segundo PR que se fusione tendrá que resolver conflictos.
+
+---
+
+## 2026-12-23 — PR #32 (lote 10) fusionado y desplegado
+
+- `main` = `6de6aa8`. Datos de la sesión principal: Vercel success; `/login`, liveness y `health?scope=core` 200; `health` 503 por el antivirus (D2 sin decidir). No se repitió desde esta sesión.
 
 ---
 

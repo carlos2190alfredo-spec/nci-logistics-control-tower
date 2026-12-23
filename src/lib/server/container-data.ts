@@ -19,7 +19,6 @@ export async function getContainers(
   const containers = await getDb().container.findMany({
     where: { tenantId },
     orderBy: [{ returnDeadline: "asc" }, { createdAt: "desc" }],
-    take: 1000,
   });
   return containers.map((c) => withClocks(c, now));
 }
