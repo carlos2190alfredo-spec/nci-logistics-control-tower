@@ -58,5 +58,6 @@ posterior. Se le explicó al dueño, que eligió aceptar con la marca para que o
 
 - El recomendador de conductores cuenta las incidencias de un viaje al conductor **actual**, también las que registró
   el anterior. Separarlo pide guardar quién reportó (migración).
+- Si al conductor le quitan el viaje mientras sube la evidencia, su envío no lo mueve y se le avisa que cambió.
 - El evento del cambio es interno: no sale en el portal, en el enlace de seguimiento ni en el PDF de entrega (que desde
   el PR #33, COD-10, solo lleva eventos visibles para el cliente; lo cubre `pdf-content.test.ts`).

@@ -6,7 +6,8 @@
 |---|---|
 | `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
 | `pnpm test` | 2266 de 2266 |
-| `pnpm test:db` | 255 de 255 |
+| `pnpm test:db` | 256 de 256 |
+| Relevo mientras el anterior sube la evidencia (prueba de base nueva) | Sin la guarda el envío movía el viaje y la prueba falla; con ella pasa |
 | `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
 | E2E completa local, `next start` en UTC | 191 de 191 (16,5 min) |
 | Migración | No hay |
