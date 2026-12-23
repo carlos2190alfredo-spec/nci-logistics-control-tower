@@ -58,5 +58,5 @@ posterior. Se le explicó al dueño, que eligió aceptar con la marca para que o
 
 - El recomendador de conductores cuenta las incidencias de un viaje al conductor **actual**, también las que registró
   el anterior. Separarlo pide guardar quién reportó (migración).
-- El PDF de la prueba de entrega, que descarga el cliente, ahora lleva **solo los eventos visibles para el cliente**.
-  Antes imprimía todos, incluidas las notas internas de rechazo de evidencia.
+- El evento del cambio es interno: no sale en el portal, en el enlace de seguimiento ni en el PDF de entrega (que desde
+  el PR #33, COD-10, solo lleva eventos visibles para el cliente; lo cubre `pdf-content.test.ts`).

@@ -9,7 +9,7 @@ import {
   StatusBadge,
   SubmitButton,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { CONNECTOR_CATALOG, INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
@@ -45,9 +45,8 @@ export default async function ConfigureIntegrationPage({
   const catalogEntry = CONNECTOR_CATALOG.find((c) => c.type === upperType);
   if (!catalogEntry) notFound();
 
-  const { user, tenant } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN",
-  ]);
+  // Guardar es solo del propietario (AUTZ-04): la pantalla del formulario también.
+  const { user, tenant } = await requireTenantPermission(tenantSlug, "tenant.integrations.manage");
   // Sin ningún proveedor real la sección no existe (INT-09).
   if (!INTEGRATIONS_AVAILABLE) notFound();
   const db = getDb();

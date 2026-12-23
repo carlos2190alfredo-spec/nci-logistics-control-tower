@@ -1,6 +1,6 @@
 import { Download, Receipt } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
-import { MarkBilledForm, RateCardForm } from "@/components/finance/billing-forms";
+import { AnnulMarkForm, MarkBilledForm, RateCardForm } from "@/components/finance/billing-forms";
 import {
   Alert,
   Card,
@@ -22,8 +22,8 @@ import {
 } from "@/components/ui";
 import { parsePagination } from "@/lib/pagination/parse";
 import { BILLING_CURRENCY, ITBMS_BASIS_POINTS, formatMinor } from "@/lib/finance/billing";
-import { markTripBilledAction, saveRateCardAction, setRateCardActiveAction } from "@/lib/server/billing-actions";
-import { getBillingBoard, getRateCards } from "@/lib/server/billing-data";
+import { annulBillingMarkAction, markTripBilledAction, saveRateCardAction, setRateCardActiveAction } from "@/lib/server/billing-actions";
+import { getBilledTrips, getBillingBoard, getRateCards } from "@/lib/server/billing-data";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requireModuleEnabled } from "@/lib/server/modules";
@@ -54,8 +54,9 @@ export default async function BillingPage({
   await requireModuleEnabled(tenant.id, "finance");
   const canManage = hasPermission(membership.role, "tenant.finance.manage");
   const db = getDb();
-  const [board, rates, customers, services] = await Promise.all([
+  const [board, billed, rates, customers, services] = await Promise.all([
     getBillingBoard(tenant.id, { page: parsePagination(sp).page }),
+    getBilledTrips(tenant.id, { page: Number(sp.facturados) || 1 }),
     getRateCards(tenant.id),
     db.customerAccount.findMany({ where: { tenantId: tenant.id, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.serviceType.findMany({ where: { tenantId: tenant.id, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -161,6 +162,53 @@ export default async function BillingPage({
             {board.missingCount > board.missingRate.length ? (
               <p className="mt-2 text-xs text-muted-foreground">Y {board.missingCount - board.missingRate.length} más sin tarifa.</p>
             ) : null}
+          </Card>
+        ) : null}
+
+        {billed.total > 0 ? (
+          <Card data-testid="billing-billed">
+            <CardHeader description="Lo marcado como facturado, con el monto que quedó congelado. Si se marcó por error, anule la marca." title="Facturados" />
+            <div className="mt-3">
+              <DataTable caption="Viajes facturados">
+                <TableHead>
+                  <TableRow>
+                    <TableHeaderCell>Viaje</TableHeaderCell>
+                    <TableHeaderCell>Cliente</TableHeaderCell>
+                    <TableHeaderCell>Marcado</TableHeaderCell>
+                    <TableHeaderCell>N.º de factura</TableHeaderCell>
+                    <TableHeaderCell align="right">Monto</TableHeaderCell>
+                    {canManage ? <TableHeaderCell>Acción</TableHeaderCell> : null}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {billed.rows.map((row) => (
+                    <TableRow data-testid={`billed-${row.reference}`} key={row.tripId}>
+                      <TableCell className="font-mono text-xs font-semibold">{row.reference}</TableCell>
+                      <TableCell>{row.customerName}</TableCell>
+                      <TableCell>{formatDateShort(row.markedAt)}</TableCell>
+                      <TableCell>{row.invoiceRef ?? "—"}</TableCell>
+                      <TableCell align="right" className="tabular-nums">{formatMinor(row.amountMinor)} {row.currency}</TableCell>
+                      {canManage ? (
+                        <TableCell>
+                          <AnnulMarkForm action={annulBillingMarkAction.bind(null, tenantSlug, row.tripId)} reference={row.reference} />
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </DataTable>
+            </div>
+            <div className="mt-4">
+              <Pagination
+                buildUrl={(page) => `${base}/finance/billing?facturados=${page}`}
+                hasNext={billed.page < billed.pageCount}
+                hasPrev={billed.page > 1}
+                page={billed.page}
+                pageSize={billed.pageSize}
+                total={billed.total}
+                totalPages={billed.pageCount}
+              />
+            </div>
           </Card>
         ) : null}
 

@@ -8,6 +8,7 @@ import {
   EmptyState,
   Field,
   PageHeader,
+  PageNotice,
   SelectField,
   ServerForm,
   StatusBadge,
@@ -43,14 +44,21 @@ import { formatCalendarDate, formatDateShort } from "@/lib/utils";
 
 export const metadata = { title: "Mantenimiento" };
 
+const NOTICES = {
+  "costo-invalido": { tone: "warning", message: "La orden no se completó: escriba el costo con hasta 2 decimales, p. ej. 149.90, o déjelo vacío." },
+} as const;
+
 export const dynamic = "force-dynamic";
 
 export default async function MaintenancePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
+  const { aviso } = await searchParams;
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER",
     "TENANT_ADMIN",
@@ -85,6 +93,7 @@ export default async function MaintenancePage({
           description="Órdenes de mantenimiento preventivo y correctivo. Un equipo con orden abierta que bloquea no puede asignarse."
           title="Mantenimiento de flota"
         />
+        <PageNotice code={aviso} messages={NOTICES} />
 
         <div className="grid gap-4 sm:grid-cols-3">
           <Card>
@@ -302,6 +311,7 @@ export default async function MaintenancePage({
                                 <ActionForm action={transitionMaintenanceOrderAction.bind(null, tenantSlug)}>
                                   <input name="orderId" type="hidden" value={o.id} />
                                   <input name="action" type="hidden" value="complete" />
+                                  <input aria-label={`Costo final de ${o.assetCode} en USD (opcional)`} className="min-h-10 w-28 rounded-md border border-border bg-surface px-2 text-xs" inputMode="decimal" name="cost" placeholder="Costo (USD)" />
                                   <SubmitButton className="min-h-10 rounded-md border border-success/40 bg-success/10 px-3 py-1.5 font-medium text-success hover:bg-success/20" size="sm" variant="ghost">Completar</SubmitButton>
                                 </ActionForm>
                               </div>

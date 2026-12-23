@@ -1,3 +1,4 @@
+import { LIST_CAP } from "@/lib/ui/list-cap";
 import Link from "next/link";
 import { Container as ContainerIcon, Clock, TriangleAlert, Boxes, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -153,6 +154,9 @@ export default async function ContainersPage({
         <Card>
           <CardHeader description="Contenedores registrados y su estado." icon={<Boxes />} title="Listado" />
           <div className="mt-4 overflow-x-auto">
+            {containers.length > LIST_CAP ? (
+              <p className="mb-2 text-sm text-muted-foreground">Se muestran {LIST_CAP.toLocaleString("es-PA")} de {containers.length.toLocaleString("es-PA")} contenedores; las cifras de arriba cuentan todos.</p>
+            ) : null}
             {containers.length ? (
               <DataTable caption="Contenedores">
                 <TableHead>
@@ -166,7 +170,7 @@ export default async function ContainersPage({
                   </tr>
                 </TableHead>
                 <TableBody>
-                  {containers.map((c) => (
+                  {containers.slice(0, LIST_CAP).map((c) => (
                     <TableRow key={c.id}>
                       <TableCell>
                         <Link

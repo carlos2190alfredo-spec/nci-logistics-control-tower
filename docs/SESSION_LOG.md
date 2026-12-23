@@ -3,9 +3,17 @@
 ## 2026-12-23 — Cambio en ruta (ADR-072)
 
 - El dueño aprobó («Sí, con motivo»), respondió las reglas de estados, reconfirmación y visibilidad, y sobre las fotos eligió «entran marcadas» tras saber que la hora del teléfono no se puede garantizar.
-- Al revisar el historial se vio que el PDF de entrega del cliente imprimía los eventos internos; ahora solo los visibles.
+- Al revisar el historial se vio que el PDF de entrega del cliente imprimía los eventos internos; el PR #33 lo corrigió a la vez (COD-10) y queda su versión.
 - El dueño pidió aceptar también los incidentes en cola del conductor anterior. Sus efectos hacia operaciones y el cliente quedaron apagados a la espera de su decisión.
 - Una prueba de #36 dependía de la hora del día (documento vencido «hace una hora»); corregida.
+
+---
+
+## 2026-12-23 — Cierre de pendientes de la auditoría (ADR-070)
+
+- Encargo de la sesión principal. Rama `claude/pendientes-cierre` desde `6de6aa8`. Se registró la fusión del PR #32.
+- Inventario de `BACKLOG.md`, «Pendiente» y la auditoría contra el código; cada arreglo con una prueba que fallaba antes.
+- Sin migración, sin tocar la nube, sin costos y sin fusionar.
 
 ---
 

@@ -141,10 +141,7 @@ export default async function FinancePage({
                   </option>
                 ))}
               </SelectField>
-              <SelectField label="Tipo" name="kind">
-                <option value="INGRESO">Ingreso</option>
-                <option value="COSTO">Costo</option>
-              </SelectField>
+              <Field help="Solo si el viaje no está en la lista, que muestra los 100 más recientes." label="Otro (por referencia)" maxLength={40} name="tripReference" required={false} />
               <SelectField label="Categoría" name="category">
                 <optgroup label="Ingresos">
                   {REVENUE_CATEGORIES.map((c) => (
@@ -157,8 +154,7 @@ export default async function FinancePage({
                   ))}
                 </optgroup>
               </SelectField>
-              <Field inputMode="decimal" label="Monto" min="0" name="amount" placeholder="0.00" required step="0.01" type="number" />
-              <Field label="Moneda" name="currency" placeholder="USD" required={false} />
+              <Field inputMode="decimal" label="Monto (USD)" min="0" name="amount" placeholder="0.00" required step="0.01" type="number" />
               <label className="flex items-center gap-2 self-end text-sm text-foreground">
                 <input className="size-4 rounded border-border accent-primary" defaultChecked name="billable" type="checkbox" />
                 Facturable al cliente

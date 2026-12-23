@@ -7,7 +7,7 @@ const tx = {
   trip: { updateMany: vi.fn() },
   tripEvent: { create: vi.fn() },
   tripAssignment: { updateMany: vi.fn() },
-  proofOfDelivery: { updateMany: vi.fn(), findUniqueOrThrow: vi.fn() },
+  proofOfDelivery: { updateMany: vi.fn(), findUniqueOrThrow: vi.fn(), findUnique: vi.fn(async () => null), upsert: vi.fn() },
   document: { updateMany: vi.fn(), create: vi.fn(), findMany: vi.fn(async () => [{ objectKey: "tenants/acme/evidence/vieja.jpg" }]) },
   fileAttachment: { updateMany: vi.fn() },
   // Sin `count`: la referencia sale del maximo del sufijo bajo el bloqueo del tenant (ADR-038);
@@ -152,6 +152,9 @@ beforeEach(() => {
     async (callback: (t: typeof tx) => unknown) => callback(tx),
   );
   db.driver.findFirst.mockResolvedValue({ id: "driver-1" });
+  // El envío de evidencia bloquea prueba y viaje y escribe dentro de la transacción (DB-11).
+  tx.proofOfDelivery.upsert.mockImplementation((args: unknown) => db.proofOfDelivery.upsert(args));
+  tx.$queryRaw.mockResolvedValue([{ status: "EVIDENCE_PENDING" }]);
   tx.trip.updateMany.mockResolvedValue({ count: 1 });
   tx.proofOfDelivery.updateMany.mockResolvedValue({ count: 1 });
   tx.proofOfDelivery.findUniqueOrThrow.mockResolvedValue({ id: PROOF_ID });

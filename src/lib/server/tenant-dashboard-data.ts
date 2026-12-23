@@ -1,5 +1,6 @@
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
 import { countByDispatchPhase, DISPATCH_PHASES, statusesOfPhase, type DispatchPhaseKey } from "@/lib/domain/dispatch-phase";
+import { escapeLikePattern } from "@/lib/server/like";
 import { OPERATIONS_INBOX_REQUEST_STATUSES } from "@/lib/domain/request-state-machine";
 import { isUuid } from "@/lib/ids";
 import { getDb } from "@/lib/server/db";
@@ -190,7 +191,7 @@ export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { 
   const where = {
     tenantId: viewer.tenantId,
     status: { in: ["CLOSED", "CANCELLED"] as ("CLOSED" | "CANCELLED")[] },
-    ...(options.search ? { reference: { contains: options.search, mode: "insensitive" as const } } : {}),
+    ...(options.search ? { reference: { contains: escapeLikePattern(options.search), mode: "insensitive" as const } } : {}),
   };
   const total = await db.trip.count({ where });
   const bounds = pageBounds(total, options.page, LIST_PAGE_SIZE);

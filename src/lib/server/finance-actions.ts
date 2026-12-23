@@ -1,10 +1,13 @@
 "use server";
 
+import { escapeLikePattern } from "@/lib/server/like";
 import { choice, optionalText } from "@/lib/server/form-schemas";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
+import { BILLING_CURRENCY } from "@/lib/finance/billing";
+import { REVENUE_CATEGORIES } from "@/lib/ui/finance";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
@@ -13,7 +16,6 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 
-const KINDS = ["INGRESO", "COSTO"] as const;
 const CATEGORIES = [
   "TARIFA_BASE", "RECARGO", "ESPERA_FACTURABLE", "DEMURRAGE_FACTURABLE", "DETENTION_FACTURABLE",
   "REEMBOLSABLE", "SERVICIO_ADICIONAL", "AJUSTE", "IMPUESTO", "COMBUSTIBLE", "PEAJE", "VIATICOS",
@@ -25,11 +27,13 @@ const CATEGORIES = [
 const MANAGE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN"] as const;
 
 const schema = z.object({
-  tripId: z.string({ error: "Seleccione el viaje." }).uuid("Seleccione el viaje."),
-  kind: choice(KINDS, "el tipo"),
+  tripId: z.string().uuid("Seleccione el viaje.").optional(),
+  // FIN-11: la lista ofrece los 100 viajes más recientes; uno anterior se indica por su referencia.
+  tripReference: optionalText("la referencia del viaje", 40),
   category: choice(CATEGORIES, "la categoría"),
   amount: z.string({ error: AMOUNT_MESSAGE }).refine((value) => parseAmount(value) !== null, AMOUNT_MESSAGE),
-  currency: z.string().trim().max(3, "La moneda usa 3 letras.").default("USD"),
+  // FIN-06: se suman como dólares, así que no se acepta otra moneda.
+  currency: z.string().trim().refine((value) => value.toUpperCase() === BILLING_CURRENCY, `Los montos se registran en ${BILLING_CURRENCY}.`).optional(),
   billable: z.boolean().default(true),
   notes: optionalText("las notas", 500),
 });
@@ -49,20 +53,25 @@ export async function addFinancialEntryAction(
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
 
+  if (!parsed.tripReference && !parsed.tripId) return actionError("Seleccione el viaje.");
   const trip = await getDb().trip.findFirst({
-    where: { id: parsed.tripId, tenantId: tenant.id },
+    where: parsed.tripReference
+      ? { tenantId: tenant.id, reference: { equals: escapeLikePattern(parsed.tripReference), mode: "insensitive" } }
+      : { id: parsed.tripId, tenantId: tenant.id },
     select: { id: true },
   });
   if (!trip) return actionError("El viaje no existe en su empresa.");
+  // FIN-07: el tipo sale de la categoría; un costo no puede quedar registrado como ingreso.
+  const kind = REVENUE_CATEGORIES.includes(parsed.category) ? "INGRESO" : "COSTO";
 
   const created = await getDb().tripFinancialEntry.create({
     data: {
       tenantId: tenant.id,
-      tripId: parsed.tripId,
-      kind: parsed.kind,
+      tripId: trip.id,
+      kind,
       category: parsed.category,
       amount: parseAmount(parsed.amount)!,
-      currency: parsed.currency,
+      currency: BILLING_CURRENCY,
       billable: parsed.billable,
       notes: parsed.notes ?? null,
       createdById: user.id,
@@ -76,7 +85,7 @@ export async function addFinancialEntryAction(
     action: "finance.entry.create",
     entity: "TripFinancialEntry",
     entityId: created.id,
-    after: { kind: parsed.kind, category: parsed.category, amount: Number(parsed.amount) },
+    after: { kind, category: parsed.category, amount: Number(parsed.amount) },
   });
 
   revalidatePath(`/t/${tenantSlug}/finance`);

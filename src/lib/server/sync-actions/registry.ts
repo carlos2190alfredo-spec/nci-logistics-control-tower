@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { Prisma, TenantRole } from "@/generated/prisma";
 import { ErrorCodes } from "@/lib/server/errors";
+import { INCIDENT_REPORT_ROLES } from "@/lib/domain/incident-followup";
+import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
 
 export type SyncCtx = {
   userId: string;
@@ -25,18 +27,9 @@ export type SyncRegistryEntry = {
   allowedRoles: readonly TenantRole[];
 };
 
-const ALL_TENANT_ROLES: readonly TenantRole[] = [
-  "TENANT_OWNER",
-  "TENANT_ADMIN",
-  "OPERATIONS_MANAGER",
-  "DISPATCHER",
-  "SAFETY_MANAGER",
-  "DRIVER",
-];
-
 // ---------------------------------------------------------------------------
-// incident.report — cualquier miembro del tenant puede reportar una incidencia
-//                   sobre un viaje del tenant.
+// incident.report — roles de operación sobre cualquier viaje del tenant; el
+//                   conductor solo sobre un viaje suyo sin cerrar (AUTZ-01).
 // ---------------------------------------------------------------------------
 const reportIncidentSchema = z.object({
   tripId: z.string().uuid(),
@@ -57,7 +50,11 @@ const reportIncidentHandler: SyncHandler = async (ctx, formData, tx) => {
   });
 
   const trip = await tx.trip.findFirst({
-    where: { id: parsed.tripId, tenantId: ctx.tenantId },
+    where: {
+      id: parsed.tripId,
+      tenantId: ctx.tenantId,
+      ...(ctx.role === "DRIVER" ? { driver: { userId: ctx.userId }, status: { notIn: [...TERMINAL_TRIP_STATUSES] } } : {}),
+    },
     select: { id: true, customerAccountId: true },
   });
   if (!trip) return { ok: false, errorCode: ErrorCodes.RESOURCE_NOT_FOUND, retryable: false };
@@ -122,7 +119,7 @@ export const SYNC_ACTION_REGISTRY: Record<string, SyncRegistryEntry> = Object.as
   {
     "incident.report": {
       handler: reportIncidentHandler,
-      allowedRoles: ALL_TENANT_ROLES,
+      allowedRoles: INCIDENT_REPORT_ROLES,
     },
     "driver.create": {
       handler: createDriverHandler,

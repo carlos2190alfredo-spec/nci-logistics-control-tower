@@ -12,7 +12,9 @@ import type { TenantRole, Trip, TripStatus } from "@/generated/prisma";
 import {
   ASSIGNABLE_TRIP_STATUSES,
   EVIDENCE_SUBMITTABLE_STATUSES,
+  EVIDENCE_SUBMITTER_ROLES,
   MIN_REASON_LENGTH,
+  TERMINAL_TRIP_STATUSES,
   canCloseTrip,
   canTransition,
   customerVisibleStatus,
@@ -25,6 +27,7 @@ import {
   POD_OBJECT_KEY_SEGMENT,
   evidenceDocumentIdsToPublish,
 } from "@/lib/domain/proof-evidence";
+import { INCIDENT_REPORT_ROLES } from "@/lib/domain/incident-followup";
 import { parseTenantLocal } from "@/lib/datetime";
 import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
@@ -37,7 +40,6 @@ import { audit } from "@/lib/server/audit";
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import {
   requireCustomerMembership,
-  requireTenantMembership,
   requireTenantRole,
   signIn,
   signOut,
@@ -548,12 +550,17 @@ const customerExceptionNote: Partial<Record<TripStatus, string>> = {
   IN_TRANSIT: "Nuevo intento de entrega o retorno en curso.",
 };
 
+const TRIP_ACTOR_ROLES: readonly TenantRole[] = [
+  "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER",
+];
+
 export async function transitionTripAction(
   tenantSlug: string,
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantMembership(tenantSlug);
+  // SEG-05: la misma regla que las páginas (membresía y, para propietario y administrador, segundo factor).
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...TRIP_ACTOR_ROLES]);
   const tripId = toRecordId(formData.get("tripId"));
   const nextStatus = String(formData.get("nextStatus") ?? "") as TripStatus;
   const note = String(formData.get("note") ?? "").slice(0, 500);
@@ -570,6 +577,9 @@ export async function transitionTripAction(
     driverId = driver.id;
   }
   if (!tripStatusLabel[nextStatus]) return actionError("Seleccione un estado válido.");
+  if (nextStatus === "ASSIGNED") {
+    return actionError("«Unidad asignada» se alcanza con «Asignar», que comprueba conductor, vehículo, documentos y mantenimiento.");
+  }
   // La evidencia enviada/aprobada exige firma, archivo y POD: solo la mueven
   // submitProofAction y approveProofAction, nunca un cambio de estado generico.
   if (requiresDedicatedFlow(nextStatus)) {
@@ -662,12 +672,19 @@ export async function transitionTripAction(
 }
 
 export async function reportIncidentAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantMembership(tenantSlug);
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...INCIDENT_REPORT_ROLES]);
   const tripId = toRecordId(formData.get("tripId"));
-  const customerMessage = String(formData.get("customerMessage") ?? "");
-  const internalDescription = String(formData.get("internalDescription") ?? "");
+  const customerMessage = String(formData.get("customerMessage") ?? "").slice(0, 500);
+  const internalDescription = String(formData.get("internalDescription") ?? "").slice(0, 500);
   const db = getDb();
-  const trip = await db.trip.findFirst({ where: { id: tripId, tenantId: tenant.id } });
+  // AUTZ-01: el conductor solo sobre un viaje suyo sin cerrar; la misma regla que la sincronización sin conexión.
+  const trip = await db.trip.findFirst({
+    where: {
+      id: tripId,
+      tenantId: tenant.id,
+      ...(membership.role === "DRIVER" ? { driver: { userId: user.id }, status: { notIn: [...TERMINAL_TRIP_STATUSES] } } : {}),
+    },
+  });
   if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
 
   const incident = await db.incident.create({
@@ -675,7 +692,7 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
       tenantId: tenant.id,
       customerAccountId: trip.customerAccountId,
       tripId: trip.id,
-      category: String(formData.get("category") ?? "Retraso"),
+      category: String(formData.get("category") ?? "Retraso").slice(0, 64),
       priority: "MEDIUM",
       internalDescription: internalDescription || customerMessage || "Incidencia registrada.",
       customerMessage: customerMessage || null,
@@ -702,7 +719,7 @@ export async function submitProofAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantMembership(tenantSlug);
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...EVIDENCE_SUBMITTER_ROLES]);
   const tripId = toRecordId(formData.get("tripId"));
   const receiverName = String(formData.get("receiverName") ?? "").trim();
   const observation = String(formData.get("observation") ?? "");
@@ -736,19 +753,34 @@ export async function submitProofAction(
   }
   const { filename, buffer, mimeType } = validated;
 
-  const proof = await db.proofOfDelivery.upsert({
-    where: { tripId: trip.id },
-    create: {
-      tenantId: tenant.id,
-      tripId: trip.id,
-      receiverName,
-      observation,
-      signatureSvg: signatureData,
-      status: "SUBMITTED",
-    },
-    // COD-22: el estado y el motivo de rechazo cambian solo cuando el archivo ya subió.
-    update: { receiverName, observation, signatureSvg: signatureData },
+  // DB-11: enviar, aprobar y rechazar toman las filas en el mismo orden (prueba y después viaje). Una aprobación
+  // en curso termina primero y aquí se ve; nada se sobrescribe sobre una evidencia ya aprobada.
+  const saved = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM proofs_of_delivery WHERE trip_id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
+    const [locked] = await tx.$queryRaw<{ status: TripStatus }[]>`
+      SELECT status FROM trips WHERE id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
+    const before = await tx.proofOfDelivery.findUnique({
+      where: { tripId: trip.id },
+      select: { receiverName: true, observation: true, status: true },
+    });
+    if (before?.status === "APPROVED" || !locked || !EVIDENCE_SUBMITTABLE_STATUSES.includes(locked.status)) return null;
+    const proof = await tx.proofOfDelivery.upsert({
+      where: { tripId: trip.id },
+      create: {
+        tenantId: tenant.id,
+        tripId: trip.id,
+        receiverName,
+        observation,
+        signatureSvg: signatureData,
+        status: "SUBMITTED",
+      },
+      // COD-22: el estado y el motivo de rechazo cambian solo cuando el archivo ya subió.
+      update: { receiverName, observation, signatureSvg: signatureData },
+    });
+    return { proof, before };
   });
+  if (!saved) return actionError("La evidencia o el viaje cambiaron mientras enviaba. Recargue la página.");
+  const { proof, before } = saved;
 
   const targetKey = `tenants/${tenant.slug}/trips/${trip.reference}/evidence/${Date.now()}-${randomUUID().slice(0, 8)}-${filename}`;
   const pipelineResult = await processUploadThroughPipeline({
@@ -770,8 +802,6 @@ export async function submitProofAction(
     });
     return actionError("El archivo fue bloqueado por el antivirus. Capture otra fotografía.");
   }
-  await db.proofOfDelivery.update({ where: { id: proof.id }, data: { status: "SUBMITTED", rejectionReason: null } });
-
   if (pipelineResult.objectKey) {
     await db.document.create({
       data: {
@@ -825,30 +855,41 @@ export async function submitProofAction(
 
   await linkPreviousDriverEvidence(tenant.id, trip.id, proof.id);
 
-  const submitted = await db.$transaction(async (tx) => {
-    const result = await tx.trip.updateMany({
-      where: { id: trip.id, tenantId: tenant.id, status: { in: [...EVIDENCE_SUBMITTABLE_STATUSES] } },
-      data: {
-        status: "EVIDENCE_SUBMITTED",
-        customerVisibleStatus: customerVisibleStatus.EVIDENCE_SUBMITTED,
-      },
+  let submitted = true;
+  try {
+    await db.$transaction(async (tx) => {
+      // DB-11: si la aprobaron mientras subía el archivo, no vuelve a «En revisión».
+      const claimed = await tx.proofOfDelivery.updateMany({
+        where: { id: proof.id, tenantId: tenant.id, status: { not: "APPROVED" } },
+        data: { status: "SUBMITTED", rejectionReason: null },
+      });
+      const moved = await tx.trip.updateMany({
+        // ADR-072: si al conductor le quitaron el viaje mientras subía, su envío no lo mueve.
+        where: { id: trip.id, tenantId: tenant.id, status: { in: [...EVIDENCE_SUBMITTABLE_STATUSES] }, ...(membership.role === "DRIVER" ? { driverId: driver?.id } : {}) },
+        data: {
+          status: "EVIDENCE_SUBMITTED",
+          customerVisibleStatus: customerVisibleStatus.EVIDENCE_SUBMITTED,
+        },
+      });
+      if (claimed.count === 0 || moved.count === 0) throw new StaleStateError();
+      await tx.tripEvent.create({
+        data: {
+          tenantId: tenant.id,
+          tripId: trip.id,
+          actorId: user.id,
+          fromStatus: trip.status,
+          toStatus: "EVIDENCE_SUBMITTED",
+          note: "Evidencia y firma registradas.",
+          visibleToCustomer: true,
+        },
+      });
     });
-    if (result.count === 0) return false;
-    await tx.tripEvent.create({
-      data: {
-        tenantId: tenant.id,
-        tripId: trip.id,
-        actorId: user.id,
-        fromStatus: trip.status,
-        toStatus: "EVIDENCE_SUBMITTED",
-        note: "Evidencia y firma registradas.",
-        visibleToCustomer: true,
-      },
-    });
-    return true;
-  });
+  } catch (error) {
+    if (!(error instanceof StaleStateError)) throw error;
+    submitted = false;
+  }
   if (!submitted) {
-    return actionError("El viaje cambió de estado mientras enviaba la evidencia (posible cancelación). Avise a operaciones.");
+    return actionError("La evidencia o el viaje cambiaron mientras enviaba (aprobación o cancelación). Avise a operaciones.");
   }
 
   await audit({
@@ -858,6 +899,7 @@ export async function submitProofAction(
     action: "proof.submit",
     entity: "ProofOfDelivery",
     entityId: proof.id,
+    before: before ?? undefined,
     after: proof,
   });
   await sendLocalNotification({
@@ -914,8 +956,6 @@ export async function approveProofAction(
   // aprobacion publica, aunque en BD sigan INTERNAL hasta la transaccion.
   const pdfBuffer = await generateProofOfDeliveryPdf({
     ...trip,
-    // El cliente descarga este PDF: su línea de tiempo no lleva notas internas (rechazos, cambios en ruta).
-    events: trip.events.filter((event) => event.visibleToCustomer),
     documents: trip.documents.map((document) =>
       published.has(document.id) ? { ...document, visibility: "CUSTOMER_VISIBLE" as const } : document,
     ),
@@ -931,7 +971,15 @@ export async function approveProofAction(
   try {
     updatedProof = await db.$transaction(async (tx) => {
       const claimed = await tx.proofOfDelivery.updateMany({
-        where: { id: trip.proof!.id, tenantId: tenant.id, status: "SUBMITTED" },
+        // DB-11: y con los mismos datos con los que se generó el POD; un reenvío entretanto obliga a revisar de nuevo.
+        where: {
+          id: trip.proof!.id,
+          tenantId: tenant.id,
+          status: "SUBMITTED",
+          receiverName: trip.proof!.receiverName,
+          observation: trip.proof!.observation,
+          signatureSvg: trip.proof!.signatureSvg,
+        },
         data: { status: "APPROVED", approvedAt: new Date(), rejectionReason: null },
       });
       const moved = await tx.trip.updateMany({
