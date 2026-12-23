@@ -1,11 +1,13 @@
 "use client";
 
 import { COMMAND_STORE, DB_NAME, DB_VERSION } from "@/lib/offline/db";
+import { clearDriverView } from "@/lib/offline/driver-view";
 import { SYNC_DB_NAME, SYNC_DB_VERSION, SYNC_STORE } from "@/lib/offline/generic-db";
 import { removeOwnerPhotosMatching } from "@/lib/offline/photo-store";
 
 /**
- * Lo que una sesión deja en el dispositivo (ADR-066, SEG-09): las dos colas y las fotos. Se identifica por
+ * Lo que una sesión deja en el dispositivo (ADR-066, SEG-09): las dos colas, las fotos y la copia de viajes del
+ * conductor (ADR-071). Las colas y fotos se identifican por
  * `userId::tenantId`; las colas y fotos del conductor añaden `::driverId`.
  */
 
@@ -64,8 +66,9 @@ export async function countOutstandingActions(prefix: string): Promise<number> {
   return records.filter((record) => OUTSTANDING.includes(record.status)).length;
 }
 
-/** Borra colas y fotos de la sesión que sale. */
+/** Borra colas, fotos y la copia de viajes de la sesión que sale. */
 export async function purgeDeviceData(prefix: string) {
+  clearDriverView();
   await visit(DB_NAME, DB_VERSION, COMMAND_STORE, prefix, true);
   await visit(SYNC_DB_NAME, SYNC_DB_VERSION, SYNC_STORE, prefix, true);
   await removeOwnerPhotosMatching((ownerKey) => belongsTo(ownerKey, prefix));

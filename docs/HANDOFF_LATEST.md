@@ -1,5 +1,12 @@
 # HANDOFF LATEST
 
+## 2026-12-23 — Seguridad registra incidencias (ADR-070), rama `claude/seguridad-reporta-incidencias`
+
+- Decisión del dueño sobre el PR #33 (ya fusionado en `9bc3e9d` y desplegado, según la sesión principal). Se devuelve solo el registro; atender y resolver siguen sin ser del responsable de seguridad.
+- Sin migración, sin tocar la nube. PR sin fusionar. No incluye nada del PR #37.
+
+---
+
 ## 2026-12-23 — Comprobante de entrega sin firma (rama `claude/firma-en-pod`)
 
 - Lo introdujo el PR #33 (`9bc3e9d`), que ya está desplegado según la sesión principal.
@@ -8,10 +15,12 @@
 
 ---
 
-## 2026-12-23 — Seguridad registra incidencias (ADR-070), rama `claude/seguridad-reporta-incidencias`
+## 2026-12-23 — D9: ver el viaje sin señal (ADR-071), rama `claude/conductor-sin-senal`
 
-- Decisión del dueño sobre el PR #33 (ya fusionado en `9bc3e9d` y desplegado, según la sesión principal). Se devuelve solo el registro; atender y resolver siguen sin ser del responsable de seguridad.
-- Sin migración, sin tocar la nube. PR sin fusionar. No incluye nada del PR #37.
+- Decidido por el dueño («que vea su viaje», transmitido por la sesión principal). PR aparte del #33, sin fusionar, sin migración y sin tocar la nube.
+- `CACHE_VERSION` sube a `nci-lct-v6`. El conductor tiene que abrir «Mis viajes» una vez con señal tras el despliegue.
+- Falta probarlo en un teléfono real con la app instalada.
+- El #33 y este PR escriben al principio de los mismos documentos: el segundo en fusionarse resuelve ese conflicto.
 
 ---
 
