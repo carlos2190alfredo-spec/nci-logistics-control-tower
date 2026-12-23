@@ -9,7 +9,7 @@ import { createThrowawayMember, createThrowawayTenant, destroyThrowawayTenant, t
 
 /**
  * ADR-072: con el viaje en ruta, operaciones cambia el conductor con motivo. El anterior deja de verlo, el nuevo lo ve
- * sin repetir pasos, y la foto que el anterior tomó antes del cambio entra marcada.
+ * sin repetir pasos, y lo que el anterior registró antes del cambio (incidente en cola y foto) entra marcado.
  */
 
 config({ path: ".env.local" });
@@ -68,12 +68,18 @@ async function open(page: Page, path: string) {
   await waitForStreamSettled(page);
 }
 
-test("RUTA-001 cambiar el conductor en ruta con motivo y recibir la foto que tomó antes", async ({ browser }) => {
+test("RUTA-001 cambiar el conductor en ruta con motivo y recibir lo que registró antes", async ({ browser }) => {
   test.setTimeout(150_000);
   const ana = await session(browser, drivers.ana);
   await open(ana, "/driver");
   await expect(ana.getByText(reference).filter({ visible: true }).first()).toBeVisible();
   const takenAt = Date.now();
+  // Ana se queda sin señal y registra un incidente: queda en la cola de su teléfono.
+  await ana.context().setOffline(true);
+  await ana.getByLabel("Descripción interna de incidencia").first().fill("Llanta pinchada antes del relevo");
+  await ana.getByLabel("Mensaje visible al cliente").first().fill("Vamos con retraso");
+  await ana.getByRole("button", { name: "Reportar" }).first().click();
+  await expect(ana.getByText("Incidencia guardada. Se enviará cuando vuelva la conexión.")).toBeVisible();
 
   const ops = await session(browser, tenant.ops);
   await open(ops, `/trips?viaje=${tripId}`);
@@ -85,8 +91,14 @@ test("RUTA-001 cambiar el conductor en ruta con motivo y recibir la foto que tom
   await form.getByRole("button", { name: "Guardar el cambio" }).click();
   await expect(card.getByText(`Cambio en ruta: conductor ZZ-ANA → ZZ-BETO.`)).toBeVisible({ timeout: 30_000 });
 
+  // Recupera señal: la cola sale sola y el incidente entra, sin publicarse al cliente.
+  await ana.context().setOffline(false);
+  await expect.poll(() => db.incident.count({ where: { tenantId: tenant.id, tripId, visibleToCustomer: false } }), { timeout: 60_000 }).toBe(1);
   await open(ana, "/driver");
   await expect(ana.getByText(reference)).toHaveCount(0);
+  await open(ops, "/incidents");
+  await expect(ops.getByText("Subido tras el cambio").filter({ visible: true })).toBeVisible();
+  await expect(ops.getByText("Mensaje para el cliente, sin publicar: Vamos con retraso").filter({ visible: true })).toBeVisible();
 
   const beto = await session(browser, drivers.beto);
   await open(beto, "/driver");

@@ -1,3 +1,4 @@
+import { LATE_INCIDENT_LIMIT, LATE_INCIDENT_PREFIX } from "@/lib/domain/reassign";
 import { createHash } from "node:crypto";
 import type { TenantRole, TripStatus } from "@/generated/prisma";
 import { canTransition, customerVisibleStatus, nextStatuses } from "@/lib/domain/state-machine";
@@ -7,6 +8,7 @@ import { hasActiveConsent, normalizePosition, type NormalizedPosition } from "@/
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import { getDb } from "@/lib/server/db";
 import { ErrorCodes, type ErrorCode } from "@/lib/server/errors";
+import { authorizeLateUpload } from "@/lib/server/late-evidence";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
 import {
@@ -25,6 +27,8 @@ type SyncContext = {
   tenantSlug: string;
   driverId: string;
   role: TenantRole;
+  /** Hora del teléfono al enviar y de llegada al servidor: solo cuentan tras un cambio en ruta (ADR-072). */
+  clock?: { sentAt?: string; receivedAt: Date };
 };
 
 function hashPayload(payload: unknown) {
@@ -318,8 +322,24 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
     select: { id: true, driverId: true, tenantId: true, customerAccountId: true, reference: true, status: true },
   });
   if (!trip) return reject(command, ErrorCodes.RESOURCE_NOT_FOUND);
-  if (trip.driverId !== ctx.driverId) {
-    return reject(command, ErrorCodes.ASSIGNMENT_CHANGED);
+  // ADR-072: quien ya no lleva el viaje puede entregar el incidente que registró antes del cambio. Entra marcado e
+  // interno: ni aviso a operaciones ni mensaje al cliente, y la respuesta no trae datos del viaje.
+  const late = trip.driverId !== ctx.driverId;
+  if (late) {
+    const verdict = await authorizeLateUpload({
+      tenantId: ctx.tenantId,
+      tripId: trip.id,
+      userId: ctx.userId,
+      capturedAtDevice: Date.parse(command.clientQueuedAt),
+      deviceNow: Date.parse(ctx.clock?.sentAt ?? ""),
+      receivedAt: ctx.clock?.receivedAt ?? new Date(),
+      limit: LATE_INCIDENT_LIMIT,
+      countSince: (removedAt) =>
+        db.offlineCommandReceipt.count({
+          where: { tenantId: ctx.tenantId, userId: ctx.userId, tripId: trip.id, actionType: "trip.incident", status: "ACCEPTED", processedAt: { gte: removedAt } },
+        }),
+    });
+    if (verdict.kind !== "ok") return reject(command, ErrorCodes.ASSIGNMENT_CHANGED);
   }
   if (["CLOSED", "CANCELLED"].includes(trip.status)) {
     return reject(command, ErrorCodes.STATE_CONFLICT, false, { currentServerState: trip.status });
@@ -349,9 +369,9 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
           tripId: trip.id,
           category,
           priority: "MEDIUM",
-          internalDescription,
+          internalDescription: late ? `${LATE_INCIDENT_PREFIX}${internalDescription}` : internalDescription,
           customerMessage: customerMessage ?? null,
-          visibleToCustomer: Boolean(customerMessage),
+          visibleToCustomer: !late && Boolean(customerMessage),
         },
       });
       await tx.offlineCommandReceipt.update({
@@ -376,21 +396,23 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
         status: "DUPLICATE",
         serverEventId: existing?.resultEntityId ?? undefined,
         serverTimestamp: (existing?.processedAt ?? new Date()).toISOString(),
-        currentServerState: trip.status,
+        currentServerState: late ? undefined : trip.status,
         retryable: false,
       };
     }
     throw error;
   }
 
-  await sendLocalNotification({
-    tenantId: ctx.tenantId,
-    customerAccountId: trip.customerAccountId,
-    channel: "PORTAL",
-    recipient: "operations",
-    subject: `Incidencia offline ${trip.reference}`,
-    body: `Conductor reporto incidencia sincronizada offline: ${category}.`,
-  });
+  if (!late) {
+    await sendLocalNotification({
+      tenantId: ctx.tenantId,
+      customerAccountId: trip.customerAccountId,
+      channel: "PORTAL",
+      recipient: "operations",
+      subject: `Incidencia offline ${trip.reference}`,
+      body: `Conductor reporto incidencia sincronizada offline: ${category}.`,
+    });
+  }
 
   await audit({
     tenantId: ctx.tenantId,
@@ -399,7 +421,7 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
     action: "offline.trip.incident",
     entity: "Incident",
     entityId: incidentId,
-    after: { idempotencyKey: command.idempotencyKey, category },
+    after: { idempotencyKey: command.idempotencyKey, category, ...(late ? { late: true } : {}) },
   });
 
   return {
@@ -407,7 +429,7 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
     status: "ACCEPTED",
     serverEventId: incidentId,
     serverTimestamp: new Date().toISOString(),
-    currentServerState: trip.status,
+    currentServerState: late ? undefined : trip.status,
     retryable: false,
   };
 }

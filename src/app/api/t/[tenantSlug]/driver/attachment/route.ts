@@ -7,7 +7,8 @@ import { logger } from "@/lib/server/logger";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom, verifyMutationOrigin } from "@/lib/server/http-security";
 import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
-import { authorizeLatePhoto, recordLatePhoto } from "@/lib/server/late-evidence";
+import { LATE_PHOTO_LIMIT } from "@/lib/domain/reassign";
+import { authorizeLateUpload, recordLatePhoto } from "@/lib/server/late-evidence";
 import { decideExistingReceipt } from "@/lib/server/attachment-receipt";
 import { EVIDENCE_DOCUMENT_VISIBILITY } from "@/lib/domain/proof-evidence";
 import {
@@ -110,13 +111,15 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
   let lateProofId: string | null = null;
   let late = false;
   if (!trip) {
-    const verdict = await authorizeLatePhoto({
+    const verdict = await authorizeLateUpload({
       tenantId: tenant.id,
       tripId: toRecordId(tripId),
       userId: user.id,
       capturedAtDevice: Number(formData.get("capturedAt") ?? Number.NaN),
       deviceNow: Number(formData.get("deviceNow") ?? Number.NaN),
       receivedAt,
+      limit: LATE_PHOTO_LIMIT,
+      countSince: (removedAt) => db.fileAttachment.count({ where: { tenantId: tenant.id, tripId: toRecordId(tripId), uploadedById: user.id, createdAt: { gte: removedAt } } }),
     });
     if (verdict.kind === "stranger") return errorJson("TRIP_NOT_FOUND", "Viaje no encontrado o no asignado", 404);
     // El mismo código que un archivo rechazado: el teléfono muestra el motivo y no reintenta.

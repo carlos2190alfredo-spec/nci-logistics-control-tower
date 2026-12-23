@@ -30,6 +30,24 @@ conductor indispuesto en la vía no había forma de reflejar quién llevaba real
    mismo 404 que con un viaje ajeno. Las aceptadas quedan internas, con la marca **«Subida tras el cambio»** y
    auditoría `evidence.late_upload`; entran en la revisión en curso o al enviarla el conductor actual.
 
+8. **Incidentes del conductor anterior** (decisión del dueño: «acepta los incidentes igual que las fotos»): el
+   incidente que quedó en la cola entra al sincronizar con las mismas reglas del punto 7 (la hora declarada es la de
+   encolado, `clientQueuedAt`, corregida con `sentAt`; máximo 20). Queda abierto, marcado **«Subido tras el cambio»**
+   (prefijo en la descripción interna, sin columna nueva), no cambia el estado del viaje y la respuesta no trae datos
+   suyos. Un teléfono con una versión vieja de la app no envía `sentAt` y su incidente se rechaza.
+
+### Efectos del incidente: apagados hasta que el dueño decida
+
+| Efecto de un incidente normal | En uno recibido tras el cambio |
+|---|---|
+| Aviso interno a operaciones (registro «Incidencia offline …») | No se crea |
+| Mensaje al cliente en su portal | No se publica; se guarda y operaciones lo ve como «sin publicar» |
+| Lista y contador de incidencias abiertas | Sí aparece: es la forma de que operaciones lo vea |
+| Bloqueo del viaje | Ningún incidente bloquea el viaje |
+
+Propuesta: activar el aviso interno a operaciones y dejar el mensaje al cliente sin publicar (hoy la app no tiene
+botón para publicarlo después).
+
 ## Límite conocido y aceptado
 
 **La hora de la foto no se puede garantizar.** La declara el teléfono. La corrección de desfase arregla un reloj mal
@@ -38,7 +56,7 @@ posterior. Se le explicó al dueño, que eligió aceptar con la marca para que o
 
 ## Consecuencias
 
-- Los **incidentes** que el conductor anterior tenga en cola también se rechazan (igual que antes en cualquier
-  reasignación): no estaba en la decisión del dueño. Si se quieren aceptar, es un cambio aparte.
+- El recomendador de conductores cuenta las incidencias de un viaje al conductor **actual**, también las que registró
+  el anterior. Separarlo pide guardar quién reportó (migración).
 - El PDF de la prueba de entrega, que descarga el cliente, ahora lleva **solo los eventos visibles para el cliente**.
   Antes imprimía todos, incluidas las notas internas de rechazo de evidencia.

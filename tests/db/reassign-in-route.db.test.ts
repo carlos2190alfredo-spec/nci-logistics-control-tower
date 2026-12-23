@@ -143,7 +143,7 @@ describe("cambio en ruta", () => {
   it("repite las guardas: documento vencido, taller y choque de agenda", async () => {
     const trip = await tripInRoute();
     const doc = await db.complianceDocument.create({
-      data: { tenantId: tenant.id, entityType: "CONDUCTOR", entityId: who.beto.code, documentType: "LICENCIA", name: "Licencia", status: "VIGENTE", blocksDispatch: true, expiresAt: new Date(Date.now() - HOUR) },
+      data: { tenantId: tenant.id, entityType: "CONDUCTOR", entityId: who.beto.code, documentType: "LICENCIA", name: "Licencia", status: "VIGENTE", blocksDispatch: true, expiresAt: new Date(Date.now() - 72 * HOUR) },
     });
     expect(await change(trip.id)).toMatchObject({ status: "error", message: expect.stringContaining("Licencia") });
     await db.complianceDocument.delete({ where: { id: doc.id } });
@@ -196,6 +196,59 @@ describe("cola sin conexión", () => {
     expect(pending).toMatchObject({ status: "REJECTED", errorCode: "ASSIGNMENT_CHANGED" });
     expect((await processOfflineBatch(ctx("beto"), [command(trip.id, "DELIVERY_IN_PROGRESS")]))[0]).toMatchObject({ status: "ACCEPTED" });
     expect(await db.tripEvent.count({ where: { tripId: trip.id, toStatus: "DELIVERY_IN_PROGRESS", fromStatus: "ARRIVED_AT_DESTINATION" } })).toBe(1);
+  });
+});
+
+describe("incidentes del conductor anterior", () => {
+  const incident = (tripId: string, queuedAt: number, key = randomUUID()): OfflineCommand => ({
+    schemaVersion: 1, idempotencyKey: key, clientQueuedAt: new Date(queuedAt).toISOString(), localSequence: 1,
+    payload: { actionType: "trip.incident", tripId, category: "Retraso", internalDescription: "Llanta pinchada", customerMessage: "Vamos con retraso" },
+  });
+  /** Lo que arma la ruta de sincronización: hora del teléfono al enviar y de llegada. */
+  const ctx = (key: "ana" | "carla", sent = true) => ({
+    userId: who[key].userId, userName: key, tenantId: tenant.id, tenantSlug: tenant.slug, driverId: who[key].driverId, role: "DRIVER" as const,
+    clock: { sentAt: sent ? new Date().toISOString() : undefined, receivedAt: new Date() },
+  });
+  const notices = () => db.notificationDelivery.count({ where: { tenantId: tenant.id } });
+
+  it("entra el registrado antes del cambio: marcado, interno, sin avisos, sin mover el viaje y sin datos suyos", async () => {
+    const trip = await tripInRoute();
+    const queued = incident(trip.id, Date.now() - HOUR);
+    expect(await change(trip.id)).toMatchObject({ status: "success" });
+    const { sendLocalNotification } = await import("@/lib/providers/notifications");
+    vi.mocked(sendLocalNotification).mockClear();
+    const before = await notices();
+    const events = await db.tripEvent.count({ where: { tripId: trip.id } });
+
+    const [first] = await processOfflineBatch(ctx("ana"), [queued]);
+    expect(first).toMatchObject({ status: "ACCEPTED" });
+    expect(first).not.toHaveProperty("currentServerState", "IN_TRANSIT");
+    const row = await db.incident.findFirstOrThrow({ where: { tripId: trip.id } });
+    expect(row).toMatchObject({
+      tenantId: tenant.id, visibleToCustomer: false, status: "OPEN",
+      internalDescription: "[Subido tras el cambio] Llanta pinchada", customerMessage: "Vamos con retraso",
+    });
+    expect(sendLocalNotification).not.toHaveBeenCalled();
+    expect(await notices()).toBe(before);
+    expect(await db.tripEvent.count({ where: { tripId: trip.id } })).toBe(events);
+    expect(await db.trip.findUniqueOrThrow({ where: { id: trip.id } })).toMatchObject({ status: "IN_TRANSIT", driverId: who.beto.driverId });
+
+    expect((await processOfflineBatch(ctx("ana"), [queued]))[0]).toMatchObject({ status: "DUPLICATE" });
+    expect(await db.incident.count({ where: { tripId: trip.id } })).toBe(1);
+  });
+
+  it("rechaza el posterior, el que no trae hora de envío, el de quien no lo llevó y el de una entrega aprobada", async () => {
+    const trip = await tripInRoute();
+    expect(await change(trip.id)).toMatchObject({ status: "success" });
+    await db.tripAssignment.updateMany({ where: { tripId: trip.id, active: true }, data: { createdAt: new Date(Date.now() - HOUR) } });
+    const refused = { status: "REJECTED", errorCode: "ASSIGNMENT_CHANGED" };
+
+    expect((await processOfflineBatch(ctx("ana"), [incident(trip.id, Date.now() - HOUR / 6)]))[0]).toMatchObject(refused);
+    expect((await processOfflineBatch(ctx("ana", false), [incident(trip.id, Date.now() - 2 * HOUR)]))[0]).toMatchObject(refused);
+    expect((await processOfflineBatch(ctx("carla"), [incident(trip.id, Date.now() - 2 * HOUR)]))[0]).toMatchObject(refused);
+    await db.proofOfDelivery.create({ data: { tenantId: tenant.id, tripId: trip.id, receiverName: "R", signatureSvg: "x", status: "APPROVED" } });
+    expect((await processOfflineBatch(ctx("ana"), [incident(trip.id, Date.now() - 2 * HOUR)]))[0]).toMatchObject(refused);
+    expect(await db.incident.count({ where: { tripId: trip.id } })).toBe(0);
   });
 });
 

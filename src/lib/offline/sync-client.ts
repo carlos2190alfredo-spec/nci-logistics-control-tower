@@ -54,6 +54,7 @@ export async function synchronizeOwner(owner: QueueOwner): Promise<SyncOutcome> 
       },
       body: JSON.stringify({
         schemaVersion: OFFLINE_SCHEMA_VERSION,
+        sentAt: new Date().toISOString(),
         commands: eligible.map((record) => record.command),
       }),
     });

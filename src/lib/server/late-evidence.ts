@@ -1,12 +1,12 @@
 import type { TenantRole } from "@/generated/prisma";
-import { judgeLatePhoto, LATE_PHOTO_LIMIT, removalOf, type AssignmentSpan } from "@/lib/domain/reassign";
+import { judgeLateUpload, removalOf, type AssignmentSpan } from "@/lib/domain/reassign";
 import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { audit } from "@/lib/server/audit";
 import { getDb } from "@/lib/server/db";
 
 /**
- * Fotos del conductor anterior después de un cambio en ruta (ADR-072). Sin "use server": solo la usa la ruta de subida,
- * que ya resolvió empresa, sesión y ficha de conductor. Todo se consulta acotado a esa empresa.
+ * Fotos e incidentes del conductor anterior después de un cambio en ruta (ADR-072). Sin "use server": lo usan la ruta de
+ * subida y la sincronización, que ya resolvieron empresa, sesión y ficha de conductor. Todo se consulta acotado a ella.
  */
 export async function loadAssignmentSpans(tenantId: string, tripId: string): Promise<AssignmentSpan[]> {
   const rows = await getDb().tripAssignment.findMany({
@@ -19,13 +19,16 @@ export async function loadAssignmentSpans(tenantId: string, tripId: string): Pro
 
 const refused = (message: string) => ({ kind: "refused" as const, message });
 
-export async function authorizeLatePhoto(input: {
+export async function authorizeLateUpload(input: {
   tenantId: string;
   tripId: string;
   userId: string;
   capturedAtDevice: number;
   deviceNow: number;
   receivedAt: Date;
+  /** Tope por viaje y persona, y cuánto ha entrado ya de ese tipo desde el cambio. */
+  limit: number;
+  countSince: (removedAt: Date) => Promise<number>;
 }): Promise<
   | { kind: "stranger" }
   | { kind: "refused"; message: string }
@@ -49,22 +52,21 @@ export async function authorizeLatePhoto(input: {
   if (!departed || departed.createdAt > removal.removedAt) return { kind: "stranger" };
 
   if (TERMINAL_TRIP_STATUSES.includes(trip.status) || trip.proof?.status === "APPROVED") {
-    return refused("El viaje fue reasignado y su entrega ya se cerró. Esta foto no se acepta.");
+    return refused("El viaje fue reasignado y su entrega ya se cerró. Esto ya no se acepta.");
   }
-  const verdict = judgeLatePhoto({ ...removal, capturedAtDevice: input.capturedAtDevice, deviceNow: input.deviceNow, receivedAt: input.receivedAt });
+  const verdict = judgeLateUpload({ ...removal, capturedAtDevice: input.capturedAtDevice, deviceNow: input.deviceNow, receivedAt: input.receivedAt });
   if (!verdict.ok) {
     return refused(
       verdict.reason === "window"
-        ? "El viaje fue reasignado hace más de 72 horas. Esta foto ya no se acepta."
+        ? "El viaje fue reasignado hace más de 72 horas. Ya no se acepta."
         : verdict.reason === "after_change"
-          ? "El viaje fue reasignado antes de tomar esta foto. No se acepta."
-          : "El viaje fue reasignado y no se pudo comprobar la hora de esta foto. No se acepta.",
+          ? "El viaje fue reasignado antes de esta captura. No se acepta."
+          : "El viaje fue reasignado y no se pudo comprobar la hora de la captura. No se acepta.",
     );
   }
-  const already = await db.fileAttachment.count({
-    where: { tenantId, tripId, uploadedById: userId, createdAt: { gte: removal.removedAt } },
-  });
-  if (already >= LATE_PHOTO_LIMIT) return refused("El viaje fue reasignado y ya se recibieron todas las fotos permitidas.");
+  if ((await input.countSince(removal.removedAt)) >= input.limit) {
+    return refused("El viaje fue reasignado y ya se recibió todo lo permitido.");
+  }
   return { kind: "ok", trip: { id: trip.id, reference: trip.reference }, proofId: trip.proof?.status === "SUBMITTED" ? trip.proof.id : null };
 }
 

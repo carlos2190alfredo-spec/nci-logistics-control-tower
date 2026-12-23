@@ -4,6 +4,8 @@
 
 - El dueño aprobó («Sí, con motivo»), respondió las reglas de estados, reconfirmación y visibilidad, y sobre las fotos eligió «entran marcadas» tras saber que la hora del teléfono no se puede garantizar.
 - Al revisar el historial se vio que el PDF de entrega del cliente imprimía los eventos internos; ahora solo los visibles.
+- El dueño pidió aceptar también los incidentes en cola del conductor anterior. Sus efectos hacia operaciones y el cliente quedaron apagados a la espera de su decisión.
+- Una prueba de #36 dependía de la hora del día (documento vencido «hace una hora»); corregida.
 
 ---
 

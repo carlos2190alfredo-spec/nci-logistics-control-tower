@@ -1,5 +1,5 @@
 /**
- * Cambio de unidad o conductor con el viaje ya en ruta, y las fotos que el conductor anterior tomó antes (ADR-072).
+ * Cambio de unidad o conductor con el viaje ya en ruta, y lo que el conductor anterior registró antes (ADR-072).
  * PURO: sin base de datos ni reloj propio.
  */
 import type { TenantRole } from "@/generated/prisma";
@@ -17,11 +17,15 @@ export function isInRouteReassignEvent(event: { fromStatus?: string | null; toSt
   return event.fromStatus === event.toStatus && event.note?.startsWith(IN_ROUTE_REASSIGN_NOTE_PREFIX) === true;
 }
 
-/** Plazo para que lleguen las fotos que quedaron en el teléfono del conductor anterior. */
-export const LATE_PHOTO_WINDOW_MS = 72 * 60 * 60 * 1000;
+/** Plazo para que llegue lo que quedó en el teléfono del conductor anterior (fotos e incidentes). */
+export const LATE_UPLOAD_WINDOW_MS = 72 * 60 * 60 * 1000;
 
 /** Fotos tardías aceptadas como máximo por viaje y conductor anterior. */
 export const LATE_PHOTO_LIMIT = 20;
+export const LATE_INCIDENT_LIMIT = 20;
+
+/** Marca de un incidente recibido tras el cambio: va en la descripción interna (sin columna nueva). */
+export const LATE_INCIDENT_PREFIX = "[Subido tras el cambio] ";
 
 /** Margen para la comprobación «no antes de tener el viaje»: relojes corregidos con segundos de error. */
 const ASSIGNED_TOLERANCE_MS = 10 * 60 * 1000;
@@ -57,16 +61,16 @@ export function wasUploadedAfterChange(spans: readonly AssignmentSpan[], upload:
   return before.some((span) => span.driverUserId === uploadedById);
 }
 
-export type LatePhotoVerdict =
+export type LateUploadVerdict =
   | { ok: true; capturedAt: Date }
   | { ok: false; reason: "window" | "clock_missing" | "after_change" | "before_assignment" };
 
 /**
- * ¿Entra una foto del conductor anterior? La hora de la foto la declara su teléfono: se corrige el desfase de su
+ * ¿Entra una foto o un incidente del conductor anterior? La hora la declara su teléfono: se corrige el desfase de su
  * reloj comparando «ahora» según el teléfono con la hora de llegada al servidor. Eso arregla un reloj mal puesto,
  * NO una hora falsificada a propósito: por eso las aceptadas quedan marcadas para que operaciones las revise.
  */
-export function judgeLatePhoto(input: {
+export function judgeLateUpload(input: {
   assignedAt: Date;
   removedAt: Date;
   /** Hora de la captura según el teléfono (ms). */
@@ -74,9 +78,9 @@ export function judgeLatePhoto(input: {
   /** «Ahora» según el teléfono al enviar (ms). */
   deviceNow: number;
   receivedAt: Date;
-}): LatePhotoVerdict {
+}): LateUploadVerdict {
   const { assignedAt, removedAt, capturedAtDevice, deviceNow, receivedAt } = input;
-  if (receivedAt.getTime() - removedAt.getTime() > LATE_PHOTO_WINDOW_MS) return { ok: false, reason: "window" };
+  if (receivedAt.getTime() - removedAt.getTime() > LATE_UPLOAD_WINDOW_MS) return { ok: false, reason: "window" };
   if (!Number.isFinite(capturedAtDevice) || !Number.isFinite(deviceNow) || capturedAtDevice > deviceNow) {
     return { ok: false, reason: "clock_missing" };
   }

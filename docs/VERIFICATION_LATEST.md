@@ -1,5 +1,20 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Incidentes en cola del conductor anterior (ADR-072, punto 8), PR #36
+
+| Verificación | Resultado |
+|---|---|
+| Prueba de base del incidente tardío contra el código anterior | Falla (se rechazaba); con el cambio pasa |
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2260 de 2260 |
+| `pnpm test:db` | 230 de 230 |
+| Navegador `RUTA-001`: incidente sin señal, relevo, vuelve la señal | Pasa |
+| Prueba de «documento vencido» de #36 | Dependía de la hora (fallaba después de la 1:00 de Panamá); corregida |
+| No verificado | Staging, Production, un teléfono físico |
+| Migración | No hay |
+
+---
+
 ## 2026-12-23 — Cambio de unidad o conductor en ruta (ADR-072), rama `claude/reasignar-en-ruta`
 
 Todo en local (base propia `nci_viajes`), sin tocar la nube.
