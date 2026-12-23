@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { parseForm } from "@/lib/catalog/form";
 import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { safeNextPath } from "@/lib/server/next-path";
@@ -371,7 +372,7 @@ export async function assignTripAction(
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["DISPATCHER", "TENANT_OWNER", "OPERATIONS_MANAGER"]);
   const parsedInput = assignmentSchema.safeParse({
-    tripId: formData.get("tripId"),
+    tripId: toRecordId(formData.get("tripId")),
     vehicleId: formData.get("vehicleId"),
     equipmentId: formData.get("equipmentId"),
     driverId: formData.get("driverId"),
@@ -656,7 +657,7 @@ export async function transitionTripAction(
 ): Promise<ActionResult> {
   // SEG-05: la misma regla que las páginas (membresía y, para propietario y administrador, segundo factor).
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...TRIP_ACTOR_ROLES]);
-  const tripId = String(formData.get("tripId") ?? "");
+  const tripId = toRecordId(formData.get("tripId"));
   const nextStatus = String(formData.get("nextStatus") ?? "") as TripStatus;
   const note = String(formData.get("note") ?? "").slice(0, 500);
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
@@ -766,9 +767,9 @@ export async function transitionTripAction(
   return actionOk(`${trip.reference}: ${tripStatusLabel[nextStatus]}.`);
 }
 
-export async function reportIncidentAction(tenantSlug: string, formData: FormData) {
+export async function reportIncidentAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...INCIDENT_REPORT_ROLES]);
-  const tripId = String(formData.get("tripId") ?? "");
+  const tripId = toRecordId(formData.get("tripId"));
   const customerMessage = String(formData.get("customerMessage") ?? "").slice(0, 500);
   const internalDescription = String(formData.get("internalDescription") ?? "").slice(0, 500);
   const db = getDb();
@@ -780,7 +781,7 @@ export async function reportIncidentAction(tenantSlug: string, formData: FormDat
       ...(membership.role === "DRIVER" ? { driver: { userId: user.id }, status: { notIn: [...TERMINAL_TRIP_STATUSES] } } : {}),
     },
   });
-  if (!trip) redirect(`/t/${tenantSlug}`);
+  if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
 
   const incident = await db.incident.create({
     data: {
@@ -815,7 +816,7 @@ export async function submitProofAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...EVIDENCE_SUBMITTER_ROLES]);
-  const tripId = String(formData.get("tripId") ?? "");
+  const tripId = toRecordId(formData.get("tripId"));
   const receiverName = String(formData.get("receiverName") ?? "").trim();
   const observation = String(formData.get("observation") ?? "");
   const signatureData = String(formData.get("signatureData") ?? "");
@@ -1014,7 +1015,7 @@ export async function approveProofAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["OPERATIONS_MANAGER", "TENANT_OWNER"]);
-  const tripId = String(formData.get("tripId") ?? "");
+  const tripId = toRecordId(formData.get("tripId"));
   const db = getDb();
   const trip = await db.trip.findFirst({
     where: { id: tripId, tenantId: tenant.id },
@@ -1168,7 +1169,7 @@ export async function rejectProofAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["OPERATIONS_MANAGER", "TENANT_OWNER"]);
-  const tripId = String(formData.get("tripId") ?? "");
+  const tripId = toRecordId(formData.get("tripId"));
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
   if (reason.length < MIN_REASON_LENGTH) return actionError("Escriba el motivo del rechazo para el conductor.");
   const db = getDb();

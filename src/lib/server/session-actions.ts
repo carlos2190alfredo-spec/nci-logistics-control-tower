@@ -1,20 +1,23 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
+import { actionError, idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAuthenticatedUser, getCurrentSession, revokeAllUserSessions, revokeOtherSessions, revokeSessionById } from "@/lib/server/auth";
 
-export async function revokeSessionAction(formData: FormData) {
-  const sessionId = String(formData.get("sessionId") ?? "");
-  if (!sessionId) return;
+export async function revokeSessionAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const sessionId = toRecordId(formData.get("sessionId"));
   const user = await requireAuthenticatedUser();
   const current = await getCurrentSession();
-  await revokeSessionById(user.id, sessionId);
+  const revoked = await revokeSessionById(user.id, sessionId);
+  if (!revoked) return actionError("La sesión no existe o ya estaba cerrada.");
   // Si el usuario revoco su propia sesion activa, salir.
   if (current && current.id === sessionId) {
     redirect("/login");
   }
   revalidatePath("/account/sessions");
+  return idleActionResult;
 }
 
 export async function revokeOtherSessionsAction() {

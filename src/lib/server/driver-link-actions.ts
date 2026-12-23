@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
@@ -14,8 +15,10 @@ import { isUniqueViolation } from "@/lib/server/db-errors";
  */
 export async function linkDriverUserAction(tenantSlug: string, driverId: string, formData: FormData): Promise<void> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"]);
-  const back = `/t/${tenantSlug}/admin/drivers/${driverId}/edit`;
-  const raw = String(formData.get("userId") ?? "");
+  const back = `/t/${tenantSlug}/admin/drivers/${toRecordId(driverId)}/edit`;
+  const submitted = String(formData.get("userId") ?? "");
+  const raw = submitted === "" ? "" : toRecordId(submitted);
+  driverId = toRecordId(driverId);
   const db = getDb();
 
   const driver = await db.driver.findFirst({ where: { id: driverId, tenantId: tenant.id }, select: { id: true } });

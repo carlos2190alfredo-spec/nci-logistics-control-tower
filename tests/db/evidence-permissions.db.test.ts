@@ -107,7 +107,8 @@ describe("incidencias (AUTZ-01)", () => {
     const closed = await trip("CLOSED", { driverId });
     actAs(members.driver);
     for (const target of [foreign, closed]) {
-      await redirected(reportIncidentAction(tenant.slug, form({ tripId: target.id, customerMessage: "texto" })));
+      // El formulario contesta con el mensaje de «no existe» (ADR-069), sin registrar nada.
+      expect(await reportIncidentAction(tenant.slug, idleActionResult, form({ tripId: target.id, customerMessage: "texto" }))).toMatchObject({ status: "error" });
       const [result] = await syncIncident(members.driver, "DRIVER", target.id);
       expect(result.status).toBe("REJECTED");
     }
@@ -117,7 +118,7 @@ describe("incidencias (AUTZ-01)", () => {
   it("seguridad no publica mensajes al cliente", async () => {
     const target = await trip("IN_TRANSIT", { driverId });
     actAs(members.safety);
-    await redirected(reportIncidentAction(tenant.slug, form({ tripId: target.id, customerMessage: "texto" })));
+    await redirected(reportIncidentAction(tenant.slug, idleActionResult, form({ tripId: target.id, customerMessage: "texto" })));
     const [result] = await syncIncident(members.safety, "SAFETY_MANAGER", target.id);
     expect(result.status).toBe("UNAUTHORIZED");
     expect(await db.incident.count({ where: { tripId: target.id } })).toBe(0);
@@ -126,7 +127,7 @@ describe("incidencias (AUTZ-01)", () => {
   it("el despachador y el conductor del viaje sí registran", async () => {
     const target = await trip("IN_TRANSIT", { driverId });
     actAs(members.dispatcher);
-    await redirected(reportIncidentAction(tenant.slug, form({ tripId: target.id, customerMessage: "desvío" })));
+    await redirected(reportIncidentAction(tenant.slug, idleActionResult, form({ tripId: target.id, customerMessage: "desvío" })));
     const [result] = await syncIncident(members.driver, "DRIVER", target.id);
     expect(result.status).toBe("ACCEPTED");
     expect(await db.incident.count({ where: { tripId: target.id } })).toBe(2);

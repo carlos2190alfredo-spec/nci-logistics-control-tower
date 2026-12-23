@@ -160,8 +160,8 @@ describe("costo al completar un mantenimiento (FIN-10)", () => {
     actAs(owner);
     const good = await order();
     const bad = await order();
-    await redirected(transitionMaintenanceOrderAction(tenant.slug, form({ orderId: good.id, action: "complete", cost: "149.90" })));
-    expect(await redirected(transitionMaintenanceOrderAction(tenant.slug, form({ orderId: bad.id, action: "complete", cost: "-3" })))).toContain("aviso=costo-invalido");
+    await redirected(transitionMaintenanceOrderAction(tenant.slug, idleActionResult, form({ orderId: good.id, action: "complete", cost: "149.90" })));
+    expect(await redirected(transitionMaintenanceOrderAction(tenant.slug, idleActionResult, form({ orderId: bad.id, action: "complete", cost: "-3" })))).toContain("aviso=costo-invalido");
     expect(Number((await db.maintenanceOrder.findUniqueOrThrow({ where: { id: good.id } })).cost)).toBe(149.9);
     expect((await db.maintenanceOrder.findUniqueOrThrow({ where: { id: bad.id } })).status).toBe("PROGRAMADO");
   });

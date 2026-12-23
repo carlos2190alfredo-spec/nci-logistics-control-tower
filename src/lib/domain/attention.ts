@@ -82,27 +82,27 @@ export function buildAttentionItems(
     const untilDeparture = trip.scheduledAt.getTime() - t;
 
     if (trip.status === "DELIVERY_FAILED") {
-      items.push({ id: `trip:${trip.id}:failed`, kind: "delivery_failed", severity: "critical", rank: 0, path: "/trips?fase=requiere_atencion",
+      items.push({ id: `trip:${trip.id}:failed`, kind: "delivery_failed", severity: "critical", rank: 0, path: `/trips?fase=requiere_atencion&viaje=${trip.id}#trip-${trip.id}`,
         title: `Entrega fallida · ${trip.reference}`, detail: "Coordine un nuevo intento o el retorno de la carga." });
     } else if (trip.status === "INFORMATION_REQUIRED") {
-      items.push({ id: `trip:${trip.id}:info`, kind: "information_required", severity: "warning", rank: 30, path: "/trips?fase=requiere_atencion",
+      items.push({ id: `trip:${trip.id}:info`, kind: "information_required", severity: "warning", rank: 30, path: `/trips?fase=requiere_atencion&viaje=${trip.id}#trip-${trip.id}`,
         title: `Falta información · ${trip.reference}`, detail: "El viaje espera un dato para continuar." });
     }
 
     if (phase === "por_asignar" && untilDeparture <= ATTENTION_LIMITS.unassignedSoonHours * HOUR) {
       const critical = untilDeparture <= ATTENTION_LIMITS.unassignedCriticalHours * HOUR;
-      items.push({ id: `trip:${trip.id}:unassigned`, kind: "unassigned_soon", severity: critical ? "critical" : "warning", rank: critical ? 5 : 20, path: "/trips?fase=por_asignar",
+      items.push({ id: `trip:${trip.id}:unassigned`, kind: "unassigned_soon", severity: critical ? "critical" : "warning", rank: critical ? 5 : 20, path: `/trips?fase=por_asignar&viaje=${trip.id}#trip-${trip.id}`,
         title: `Sin unidad asignada · ${trip.reference}`,
         detail: untilDeparture < 0 ? "La hora programada ya pasó." : "Sale en menos de 24 horas." });
     }
 
     if (phase === "asignado" && untilDeparture < -ATTENTION_LIMITS.lateDepartureMinutes * MINUTE) {
-      items.push({ id: `trip:${trip.id}:late`, kind: "late_departure", severity: "warning", rank: 25, path: "/trips?fase=asignado",
+      items.push({ id: `trip:${trip.id}:late`, kind: "late_departure", severity: "warning", rank: 25, path: `/trips?fase=asignado&viaje=${trip.id}#trip-${trip.id}`,
         title: `No ha salido · ${trip.reference}`, detail: "Pasó la hora programada y la unidad sigue sin iniciar." });
     }
 
     if (trip.proof?.status === "SUBMITTED") {
-      items.push({ id: `trip:${trip.id}:proof`, kind: "proof_to_approve", severity: "warning", rank: 35, path: "/trips?fase=por_cerrar",
+      items.push({ id: `trip:${trip.id}:proof`, kind: "proof_to_approve", severity: "warning", rank: 35, path: `/trips?fase=por_cerrar&viaje=${trip.id}#trip-${trip.id}`,
         title: `Prueba de entrega por aprobar · ${trip.reference}`, detail: "El conductor ya la envió." });
     }
   }

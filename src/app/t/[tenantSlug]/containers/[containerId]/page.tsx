@@ -20,6 +20,7 @@ import {
   TableHeaderCell,
   TableRow,
   TextArea,
+  ActionForm,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
@@ -299,7 +300,7 @@ export default async function ContainerDetailPage({
                 <StatusBadge label={containerStatusLabel[container.status]} tone={containerStatusTone[container.status]} />
               </div>
               {canManage && nextStates.length ? (
-                <form action={transitionContainerAction.bind(null, tenantSlug)} className="mt-4 grid gap-2.5">
+                <ActionForm action={transitionContainerAction.bind(null, tenantSlug)} className="mt-4 grid gap-2.5">
                   <input name="containerId" type="hidden" value={container.id} />
                   <SelectField label="Siguiente estado" name="nextStatus">
                     {nextStates.map((s) => (
@@ -309,7 +310,7 @@ export default async function ContainerDetailPage({
                     ))}
                   </SelectField>
                   <SubmitButton>Avanzar estado</SubmitButton>
-                </form>
+                </ActionForm>
               ) : (
                 <p className="mt-3 text-sm text-muted-foreground">
                   {nextStates.length ? "Solo lectura para su rol." : "Expediente en estado final."}
@@ -326,7 +327,7 @@ export default async function ContainerDetailPage({
                 />
               </div>
               {canManage ? (
-                <form action={setContainerReleaseAction.bind(null, tenantSlug)} className="mt-4 grid gap-2.5">
+                <ActionForm action={setContainerReleaseAction.bind(null, tenantSlug)} className="mt-4 grid gap-2.5">
                   <input name="containerId" type="hidden" value={container.id} />
                   <SelectField label="Estado de liberación" name="releaseStatus">
                     <option value="PENDIENTE">Pendiente</option>
@@ -336,7 +337,7 @@ export default async function ContainerDetailPage({
                   </SelectField>
                   <Field label="Motivo / referencia" name="reason" required={false} />
                   <SubmitButton>Actualizar liberación</SubmitButton>
-                </form>
+                </ActionForm>
               ) : null}
             </Card>
           </div>

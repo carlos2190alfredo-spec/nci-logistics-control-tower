@@ -88,7 +88,7 @@ describe("búsqueda global (BD real)", () => {
     const closed = hits.find((h) => h.title.endsWith("0002"))!;
     const active = hits.find((h) => h.title.endsWith("0001"))!;
     expect(closed.href).toBe(`/t/${a.slug}/history?q=${encodeURIComponent(closed.title)}`);
-    expect(active.href).toMatch(new RegExp(`^/t/${a.slug}/trips#trip-`));
+    expect(active.href).toMatch(new RegExp(`^/t/${a.slug}/trips\\?viaje=([0-9a-f-]+)#trip-\\1$`));
   });
 
   it("el despachador no ve conductores (como en el menú) y el conductor no ve nada", async () => {

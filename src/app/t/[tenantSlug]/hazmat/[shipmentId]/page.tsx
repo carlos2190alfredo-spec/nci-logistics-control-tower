@@ -12,6 +12,7 @@ import {
   ServerForm,
   StatusBadge,
   SubmitButton,
+  ActionForm,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
@@ -177,16 +178,13 @@ export default async function HazmatDetailPage({
                 })}
               </ul>
               {canManage ? (
-                <form action={refreshHazmatComplianceAction.bind(null, tenantSlug)} className="mt-4">
+                <ActionForm action={refreshHazmatComplianceAction.bind(null, tenantSlug)} className="mt-4">
                   <input name="shipmentId" type="hidden" value={shipment.id} />
-                  <button
-                    className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
-                    type="submit"
-                  >
+                  <SubmitButton className="min-h-9 text-sm" size="sm" variant="outline">
                     <RefreshCw aria-hidden className="size-4" />
                     Recalcular cumplimiento
-                  </button>
-                </form>
+                  </SubmitButton>
+                </ActionForm>
               ) : null}
             </Card>
           </div>

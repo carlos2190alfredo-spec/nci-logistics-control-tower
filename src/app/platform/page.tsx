@@ -26,6 +26,7 @@ import {
   TableHeaderCell,
   TableRow,
   TextArea,
+  ActionForm,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { startSupportSessionAction } from "@/lib/server/support-actions";
@@ -164,7 +165,7 @@ export default async function PlatformPage() {
                 icon={<LifeBuoy />}
                 title="Modo soporte auditado"
               />
-              <form action={startSupportSessionAction} className="mt-4 grid gap-3.5">
+              <ActionForm action={startSupportSessionAction} className="mt-4 grid gap-3.5">
                 <SelectField label="Tenant" name="tenantId">
                   {tenants.map((tenant) => (
                     <option key={tenant.id} value={tenant.id}>
@@ -189,7 +190,7 @@ export default async function PlatformPage() {
                   plataforma ya leen la ficha, la auditoría y el feedback de cada empresa.
                 </Alert>
                 <SubmitButton variant="accent">Entrar en soporte</SubmitButton>
-              </form>
+              </ActionForm>
             </Card>
           </div>
         </div>

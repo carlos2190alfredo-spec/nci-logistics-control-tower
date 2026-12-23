@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
@@ -76,20 +77,20 @@ export async function approveComplianceExceptionAction(
 
 const revokeSchema = z.object({ exceptionId: z.string().uuid() });
 
-export async function revokeComplianceExceptionAction(tenantSlug: string, formData: FormData) {
+export async function revokeComplianceExceptionAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...APPROVE_ROLES]);
   await requireModuleEnabled(tenant.id, "compliance");
   if (!hasPermission(membership.role, "tenant.exceptions.approve")) {
     redirect(`/t/${tenantSlug}/compliance`);
   }
-  const { exceptionId } = revokeSchema.parse({ exceptionId: formData.get("exceptionId") });
+  const { exceptionId } = revokeSchema.parse({ exceptionId: toRecordId(formData.get("exceptionId")) });
 
   const existing = await getDb().complianceException.findFirst({
     where: { id: exceptionId, tenantId: tenant.id },
     select: { id: true, revokedAt: true },
   });
-  if (!existing) redirect(`/t/${tenantSlug}/compliance`);
-  if (existing!.revokedAt) redirect(`/t/${tenantSlug}/compliance`);
+  if (!existing) return actionError("La excepción no existe en su empresa.");
+  if (existing.revokedAt) redirect(`/t/${tenantSlug}/compliance`);
 
   await getDb().complianceException.update({
     where: { id: exceptionId },
