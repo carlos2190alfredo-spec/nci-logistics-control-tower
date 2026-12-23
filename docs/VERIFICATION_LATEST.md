@@ -1,6 +1,6 @@
 # VERIFICATION LATEST
 
-## 2026-12-23 — Pendientes de la auditoría (ADR-069), rama `claude/pendientes-cierre`
+## 2026-12-23 — Pendientes de la auditoría (ADR-070), rama `claude/pendientes-cierre`
 
 Todo en local (base `nci_pend`), sin tocar la nube.
 

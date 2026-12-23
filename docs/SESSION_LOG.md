@@ -1,6 +1,6 @@
 # SESSION LOG
 
-## 2026-12-23 — Cierre de pendientes de la auditoría (ADR-069)
+## 2026-12-23 — Cierre de pendientes de la auditoría (ADR-070)
 
 - Encargo de la sesión principal. Rama `claude/pendientes-cierre` desde `6de6aa8`. Se registró la fusión del PR #32.
 - Inventario de `BACKLOG.md`, «Pendiente» y la auditoría contra el código; cada arreglo con una prueba que fallaba antes.

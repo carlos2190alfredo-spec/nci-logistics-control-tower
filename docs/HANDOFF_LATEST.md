@@ -1,6 +1,6 @@
 # HANDOFF LATEST
 
-## 2026-12-23 — Pendientes de la auditoría (ADR-069), rama `claude/pendientes-cierre`
+## 2026-12-23 — Pendientes de la auditoría (ADR-070), rama `claude/pendientes-cierre`
 
 - Sin migración, sin tocar la nube. PR sin fusionar: lo aprueba el dueño.
 - Las decisiones que quedan están agrupadas al principio de `docs/BACKLOG.md`.

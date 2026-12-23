@@ -1,4 +1,4 @@
-# ADR-069 — Cierre de los pendientes de la auditoría
+# ADR-070 — Cierre de los pendientes de la auditoría
 
 Fecha: 2026-12-23. Estado: propuesto en PR, sin migración, sin servicios ni costos nuevos.
 

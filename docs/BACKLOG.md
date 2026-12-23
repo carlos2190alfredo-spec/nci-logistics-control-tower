@@ -9,7 +9,7 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 - **Decidido el 2026-12-23:** reasignar en un viaje en ruta, sí (lo lleva otra sesión); ver el viaje sin señal (D9), sí (PR aparte); ubicación en vivo, para después.
 - **Texto de consentimiento (D10, ADR-057):** pendiente de revisión.
 - **TENANT_ADMIN** no asigna ni aprueba evidencia, y ve el feedback aunque la matriz no lo diga igual en todas las pantallas (AUTZ-07). Propuesta: que la matriz de permisos sea la única fuente.
-- **Responsable de seguridad y incidencias:** con ADR-069 ya no las registra. Propuesta: confirmarlo o añadir el rol.
+- **Responsable de seguridad y incidencias:** con ADR-070 ya no las registra. Propuesta: confirmarlo o añadir el rol.
 - **Bloquear un equipo al vencer su servicio** (hoy solo bloquea una orden abierta). Propuesta: solo avisar.
 - **Mensaje del conductor visible al cliente sin revisión.** Propuesta: que operaciones lo apruebe.
 
@@ -47,8 +47,8 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 - ~~ADR-054: primera liberación real~~ queda como comprobación del dueño junto con D2.
 - ~~Tildes y fechas día/mes~~ (ADR-055) · ~~botones con carga pegada~~ (ADR-060, Next 16.5.1) · ~~estado y descarga de evidencia~~ (ADR-059) · ~~precarga de `/trips`~~ (PR #14).
 - ~~Ofrecer la evidencia en el historial~~ (ADR-065).
-- ~~Escapar `%`/`_` en las búsquedas~~ y ~~dejar de guardar puntos de demostración en viajes reales~~ (ADR-069).
-- ~~`STREAM-DUP-001` supera los 30 s con la máquina cargada~~ (ADR-069: plazo de 120 s).
+- ~~Escapar `%`/`_` en las búsquedas~~ y ~~dejar de guardar puntos de demostración en viajes reales~~ (ADR-070).
+- ~~`STREAM-DUP-001` supera los 30 s con la máquina cargada~~ (ADR-070: plazo de 120 s).
 
 ## Programa Panamá — pendientes (post-piloto)
 
