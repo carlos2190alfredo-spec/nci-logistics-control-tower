@@ -94,7 +94,7 @@ export function EvidenceForm({
         <div className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs font-medium text-warning-strong">
           <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           <span>
-            {pendingSync.length} foto(s) aun se estan sincronizando. Espere a que
+            {pendingSync.length} foto(s) aún se están sincronizando. Espere a que
             terminen antes de enviar la evidencia para que se incluyan en el POD.
           </span>
         </div>
@@ -113,7 +113,7 @@ export function EvidenceForm({
         <div onChange={handleEvidenceFileChange}>
           <Field
             accept="image/jpeg,image/png,image/webp,application/pdf"
-            help={`Formatos: JPG, PNG, WEBP o PDF. Máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}; las fotos se reducen automaticamente.`}
+            help={`Formatos: JPG, PNG, WEBP o PDF. Máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}; las fotos se reducen automáticamente.`}
             label="Fotografía o documento de evidencia"
             name="evidenceFile"
             type="file"

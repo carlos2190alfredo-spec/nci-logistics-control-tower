@@ -46,6 +46,8 @@ import {
 } from "@/lib/ui/compliance";
 import { formatDateShort, formatEventDay } from "@/lib/utils";
 
+export const metadata = { title: "Cumplimiento" };
+
 export const dynamic = "force-dynamic";
 
 const ENTITY_OPTIONS = Object.entries(complianceEntityLabel);

@@ -26,7 +26,11 @@ const createTenantSchema = z.object({
   name: requiredText("el nombre comercial", 2, 100),
   legalName: requiredText("el nombre legal", 2, 200),
   slug: requiredText("el identificador de la URL", 3, 60).pipe(
-    z.string().regex(/^[a-z0-9-]+$/, "El identificador usa solo minúsculas, números y guiones."),
+    z
+      .string()
+      .regex(/^[a-z0-9-]+$/, "El identificador usa solo minúsculas, números y guiones.")
+      // Las consultas de archivos distinguen el POD por «/pod/» en la clave (CR-05).
+      .refine((value) => value !== "pod", "Ese identificador está reservado."),
   ),
   planCode: choice(["DEMO", "STARTER", "PROFESSIONAL", "ENTERPRISE"], "el plan"),
   country: z.string().trim().min(2, "El país usa 2 letras.").max(10).default("PA"),

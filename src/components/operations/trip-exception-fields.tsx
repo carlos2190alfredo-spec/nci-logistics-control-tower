@@ -21,7 +21,7 @@ export function TripExceptionFields({ options, reference }: { options: { value: 
         ))}
       </SelectField>
       <TextArea
-        help="Obligatorio. Queda en la auditoria interna; el cliente solo ve el nuevo estado."
+        help="Obligatorio. Queda en la auditoría interna; el cliente solo ve el nuevo estado."
         label="Motivo"
         name="reason"
         required

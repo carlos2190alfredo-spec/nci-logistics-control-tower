@@ -19,7 +19,7 @@ import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Seguridad", robots: { index: false } };
 
 export default async function TenantSecurityPage({
   params,
@@ -87,14 +87,14 @@ export default async function TenantSecurityPage({
             { label: "Admin", href: `/t/${tenantSlug}/admin` },
             { label: "Seguridad" },
           ]}
-          description="Resumen de seguridad, MFA y registros de auditoria del tenant."
+          description="Resumen de seguridad, MFA y registros de auditoría del tenant."
           title="Seguridad"
         />
 
         <div className="grid gap-4 sm:grid-cols-3">
           <MetricCard icon={<ShieldCheck />} label="Adopción MFA" tone="primary" value={`${mfaPercent}%`} />
           <MetricCard icon={<KeyRound />} label="Usuarios con MFA" value={`${mfaCount} / ${totalMembers}`} />
-          <MetricCard icon={<Lock />} label="Eventos de auditoria" value={auditCount} />
+          <MetricCard icon={<Lock />} label="Eventos de auditoría" value={auditCount} />
         </div>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -138,12 +138,12 @@ export default async function TenantSecurityPage({
 
           <Card>
             <CardHeader
-              description="Últimos 10 eventos de auditoria del tenant."
+              description="Últimos 10 eventos de auditoría del tenant."
               icon={<Lock />}
-              title="Auditoria reciente"
+              title="Auditoría reciente"
             />
             <div className="mt-4">
-              <DataTable caption="Eventos de auditoria recientes">
+              <DataTable caption="Eventos de auditoría recientes">
                 <TableHead>
                   <tr>
                     <TableHeaderCell>Acción</TableHeaderCell>
@@ -156,7 +156,7 @@ export default async function TenantSecurityPage({
                   {recentAudit.length === 0 ? (
                     <TableRow>
                       <TableCell className="text-center text-faint-foreground" colSpan={4}>
-                        Sin eventos de auditoria.
+                        Sin eventos de auditoría.
                       </TableCell>
                     </TableRow>
                   ) : (

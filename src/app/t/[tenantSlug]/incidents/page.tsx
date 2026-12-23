@@ -10,6 +10,8 @@ import { getTenantIncidentsPage } from "@/lib/server/tenant-dashboard-data";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 
+export const metadata = { title: "Incidencias" };
+
 export const dynamic = "force-dynamic";
 
 export default async function TenantIncidentsPage({

@@ -20,7 +20,7 @@ import type { StatusTone } from "@/lib/ui/status";
 import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Recomendaciones", robots: { index: false } };
 
 const typeBadge: Record<string, { label: string; tone: StatusTone }> = {
   OPTIMIZATION: { label: "Optimización", tone: "info" },

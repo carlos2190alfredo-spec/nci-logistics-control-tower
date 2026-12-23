@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/ids";
 import { notFound } from "next/navigation";
 import { ArrowRight, CheckCircle2, Flame, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -35,6 +36,8 @@ import {
 } from "@/lib/ui/hazmat";
 import { formatDate } from "@/lib/utils";
 
+export const metadata = { title: "Envío peligroso" };
+
 export const dynamic = "force-dynamic";
 
 export default async function HazmatDetailPage({
@@ -43,6 +46,7 @@ export default async function HazmatDetailPage({
   params: Promise<{ tenantSlug: string; shipmentId: string }>;
 }) {
   const { tenantSlug, shipmentId } = await params;
+  if (!isUuid(shipmentId)) notFound();
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER",
     "TENANT_ADMIN",

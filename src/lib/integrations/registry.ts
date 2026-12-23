@@ -79,7 +79,7 @@ export const CONNECTOR_CATALOG: ConnectorMetadata[] = [
   {
     type: "EMAIL",
     name: "Email SMTP",
-    description: "Envio de correos via SMTP externo",
+    description: "Envío de correos via SMTP externo",
     version: "1.0.0",
     configSchema: [
       { key: "host", label: "Servidor SMTP", type: "string", required: true },

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { HomeLink } from "@/components/brand/home-link";
 import { ArrowLeft } from "lucide-react";
 
 /*
@@ -32,15 +32,12 @@ export default function NotFoundPage() {
         </h1>
         <p className="mt-4 max-w-md leading-7 text-ink-muted">
           La ruta solicitada no existe o ya no está disponible. Verifique la
-          dirección o vuelva al inicio.
+          dirección.
         </p>
-        <Link
+        <HomeLink
           className="mt-8 inline-flex min-h-13 items-center gap-2 rounded-full bg-signal px-7 text-base font-semibold text-white transition-colors duration-200 hover:bg-signal-strong"
-          href="/"
-        >
-          <ArrowLeft aria-hidden className="size-4.5" />
-          Volver al inicio
-        </Link>
+          icon={<ArrowLeft aria-hidden className="size-4.5" />}
+        />
       </div>
     </main>
   );

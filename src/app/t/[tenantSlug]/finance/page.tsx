@@ -34,6 +34,8 @@ import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { financialCategoryLabel, COST_CATEGORIES, REVENUE_CATEGORIES } from "@/lib/ui/finance";
 
+export const metadata = { title: "Finanzas" };
+
 export const dynamic = "force-dynamic";
 
 const money = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("es-PA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

@@ -59,7 +59,7 @@ function layout(content: string): string {
     ${content}
   </td></tr>
   <tr><td style="padding:20px 32px;text-align:center">
-    <p style="margin:0;font-size:12px;color:${MUTED_COLOR}">Este correo fue enviado automaticamente por NCI Logistics Control Tower.</p>
+    <p style="margin:0;font-size:12px;color:${MUTED_COLOR}">Este correo fue enviado automáticamente por NCI Logistics Control Tower.</p>
     <p style="margin:4px 0 0;font-size:12px;color:${MUTED_COLOR}">Tecnología de NCI Automation &mdash; Panamá</p>
   </td></tr>
 </table>
@@ -158,7 +158,7 @@ export function welcomeTenantOwnerEmail(opts: {
     </p>
     <hr style="border:none;border-top:1px solid ${BORDER_COLOR};margin:24px 0">
     <p style="margin:0;font-size:12px;color:${MUTED_COLOR}">
-      Si no solicito esta cuenta, ignore este correo. El enlace de verificación expira en 48 horas.
+      Si no solicitó esta cuenta, ignore este correo. El enlace de verificación expira en 48 horas.
     </p>
   `);
   const text = [
@@ -268,7 +268,7 @@ export function emailVerificationEmail(opts: {
     </p>
     ${button("Verificar correo electrónico", opts.verifyUrl)}
     <p style="margin:16px 0 0;font-size:12px;color:${MUTED_COLOR}">
-      Si no solicito esta verificación, ignore este correo. El enlace expira en 48 horas.
+      Si no solicitó esta verificación, ignore este correo. El enlace expira en 48 horas.
     </p>
   `);
   const text = [

@@ -99,7 +99,7 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
       doc.fontSize(10).fillColor("#b91c1c").text("Firma capturada pero no representable en PDF; ver evidencia adjunta.");
     }
   } else {
-    doc.fontSize(10).fillColor("#b45309").text("Sin firma valida capturada en dispositivo del conductor.");
+    doc.fontSize(10).fillColor("#b45309").text("Sin firma válida capturada en dispositivo del conductor.");
   }
   doc.moveDown();
 

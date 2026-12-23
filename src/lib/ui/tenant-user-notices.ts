@@ -10,7 +10,7 @@ const ERRORS: Record<string, string> = {
   self_change: "No puede cambiar su propio rol ni desactivarse a si mismo.",
   last_owner: "El tenant debe conservar al menos un propietario activo.",
   actor_not_allowed: "Su rol no permite administrar usuarios.",
-  rate_limited: "Se alcanzo el límite de correos de alta por hora. Intente de nuevo mas tarde.",
+  rate_limited: "Se alcanzó el límite de correos de alta por hora. Intente de nuevo más tarde.",
   already_member: "Ese correo ya es miembro de este tenant. Use la edición para cambiar su rol.",
   account_exists:
     "Ese correo ya tiene una cuenta. Por seguridad no se vincula desde aquí: envíe una invitación y la persona la acepta con su propia sesión.",

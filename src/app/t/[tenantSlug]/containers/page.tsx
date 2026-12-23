@@ -39,6 +39,8 @@ import {
 } from "@/lib/ui/containers";
 import { formatEventDay } from "@/lib/utils";
 
+export const metadata = { title: "Contenedores" };
+
 export const dynamic = "force-dynamic";
 
 export default async function ContainersPage({

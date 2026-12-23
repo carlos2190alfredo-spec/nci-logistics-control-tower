@@ -43,7 +43,7 @@ export function DispatchPhaseTabs({
         return (
           <Link
             aria-current={isActive ? "page" : undefined}
-            className={cn(item, isActive ? "border-primary bg-primary/5" : "border-border bg-surface hover:bg-muted", count === 0 && !isActive && "opacity-70")}
+            className={cn(item, isActive ? "border-primary bg-primary/5" : "border-border bg-surface hover:bg-muted", count === 0 && !isActive && "border-dashed")}
             href={`${basePath}?fase=${phase.key}`}
             key={phase.key}
             prefetch={false}

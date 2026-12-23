@@ -23,7 +23,7 @@ import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import type { Prisma } from "@/generated/prisma";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Conductores", robots: { index: false } };
 
 export default async function TenantDriversPage({
   params,

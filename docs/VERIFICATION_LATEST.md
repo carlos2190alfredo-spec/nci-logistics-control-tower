@@ -1,5 +1,37 @@
 # VERIFICATION LATEST
 
+## 2026-12-13 — PR #32 al día con `main` (`da8f33a`, incluye el lote 9)
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2252 de 2252. Una corrida anterior con la máquina cargada falló una prueba de caché de salud por tiempo (5,5 s); sola pasa 7 de 7 |
+| `pnpm test:db` | 207 de 207. La primera corrida falló la prueba del identificador «pod» por una empresa que dejó en la base local la comparación con el código anterior; borrada, y la prueba ahora cuenta antes y después |
+| E2E completa local | No se repitió; la corre GitHub sobre el commit subido |
+| No verificado | Despliegue del PR #31, staging, Production |
+
+---
+
+## 2026-12-13 — Lote 10: accesibilidad y detalles, rama `fase5/lote10-accesibilidad`
+
+Todo en local (base `nci_audit`) y en GitHub Actions, sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Seis pruebas de accesibilidad contra el código anterior | 6 de 6 fallan |
+| Tres pruebas de flujo con base y cuatro unitarias contra el código anterior | Fallan (3 de 3 y 4 archivos de 4) |
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test:db` | 198 de 198 |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| Migración | No hay |
+| E2E completa local, primera corrida | Inválida: Docker se cerró a mitad y la base dejó de responder |
+| E2E completa local, segunda corrida (máquina cargada) | 183 pasan y 2 fallan: `HIST6-001` (403 en un POD antiguo, defecto de la primera versión de CR-05, corregido) y `STREAM-DUP-001` (supera los 30 s) |
+| Repetición local de POD, evidencia, flujo de servicio y streaming | 16 pasan; `STREAM-DUP-001` vuelve a superar el tiempo con carga 20 |
+| GitHub sobre `319e54e` | CI, auditoría de dependencias y E2E completa pasan, `STREAM-DUP-001` incluida |
+| No verificado | Lectores de pantalla reales, teléfono físico, staging, Production |
+
+---
+
 ## 2026-12-13 — Lote 9: copiloto e integraciones (ADR-068), rama `fase5/lote9-ia-integraciones`
 
 Todo en local (base `nci_audit`), proveedor de IA simulado, sin tocar la nube y sin costo.

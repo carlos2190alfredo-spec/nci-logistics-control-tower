@@ -102,9 +102,9 @@ export function OfflineTransitionButton({
                 setFeedback(`Acción confirmada por el servidor: «${tripStatusLabel[nextStatus as TripStatus]}».`);
                 router.refresh();
               } else if (outcome.unauthenticated) {
-                setFeedback("Su sesión caduco. Inicie sesión para continuar.");
+                setFeedback("Su sesión caducó. Inicie sesión para continuar.");
               } else if (!navigator.onLine || outcome.retryable > 0) {
-                setFeedback("Acción registrada. Se sincronizara cuando vuelva la conexión.");
+                setFeedback("Acción registrada. Se sincronizará cuando vuelva la conexión.");
               } else if (outcome.conflicts > 0 || outcome.rejected > 0) {
                 setFeedback("La acción fue rechazada. Revise la cola de acciones.");
                 router.refresh();

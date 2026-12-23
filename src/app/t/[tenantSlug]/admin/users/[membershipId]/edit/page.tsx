@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/ids";
 import { Edit } from "lucide-react";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
@@ -16,7 +17,7 @@ import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { updateTenantUserAction } from "@/lib/server/tenant-user-actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false } };
+export const metadata = { title: "Editar usuario", robots: { index: false } };
 
 export default async function EditTenantUserPage({
   params,
@@ -24,6 +25,7 @@ export default async function EditTenantUserPage({
   params: Promise<{ tenantSlug: string; membershipId: string }>;
 }) {
   const { tenantSlug, membershipId } = await params;
+  if (!isUuid(membershipId)) notFound();
   const { user, tenant, membership: viewer } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
   const db = getDb();
 
