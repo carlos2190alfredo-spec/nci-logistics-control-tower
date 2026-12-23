@@ -2,8 +2,23 @@ import { Download, Receipt } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import { AnnulMarkForm, MarkBilledForm, RateCardForm } from "@/components/finance/billing-forms";
 import {
-  Alert, Card, CardHeader, ConfirmSubmit, DataTable, EmptyState, PageHeader, PageNotice, Pagination, StatusBadge,
-  TableBody, TableCell, TableHead, TableHeaderCell, TableRow, buttonStyles,
+  Alert,
+  Card,
+  CardHeader,
+  ConfirmSubmit,
+  DataTable,
+  EmptyState,
+  PageHeader,
+  PageNotice,
+  Pagination,
+  StatusBadge,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+  buttonStyles,
+  ActionForm,
 } from "@/components/ui";
 import { parsePagination } from "@/lib/pagination/parse";
 import { BILLING_CURRENCY, ITBMS_BASIS_POINTS, formatMinor } from "@/lib/finance/billing";
@@ -231,7 +246,7 @@ export default async function BillingPage({
                     <TableCell><StatusBadge label={rate.active ? "Activa" : "Inactiva"} tone={rate.active ? "success" : "neutral"} /></TableCell>
                     {canManage ? (
                       <TableCell>
-                        <form action={setRateCardActiveAction.bind(null, tenantSlug, rate.id, !rate.active)}>
+                        <ActionForm action={setRateCardActiveAction.bind(null, tenantSlug, rate.id, !rate.active)}>
                           <ConfirmSubmit
                             confirmLabel={rate.active ? "Sí, desactivar" : "Sí, activar"}
                             label={rate.active ? "Desactivar" : "Activar"}
@@ -239,7 +254,7 @@ export default async function BillingPage({
                             size="sm"
                             variant="outline"
                           />
-                        </form>
+                        </ActionForm>
                       </TableCell>
                     ) : null}
                   </TableRow>

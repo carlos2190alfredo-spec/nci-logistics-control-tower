@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/ui";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { redirect } from "next/navigation";
 import { LogOut, ShieldCheck, Smartphone } from "lucide-react";
@@ -68,13 +69,13 @@ export default async function ActiveSessionsPage() {
                   </div>
                 </dl>
               </div>
-              <form action={revokeSessionAction}>
+              <ActionForm action={revokeSessionAction}>
                 <input name="sessionId" type="hidden" value={session.id} />
                 <SubmitButton variant="outline">
                   <LogOut aria-hidden className="size-4" />
                   {session.isCurrent ? "Cerrar esta sesión" : "Cerrar sesión"}
                 </SubmitButton>
-              </form>
+              </ActionForm>
             </div>
           ))}
         </Card>

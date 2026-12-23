@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { parseForm } from "@/lib/catalog/form";
@@ -147,6 +148,7 @@ export async function createCustomerUserAction(tenantSlug: string, _previous: Ac
 
 /** Desactiva o reactiva el acceso de una persona (se enlaza con `.bind(null, slug, membershipId, active)`). */
 export async function setCustomerAccessActiveAction(tenantSlug: string, membershipId: string, active: boolean): Promise<void> {
+  membershipId = toRecordId(membershipId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.customers.portal");
   const db = getDb();
   const result = await db.$transaction(async (tx) => {
@@ -183,6 +185,7 @@ export async function setCustomerAccessActiveAction(tenantSlug: string, membersh
 
 /** Reenvia el enlace para crear la contrasena (solo si la persona nunca inicio sesion: no anula tokens de quien ya usa su cuenta). */
 export async function resendCustomerAccessAction(tenantSlug: string, membershipId: string): Promise<void> {
+  membershipId = toRecordId(membershipId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.customers.portal");
   const db = getDb();
   const row = await db.customerMembership.findFirst({

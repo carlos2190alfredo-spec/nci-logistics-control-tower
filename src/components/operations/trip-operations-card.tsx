@@ -409,13 +409,13 @@ export function TripOperationsCard({
             <p className="text-sm text-muted-foreground">Sin estimación de ruta todavía.</p>
           )}
           {trip.stops && trip.stops.length >= 2 ? (
-            <form action={calculateRouteEstimateAction} className="mt-3">
+            <ActionForm action={calculateRouteEstimateAction} className="mt-3">
               <input name="tenantSlug" type="hidden" value={tenantSlug} />
               <input name="tripId" type="hidden" value={trip.id} />
               <SubmitButton variant="secondary">
                 {trip.routeEstimates && trip.routeEstimates.length > 0 ? "Recalcular ruta" : "Calcular estimación"}
               </SubmitButton>
-            </form>
+            </ActionForm>
           ) : null}
         </Collapsible>
         ) : null}
@@ -454,11 +454,11 @@ export function TripOperationsCard({
           ) : (
             <p className="text-sm text-muted-foreground">Genere una recomendación para asistir en la asignación de conductor.</p>
           )}
-          <form action={generateDriverRecommendationAction} className="mt-3">
+          <ActionForm action={generateDriverRecommendationAction} className="mt-3">
             <input name="tenantSlug" type="hidden" value={tenantSlug} />
             <input name="tripId" type="hidden" value={trip.id} />
             <SubmitButton variant="secondary">Generar recomendación</SubmitButton>
-          </form>
+          </ActionForm>
         </Collapsible>
 
         {canReportIncidents(role) ? (

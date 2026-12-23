@@ -11,6 +11,8 @@ import {
   SubmitButton,
   TextArea,
   TimelineItem,
+  ActionForm,
+  ServerForm,
 } from "@/components/ui";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -148,7 +150,7 @@ export default async function PlatformFeedbackDetailPage({
                   </div>
                 )}
 
-                <form action={addFeedbackCommentAction} className="mt-4 grid gap-3 border-t border-border pt-4">
+                <ServerForm action={addFeedbackCommentAction} className="mt-4 grid gap-3 border-t border-border pt-4">
                   <input type="hidden" name="feedbackId" value={feedbackId} />
                   <input type="hidden" name="context" value="platform" />
                   <TextArea label="Nuevo comentario" name="body" placeholder="Escribe un comentario..." />
@@ -161,7 +163,7 @@ export default async function PlatformFeedbackDetailPage({
                     Comentario interno (no visible para el tenant)
                   </label>
                   <SubmitButton>Agregar comentario</SubmitButton>
-                </form>
+                </ServerForm>
               </div>
             </Card>
           </div>
@@ -169,7 +171,7 @@ export default async function PlatformFeedbackDetailPage({
           <div className="grid gap-4">
             <Card>
               <CardHeader description="Cambiar el estado de este reporte." icon={<MessageSquare />} title="Cambiar estado" />
-              <form action={changeFeedbackStatusAction} className="mt-4 grid gap-3">
+              <ActionForm action={changeFeedbackStatusAction} className="mt-4 grid gap-3">
                 <input type="hidden" name="feedbackId" value={feedbackId} />
                 <input type="hidden" name="context" value="platform" />
                 <SelectField defaultValue={feedback.status} label="Estado" name="status">
@@ -182,12 +184,12 @@ export default async function PlatformFeedbackDetailPage({
                   <option value="WONT_FIX">No se arreglara</option>
                 </SelectField>
                 <SubmitButton>Actualizar estado</SubmitButton>
-              </form>
+              </ActionForm>
             </Card>
 
             <Card>
               <CardHeader description="Responder al tenant." icon={<MessageSquare />} title="Respuesta oficial" />
-              <form action={respondToFeedbackAction} className="mt-4 grid gap-3">
+              <ActionForm action={respondToFeedbackAction} className="mt-4 grid gap-3">
                 <input type="hidden" name="feedbackId" value={feedbackId} />
                 <TextArea
                   defaultValue={feedback.response ?? ""}
@@ -196,7 +198,7 @@ export default async function PlatformFeedbackDetailPage({
                   placeholder="Escribe la respuesta oficial al reporte..."
                 />
                 <SubmitButton>Guardar respuesta</SubmitButton>
-              </form>
+              </ActionForm>
             </Card>
           </div>
         </div>

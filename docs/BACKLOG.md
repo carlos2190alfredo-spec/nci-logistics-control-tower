@@ -9,7 +9,7 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 - **Decidido el 2026-12-23:** reasignar en un viaje en ruta, sí (lo lleva otra sesión); ver el viaje sin señal (D9), sí (PR aparte); ubicación en vivo, para después.
 - **Texto de consentimiento (D10, ADR-057):** pendiente de revisión.
 - **TENANT_ADMIN** no asigna ni aprueba evidencia, y ve el feedback aunque la matriz no lo diga igual en todas las pantallas (AUTZ-07). Propuesta: que la matriz de permisos sea la única fuente.
-- **Responsable de seguridad y incidencias:** con ADR-070 ya no las registra. Propuesta: confirmarlo o añadir el rol.
+- **Decidido el 2026-12-23:** el responsable de seguridad sí registra incidencias (no hace el seguimiento), ADR-070.
 - **Bloquear un equipo al vencer su servicio** (hoy solo bloquea una orden abierta). Propuesta: solo avisar.
 - **Mensaje del conductor visible al cliente sin revisión.** Propuesta: que operaciones lo apruebe.
 

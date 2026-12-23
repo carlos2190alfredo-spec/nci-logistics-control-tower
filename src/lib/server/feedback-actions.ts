@@ -1,5 +1,7 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
+import { actionError, actionOk, idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { revalidatePath } from "next/cache";
 import type { FeedbackStatus } from "@/generated/prisma";
 import { audit } from "@/lib/server/audit";
@@ -7,21 +9,22 @@ import { requireTenantRole } from "@/lib/server/auth";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 
-export async function changeFeedbackStatusAction(formData: FormData) {
-  const feedbackId = String(formData.get("feedbackId") ?? "");
+export async function changeFeedbackStatusAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const feedbackId = toRecordId(formData.get("feedbackId"));
   const newStatus = String(formData.get("status") ?? "") as FeedbackStatus;
   const context = String(formData.get("context") ?? "platform");
 
   const validStatuses: FeedbackStatus[] = [
     "SUBMITTED", "IN_REVIEW", "ACKNOWLEDGED", "IN_PROGRESS", "RESOLVED", "CLOSED", "WONT_FIX",
   ];
-  if (!validStatuses.includes(newStatus)) return;
+  if (!validStatuses.includes(newStatus)) return idleActionResult;
 
   const db = getDb();
 
   if (context === "platform") {
     const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
-    const feedback = await db.tenantFeedback.findUniqueOrThrow({ where: { id: feedbackId } });
+    const feedback = await db.tenantFeedback.findUnique({ where: { id: feedbackId } });
+    if (!feedback) return actionError("El comentario no existe o no tiene acceso a él.");
     const oldStatus = feedback.status;
 
     await db.tenantFeedback.update({
@@ -47,9 +50,10 @@ export async function changeFeedbackStatusAction(formData: FormData) {
     const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
       "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
     ]);
-    const feedback = await db.tenantFeedback.findFirstOrThrow({
+    const feedback = await db.tenantFeedback.findFirst({
       where: { id: feedbackId, tenantId: tenant.id },
     });
+    if (!feedback) return actionError("El comentario no existe o no tiene acceso a él.");
     const oldStatus = feedback.status;
 
     await db.tenantFeedback.update({
@@ -71,17 +75,19 @@ export async function changeFeedbackStatusAction(formData: FormData) {
     revalidatePath(`/t/${tenantSlug}/admin/feedback`);
     revalidatePath(`/t/${tenantSlug}/admin/feedback/${feedbackId}`);
   }
+  return idleActionResult;
 }
 
-export async function respondToFeedbackAction(formData: FormData) {
-  const feedbackId = String(formData.get("feedbackId") ?? "");
+export async function respondToFeedbackAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const feedbackId = toRecordId(formData.get("feedbackId"));
   const response = String(formData.get("response") ?? "").trim().slice(0, 2000);
-  if (!response) return;
+  if (!response) return actionError("Escriba la respuesta.");
 
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
   const db = getDb();
 
-  const feedback = await db.tenantFeedback.findUniqueOrThrow({ where: { id: feedbackId } });
+  const feedback = await db.tenantFeedback.findUnique({ where: { id: feedbackId } });
+  if (!feedback) return actionError("El comentario no existe o no tiene acceso a él.");
 
   await db.tenantFeedback.update({
     where: { id: feedbackId },
@@ -105,20 +111,22 @@ export async function respondToFeedbackAction(formData: FormData) {
 
   revalidatePath("/platform/feedback");
   revalidatePath(`/platform/feedback/${feedbackId}`);
+  return actionOk("Respuesta enviada.");
 }
 
-export async function addFeedbackCommentAction(formData: FormData) {
-  const feedbackId = String(formData.get("feedbackId") ?? "");
+export async function addFeedbackCommentAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const feedbackId = toRecordId(formData.get("feedbackId"));
   const body = String(formData.get("body") ?? "").trim().slice(0, 2000);
   const isInternal = formData.get("isInternal") === "on";
   const context = String(formData.get("context") ?? "platform");
-  if (!body) return;
+  if (!body) return actionError("Escriba el comentario.");
 
   const db = getDb();
 
   if (context === "platform") {
     const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
-    const feedback = await db.tenantFeedback.findUniqueOrThrow({ where: { id: feedbackId } });
+    const feedback = await db.tenantFeedback.findUnique({ where: { id: feedbackId } });
+    if (!feedback) return actionError("El comentario no existe o no tiene acceso a él.");
 
     await db.feedbackComment.create({
       data: {
@@ -145,9 +153,11 @@ export async function addFeedbackCommentAction(formData: FormData) {
     const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
       "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
     ]);
-    await db.tenantFeedback.findFirstOrThrow({
+    const own = await db.tenantFeedback.findFirst({
       where: { id: feedbackId, tenantId: tenant.id },
+      select: { id: true },
     });
+    if (!own) return actionError("El comentario no existe o no tiene acceso a él.");
 
     await db.feedbackComment.create({
       data: {
@@ -170,4 +180,5 @@ export async function addFeedbackCommentAction(formData: FormData) {
     revalidatePath(`/t/${tenantSlug}/admin/feedback`);
     revalidatePath(`/t/${tenantSlug}/admin/feedback/${feedbackId}`);
   }
+  return actionOk("Comentario agregado.");
 }

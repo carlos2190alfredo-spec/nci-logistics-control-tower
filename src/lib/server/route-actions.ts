@@ -1,5 +1,7 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
+import { actionError, idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
@@ -8,27 +10,28 @@ import { createRouteProvider } from "@/lib/routes";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import type { RoutePoint, RouteStop } from "@/lib/routes";
 
-export async function calculateRouteEstimateAction(formData: FormData) {
+export async function calculateRouteEstimateAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const tripId = String(formData.get("tripId") ?? "");
+  const tripId = toRecordId(formData.get("tripId"));
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER",
   ]);
 
   const db = getDb();
 
-  const trip = await db.trip.findFirstOrThrow({
+  const trip = await db.trip.findFirst({
     where: { id: tripId, tenantId: tenant.id },
     include: { stops: { orderBy: { sequence: "asc" } } },
   });
+  if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
 
   if (trip.stops.length < 2) {
-    return;
+    return idleActionResult;
   }
 
   const stopsWithCoords = trip.stops.filter((s) => s.latitude != null && s.longitude != null);
   if (stopsWithCoords.length < 2) {
-    return;
+    return idleActionResult;
   }
 
   const origin: RoutePoint = {
@@ -65,7 +68,7 @@ export async function calculateRouteEstimateAction(formData: FormData) {
     where: { tenantId: tenant.id, tripId: trip.id, providerRequestHash, status: "ESTIMATED" },
     select: { id: true },
   });
-  if (existing) return;
+  if (existing) return idleActionResult;
 
   if (provider.name === "GOOGLE_ROUTES") {
     const limits = [
@@ -80,7 +83,7 @@ export async function calculateRouteEstimateAction(formData: FormData) {
         },
       });
       revalidatePath(`/t/${tenantSlug}`);
-      return;
+      return idleActionResult;
     }
   }
 
@@ -132,7 +135,7 @@ export async function calculateRouteEstimateAction(formData: FormData) {
   });
 
   revalidatePath(`/t/${tenantSlug}`);
-  return;
+  return idleActionResult;
 }
 
 export async function saveTripStopsAction(formData: FormData) {

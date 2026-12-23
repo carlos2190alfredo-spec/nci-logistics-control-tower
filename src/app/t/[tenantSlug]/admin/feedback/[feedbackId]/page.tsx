@@ -11,6 +11,8 @@ import {
   SubmitButton,
   TextArea,
   TimelineItem,
+  ActionForm,
+  ServerForm,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -146,20 +148,20 @@ export default async function TenantFeedbackDetailPage({
                   </div>
                 )}
 
-                <form action={addFeedbackCommentAction} className="mt-4 grid gap-3 border-t border-border pt-4">
+                <ServerForm action={addFeedbackCommentAction} className="mt-4 grid gap-3 border-t border-border pt-4">
                   <input type="hidden" name="feedbackId" value={feedbackId} />
                   <input type="hidden" name="context" value="tenant" />
                   <input type="hidden" name="tenantSlug" value={tenantSlug} />
                   <TextArea label="Nuevo comentario" name="body" placeholder="Escribe un comentario..." />
                   <SubmitButton>Agregar comentario</SubmitButton>
-                </form>
+                </ServerForm>
               </div>
             </Card>
           </div>
 
           <Card>
             <CardHeader description="Cambiar el estado del reporte." icon={<MessageSquare />} title="Cambiar estado" />
-            <form action={changeFeedbackStatusAction} className="mt-4 grid gap-3">
+            <ActionForm action={changeFeedbackStatusAction} className="mt-4 grid gap-3">
               <input type="hidden" name="feedbackId" value={feedbackId} />
               <input type="hidden" name="context" value="tenant" />
               <input type="hidden" name="tenantSlug" value={tenantSlug} />
@@ -172,7 +174,7 @@ export default async function TenantFeedbackDetailPage({
                 <option value="CLOSED">Cerrado</option>
               </SelectField>
               <SubmitButton>Actualizar estado</SubmitButton>
-            </form>
+            </ActionForm>
           </Card>
         </div>
       </div>

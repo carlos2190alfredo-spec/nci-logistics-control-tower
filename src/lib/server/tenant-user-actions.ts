@@ -1,8 +1,9 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { parseForm } from "@/lib/catalog/form";
-import { actionError, type ActionResult } from "@/lib/server/action-result";
+import { actionError, type ActionResult, idleActionResult } from "@/lib/server/action-result";
 import { choice, optionalText, requiredEmail, requiredText } from "@/lib/server/form-schemas";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { revalidatePath } from "next/cache";
@@ -203,6 +204,7 @@ export async function updateTenantUserAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
+  membershipId = toRecordId(membershipId);
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
   const form = parseForm(updateUserSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
@@ -211,6 +213,8 @@ export async function updateTenantUserAction(
   const role: TenantRole = parsed.role;
 
   const db = getDb();
+  const found = await db.tenantMembership.findFirst({ where: { id: membershipId, tenantId: tenant.id }, select: { id: true } });
+  if (!found) return actionError("El usuario no existe en su empresa.");
   let changed;
   try {
     changed = await db.$transaction(async (tx) => {
@@ -286,9 +290,9 @@ export async function updateTenantUserAction(
   redirect(usersPath(tenantSlug));
 }
 
-export async function toggleMembershipAction(formData: FormData) {
+export async function toggleMembershipAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const membershipId = String(formData.get("membershipId") ?? "");
+  const membershipId = toRecordId(formData.get("membershipId"));
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
 
   const db = getDb();
@@ -300,9 +304,10 @@ export async function toggleMembershipAction(formData: FormData) {
         WHERE tenant_id = ${tenant.id}::uuid AND role = 'TENANT_OWNER' AND active = true
         FOR UPDATE`;
 
-      const current = await tx.tenantMembership.findFirstOrThrow({
+      const current = await tx.tenantMembership.findFirst({
         where: { id: membershipId, tenantId: tenant.id },
       });
+      if (!current) return null;
 
       const decision = evaluateMembershipChange({
         actor: { userId: user.id, role: membership.role },
@@ -332,6 +337,8 @@ export async function toggleMembershipAction(formData: FormData) {
     throw error;
   }
 
+  if (!target) return actionError("El usuario no existe en su empresa.");
+
   await audit({
     tenantId: tenant.id,
     actorId: user.id,
@@ -344,6 +351,7 @@ export async function toggleMembershipAction(formData: FormData) {
   });
 
   revalidatePath(usersPath(tenantSlug));
+  return idleActionResult;
 }
 
 const createDriverSchema = z.object({
@@ -411,6 +419,7 @@ export async function updateDriverAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
+  driverId = toRecordId(driverId);
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
   ]);
@@ -419,9 +428,10 @@ export async function updateDriverAction(
   const parsed = form.data;
 
   const db = getDb();
-  const existing = await db.driver.findFirstOrThrow({
+  const existing = await db.driver.findFirst({
     where: { id: driverId, tenantId: tenant.id },
   });
+  if (!existing) return actionError("El conductor no existe en su empresa.");
 
   // DB-06: inactivar exige que no queden viajes abiertos. Se cuenta con la fila del conductor bloqueada (el mismo
   // candado que toma la asignación) para ver el viaje que se esté confirmando a la vez.

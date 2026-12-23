@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -135,16 +136,18 @@ const ALLOWED_FROM = {
   cancel: ["PROGRAMADO", "EN_PROGRESO"],
 } as const satisfies Record<"start" | "complete" | "cancel", readonly string[]>;
 
-export async function transitionMaintenanceOrderAction(tenantSlug: string, formData: FormData) {
+export async function transitionMaintenanceOrderAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
   await requireModuleEnabled(tenant.id, "maintenance");
   if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
     redirect(`/t/${tenantSlug}/maintenance`);
   }
-  const parsed = transitionSchema.parse({
-    orderId: formData.get("orderId"),
+  const form = transitionSchema.safeParse({
+    orderId: toRecordId(formData.get("orderId")),
     action: formData.get("action"),
   });
+  if (!form.success) return actionError("Esa acción no está disponible.");
+  const parsed = form.data;
 
   // FIN-10: el costo real suele saberse al terminar. Opcional; mal escrito, la orden no se completa.
   const rawCost = parsed.action === "complete" ? String(formData.get("cost") ?? "").trim() : "";
@@ -156,13 +159,13 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, formD
     where: { id: parsed.orderId, tenantId: tenant.id },
     select: { id: true, status: true, assetType: true, assetCode: true, odometerKm: true, createdAt: true },
   });
-  if (!order) redirect(`/t/${tenantSlug}/maintenance`);
+  if (!order) return actionError("La orden no existe en su empresa.");
 
   const nextStatus = STATUS_MAP[parsed.action];
   // Solo se avanza desde un estado válido (no se «completa» una orden ya completada o cancelada) y la escritura va
   // condicionada al estado leído: repetir el envío o dos pestañas no reescriben `completedAt` ni la lectura del vehículo.
   const allowedFrom = ALLOWED_FROM[parsed.action];
-  if (!(allowedFrom as readonly string[]).includes(order!.status)) {
+  if (!(allowedFrom as readonly string[]).includes(order.status)) {
     revalidatePath(`/t/${tenantSlug}/maintenance`);
     redirect(`/t/${tenantSlug}/maintenance`);
   }
@@ -173,7 +176,7 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, formD
   // cuando se tomó, no con «hoy»: así «lectura vieja» sigue siendo visible.
   const outcome = await db.$transaction(async (tx) => {
     const moved = await tx.maintenanceOrder.updateMany({
-      where: { id: order!.id, tenantId: tenant.id, status: order!.status },
+      where: { id: order.id, tenantId: tenant.id, status: order.status },
       data: {
         status: nextStatus,
         ...(parsed.action === "start" ? { startedAt: new Date() } : {}),
@@ -183,14 +186,14 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, formD
     });
     if (moved.count === 0) return { moved: false as const };
     let bumped: { vehicleId: string; before: number | null; after: number } | null = null;
-    if (parsed.action === "complete" && order!.assetType === "VEHICULO" && order!.odometerKm !== null) {
-      const vehicle = await findVehicleByCode(tenant.id, order!.assetCode, tx);
+    if (parsed.action === "complete" && order.assetType === "VEHICULO" && order.odometerKm !== null) {
+      const vehicle = await findVehicleByCode(tenant.id, order.assetCode, tx);
       if (vehicle) {
         const result = await tx.vehicle.updateMany({
-          where: { id: vehicle.id, tenantId: tenant.id, OR: [{ odometerKm: null }, { odometerKm: { lt: order!.odometerKm } }] },
-          data: { odometerKm: order!.odometerKm, odometerAt: order!.createdAt },
+          where: { id: vehicle.id, tenantId: tenant.id, OR: [{ odometerKm: null }, { odometerKm: { lt: order.odometerKm } }] },
+          data: { odometerKm: order.odometerKm, odometerAt: order.createdAt },
         });
-        if (result.count > 0) bumped = { vehicleId: vehicle.id, before: vehicle.odometerKm, after: order!.odometerKm };
+        if (result.count > 0) bumped = { vehicleId: vehicle.id, before: vehicle.odometerKm, after: order.odometerKm };
       }
     }
     return { moved: true as const, bumped };
@@ -203,15 +206,15 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, formD
       actorRole: membership.role,
       action: "maintenance.transition",
       entity: "MaintenanceOrder",
-      entityId: order!.id,
-      before: { status: order!.status },
+      entityId: order.id,
+      before: { status: order.status },
       after: { status: nextStatus },
     });
     if (outcome.bumped) {
       await audit({
         tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
         action: "vehicle.odometer", entity: "Vehicle", entityId: outcome.bumped.vehicleId,
-        before: { odometerKm: outcome.bumped.before }, after: { odometerKm: outcome.bumped.after, source: "maintenance_order", orderId: order!.id },
+        before: { odometerKm: outcome.bumped.before }, after: { odometerKm: outcome.bumped.after, source: "maintenance_order", orderId: order.id },
       });
     }
   }

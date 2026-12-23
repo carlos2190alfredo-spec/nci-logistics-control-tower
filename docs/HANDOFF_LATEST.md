@@ -9,6 +9,40 @@
 
 ---
 
+## 2026-12-23 — Seguridad registra incidencias (ADR-070), rama `claude/seguridad-reporta-incidencias`
+
+- Decisión del dueño sobre el PR #33 (ya fusionado en `9bc3e9d` y desplegado, según la sesión principal). Se devuelve solo el registro; atender y resolver siguen sin ser del responsable de seguridad.
+- Sin migración, sin tocar la nube. PR sin fusionar. No incluye nada del PR #37.
+
+---
+
+## 2026-12-23 — Comprobante de entrega sin firma (rama `claude/firma-en-pod`)
+
+- Lo introdujo el PR #33 (`9bc3e9d`), que ya está desplegado según la sesión principal.
+- El POD se guarda al aprobar: los aprobados mientras tanto siguen sin firma aunque se despliegue el arreglo. La firma sigue guardada en la base, así que se pueden volver a generar; hacerlo toca la nube y lo decide el dueño.
+- Buscar en los registros de Vercel el aviso `signature embed failed` dice qué viajes quedaron así.
+
+---
+
+## 2026-12-23 — D9: ver el viaje sin señal (ADR-071), rama `claude/conductor-sin-senal`
+
+- Decidido por el dueño («que vea su viaje», transmitido por la sesión principal). PR aparte del #33, sin fusionar, sin migración y sin tocar la nube.
+- `CACHE_VERSION` sube a `nci-lct-v6`. El conductor tiene que abrir «Mis viajes» una vez con señal tras el despliegue.
+- Falta probarlo en un teléfono real con la app instalada.
+- El #33 y este PR escriben al principio de los mismos documentos: el segundo en fusionarse resuelve ese conflicto.
+
+---
+
+## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069) — rama `claude/viajes-activos-paginados`
+
+- Sesión derivada, desde `origin/main` `6de6aa8`. Sin migración, sin variables, sin tocar la nube. PR sin fusionar: lo decide el dueño.
+- Cierra los dos pendientes del lote 10: la paginación de viajes activos y el resto de CR-06 en formularios.
+- El PR #33 (`9bc3e9d`) ya está en `main` y traído a esta rama con los choques resueltos conservando ambos cambios.
+- Sigue pendiente la decisión del dueño sobre reasignar unidad o conductor de un viaje en ruta (COD-22).
+- La pantalla Resumen aún lee todos los viajes abiertos.
+
+---
+
 ## 2026-12-23 — Pendientes de la auditoría (ADR-070), rama `claude/pendientes-cierre`
 
 - Sin migración, sin tocar la nube. PR sin fusionar: lo aprueba el dueño.
