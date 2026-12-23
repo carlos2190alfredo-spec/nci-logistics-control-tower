@@ -20,6 +20,7 @@ import {
 } from "@/lib/offline/generic-queue";
 import type { SyncLocalRecord } from "@/lib/offline/generic-db";
 import { synchronizeGenericQueue, type GenericSyncOutcome } from "@/lib/offline/generic-sync-client";
+import { clearDriverViewUnlessOwner } from "@/lib/offline/driver-view";
 
 type GenericOfflineContextValue = {
   owner: SyncOwner;
@@ -104,6 +105,11 @@ export function GenericOfflineProvider({
     },
     [refresh],
   );
+
+  // Otra persona u otra empresa en este teléfono: la copia de viajes del conductor no se queda (ADR-071).
+  useEffect(() => {
+    clearDriverViewUnlessOwner(owner);
+  }, [owner]);
 
   useEffect(() => {
     if (typeof navigator === "undefined") return;

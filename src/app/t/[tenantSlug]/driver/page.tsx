@@ -7,6 +7,7 @@ import { SyncStatus } from "@/components/offline/sync-status";
 import { PendingActionsPanel } from "@/components/offline/pending-actions-panel";
 import { OfflineTransitionButton } from "@/components/offline/offline-transition-button";
 import { LogoutGuard } from "@/components/offline/logout-guard";
+import { DriverViewSnapshot } from "@/components/offline/driver-view-snapshot";
 import { OfflineIncidentFormClient } from "@/components/offline/offline-incident-form";
 import { LocationConsentCard } from "@/components/offline/location-consent-card";
 import { TripNavigationLinks } from "@/components/offline/trip-navigation-links";
@@ -84,6 +85,24 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
     : null;
   const consentAccepted = hasActiveConsent(positionConsent);
 
+  // Copia mínima para verlos sin señal (ADR-071): solo para el propio conductor, nunca la vista de oficina.
+  const offlineView =
+    membership.role === "DRIVER" && driver
+      ? {
+          userId: user.id,
+          tenantId: tenant.id,
+          tenantSlug,
+          trips: trips.map((trip) => ({
+            reference: trip.reference,
+            status: tripStatusLabel[trip.status],
+            origin: trip.origin,
+            destination: trip.destination,
+            scheduled: formatDate(trip.scheduledAt),
+            unit: [trip.vehicle?.code ?? "Unidad pendiente", trip.equipment?.code].filter(Boolean).join(" · "),
+          })),
+        }
+      : null;
+
   const owner = { userId: user.id, tenantId: tenant.id, tenantSlug, driverId: driver?.id ?? null };
   const ownerKey = `${user.id}::${tenant.id}::${driver?.id ?? "no-driver"}`;
 
@@ -107,6 +126,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
         user={{ name: user.name }}
       >
         <div className="anim-page grid gap-4">
+          <DriverViewSnapshot view={offlineView} />
           <SyncStatus />
           <PendingActionsPanel />
           {positionModuleOn ? <LocationConsentCard accepted={consentAccepted} tenantSlug={tenantSlug} /> : null}
