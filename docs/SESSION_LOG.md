@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-23 — Seguridad registra incidencias (ADR-070)
+
+- El dueño decidió, sobre el PR #33, que el responsable de seguridad sí registra incidencias. Rama `claude/seguridad-reporta-incidencias` desde `9bc3e9d`, con dos pruebas que fallaban antes.
+- Sin migración, sin tocar la nube y sin fusionar.
+
+---
+
 ## 2026-12-23 — Firma ausente en el comprobante de entrega
 
 - El registro de una E2E completa mostró `signature embed failed`; ya salía en la corrida del PR #33 y no se había leído. Se amplió `EVIDENCE-001`, falló contra `main` y pasa con el arreglo.

@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-23
 
+> **En revisión (rama `claude/seguridad-reporta-incidencias`, sin migración) — cambio a ADR-070:** por decisión del dueño, el responsable de seguridad vuelve a registrar incidencias. No hace el seguimiento.
+
 > **En revisión, URGENTE (rama `claude/firma-en-pod`, sin migración):** desde el PR #33 los comprobantes de entrega se generan sin la firma del receptor en la app compilada. El arreglo está en PR. Los comprobantes ya generados no se corrigen solos.
 
 > **En revisión (rama `claude/conductor-sin-senal`, sin migración, sin servicios nuevos) — ADR-071 (D9):** el conductor puede cerrar y abrir la app sin señal y ve sus viajes en solo lectura, desde una copia mínima en el teléfono que se borra al salir o al entrar otra persona o empresa y caduca a las 24 horas. No se guarda ninguna página con sesión. Sin probar en un teléfono real.
