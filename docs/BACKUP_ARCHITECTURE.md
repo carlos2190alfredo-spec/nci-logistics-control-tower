@@ -3,6 +3,9 @@
 Fecha: 2026-07-12 (actualizado 2026-11-13: Postgres remoto / Supabase)
 Referencia: ADR-020, ADR-036
 
+> **Desde el 2026-12-23 la base y los archivos están en Neon y R2.** El respaldo diario y la restauración se describen en
+> `docs/NEON_R2_MIGRATION.md`; los volcados de Neon se restauran con `scripts/neon/restaurar.sh`.
+
 ## Componentes
 
 ```
