@@ -1,5 +1,6 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { tenantLocalDate } from "@/lib/datetime";
 import { revalidatePath } from "next/cache";
 import type { ServiceRequestStatus } from "@/generated/prisma";
@@ -51,7 +52,7 @@ export async function confirmRequestAsTripAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...REQUEST_OPERATIONS_ROLES]);
-  const requestId = String(formData.get("requestId") ?? "");
+  const requestId = toRecordId(formData.get("requestId"));
   const db = getDb();
   const request = await db.serviceRequest.findFirst({
     where: { id: requestId, tenantId: tenant.id },
@@ -138,7 +139,7 @@ export async function reviewRequestAction(
 
   const result = await applyRequestTransition({
     tenantId: tenant.id,
-    requestId: String(formData.get("requestId") ?? ""),
+    requestId: toRecordId(formData.get("requestId")),
     action: decision,
     reason,
   });
@@ -190,7 +191,7 @@ export async function customerRequestAction(
   const result = await applyRequestTransition({
     tenantId: tenant.id,
     customerAccountId: customerAccount.id,
-    requestId: String(formData.get("requestId") ?? ""),
+    requestId: toRecordId(formData.get("requestId")),
     action,
     reason: reason || null,
   });

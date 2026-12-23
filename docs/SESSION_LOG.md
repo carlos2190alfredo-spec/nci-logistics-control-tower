@@ -512,3 +512,11 @@
 
 - El dueño aprobó fusionar #31 y #32; la sesión principal fusionó el #31 (`da8f33a`) y pidió poner al día el #32.
 - Conflictos en los cuatro documentos (se conservan ambas entradas) y en `platform/plans/page.tsx` (columna condicional con «Sí»).
+
+## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069)
+
+- Sesión derivada; rama `claude/viajes-activos-paginados` desde `origin/main` `6de6aa8`, base local nueva `nci_viajes`.
+- Paginación de viajes activos y tablero con totales reales; enlaces directos (`?viaje=`, `?creado=`) resueltos en el servidor.
+- Los ids con forma inválida siguen el mismo camino que los inexistentes; 20 acciones que lanzaban o callaban ahora contestan en su formulario.
+- Las pruebas nuevas se ejecutaron contra el código anterior y fallaron.
+

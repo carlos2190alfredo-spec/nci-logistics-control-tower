@@ -108,7 +108,8 @@ describe("incidencias (AUTZ-01)", () => {
     const closed = await trip("CLOSED", { driverId });
     actAs(members.driver);
     for (const target of [foreign, closed]) {
-      await redirected(reportIncidentAction(tenant.slug, form({ tripId: target.id, customerMessage: "texto" })));
+      // El formulario contesta con el mensaje de «no existe» (ADR-069), sin registrar nada.
+      expect(await reportIncidentAction(tenant.slug, idleActionResult, form({ tripId: target.id, customerMessage: "texto" }))).toMatchObject({ status: "error" });
       const [result] = await syncIncident(members.driver, "DRIVER", target.id);
       expect(result.status).toBe("REJECTED");
     }
@@ -118,7 +119,7 @@ describe("incidencias (AUTZ-01)", () => {
   it("seguridad registra por los dos caminos, pero no hace el seguimiento", async () => {
     const target = await trip("IN_TRANSIT", { driverId });
     actAs(members.safety);
-    await redirected(reportIncidentAction(tenant.slug, form({ tripId: target.id, internalDescription: "casi accidente" })));
+    await redirected(reportIncidentAction(tenant.slug, idleActionResult, form({ tripId: target.id, internalDescription: "casi accidente" })));
     const [result] = await syncIncident(members.safety, "SAFETY_MANAGER", target.id);
     expect(result.status).toBe("ACCEPTED");
     const incidents = await db.incident.findMany({ where: { tripId: target.id } });
@@ -140,7 +141,7 @@ describe("incidencias (AUTZ-01)", () => {
         },
       });
       actAs(members.safety);
-      await redirected(reportIncidentAction(tenant.slug, form({ tripId: foreign.id, customerMessage: "texto" })));
+      expect(await reportIncidentAction(tenant.slug, idleActionResult, form({ tripId: foreign.id, customerMessage: "texto" }))).toMatchObject({ status: "error" });
       const [result] = await syncIncident(members.safety, "SAFETY_MANAGER", foreign.id);
       expect(result.status).toBe("REJECTED");
       expect(await db.incident.count({ where: { tripId: foreign.id } })).toBe(0);
@@ -152,7 +153,7 @@ describe("incidencias (AUTZ-01)", () => {
   it("el despachador y el conductor del viaje sí registran", async () => {
     const target = await trip("IN_TRANSIT", { driverId });
     actAs(members.dispatcher);
-    await redirected(reportIncidentAction(tenant.slug, form({ tripId: target.id, customerMessage: "desvío" })));
+    await redirected(reportIncidentAction(tenant.slug, idleActionResult, form({ tripId: target.id, customerMessage: "desvío" })));
     const [result] = await syncIncident(members.driver, "DRIVER", target.id);
     expect(result.status).toBe("ACCEPTED");
     expect(await db.incident.count({ where: { tripId: target.id } })).toBe(2);

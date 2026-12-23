@@ -7,6 +7,16 @@
 
 ---
 
+## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069) — rama `claude/viajes-activos-paginados`
+
+- Sesión derivada, desde `origin/main` `6de6aa8`. Sin migración, sin variables, sin tocar la nube. PR sin fusionar: lo decide el dueño.
+- Cierra los dos pendientes del lote 10: la paginación de viajes activos y el resto de CR-06 en formularios.
+- El PR #33 (`9bc3e9d`) ya está en `main` y traído a esta rama con los choques resueltos conservando ambos cambios.
+- Sigue pendiente la decisión del dueño sobre reasignar unidad o conductor de un viaje en ruta (COD-22).
+- La pantalla Resumen aún lee todos los viajes abiertos.
+
+---
+
 ## 2026-12-23 — Pendientes de la auditoría (ADR-070), rama `claude/pendientes-cierre`
 
 - Sin migración, sin tocar la nube. PR sin fusionar: lo aprueba el dueño.

@@ -13,6 +13,7 @@ import { login } from "./helpers/auth";
 config({ path: ".env.local" });
 
 const db = new PrismaClient();
+// Cada prueba abre su viaje con «?viaje=»: la lista se pagina (ADR-069) y la demo local ya trae viajes activos.
 const OPERATIONS = ["operaciones@panatruck.local", "Operaciones2026!"] as const;
 const CUSTOMER = ["cliente@clienteportuario.local", "Cliente2026!"] as const;
 
@@ -111,7 +112,7 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
   test("EXC-001 operations cancels a confirmed trip with a mandatory reason", async ({ page }) => {
     const trip = await createTrip("CANCEL", new Date(stamp + 40 * 24 * 3600 * 1000));
     await login(page, ...OPERATIONS);
-    await page.goto(`/t/${fx.tenantSlug}/trips`);
+    await page.goto(`/t/${fx.tenantSlug}/trips?viaje=${trip.id}`);
     await page.waitForLoadState("networkidle");
     const card = page.getByTestId(`trip-card-${trip.id}`);
     await card.getByText("Cancelar o registrar excepción").click();
@@ -132,7 +133,7 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
     const trip = await createTrip("FAIL", new Date(stamp + 41 * 24 * 3600 * 1000));
     await db.trip.update({ where: { id: trip.id }, data: { status: "DELIVERY_IN_PROGRESS" } });
     await login(page, ...OPERATIONS);
-    await page.goto(`/t/${fx.tenantSlug}/trips`);
+    await page.goto(`/t/${fx.tenantSlug}/trips?viaje=${trip.id}`);
     await page.waitForLoadState("networkidle");
     const card = page.getByTestId(`trip-card-${trip.id}`);
     await card.getByText("Cancelar o registrar excepción").click();
@@ -160,7 +161,7 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
     // Un OPERATIONS_MANAGER avanza DELIVERED -> EVIDENCE_PENDING.
     const trip = await createTrip("STALE", new Date(stamp + 42 * 24 * 3600 * 1000), "DELIVERED");
     await login(page, ...OPERATIONS);
-    await page.goto(`/t/${fx.tenantSlug}/trips`);
+    await page.goto(`/t/${fx.tenantSlug}/trips?viaje=${trip.id}`);
     await page.waitForLoadState("networkidle");
     const card = page.getByTestId(`trip-card-${trip.id}`);
     await expect(card.getByRole("button", { name: "Avanzar" })).toBeVisible({ timeout: 60_000 });
@@ -184,7 +185,7 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
     const trip = await createTrip("WANTS", new Date(when.getTime() + 60 * 60 * 1000));
 
     await login(page, ...OPERATIONS);
-    await page.goto(`/t/${fx.tenantSlug}/trips`);
+    await page.goto(`/t/${fx.tenantSlug}/trips?viaje=${trip.id}`);
     await page.waitForLoadState("networkidle");
     const card = page.getByTestId(`trip-card-${trip.id}`);
     await card.getByLabel("Vehículo").selectOption(vehicle.id);
@@ -212,9 +213,9 @@ test.describe.serial("ADR-035 trip exceptions and concurrency", () => {
     const contextB = await browser.newContext();
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
-    for (const p of [pageA, pageB]) {
+    for (const [p, raced] of [[pageA, tripA], [pageB, tripB]] as const) {
       await login(p, ...OPERATIONS);
-      await p.goto(`/t/${fx.tenantSlug}/trips`);
+      await p.goto(`/t/${fx.tenantSlug}/trips?viaje=${raced.id}`);
       await p.waitForLoadState("networkidle");
     }
 

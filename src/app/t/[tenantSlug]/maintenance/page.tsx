@@ -19,6 +19,7 @@ import {
   TableHeaderCell,
   TableRow,
   TextArea,
+  ActionForm,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
@@ -301,18 +302,18 @@ export default async function MaintenancePage({
                             {isOpen ? (
                               <div className="flex flex-wrap gap-1.5">
                                 {o.status === "PROGRAMADO" ? (
-                                  <form action={transitionMaintenanceOrderAction.bind(null, tenantSlug)}>
+                                  <ActionForm action={transitionMaintenanceOrderAction.bind(null, tenantSlug)}>
                                     <input name="orderId" type="hidden" value={o.id} />
                                     <input name="action" type="hidden" value="start" />
-                                    <button className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted" type="submit">Iniciar</button>
-                                  </form>
+                                    <SubmitButton className="min-h-0 rounded-md px-2 py-1 font-medium" size="sm" variant="outline">Iniciar</SubmitButton>
+                                  </ActionForm>
                                 ) : null}
-                                <form action={transitionMaintenanceOrderAction.bind(null, tenantSlug)}>
+                                <ActionForm action={transitionMaintenanceOrderAction.bind(null, tenantSlug)}>
                                   <input name="orderId" type="hidden" value={o.id} />
                                   <input name="action" type="hidden" value="complete" />
                                   <input aria-label={`Costo final de ${o.assetCode} en USD (opcional)`} className="min-h-10 w-28 rounded-md border border-border bg-surface px-2 text-xs" inputMode="decimal" name="cost" placeholder="Costo (USD)" />
-                                  <button className="min-h-10 rounded-md border border-success/40 bg-success/10 px-3 py-1.5 text-xs font-medium text-success hover:bg-success/20" type="submit">Completar</button>
-                                </form>
+                                  <SubmitButton className="min-h-10 rounded-md border border-success/40 bg-success/10 px-3 py-1.5 font-medium text-success hover:bg-success/20" size="sm" variant="ghost">Completar</SubmitButton>
+                                </ActionForm>
                               </div>
                             ) : (
                               <span className="text-xs text-muted-foreground">—</span>

@@ -1,5 +1,61 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Seguridad registra incidencias (ADR-070), rama `claude/seguridad-reporta-incidencias`
+
+Todo en local (base `nci_pend`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Dos pruebas de base nuevas contra el código anterior | 2 de 2 fallan; con el cambio pasan |
+| E2E completa contra `next start` en UTC, sobre `9bc3e9d` | 184 pasan y 1 inestable que pasa al reintentar (`SVC-KM-002`, sin relación) |
+| Con `main` (`170115a`) traído: `lint`, `tsc --noEmit` | Sin errores |
+| `pnpm test` | 2258 de 2258 |
+| `pnpm test:db` | 246 de 246 |
+| E2E sobre la fusión | No se repitió en local; la corre GitHub |
+| Migración | No hay |
+
+El registro de esa E2E muestra `signature embed failed` al generar el POD. No es de este cambio; se revisa aparte.
+
+PR #37 al día con `main` (`7e60d89`): `lint` y `tsc` sin errores, `pnpm test` 2263 de 2263, `pnpm test:db` 245 de 245.
+
+---
+
+## 2026-12-23 — PR #35 al día con `main` (`9bc3e9d`, PR #33)
+
+| Verificación | Resultado |
+|---|---|
+| Choques (acciones, costo de mantenimiento, documentos) | Resueltos conservando ambos cambios |
+| `tsc --noEmit`, `lint` | Correctos |
+| `pnpm test` | 2258 de 2258 |
+| `pnpm test:db` | 245 de 245 |
+| GitHub (PR #35) | 5 de 5 checks en verde sobre la fusión |
+| E2E completa local | 191 de 191 (16,5 min), sobre `claude/reasignar-en-ruta`, que incluye esta rama |
+
+La primera E2E local tras la fusión dio 187 pasadas, 1 fallo y 3 sin correr: `trip-exceptions.spec.ts` esperaba sus
+viajes en la primera página y, con 19 activos previos en la demo local, caían en la segunda. Era la prueba, no el
+producto: ahora abre cada viaje con `?viaje=`.
+
+---
+
+## 2026-12-23 — Viajes activos paginados e ids manipulados (ADR-069), rama `claude/viajes-activos-paginados`
+
+Todo en local (base propia `nci_viajes`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Cuatro pruebas de navegador de paginación contra el código anterior | 4 de 4 fallan; con el cambio pasan |
+| Seis pruebas de base de ids manipulados contra el código anterior | 6 de 6 fallan; con el cambio pasan |
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2252 de 2252 |
+| `pnpm test:db` | 220 de 220 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| Consulta de la lista con 500 viajes abiertos | 96 ms y 637 kB antes; 26 ms y 26 kB por página (capa de datos, no la pantalla completa) |
+| E2E completa local, `next start` en UTC | 191 de 191, corrida sobre `claude/reasignar-en-ruta`, que incluye estos commits |
+| GitHub (PR #35) | 5 de 5 checks en verde sobre el commit anterior a esta nota |
+| Migración | No hay |
+
+---
+
 ## 2026-12-23 — Pendientes de la auditoría (ADR-070), rama `claude/pendientes-cierre`
 
 Todo en local (base `nci_pend`), sin tocar la nube.

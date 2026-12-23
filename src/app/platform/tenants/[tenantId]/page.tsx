@@ -29,6 +29,7 @@ import {
   Timeline,
   TimelineItem,
   ConfirmSubmit,
+  ActionForm,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { requirePlatformRole } from "@/lib/server/auth";
@@ -222,7 +223,7 @@ export default async function TenantDetailPage({
                 <CardHeader title="Acciones" />
                 <div className="mt-4 grid gap-4">
                   {tenant.status === "ACTIVE" && (
-                    <form action={changeTenantStatusAction}>
+                    <ActionForm action={changeTenantStatusAction}>
                       <input name="tenantId" type="hidden" value={tenantId} />
                       <input name="action" type="hidden" value="suspend" />
                       <ConfirmSubmit
@@ -231,17 +232,17 @@ export default async function TenantDetailPage({
                         message={`¿Suspender ${tenant.name}? Sus usuarios se quedan sin acceso hasta que la reactive.`}
                         triggerVariant="danger"
                       />
-                    </form>
+                    </ActionForm>
                   )}
                   {tenant.status === "SUSPENDED" && (
-                    <form action={changeTenantStatusAction}>
+                    <ActionForm action={changeTenantStatusAction}>
                       <input name="tenantId" type="hidden" value={tenantId} />
                       <input name="action" type="hidden" value="reactivate" />
                       <SubmitButton variant="accent">Reactivar tenant</SubmitButton>
-                    </form>
+                    </ActionForm>
                   )}
                   {(tenant.status === "ACTIVE" || tenant.status === "SUSPENDED") && (
-                    <form action={changeTenantStatusAction}>
+                    <ActionForm action={changeTenantStatusAction}>
                       <input name="tenantId" type="hidden" value={tenantId} />
                       <input name="action" type="hidden" value="archive" />
                       <ConfirmSubmit
@@ -250,10 +251,10 @@ export default async function TenantDetailPage({
                         message={`¿Archivar ${tenant.name}? Sus usuarios se quedan sin acceso.`}
                         triggerVariant="secondary"
                       />
-                    </form>
+                    </ActionForm>
                   )}
 
-                  <form action={changeTenantPlanAction} className="grid gap-2">
+                  <ActionForm action={changeTenantPlanAction} className="grid gap-2">
                     <input name="tenantId" type="hidden" value={tenantId} />
                     <SelectField label="Cambiar plan" name="planCode">
                       <option value="DEMO">Demo</option>
@@ -262,7 +263,7 @@ export default async function TenantDetailPage({
                       <option value="ENTERPRISE">Enterprise</option>
                     </SelectField>
                     <SubmitButton variant="secondary">Aplicar plan</SubmitButton>
-                  </form>
+                  </ActionForm>
                 </div>
               </Card>
             )}
@@ -296,7 +297,7 @@ export default async function TenantDetailPage({
                         {activeSupport.expiresAt ? formatDate(activeSupport.expiresAt) : "sin expiración"}
                       </p>
                     </div>
-                    <form action={endSupportSessionAction} className="mt-3 grid gap-2">
+                    <ActionForm action={endSupportSessionAction} className="mt-3 grid gap-2">
                       <input name="sessionId" type="hidden" value={activeSupport.id} />
                       <textarea
                         className="min-h-16 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
@@ -305,10 +306,10 @@ export default async function TenantDetailPage({
                         placeholder="Notas de cierre (opcional)…"
                       />
                       <SubmitButton>Cerrar sesión de soporte</SubmitButton>
-                    </form>
+                    </ActionForm>
                   </>
                 ) : (
-                  <form action={startSupportSessionAction} className="grid gap-2.5">
+                  <ActionForm action={startSupportSessionAction} className="grid gap-2.5">
                     <input name="tenantId" type="hidden" value={tenantId} />
                     <textarea
                       className="min-h-16 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
@@ -325,7 +326,7 @@ export default async function TenantDetailPage({
                       <option value="240">4 horas</option>
                     </SelectField>
                     <SubmitButton>Iniciar sesión de soporte</SubmitButton>
-                  </form>
+                  </ActionForm>
                 )}
                 {supportHistory.length > 0 ? (
                   <div className="mt-4">

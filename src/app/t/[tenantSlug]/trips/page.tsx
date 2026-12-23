@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus, Route } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
-import { Alert, EmptyState, PageHeader, StatusBadge, buttonStyles } from "@/components/ui";
+import { Alert, EmptyState, PageHeader, Pagination, StatusBadge, buttonStyles } from "@/components/ui";
 import { TripOperationsCard } from "@/components/operations/trip-operations-card";
 import { TrackingPanel } from "@/components/operations/tracking-panel";
 import { DriverPositionPanel } from "@/components/operations/driver-position-panel";
@@ -11,7 +11,8 @@ import { getEnabledModules } from "@/lib/server/modules";
 import { getTripTrackingLinks } from "@/lib/server/tracking-data";
 import { getTripPositions } from "@/lib/server/driver-position-data";
 import {
-  getTenantActiveTrips,
+  getTenantActiveTripsPage,
+  getTenantDispatchBoard,
   getTenantDrivers,
   getTenantEquipment,
   getTenantVehicles,
@@ -20,13 +21,7 @@ import { getTripsEligibility } from "@/lib/server/compliance-data";
 import { getBlockedAssets } from "@/lib/server/maintenance-data";
 import { DispatchBoard } from "@/components/operations/dispatch-board";
 import { DispatchPhaseTabs } from "@/components/operations/dispatch-phase-tabs";
-import {
-  countByDispatchPhase,
-  filterByDispatchPhase,
-  groupByDispatchPhase,
-  isDispatchPhaseKey,
-  parseTripsView,
-} from "@/lib/domain/dispatch-phase";
+import { isDispatchPhaseKey, parseTripsView } from "@/lib/domain/dispatch-phase";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 
@@ -42,26 +37,42 @@ export default async function TenantTripsPage({
   searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
-  searchParams: Promise<{ creado?: string | string[]; fase?: string | string[]; vista?: string | string[] }>;
+  searchParams: Promise<{ creado?: string | string[]; fase?: string | string[]; vista?: string | string[]; page?: string | string[]; viaje?: string | string[] }>;
 }) {
   const { tenantSlug } = await params;
-  const { creado, fase, vista } = await searchParams;
+  const { creado, fase, vista, page, viaje } = await searchParams;
   const view = parseTripsView(Array.isArray(vista) ? vista[0] : vista);
   const phaseRaw = Array.isArray(fase) ? fase[0] : fase;
   const phase = isDispatchPhaseKey(phaseRaw) ? phaseRaw : null;
   const createdRaw = Array.isArray(creado) ? creado[0] : creado;
   const createdReference = createdRaw && CREATED_REFERENCE.test(createdRaw) ? createdRaw : null;
+  const requestedPage = typeof page === "string" && /^[1-9][0-9]{0,5}$/.test(page) ? Number(page) : null;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.view");
   const viewer = { tenantId: tenant.id, role: membership.role };
-  const [trips, vehicles, equipment, drivers, blockedAssets] = await Promise.all([
-    getTenantActiveTrips(viewer),
-    getTenantVehicles(viewer),
-    getTenantEquipment(viewer),
-    getTenantDrivers(viewer),
-    getBlockedAssets(tenant.id),
-  ]);
+  const enabledModules = await getEnabledModules(tenant.id);
+  // Seguimiento para el cliente final (ADR-043): módulo opcional apagado por defecto.
+  const trackingEnabled = enabledModules.includes("tracking") && hasPermission(membership.role, "tenant.tracking.manage");
+  // Posición del conductor al cambiar de estado (ADR-044): módulo apagado por defecto; solo mando operativo.
+  const positionsEnabled = enabledModules.includes("driver_position") && hasPermission(membership.role, "tenant.driverPosition.view");
 
-  // Elegibilidad advisory (no bloquea): una sola consulta para todos los viajes.
+  // El tablero no tiene acciones: solo carga sus columnas. La lista carga una página de tarjetas (ADR-069).
+  const board = view === "tablero" ? await getTenantDispatchBoard(viewer) : null;
+  const list =
+    view === "lista"
+      ? await getTenantActiveTripsPage(viewer, {
+          page: requestedPage,
+          phase,
+          tripId: typeof viaje === "string" ? viaje : null,
+          reference: createdReference,
+        })
+      : null;
+  const totalActive = board?.totalActive ?? list?.totalActive ?? 0;
+  const trips = list?.trips ?? [];
+  const [vehicles, equipment, drivers, blockedAssets] = trips.length
+    ? await Promise.all([getTenantVehicles(viewer), getTenantEquipment(viewer), getTenantDrivers(viewer), getBlockedAssets(tenant.id)])
+    : [[], [], [], new Set<string>()];
+
+  // Elegibilidad advisory (no bloquea): una sola consulta para los viajes de la página.
   const eligibility = await getTripsEligibility(
     tenant.id,
     trips.map((t) => ({
@@ -70,20 +81,11 @@ export default async function TenantTripsPage({
       vehicle: t.vehicle ? { code: t.vehicle.code, plate: t.vehicle.plate } : null,
     })),
   );
-
-  // Seguimiento para el cliente final (ADR-043): módulo opcional apagado por defecto.
-  const enabledModules = await getEnabledModules(tenant.id);
-  const trackingEnabled = enabledModules.includes("tracking") && hasPermission(membership.role, "tenant.tracking.manage");
   const trackingLinks = trackingEnabled ? await getTripTrackingLinks(tenant.id, trips.map((t) => t.id)) : new Map();
-
-  // Posición del conductor al cambiar de estado (ADR-044): módulo apagado por defecto; solo mando operativo.
-  const positionsEnabled = enabledModules.includes("driver_position") && hasPermission(membership.role, "tenant.driverPosition.view");
   const tripPositions = positionsEnabled ? await getTripPositions(tenant.id, trips.map((t) => t.id)) : new Map();
 
-  const phaseCounts = countByDispatchPhase(trips);
-  const visibleTrips = filterByDispatchPhase(trips, phase);
-  const phaseGroups = groupByDispatchPhase(trips);
   const canCreate = hasPermission(membership.role, "tenant.trips.create");
+  const pageUrl = (target: number) => `/t/${tenantSlug}/trips?${phase ? `fase=${phase}&` : ""}page=${target}`;
 
   return (
     <AppShell
@@ -107,9 +109,9 @@ export default async function TenantTripsPage({
             { label: "Viajes activos" },
           ]}
           description={
-            trips.length === 0
+            totalActive === 0
               ? "No hay servicios en curso."
-              : `${trips.length} servicio(s) en curso, ordenados por fecha programada.`
+              : `${totalActive} servicio(s) en curso, ordenados por fecha programada.`
           }
           meta={<StatusBadge label="Operación en vivo" pulse tone="success" />}
           title="Viajes activos"
@@ -121,7 +123,7 @@ export default async function TenantTripsPage({
           </Alert>
         ) : null}
 
-        {trips.length ? (
+        {totalActive ? (
           <nav aria-label="Vista de viajes" className="flex items-center gap-1 text-sm">
             {(["lista", "tablero"] as const).map((option) => (
               <Link
@@ -139,15 +141,15 @@ export default async function TenantTripsPage({
           </nav>
         ) : null}
 
-        {trips.length && view === "lista" ? <DispatchPhaseTabs active={phase} basePath={`/t/${tenantSlug}/trips`} counts={phaseCounts} /> : null}
+        {totalActive && list ? <DispatchPhaseTabs active={phase} basePath={`/t/${tenantSlug}/trips`} counts={list.phaseCounts} /> : null}
 
-        {trips.length && view === "tablero" ? (
-          <DispatchBoard basePath={`/t/${tenantSlug}/trips`} groups={phaseGroups} />
-        ) : trips.length && visibleTrips.length === 0 ? (
+        {totalActive && board ? (
+          <DispatchBoard basePath={`/t/${tenantSlug}/trips`} columns={board.columns} />
+        ) : totalActive && trips.length === 0 ? (
           <EmptyState description="Ningún viaje activo está en esta fase ahora mismo." icon={<Route />} title="Sin viajes en esta fase" />
-        ) : trips.length ? (
+        ) : totalActive ? (
           <div className="grid gap-4">
-            {visibleTrips.map((trip, i) => (
+            {trips.map((trip, i) => (
               <div className="grid gap-2" key={trip.id}>
                 <TripOperationsCard
                   blockedAssets={blockedAssets}
@@ -165,6 +167,18 @@ export default async function TenantTripsPage({
                 {trackingEnabled ? <TrackingPanel links={trackingLinks.get(trip.id) ?? []} tenantSlug={tenantSlug} tripId={trip.id} /> : null}
               </div>
             ))}
+            {list ? (
+              <Pagination
+                buildUrl={pageUrl}
+                hasNext={list.page < list.pageCount}
+                hasPrev={list.page > 1}
+                page={list.page}
+                pageSize={list.pageSize}
+                prefetch={false}
+                total={list.total}
+                totalPages={list.pageCount}
+              />
+            ) : null}
           </div>
         ) : (
           <EmptyState

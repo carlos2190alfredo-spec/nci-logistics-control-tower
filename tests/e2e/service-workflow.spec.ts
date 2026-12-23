@@ -157,7 +157,8 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     const trip = await db.trip.findFirstOrThrow({ where: { serviceRequestId: request.id } });
     tripId = trip.id;
     tripReference = trip.reference;
-    await gotoSettled(page, "/t/panatruck-demo/trips");
+    // La lista está paginada (ADR-069): el enlace directo abre la página donde está este viaje.
+    await gotoSettled(page, `/t/panatruck-demo/trips?viaje=${tripId}`);
 
     const operationsTripCard = page.getByTestId(`trip-card-${tripId}`);
     // El listado de conductores puede tener uno de offline-testing (Juan
@@ -230,7 +231,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await logout(page);
 
     await login(page, ...users.operations);
-    await gotoSettled(page, "/t/panatruck-demo/trips");
+    await gotoSettled(page, `/t/panatruck-demo/trips?viaje=${tripId}`);
     const proofCard = page.getByTestId(`trip-card-${tripId}`);
     await proofCard.getByRole("button", { name: "Aprobar evidencia y generar POD" }).click();
     await page.waitForLoadState("networkidle");
@@ -238,7 +239,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
       const approved = await db.trip.findUnique({ where: { id: tripId }, select: { status: true, proofReady: true } });
       return approved?.proofReady ? approved.status : "POD_PENDING";
     }).toBe("EVIDENCE_APPROVED");
-    await gotoSettled(page, "/t/panatruck-demo/trips");
+    await gotoSettled(page, `/t/panatruck-demo/trips?viaje=${tripId}`);
     const closeCard = page.getByTestId(`trip-card-${tripId}`);
     await closeCard.locator('select[name="nextStatus"]').selectOption("CLOSED");
     await closeCard.getByRole("button", { name: "Avanzar" }).click();

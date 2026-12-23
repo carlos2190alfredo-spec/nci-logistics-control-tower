@@ -1,15 +1,16 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { parseForm } from "@/lib/catalog/form";
 import { isUniqueViolation } from "@/lib/server/db-errors";
-import { actionError, type ActionResult } from "@/lib/server/action-result";
+import { actionError, type ActionResult, idleActionResult } from "@/lib/server/action-result";
 import { choice, optionalText, requiredEmail, requiredText } from "@/lib/server/form-schemas";
 import { newTenantModuleFeatureRows } from "@/lib/modules";
 import { ensureServiceTypeTemplates } from "@/lib/server/service-type-seed";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { TenantPlanCode, TenantStatus } from "@/generated/prisma";
+import { TenantPlanCode, type TenantStatus } from "@/generated/prisma";
 import { resetUnclaimedAccount } from "@/lib/server/account-claim";
 import { planOwnerAccount } from "@/lib/server/account-claim-rules";
 import { audit } from "@/lib/server/audit";
@@ -207,9 +208,11 @@ export async function updateTenantAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
+  tenantId = toRecordId(tenantId);
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
   const db = getDb();
-  const existing = await db.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+  const existing = await db.tenant.findUnique({ where: { id: tenantId } });
+  if (!existing) return actionError("La empresa no existe.");
 
   const form = parseForm(updateTenantSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
@@ -243,13 +246,14 @@ export async function updateTenantAction(
   redirect(`/platform/tenants/${tenantId}`);
 }
 
-export async function changeTenantStatusAction(formData: FormData) {
+export async function changeTenantStatusAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
-  const tenantId = String(formData.get("tenantId") ?? "");
+  const tenantId = toRecordId(formData.get("tenantId"));
   const action = String(formData.get("action") ?? "") as "suspend" | "reactivate" | "archive";
 
   const db = getDb();
-  const tenant = await db.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+  const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
+  if (!tenant) return actionError("La empresa no existe.");
 
   const statusMap: Record<string, TenantStatus> = {
     suspend: "SUSPENDED",
@@ -257,7 +261,7 @@ export async function changeTenantStatusAction(formData: FormData) {
     archive: "ARCHIVED",
   };
   const newStatus = statusMap[action];
-  if (!newStatus) return;
+  if (!newStatus) return idleActionResult;
 
   const now = new Date();
   const updated = await db.tenant.update({
@@ -279,21 +283,24 @@ export async function changeTenantStatusAction(formData: FormData) {
   });
   revalidatePath("/platform/tenants");
   revalidatePath(`/platform/tenants/${tenantId}`);
+  return idleActionResult;
 }
 
-export async function changeTenantPlanAction(formData: FormData) {
+export async function changeTenantPlanAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
-  const tenantId = String(formData.get("tenantId") ?? "");
+  const tenantId = toRecordId(formData.get("tenantId"));
   const planCode = String(formData.get("planCode") ?? "") as TenantPlanCode;
 
   const db = getDb();
-  const tenant = await db.tenant.findUniqueOrThrow({
+  const tenant = await db.tenant.findUnique({
     where: { id: tenantId },
     include: { plan: true },
   });
+  if (!tenant) return actionError("La empresa no existe.");
 
-  const newPlan = await db.tenantPlan.findUniqueOrThrow({ where: { code: planCode } });
-  if (tenant.planId === newPlan.id) return;
+  const newPlan = Object.values(TenantPlanCode).includes(planCode) ? await db.tenantPlan.findUnique({ where: { code: planCode } }) : null;
+  if (!newPlan) return actionError("El plan no existe.");
+  if (tenant.planId === newPlan.id) return idleActionResult;
 
   await db.tenant.update({
     where: { id: tenantId },
@@ -311,4 +318,5 @@ export async function changeTenantPlanAction(formData: FormData) {
   });
   revalidatePath("/platform/tenants");
   revalidatePath(`/platform/tenants/${tenantId}`);
+  return idleActionResult;
 }

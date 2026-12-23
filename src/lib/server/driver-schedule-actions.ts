@@ -1,9 +1,10 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
 import { revalidatePath } from "next/cache";
 import type { AvailabilityExceptionType } from "@/generated/prisma";
 import { parseWeeklySchedule } from "@/lib/drivers/schedule";
-import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
+import { actionError, actionOk, type ActionResult, idleActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -17,7 +18,7 @@ export async function saveDriverScheduleAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const driverId = String(formData.get("driverId") ?? "");
+  const driverId = toRecordId(formData.get("driverId"));
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...ROLES]);
   const db = getDb();
 
@@ -56,7 +57,7 @@ export async function addAvailabilityExceptionAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const read = (key: string) => String(formData.get(key) ?? "").trim();
-  const driverId = read("driverId");
+  const driverId = toRecordId(read("driverId"));
   const dateStr = read("date");
   const type = read("type") as AvailabilityExceptionType;
   const reason = read("reason") || null;
@@ -97,9 +98,9 @@ export async function addAvailabilityExceptionAction(
   return actionOk("Excepción agregada.");
 }
 
-export async function deleteAvailabilityExceptionAction(formData: FormData) {
+export async function deleteAvailabilityExceptionAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const exceptionId = String(formData.get("exceptionId") ?? "");
+  const exceptionId = toRecordId(formData.get("exceptionId"));
 
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
@@ -107,9 +108,10 @@ export async function deleteAvailabilityExceptionAction(formData: FormData) {
 
   const db = getDb();
 
-  const exception = await db.driverAvailabilityException.findFirstOrThrow({
+  const exception = await db.driverAvailabilityException.findFirst({
     where: { id: exceptionId, tenantId: tenant.id },
   });
+  if (!exception) return actionError("La excepción no existe en su empresa.");
 
   await db.driverAvailabilityException.delete({ where: { id: exception.id } });
 
@@ -123,5 +125,5 @@ export async function deleteAvailabilityExceptionAction(formData: FormData) {
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/drivers/${exception.driverId}/schedule`);
-  return;
+  return idleActionResult;
 }
