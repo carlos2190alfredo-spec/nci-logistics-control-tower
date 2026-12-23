@@ -1,5 +1,25 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Seguridad registra incidencias (ADR-070), rama `claude/seguridad-reporta-incidencias`
+
+Todo en local (base `nci_pend`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Dos pruebas de base nuevas contra el código anterior | 2 de 2 fallan; con el cambio pasan |
+| E2E completa contra `next start` en UTC, sobre `9bc3e9d` | 184 pasan y 1 inestable que pasa al reintentar (`SVC-KM-002`, sin relación) |
+| Con `main` (`170115a`) traído: `lint`, `tsc --noEmit` | Sin errores |
+| `pnpm test` | 2258 de 2258 |
+| `pnpm test:db` | 246 de 246 |
+| E2E sobre la fusión | No se repitió en local; la corre GitHub |
+| Migración | No hay |
+
+El registro de esa E2E muestra `signature embed failed` al generar el POD. No es de este cambio; se revisa aparte.
+
+PR #37 al día con `main` (`7e60d89`): `lint` y `tsc` sin errores, `pnpm test` 2263 de 2263, `pnpm test:db` 245 de 245.
+
+---
+
 ## 2026-12-23 — Comprobante de entrega sin firma, rama `claude/firma-en-pod`
 
 Todo en local (base `nci_pend`), sin tocar la nube. Desde `main` `170115a`.
@@ -14,6 +34,24 @@ Todo en local (base `nci_pend`), sin tocar la nube. Desde `main` `170115a`.
 | E2E completa | No se repitió en local; la corre GitHub |
 | Migración | No hay |
 | No verificado | Cuántos comprobantes de Production quedaron sin firma |
+
+---
+
+## 2026-12-23 — D9: ver el viaje sin señal (ADR-071), rama `claude/conductor-sin-senal`
+
+Todo en local (base `nci_pend`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| E2E `D9-001` contra el código anterior | Falla: no se guarda ninguna copia |
+| `offline-driver-view.spec.ts` y `offline-app.spec.ts` contra `next start` en UTC | 16 de 16 |
+| `tsc --noEmit`, `lint`, `security:check` | Correctos |
+| `pnpm test` | 2257 de 2257 |
+| Pantalla a 375 px | Sin desbordamiento ni errores; fecha como en el resto de la app |
+| E2E completa y base de datos | No se repitieron en local; las corre GitHub sobre el PR |
+| No verificado | Teléfono real, app instalada, Staging, Production |
+
+La prueba reabre la app descargando la pestaña (`about:blank`) o recargando: Playwright no simula la falta de señal para el service worker en una pestaña nueva.
 
 ---
 

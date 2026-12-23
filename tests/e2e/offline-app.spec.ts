@@ -246,7 +246,7 @@ test.describe("L7 sin conexión y aplicación instalada", () => {
     await expect(queue.getByText("Pendiente de enviar")).toBeVisible();
     await expect(queue.getByRole("listitem")).toHaveCount(2);
 
-    // Recargar sin señal no muestra el viaje (D9 pendiente), pero lo guardado sobrevive y sale al volver.
+    // Recargar sin señal muestra la copia de solo lectura (ADR-071); lo guardado sobrevive y sale al volver.
     await page.reload();
     await expect(page.getByRole("heading", { name: "Sin conexión" })).toBeVisible();
     await context.setOffline(false);
