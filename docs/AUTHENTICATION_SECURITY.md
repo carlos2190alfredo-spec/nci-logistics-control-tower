@@ -95,5 +95,5 @@ Base: [SECURITY_HARDENING.md](SECURITY_HARDENING.md), [SESSION_MANAGEMENT.md](SE
 - Robo de cookie por XSS o malware local. Mitigación: `httpOnly`, CSP restrictiva, sin `dangerouslySetInnerHTML`.
 - Dispositivo compartido físicamente. Mitigación: `LogoutGuard` + gestión de sesiones.
 - Perdida de autenticador + codigos de recuperacion agotados requiere soporte manual.
-- WebAuthn/FIDO2 como alternativa adicional de segundo factor (backlog MFA-VULN-008).
+- La huella o llave (WebAuthn, ADR-074) es un segundo factor adicional al TOTP; quien no la registre sigue dependiendo del código.
 - Rate limit por IP puede eludirse tras proxy no confiable. Ver [DEPENDENCY_REACHABILITY.md](DEPENDENCY_REACHABILITY.md).

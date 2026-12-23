@@ -2,7 +2,10 @@ import Link from "next/link";
 import { ShieldCheck, Key, Smartphone, ArrowRight, AlertTriangle } from "lucide-react";
 import { requireAuthenticatedUser, requiresMfaForRole } from "@/lib/server/auth";
 import { userHasMfaActive, getRemainingRecoveryCodes } from "@/lib/server/mfa";
+import { PasskeyManager } from "@/components/security/passkey-manager";
 import { Card } from "@/components/ui/card";
+import { listPasskeys } from "@/lib/server/passkeys";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +19,8 @@ export default async function AccountSecurityPage() {
   const hasMfa = await userHasMfaActive(user.id);
   const mfaRequired = await requiresMfaForRole(user.id);
   const remainingCodes = hasMfa ? await getRemainingRecoveryCodes(user.id) : 0;
+  // ADR-074: las llaves solo se ofrecen encima del TOTP.
+  const passkeys = hasMfa ? await listPasskeys(user.id) : [];
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
@@ -114,6 +119,17 @@ export default async function AccountSecurityPage() {
             )}
           </div>
         </Card>
+
+        {hasMfa ? (
+          <PasskeyManager
+            passkeys={passkeys.map((passkey) => ({
+              id: passkey.id,
+              name: passkey.name,
+              added: formatDate(passkey.createdAt),
+              lastUsed: passkey.lastUsedAt ? formatDate(passkey.lastUsedAt) : null,
+            }))}
+          />
+        ) : null}
 
         <Card className="grid gap-3">
           <div className="flex items-center gap-3">

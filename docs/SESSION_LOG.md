@@ -1,5 +1,14 @@
 # SESSION LOG
 
+## 2026-12-23 — Huella o llave de acceso (ADR-074)
+
+- Pedido por el dueño (relayado por la sesión coordinadora). Rama `feat/llaves-webauthn` desde `origin/main` `6de6aa8`, base local propia, PR en borrador sin fusionar.
+- Las pruebas unitarias y de base de datos fallaron antes de escribir el código. Una revisión independiente del diff no encontró forma de saltarse el segundo factor y sí tres fallos que se corrigieron (llave que podía revivir al reactivar el TOTP, baja imposible sin el teléfono, verificación dependiente de la tabla de llaves). El límite de intentos de las acciones MFA antiguas lo añade el PR #33; aquí las llaves usan sus mismos nombres de límite y no se duplica.
+- Queda abierto SEG-07: un código TOTP se puede reutilizar mientras está vigente.
+- No probado con un aparato físico. Sin tocar la nube.
+
+---
+
 ## 2026-12-23 — Cambio en ruta (ADR-072)
 
 - El dueño aprobó («Sí, con motivo»), respondió las reglas de estados, reconfirmación y visibilidad, y sobre las fotos eligió «entran marcadas» tras saber que la hora del teléfono no se puede garantizar.
@@ -12,8 +21,6 @@
 - Entró el #42 (Neon y R2) y se trajo `main` (`f014560`); solo guiones y documentos.
 - El dueño aprobó y la sesión principal fusionó el #35 (`170115a`); traído `main` a #36. Otra prueba (`MAINT-LEGACY-001`) suponía la primera página; corregida.
 - Fusionado el PR #33 en `main`, se trajo a #35 y después a #36. `trip-exceptions` suponía que sus viajes cabían en la primera página; corregida. E2E completa: 191 de 191.
-
----
 
 ---
 
