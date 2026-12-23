@@ -3,6 +3,8 @@
 Fecha: 2026-12-23. **Nada de esto se ha ejecutado en la nube.** Cada paso contra Neon o Vercel necesita la aprobación
 del dueño. Production despliega `main` sola: por eso se **migra antes de fusionar**.
 
+Actualización: #38 ya está fusionado (`bd3c67e`) y migrado en Neon, según la sesión principal; falta #34.
+
 | PR | Migración | Tablas nuevas | Si se fusiona sin migrar |
 |---|---|---|---|
 | #38 | `20261223060000_passkeys` | `webauthn_credentials`, `webauthn_challenges` | No se pueden usar llaves; el código TOTP sigue funcionando |

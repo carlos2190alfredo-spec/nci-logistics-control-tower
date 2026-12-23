@@ -7,6 +7,15 @@
 - No se puede encender sin `LIVE_LOCATION_LEGAL_REVIEW="2026-12-live-v1"`, que solo se pone cuando un abogado apruebe el texto.
 - Pendiente del dueño (propuestas en ADR-073): piloto de Traccar en teléfonos reales; si el despachador la ve; 7 días y tope para viajes olvidados; revisión legal; migrar y fusionar apagado.
 - La revisión independiente encontró que «Pausar» no detenía a Traccar, que el código del teléfono sobrevivía al cierre de sesión y que retirar podía dejar puntos; corregido con pruebas.
+
+---
+
+## 2026-12-23 — Huella o llave de acceso en PR en borrador (ADR-074)
+
+- Rama `feat/llaves-webauthn` desde `6de6aa8`, independiente de la de ubicación en vivo. Migración `20261223060000_passkeys` (dos tablas nuevas), aplicada solo en una base local propia. Dos paquetes nuevos (`@simplewebauthn`, MIT); sin servicios ni costos.
+- **Orden de despliegue:** respaldar, aplicar la migración y después fusionar: la pantalla de verificación de MFA consulta las llaves.
+- Si este PR y el de ubicación en vivo se fusionan, el segundo tendrá conflictos sencillos en `schema.prisma`, `account-claim.ts`, `cron-maintenance.ts` y estos documentos (se conservan ambas partes).
+- Pendiente del dueño (ADR-074): probar con su huella en el dominio real; fijar el dominio antes de que la gente registre llaves.
 - **Con ADR-075:** En Neon (ADR-075) esta migración se aplica con el rol `nci_app` por la conexión directa (sin `-pooler`); con otro rol falla (ensayado en local, no contra Neon). Pasos, comprobación y vuelta atrás: `docs/MERGE_PLAN_PR34_PR38.md`.
 
 ---

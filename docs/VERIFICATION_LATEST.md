@@ -20,6 +20,26 @@ Todo en local (base propia `nci_vivo`), sin tocar la nube.
 
 ---
 
+## 2026-12-23 — Huella o llave de acceso, rama `feat/llaves-webauthn` (con `main` `9bc3e9d`)
+
+Todo en local (base propia `nci_llaves`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas unitarias y de BD nuevas antes de construir | Fallan (módulo inexistente) |
+| Pruebas de los hallazgos de la revisión, antes de corregir | La llave que revivía: falla |
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test` | 2260 de 2260 |
+| `pnpm test:db` | 243 de 243 |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa contra `next start` en UTC | 184 pasan y 2 inestables que pasan al reintentar (`A11Y-005`, `PWA-E2E-002`; máquina muy cargada). Solas y sin reintentos: 2 de 2 |
+| CI y E2E de GitHub | Verdes antes de traer `main` `b26f9bb` |
+| Con `main` `b26f9bb` traído | `lint`, `tsc`, `build`, `security:check` correctos; `pnpm test` 2265 de 2265; `pnpm test:db` 257 de 257. E2E no repetida en local: la corre GitHub |
+| Con `main` `40bbe85` traído (#36 y #43) | `lint`, `tsc`, `build`, `security:check`, `security:audit` correctos; `pnpm test` 2274 de 2274; `pnpm test:db` 269 de 269; E2E completa local 197 de 197 |
+| No verificado | Huella o llave física; staging y Production |
+
+---
+
 ## 2026-12-23 — PR #36 al día con `main` en `f014560` (PR #42, Neon y R2)
 
 El #42 solo trae guiones (`scripts/neon/`) y documentos; `src`, `tests`, `prisma` y las dependencias no cambian.

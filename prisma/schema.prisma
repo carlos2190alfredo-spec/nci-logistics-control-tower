@@ -148,6 +148,8 @@ model User {
   mfaSecret           UserMfaSecret?
   mfaRecoveryCodes    MfaRecoveryCode[]
   mfaChallenges       MfaChallenge[]
+  webauthnCredentials WebauthnCredential[]
+  webauthnChallenges  WebauthnChallenge[]
   feedbackSubmitted   TenantFeedback[]
   feedbackComments    FeedbackComment[]
   invitationsSent     UserInvitation[] @relation("InvitationsSent")
@@ -173,6 +175,7 @@ model Session {
   createdAt        DateTime       @default(now()) @map("created_at")
   user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   mfaChallenges    MfaChallenge[]
+  webauthnChallenges WebauthnChallenge[]
 
   @@index([userId])
   @@map("sessions")
@@ -1701,6 +1704,43 @@ model MfaChallenge {
   @@index([userId, purpose, createdAt])
   @@index([sessionId])
   @@map("mfa_challenges")
+}
+
+/// Llave de acceso (huella o llave de seguridad) como segundo factor adicional al TOTP (ADR-074).
+model WebauthnCredential {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  credentialId String    @unique @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  counter      BigInt    @default(0)
+  transports   String[]
+  backedUp     Boolean   @default(false) @map("backed_up")
+  name         String    @db.VarChar(60)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  lastUsedAt   DateTime? @map("last_used_at")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("webauthn_credentials")
+}
+
+/// Desafío de un solo uso, ligado a cuenta, sesión y propósito.
+model WebauthnChallenge {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  sessionId String    @map("session_id") @db.Uuid
+  purpose   String    @db.VarChar(10)
+  challenge String
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, sessionId, purpose])
+  @@index([sessionId])
+  @@index([expiresAt])
+  @@map("webauthn_challenges")
 }
 
 model AttachmentReceipt {

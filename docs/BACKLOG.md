@@ -24,7 +24,8 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 
 ### Producto
 - Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.
-- Integraciones reales, WhatsApp y WebAuthn/FIDO2.
+- Integraciones reales y WhatsApp.
+- ~~WebAuthn/FIDO2 como segundo factor adicional (MFA-VULN-008)~~ (ADR-074).
 - Revisión legal de la IA externa (D7) y de los consentimientos.
 
 ### Del dueño, fuera del código

@@ -66,6 +66,8 @@ export type PruneSummary = {
   livePositions?: number | null;
   /** Enlaces de seguimiento vencidos o revocados hace más de 30 días (ADR-043). */
   trackingLinks?: number | null;
+  /** Desafíos de llaves de acceso ya vencidos (ADR-074). */
+  passkeyChallenges?: number | null;
 };
 
 export type HealthTaskSummary = {
@@ -352,7 +354,7 @@ async function countOrNull(label: string, fn: () => Promise<number>): Promise<nu
 /** Purga registros con vencimiento propio que ninguna ruta limpiaba (crecen sin limite). */
 export async function pruneExpiredRecords(now: Date = new Date()): Promise<PruneSummary> {
   const db = getDb();
-  const [rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, livePositions] = await Promise.all([
+  const [rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, passkeyChallenges, livePositions] = await Promise.all([
     countOrNull("rate_limit_buckets", () => pruneExpiredRateLimits()),
     countOrNull(
       "offline_command_receipts",
@@ -374,12 +376,13 @@ export async function pruneExpiredRecords(now: Date = new Date()): Promise<Prune
         return (await db.trackingLink.deleteMany({ where: { OR: [{ expiresAt: { lt: cutoff } }, { revokedAt: { lt: cutoff } }] } })).count;
       },
     ),
+    countOrNull("webauthn_challenges", async () => (await db.webauthnChallenge.deleteMany({ where: { expiresAt: { lt: now } } })).count),
     countOrNull(
       "trip_live_positions",
       async () => (await db.tripLivePosition.deleteMany({ where: { capturedAt: { lt: liveLocationPurgeCutoff(now) } } })).count,
     ),
   ]);
-  return { rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, livePositions };
+  return { rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, passkeyChallenges, livePositions };
 }
 
 /** Ejecuta los health checks (datos frescos, sin cache) y levanta o resuelve la alerta. */

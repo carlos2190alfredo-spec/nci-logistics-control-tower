@@ -73,6 +73,9 @@ export async function verifyAndActivateMfa(userId: string, code: string) {
       data: { verified: true, verifiedAt: new Date() },
     }),
     db.mfaRecoveryCode.createMany({ data: codeHashes }),
+    // ADR-074: un TOTP nuevo empieza sin llaves; ninguna que se colara mientras estaba apagado revive.
+    db.webauthnCredential.deleteMany({ where: { userId } }),
+    db.webauthnChallenge.deleteMany({ where: { userId } }),
   ]);
 
   await audit({
@@ -141,6 +144,9 @@ export async function deactivateMfa(userId: string) {
     db.userMfaSecret.delete({ where: { userId } }),
     db.mfaRecoveryCode.deleteMany({ where: { userId } }),
     db.mfaChallenge.deleteMany({ where: { userId } }),
+    // ADR-074: las llaves son un segundo factor añadido al TOTP; sin él no quedan.
+    db.webauthnCredential.deleteMany({ where: { userId } }),
+    db.webauthnChallenge.deleteMany({ where: { userId } }),
   ]);
 
   await audit({

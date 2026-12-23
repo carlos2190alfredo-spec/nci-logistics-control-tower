@@ -135,7 +135,7 @@ export function MfaManagePanel() {
           <p className="font-semibold text-foreground">Desactivar autenticación de dos factores</p>
         </div>
         <p className="text-sm text-muted-foreground">
-          Desactivar MFA reduce la seguridad de su cuenta. Necesita su contraseña y un código TOTP actual.
+          Desactivar MFA reduce la seguridad de su cuenta y quita también sus llaves de acceso. Necesita su contraseña y un código TOTP actual.
         </p>
 
         {showDeactivate ? (
