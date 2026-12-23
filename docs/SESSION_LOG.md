@@ -6,6 +6,7 @@
 - Al revisar el historial se vio que el PDF de entrega del cliente imprimía los eventos internos; el PR #33 lo corrigió a la vez (COD-10) y queda su versión.
 - El dueño pidió aceptar también los incidentes en cola del conductor anterior. Sus efectos hacia operaciones y el cliente quedaron apagados a la espera de su decisión.
 - Una prueba de #36 dependía de la hora del día (documento vencido «hace una hora»); corregida.
+- Fusionado el PR #33 en `main`, se trajo a #35 y después a #36. `trip-exceptions` suponía que sus viajes cabían en la primera página; corregida. E2E completa: 191 de 191.
 
 ---
 
