@@ -5,6 +5,8 @@
  *   no puede funcionar y se muestra /offline (ADR-066).
  * - Assets estaticos: /_next/static/*, /icons/*, /apple-touch-icon.png y /favicon.ico.
  * - Las navegaciones que fallan sin red muestran /offline, que es HTML autonomo (sin scripts ni CSS aparte).
+ *   Las entradas del conductor (/inicio y /t/<empresa>/driver) muestran /offline-driver.html, que tampoco lleva
+ *   datos: su script pinta la copia minima guardada en el telefono (ADR-071).
  * - Todo lo demas pasa directo a la red y nunca se guarda: /inicio, cuentas (/account), MFA,
  *   /t/*, /platform, /api/*, enlaces con token (/recuperar, /verificar-email), MinIO
  *   y cualquier otro origen. Cache Storage ignora Cache-Control: no-store, por eso la
@@ -14,8 +16,9 @@
  * - Actualizacion controlada: no ejecuta skipWaiting automaticamente.
  *   El cliente decide cuando activar la nueva version.
  */
-const CACHE_VERSION = "nci-lct-v5";
-const SHELL_URLS = ["/", "/offline", "/manifest.webmanifest"];
+const CACHE_VERSION = "nci-lct-v6";
+const SHELL_URLS = ["/", "/offline", "/offline-driver.html", "/offline-driver.js", "/manifest.webmanifest"];
+const DRIVER_ENTRY = /^\/(inicio|t\/[^/]+\/driver)\/?$/;
 const STATIC_PREFIXES = ["/_next/static/", "/icons/"];
 const STATIC_FILES = ["/apple-touch-icon.png", "/favicon.ico"];
 // Rutas privadas: su respuesta nunca se guarda. Si una navegacion falla, se muestra /offline (que no lleva datos).
@@ -104,7 +107,8 @@ async function networkOrOfflinePage(request) {
     return await fetch(request);
   } catch (error) {
     const cache = await caches.open(CACHE_VERSION);
-    const offlinePage = await cache.match("/offline");
+    const driverPage = DRIVER_ENTRY.test(new URL(request.url).pathname) ? await cache.match("/offline-driver.html") : null;
+    const offlinePage = driverPage || (await cache.match("/offline"));
     if (offlinePage) return offlinePage;
     throw error;
   }

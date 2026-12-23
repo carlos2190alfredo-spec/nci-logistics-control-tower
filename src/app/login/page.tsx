@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { IsthmusRoute } from "@/components/brand/isthmus-route";
 import { siteOpenGraph, siteTwitter } from "@/components/brand/site";
 import { LoginForm } from "@/components/login-form";
+import { ForgetDriverView } from "@/components/offline/driver-view-snapshot";
 import { isLocalEnv } from "@/lib/app-env";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <main className="grid min-h-screen bg-paper text-ink lg:grid-cols-[1.05fr_1fr]">
+      <ForgetDriverView />
       <section className="relative hidden flex-col justify-between overflow-hidden bg-ink p-10 text-paper lg:flex xl:p-14">
         <div className="flex items-baseline gap-2">
           <span className="font-display text-xl font-black [font-stretch:125%]">
