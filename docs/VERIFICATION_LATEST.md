@@ -96,6 +96,12 @@ Todo en local (base propia `nci_viajes`), sin tocar la nube.
 
 ---
 
+---
+
+## 2026-12-23 — Neon y R2 en Production
+
+Ejecutado: conteos por tabla iguales tras restaurar; 2 archivos verificados por SHA-256; en la app publicada salud `scope=core` 200, inicio de sesión, descarga desde R2 y cron (`job_runs` en Neon, 401 sin clave); respaldo programado y restauración de prueba. No ejecutado: subida desde la interfaz publicada.
+
 ## 2026-12-23 — Guion de regeneración de comprobantes, rama `claude/regenerar-pod`
 
 Todo en local, sin tocar la nube. Desde `main` `57075bc`.

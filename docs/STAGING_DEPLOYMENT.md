@@ -4,13 +4,16 @@ Entorno para pruebas reales. **No es producción.** Los secretos nunca van al re
 que es público. Las secciones "Orden de migraciones" y "Salida a producción" describen el
 camino a producción; no lo habilitan: producción real sigue requiriendo aprobación del dueño.
 
+> **Desde el 2026-12-23 Postgres y archivos están en Neon y R2** (`docs/NEON_R2_MIGRATION.md`). Lo que abajo habla de
+> Supabase describe el montaje anterior; `infra/supabase/harden.sql` no aplica en Neon.
+
 ## Componentes
 
 | Componente | Servicio | Identificador |
 | --- | --- | --- |
 | App Next.js | Vercel, team "Web Studio" (`web-studio-hq`), región `iad1` | proyecto `nci-logistics-control-tower` → **https://nci-logistics-control-tower.vercel.app** |
-| Postgres | Supabase `nci-lct-staging` (ref `khedaunvwzjduxmlufun`), us-east-1 | rol de app `nci_app` |
-| Archivos | Supabase Storage por S3, bucket privado `nci-lct-staging` | endpoint `https://khedaunvwzjduxmlufun.storage.supabase.co/storage/v1/s3` |
+| Postgres | Neon Free, proyecto `nci-lct`, us-east-1 (ADR-075) | rol de app `nci_app`; la app usa el host `-pooler`, las migraciones el directo |
+| Archivos | Cloudflare R2, bucket privado `nci-lct-staging`, `STORAGE_REGION=auto` | endpoint `https://<cuenta>.r2.cloudflarestorage.com` |
 | Antivirus | Fly.io, app `nci-lct-clamav-staging` (`infra/clamav-gateway`) | `https://nci-lct-clamav-staging.fly.dev` |
 | Correo | SMTP real (Resend, dominio `nciautomation.com`) | pendiente la API key (`MAIL_PASSWORD`) |
 | CI de GitHub | `ci.yml` pasa (lint, typecheck, tests, build, auditoría). **`e2e.yml` falla desde 2026-11-13:** la imagen `minio/minio:RELEASE.2025-09-07T16-13-09Z` ya no se puede descargar y el workflow no inicia el servidor MinIO; pendiente elegir otro almacén S3. `docker-compose.yml` fija la misma imagen |
@@ -77,10 +80,10 @@ Obligatorias:
 | `SESSION_SECRET` | 64 hex, de `.env.staging.local` |
 | `SESSION_METADATA_KEY` | 32 caracteres o más (64 hex), de `.env.staging.local`. Obligatoria fuera de local |
 | `MFA_ENCRYPTION_KEY`, `INTEGRATION_ENCRYPTION_KEY` | 64 hex cada una, de `.env.staging.local` |
-| `MINIO_ENDPOINT` | endpoint S3 de Supabase (tabla de componentes) |
+| `MINIO_ENDPOINT` | endpoint S3 de R2 (tabla de componentes) |
 | `STORAGE_REGION` | `us-east-1` |
 | `MINIO_BUCKET` | `nci-lct-staging` |
-| `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | clave S3 creada en Supabase → Storage → S3 Connection |
+| `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | token R2 `nci-lct-app` (Object Read & Write, solo ese bucket) |
 | `ANTIVIRUS_URL`, `ANTIVIRUS_TOKEN` | URL de Fly + token (el mismo en `fly secrets`) |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP aprobado. Resend: `smtp.resend.com`, `465` (TLS implícito; con `587` se exige STARTTLS), `resend`, la API key de envío y un remitente de un dominio verificado. Fuera de local no hay valores por defecto: sin `MAIL_HOST` o `MAIL_FROM` el correo falla con un error de configuración, y `MAIL_USER` y `MAIL_PASSWORD` se definen juntos |
 | `CRON_SECRET` | `openssl rand -hex 32` (mínimo 16 caracteres). Vercel Cron la envía como `Authorization: Bearer` al llamar `/api/internal/cron/maintenance`; sin ella el endpoint responde 503 y con una incorrecta, 401. Los crons solo corren en el entorno Production |

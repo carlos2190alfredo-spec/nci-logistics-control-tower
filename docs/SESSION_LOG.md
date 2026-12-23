@@ -14,6 +14,14 @@
 
 ---
 
+---
+
+## 2026-12-23 — Migración a Neon y R2 (ADR-075)
+
+- Production y Preview apuntan a Neon y R2; detalle, pruebas y vuelta atrás en `docs/NEON_R2_MIGRATION.md`.
+- Pendiente del dueño: pausar o borrar Supabase, borrar la clave S3 temporal `migracion-r2-temporal`, revisar Fly (antivirus sin responder y posible cobro) y guardar `BACKUP_ENCRYPTION_KEY` fuera del equipo.
+- Las migraciones de los PR #34 y #38 deben aplicarse en Neon.
+
 ## 2026-12-23 — Guion para regenerar comprobantes sin firma
 
 - Encargo de la sesión principal. Rama `claude/regenerar-pod` desde `57075bc`. Probado con una base y un almacenamiento locales.
