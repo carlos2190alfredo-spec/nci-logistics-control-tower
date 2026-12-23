@@ -497,3 +497,10 @@
 
 - El dueño aprobó fusionar #31 y #32; la sesión principal fusionó el #31 (`da8f33a`) y pidió poner al día el #32.
 - Conflictos en los cuatro documentos (se conservan ambas entradas) y en `platform/plans/page.tsx` (columna condicional con «Sí»).
+
+## 2026-12-23 — Ubicación en vivo del conductor (ADR-069)
+
+- Sesión derivada; rama `feat/ubicacion-en-vivo` desde `6de6aa8`, en PR en borrador.
+- Se reutilizó lo existente (módulos opcionales, permisos, cron, patrón de código opaco) y la parte de ubicación de ADR-057.
+- Revisión independiente del diff: se corrigieron la pausa que no detenía a Traccar, el código del teléfono vivo tras cerrar sesión, el borrado incompleto al retirar, la pantalla que seguía leyendo tras un rechazo, la entrega fallida sin fin, las instrucciones de Traccar y el plazo real de borrado.
+- `next start` en local necesita `APP_ENV=local`; sin él `appUrl` exige https.

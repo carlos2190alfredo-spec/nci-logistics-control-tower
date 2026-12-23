@@ -187,6 +187,7 @@ export async function consumeResetToken(
     });
     // CR-07: la revocación va en la MISMA transacción: si falla, ni la contraseña cambia ni el enlace se consume.
     await tx.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: now } });
+    await tx.driverLocationDevice.deleteMany({ where: { userId: record.userId } });
     return { ok: true as const, userId: record.userId };
   });
 

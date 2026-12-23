@@ -9,7 +9,7 @@ import {
 
 describe("módulos opcionales (ADR-039)", () => {
   const LEGACY_MODULES = ["containers", "hazmat", "maintenance", "compliance", "finance"];
-  const PHASE3_MODULES = ["tracking", "driver_position"];
+  const PHASE3_MODULES = ["tracking", "driver_position", "live_position"];
 
   it("sin filas, un tenant existente conserva los módulos que ya usaba", () => {
     expect(resolveEnabledModules([])).toEqual(LEGACY_MODULES);

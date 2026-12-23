@@ -11,6 +11,7 @@ import { FilePipelineError, promoteFile, rejectFile, scanFile, type PipelineDeps
 import { CDR_IMAGE_MIME_TYPES, isCdrImageMime, isCdrReleaseEnabled } from "@/lib/server/image-cdr";
 import { logger } from "@/lib/server/logger";
 import { positionRetentionCutoff } from "@/lib/domain/driver-position";
+import { liveLocationPurgeCutoff } from "@/lib/domain/live-location";
 import { pruneExpiredRateLimits } from "@/lib/server/rate-limit";
 
 /**
@@ -61,6 +62,8 @@ export type PruneSummary = {
   syncReceipts: number | null;
   /** Posiciones del conductor pasado su plazo de retención (ADR-044). */
   tripPositions?: number | null;
+  /** Puntos de ubicación en vivo pasados los días de retención (ADR-069). */
+  livePositions?: number | null;
   /** Enlaces de seguimiento vencidos o revocados hace más de 30 días (ADR-043). */
   trackingLinks?: number | null;
 };
@@ -347,7 +350,7 @@ async function countOrNull(label: string, fn: () => Promise<number>): Promise<nu
 /** Purga registros con vencimiento propio que ninguna ruta limpiaba (crecen sin limite). */
 export async function pruneExpiredRecords(now: Date = new Date()): Promise<PruneSummary> {
   const db = getDb();
-  const [rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks] = await Promise.all([
+  const [rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, livePositions] = await Promise.all([
     countOrNull("rate_limit_buckets", () => pruneExpiredRateLimits()),
     countOrNull(
       "offline_command_receipts",
@@ -369,8 +372,12 @@ export async function pruneExpiredRecords(now: Date = new Date()): Promise<Prune
         return (await db.trackingLink.deleteMany({ where: { OR: [{ expiresAt: { lt: cutoff } }, { revokedAt: { lt: cutoff } }] } })).count;
       },
     ),
+    countOrNull(
+      "trip_live_positions",
+      async () => (await db.tripLivePosition.deleteMany({ where: { capturedAt: { lt: liveLocationPurgeCutoff(now) } } })).count,
+    ),
   ]);
-  return { rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks };
+  return { rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, livePositions };
 }
 
 /** Ejecuta los health checks (datos frescos, sin cache) y levanta o resuelve la alerta. */

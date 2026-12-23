@@ -147,6 +147,8 @@ export async function signOut() {
   }
 
   if (session) {
+    // ADR-069: el teléfono que enviaba la ubicación en nombre de esta cuenta deja de poder hacerlo.
+    await getDb().driverLocationDevice.deleteMany({ where: { userId: session.user.id } });
     await audit({
       actorId: session.user.id,
       actorRole: session.user.platformRole ?? "USER",
@@ -425,6 +427,7 @@ export async function revokeAllUserSessions(userId: string, reason: string) {
     where: { userId, revokedAt: null },
     data: { revokedAt: now },
   });
+  await db.driverLocationDevice.deleteMany({ where: { userId } });
   await audit({
     actorId: userId,
     actorRole: "USER",

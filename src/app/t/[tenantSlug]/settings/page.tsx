@@ -20,8 +20,9 @@ import { updateSupportMailAction } from "@/lib/server/settings-actions";
 import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 import { requireTenantRole } from "@/lib/server/auth";
 import { ModulesCard } from "@/components/tenant/modules-card";
-import { resolveEnabledModules } from "@/lib/modules";
 import { getDb } from "@/lib/server/db";
+import { OPTIONAL_MODULE_KEYS } from "@/lib/modules";
+import { isModuleLocked, resolveAvailableModules } from "@/lib/server/modules";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { cn } from "@/lib/utils";
 
@@ -183,7 +184,11 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
               </div>
             </Card>
 
-            <ModulesCard enabled={resolveEnabledModules(fullTenant.features)} tenantSlug={tenantSlug} />
+            <ModulesCard
+              enabled={resolveAvailableModules(fullTenant.features)}
+              locked={OPTIONAL_MODULE_KEYS.filter(isModuleLocked)}
+              tenantSlug={tenantSlug}
+            />
 
             <Card>
               <CardHeader description="Módulos habilitados según el plan contratado." icon={<ToggleRight />} title="Funciones" />

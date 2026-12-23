@@ -10,7 +10,7 @@
  * - fila presente → manda `enabled`;
  * - fila ausente  → el valor por defecto del módulo: ENCENDIDO para los que ya existían (los tenants
  *   existentes conservan lo que usaban) y APAGADO para los de comunicación saliente, datos personales o
- *   servicios externos (`defaultEnabled: false`: `tracking`, `driver_position`, `navigation_links`);
+ *   servicios externos (`defaultEnabled: false`: `tracking`, `driver_position`, `live_position`, `navigation_links`);
  * - tenants nuevos → se crean con filas `enabled: false` (`newTenantModuleFeatureRows`).
  *
  * Ocultar un módulo simplifica la experiencia; NO sustituye a los permisos por rol,
@@ -68,6 +68,13 @@ export const OPTIONAL_MODULES = [
     label: "Posición del conductor al cambiar de estado",
     description:
       "Una lectura puntual de la ubicación al avanzar un viaje, solo con el consentimiento explícito de cada conductor (Ley 81). Sin seguimiento continuo.",
+    defaultEnabled: false,
+  },
+  {
+    key: "live_position",
+    label: "Ubicación en vivo del conductor",
+    description:
+      "Posición durante un viaje en curso, solo con el consentimiento de cada conductor y visible solo para el mando de su empresa. Se borra a los 7 días.",
     defaultEnabled: false,
   },
   {

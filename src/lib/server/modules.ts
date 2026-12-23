@@ -1,6 +1,20 @@
 import { notFound } from "next/navigation";
+import { isLiveLocationLegallyApproved } from "@/lib/domain/live-location";
 import { getDb } from "@/lib/server/db";
 import { resolveEnabledModules, type OptionalModuleKey } from "@/lib/modules";
+
+/**
+ * La ubicación en vivo no existe hasta que alguien con criterio legal apruebe su texto y el despliegue declare esa
+ * versión en `LIVE_LOCATION_LEGAL_REVIEW` (ADR-069). Vale aunque la empresa tenga la fila del módulo encendida.
+ */
+export function isModuleLocked(key: OptionalModuleKey): boolean {
+  return key === "live_position" && !isLiveLocationLegallyApproved(process.env.LIVE_LOCATION_LEGAL_REVIEW);
+}
+
+/** Módulos encendidos según las filas del tenant, sin los que están bloqueados en este despliegue. */
+export function resolveAvailableModules(rows: ReadonlyArray<{ key: string; enabled: boolean }>): OptionalModuleKey[] {
+  return resolveEnabledModules(rows).filter((key) => !isModuleLocked(key));
+}
 
 /** Módulos opcionales encendidos del tenant (ADR-039). El tenant sale siempre del servidor. */
 export async function getEnabledModules(tenantId: string): Promise<OptionalModuleKey[]> {
@@ -8,7 +22,7 @@ export async function getEnabledModules(tenantId: string): Promise<OptionalModul
     where: { tenantId, key: { startsWith: "module." } },
     select: { key: true, enabled: true },
   });
-  return resolveEnabledModules(rows);
+  return resolveAvailableModules(rows);
 }
 
 /**

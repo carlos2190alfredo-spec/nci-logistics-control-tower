@@ -1,5 +1,23 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Ubicación en vivo del conductor, rama `feat/ubicacion-en-vivo`
+
+Todo en local (base propia `nci_vivo`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas nuevas antes de construir | Fallan (módulo inexistente) |
+| 8 pruebas de BD de los hallazgos de la revisión, antes de corregir | 8 fallan |
+| `tsc --noEmit`, `eslint src tests` | Sin errores |
+| `pnpm test` | 2263 de 2263 |
+| `pnpm test:db` | 227 de 227 |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa contra `next start` en UTC | 186 de 186, sin reintentos |
+| CI y E2E de GitHub | Ver el PR |
+| No verificado | Traccar Client y la pantalla del conductor en un teléfono real; texto legal; staging y Production |
+
+---
+
 ## 2026-12-13 — PR #32 al día con `main` (`da8f33a`, incluye el lote 9)
 
 | Verificación | Resultado |

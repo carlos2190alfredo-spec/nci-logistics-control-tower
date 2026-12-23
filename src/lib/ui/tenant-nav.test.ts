@@ -57,6 +57,7 @@ describe("getTenantNavGroups (ADR-038)", () => {
     const items = getTenantNavGroups("acme", "TENANT_OWNER").flatMap((group) => group.items);
     const byLabel = Object.fromEntries(items.map((item) => [item.label, item.module]));
     expect(byLabel["Contenedores"]).toBe("containers");
+    expect(byLabel["Ubicación en vivo"]).toBe("live_position");
     expect(byLabel["Combustible / Hazmat"]).toBe("hazmat");
     expect(byLabel["Mantenimiento"]).toBe("maintenance");
     expect(byLabel["Cumplimiento"]).toBe("compliance");
