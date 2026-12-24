@@ -1,5 +1,16 @@
 # HANDOFF LATEST
 
+## 2026-12-24 — Datos de demostración para la entrega completa (rama `claude/demo-entrega-completa`)
+
+- Sin migración, sin variables nuevas, sin costos, sin tocar la nube. PR sin fusionar.
+- `scripts/lib/demo-evidence.ts` genera la foto y la firma; la foto pasa por la validación, cuarentena, revisión y publicación de la app, siempre filtrada por empresa. Sin antivirus, solo esa imagen se libera reconstruida (ADR-054).
+- El seed ahora necesita el almacén (en CI se movió `storage:init` antes del seed). Contra una nube exporte también `MINIO_*` y `STORAGE_REGION`.
+- Repetir el seed no duplica nada ni deshace una entrega aprobada o rechazada. Para ensayar de nuevo: `pnpm db:reset`.
+- Recorrido en `docs/DEMO_DATA_GUIDE.md`.
+- Pendiente del dueño: decidir si se siembra la base de demostración en la nube (no se hizo).
+
+---
+
 ## 2026-12-24 — Listados paginados y pruebas E2E estables (rama `feat/paginar-listados-e2e-estables`)
 
 - Sin migración, sin variables, sin tocar la nube. PR sin fusionar.

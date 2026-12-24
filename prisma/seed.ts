@@ -2,6 +2,7 @@ import { config } from "dotenv";
 import { PrismaClient } from "../src/generated/prisma";
 import { getAppEnv } from "../src/lib/app-env";
 import { hashPassword } from "../src/lib/server/crypto";
+import { getDb } from "../src/lib/server/db";
 import { encryptSecret } from "../src/lib/server/mfa-crypto";
 import { guardDbTarget } from "../scripts/lib/db-target";
 import { upsertTenantPlans } from "./plans";
@@ -92,6 +93,11 @@ async function main() {
     seedPasswordOverride = requiredSeedSecret("SEED_PASSWORD", 16);
     seedTotpSecret = requiredSeedSecret("SEED_TOTP_SECRET", 32, /^[A-Z2-7]+$/);
   }
+
+  // Import diferido: varios módulos de la app leen el entorno al cargarse, y dotenv corre arriba.
+  const { demoSignaturePng, ensureDemoDeliveryEvidence } = await import("../scripts/lib/demo-evidence");
+  const demoSignature = await demoSignaturePng();
+  const deliveries: { tenantId: string; tripId: string }[] = [];
 
   // Los planes viven en prisma/plans.ts, compartido con el bootstrap de produccion.
   const { STARTER: starter, PROFESSIONAL: professional } = await upsertTenantPlans(prisma);
@@ -297,12 +303,25 @@ async function main() {
         },
       });
 
+      // Re-sembrar no devuelve a «Evidencia enviada» una entrega que ya se aprobó o rechazó en un ensayo.
+      const reviewed =
+        status === "EVIDENCE_SUBMITTED" &&
+        (await prisma.proofOfDelivery.count({
+          where: {
+            tenantId: tenant.id,
+            status: { not: "SUBMITTED" },
+            trip: { reference: `${tenant.slug.toUpperCase()}-TR-${String(index).padStart(4, "0")}` },
+          },
+        })) > 0;
+
       const trip = await prisma.trip.upsert({
         where: { tenantId_reference: { tenantId: tenant.id, reference: `${tenant.slug.toUpperCase()}-TR-${String(index).padStart(4, "0")}` } },
-        update: {
-          status,
-          customerVisibleStatus: status === "CLOSED" ? "Servicio cerrado" : status === "IN_TRANSIT" ? "En tránsito" : "Servicio confirmado",
-        },
+        update: reviewed
+          ? {}
+          : {
+              status,
+              customerVisibleStatus: status === "CLOSED" ? "Servicio cerrado" : status === "IN_TRANSIT" ? "En tránsito" : "Servicio confirmado",
+            },
         create: {
           tenantId: tenant.id,
           customerAccountId: customer.id,
@@ -345,13 +364,10 @@ async function main() {
       // EVIDENCE_SUBMITTED solo avanza por approveProofAction (necesita una prueba SUBMITTED) y
       // el CERRADO debe tener su prueba APPROVED.
       if (status === "CLOSED" || status === "EVIDENCE_SUBMITTED") {
-        const demoSignature =
-          "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"120\"><path d=\"M20 80 C 80 20, 160 120, 240 55 S 330 70, 345 42\" fill=\"none\" stroke=\"#0f2d46\" stroke-width=\"5\"/></svg>";
         const approved = status === "CLOSED";
         await prisma.proofOfDelivery.upsert({
           where: { tripId: trip.id },
-          // Re-sembrar corrige filas antiguas que nacieron SUBMITTED en viajes cerrados.
-          update: approved ? { status: "APPROVED", approvedAt: new Date() } : {},
+          update: {},
           create: {
             tenantId: tenant.id,
             tripId: trip.id,
@@ -362,6 +378,14 @@ async function main() {
             signatureSvg: demoSignature,
           },
         });
+        // Re-sembrar corrige filas antiguas que nacieron SUBMITTED en viajes cerrados.
+        if (approved) {
+          await prisma.proofOfDelivery.updateMany({
+            where: { tripId: trip.id, tenantId: tenant.id, status: { not: "APPROVED" } },
+            data: { status: "APPROVED", approvedAt: new Date() },
+          });
+        }
+        deliveries.push({ tenantId: tenant.id, tripId: trip.id });
       }
     }
 
@@ -562,6 +586,19 @@ async function main() {
         after: { slug: tenant.slug, seeded: true },
       },
     });
+  }
+
+  // Al final: si el almacén no responde, el resto de los datos ya quedó sembrado.
+  try {
+    for (const delivery of deliveries) await ensureDemoDeliveryEvidence(prisma, delivery);
+  } catch (error) {
+    throw new Error(
+      "[seed] No se pudo guardar la foto de las entregas de demostración. Compruebe que el almacén esté levantado " +
+        "(`pnpm local:up && pnpm storage:init`) y repita `pnpm db:seed`.",
+      { cause: error },
+    );
+  } finally {
+    await getDb().$disconnect();
   }
 
   console.log(

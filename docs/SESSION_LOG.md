@@ -1,5 +1,14 @@
 # SESSION LOG
 
+## 2026-12-24 — Datos de demostración para la entrega completa
+
+- Sesión derivada; rama `claude/demo-entrega-completa` desde `origin/main` `9ec435d`, bases locales propias `nci_demo*`. Sin tocar la nube ni los archivos del acceso o del segundo factor.
+- Comprobado antes de cambiar, con el seed anterior: la tarjeta de `TR-0007` decía que no había foto, las firmas eran SVG y no había documentos.
+- El PDF generado se revisó a la vista: el dibujo de la firma no tiene defecto; el pie terminaba en dos puntos y se corrigió.
+- `next dev` reescribe `AGENTS.md` con un bloque propio de Next; se revirtió y no se incluyó.
+
+---
+
 ## 2026-12-24 — Listados paginados y pruebas E2E intermitentes
 
 - Sesión derivada; rama `feat/paginar-listados-e2e-estables` desde `origin/main` `49697fa`, base local nueva `nci_paginas`. Sin tocar la nube ni los archivos del segundo factor.

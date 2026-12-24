@@ -18,6 +18,17 @@ pnpm db:seed
 
 Esto crea los tenants demo (Panatruck Demo, TransLogistica Demo), usuarios, conductores, vehiculos y viajes.
 
+## Recorrido de la entrega (datos de `pnpm db:seed`)
+
+El seed necesita el almacén levantado: guarda una foto ficticia y una firma inventada en las entregas de Panatruck Demo.
+
+1. Entrar como `operaciones@panatruck.local`, abrir en Viajes `PANATRUCK-DEMO-TR-0007`, mirar la foto y pulsar
+   «Aprobar evidencia y generar POD».
+2. Entrar como `cliente@clienteportuario.local` y descargar el PDF de entrega de ese viaje en el portal.
+
+`PANATRUCK-DEMO-TR-0008` ya está cerrado, con foto y PDF (su cliente no tiene usuario de portal). Repetir el seed no
+duplica nada ni deshace una aprobación; para ensayar otra vez desde cero, `pnpm db:reset`.
+
 ## demo:seed
 
 Genera sobre los datos base:

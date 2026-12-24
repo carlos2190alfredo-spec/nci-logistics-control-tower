@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-24
 
+> **En PR sin fusionar (rama `claude/demo-entrega-completa`, sin migración, sin tocar la nube):** los datos de `pnpm db:seed` permiten recorrer la entrega completa: la entrega «Evidencia enviada» trae una foto ficticia liberada y firma PNG (se aprueba y el PDF sale firmado), y el viaje cerrado trae foto publicada y PDF. La demostración de la nube no cambia hasta que se siembre allí, con aprobación del dueño.
+
 > **En PR sin fusionar (rama `feat/paginar-listados-e2e-estables`, sin migración, sin tocar la nube):** contenedores, carga peligrosa y cumplimiento se paginan de 20 en 20, con contadores de toda la empresa (adenda de ADR-069); las descargas CSV siguen completas. Además se corrigieron tres pruebas E2E intermitentes (firma bajo la cabecera, esperas cortas, service worker y auditoría leídos antes de tiempo); solo cambian las pruebas.
 
 > **En PR sin fusionar (rama `claude/pod-foto-liberada-mensaje-incidente`, sin migración, sin tocar la nube) — ADR-077:** no se aprueba una entrega sin al menos una foto liberada (un PDF no cuenta) y el mensaje del conductor para el cliente queda pendiente hasta que operaciones lo publica, corrige o descarta. La entrega «Evidencia enviada» de los datos de demostración no tiene foto y ya no se puede aprobar.

@@ -36,6 +36,9 @@ pnpm db:seed
 pnpm dev
 ```
 
+El seed guarda en el almacén la foto ficticia de las entregas de demostración: levántelo y cree el bucket antes. Repetirlo no
+duplica nada ni deshace una entrega ya aprobada o rechazada; para volver a ensayar desde cero, `pnpm db:reset`.
+
 ## Docker completo
 
 ```bash
