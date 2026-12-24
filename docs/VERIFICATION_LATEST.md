@@ -22,6 +22,10 @@ Todo en local (bases propias), sin tocar la nube.
 
 La primera E2E es anterior a traer `main`; se repitió con la máquina libre (carga 13 al arrancar).
 
+Después se trajo `main` `9ec435d` (PR #47), merge `e8c0cec`; solo chocaron documentos. Sobre `e8c0cec`: `lint`, `tsc`,
+`build`, `security:check` y `security:audit` correctos; `pnpm test` 2294 de 2294; `pnpm test:db` 327 de 327; E2E completa
+contra `next start` en UTC **203 de 203**, sin reintentos (14,1 min).
+
 ---
 
 ## 2026-12-24 — Listados paginados y pruebas E2E intermitentes, rama `feat/paginar-listados-e2e-estables` (con `main` `26e3e16`)
