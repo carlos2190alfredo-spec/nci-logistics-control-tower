@@ -7,6 +7,12 @@
 - Tres pruebas antiguas cambiaron porque describían el comportamiento anterior (aprobar sin foto, mensaje publicado al instante, una sola notificación en el incidente tardío).
 - No se tocaron `mfa.ts` ni los listados de contenedores, carga peligrosa o cumplimiento. Se usó ADR-077 porque otra sesión ya usa el 076.
 
+## 2026-12-23 — Cierre de documentos
+
+- La sesión principal informó las fusiones, respaldos, migraciones y comprobaciones de Production del día; se registran como dato suyo.
+- Después informó que el dueño probó la huella con su cuenta en Production y funcionó.
+- Comprobado aquí solo en Git y GitHub: las fusiones están en `main` (`49697fa`) y no había PR abiertos. PR solo de documentación, sin fusionar.
+
 ---
 
 ## 2026-12-23 — Huella o llave de acceso (ADR-074)
