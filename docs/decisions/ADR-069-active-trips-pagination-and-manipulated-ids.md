@@ -39,3 +39,19 @@ consulta sobre una columna `uuid` o a un `…OrThrow`, y acababa en la pantalla 
 - Un enlace con `#trip-…` abierto en frío no siempre desplaza la pantalla hasta la tarjeta (ya pasaba antes); la página
   correcta sí se abre, y la navegación desde la búsqueda sí desplaza.
 - Un id que cambia de empresa a mitad de sesión o una tarjeta vieja siguen mostrando el mismo mensaje de «no existe».
+
+## Addendum 2026-12-23: contenedores, carga peligrosa y cumplimiento
+
+Las tres listas que quedaban sin paginar (dibujaban hasta 1 000 filas, `LIST_CAP`) siguen la misma regla: 20 por
+página, contadas en el servidor, total real, una página fuera de rango muestra la última y el orden se desempata por
+id. Sin migración. `LIST_CAP` se eliminó.
+
+- **Contadores.** Son de toda la empresa. Contenedores: total por `count` y, de los abiertos, solo las columnas de sus
+  relojes (el riesgo se calcula). Carga peligrosa: agregados en la base. Cumplimiento: se leen de todos los documentos
+  solo las columnas que deciden el estado; las filas completas se piden solo para la página. El Resumen usa las
+  mismas funciones de conteo.
+- **Acciones de cumplimiento.** «Reemplazado» sigue ofreciéndose aunque el documento vigente esté en otra página.
+- **Sin cambios.** Los CSV de contenedores y carga peligrosa (hasta 5 000, con rechazo si hay más) y el PDF de
+  cumplimiento siguen completos. Ninguna de las tres pantallas tenía filtros.
+- **Límite.** Un documento de cumplimiento recién registrado queda en la posición que le da su vencimiento, que puede
+  ser otra página; las tres listas no tienen buscador.

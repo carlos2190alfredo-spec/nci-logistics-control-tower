@@ -1,4 +1,3 @@
-import { LIST_CAP } from "@/lib/ui/list-cap";
 import Link from "next/link";
 import { Container as ContainerIcon, Clock, TriangleAlert, Boxes, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -10,6 +9,7 @@ import {
   EmptyState,
   Field,
   PageHeader,
+  Pagination,
   SelectField,
   StatusBadge,
   SubmitButton,
@@ -24,7 +24,8 @@ import {
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
-import { getContainers, summarizeContainers } from "@/lib/server/container-data";
+import { getContainersPage } from "@/lib/server/container-data";
+import { parsePagination } from "@/lib/pagination/parse";
 import { createContainerAction } from "@/lib/server/container-actions";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
@@ -46,8 +47,10 @@ export const dynamic = "force-dynamic";
 
 export default async function ContainersPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
@@ -59,8 +62,10 @@ export default async function ContainersPage({
   ]);
   await requireModuleEnabled(tenant.id, "containers");
 
-  const containers = await getContainers(tenant.id);
-  const counts = summarizeContainers(containers);
+  const { rows: containers, counts, total, page, pageCount, pageSize } = await getContainersPage(
+    tenant.id,
+    parsePagination(await searchParams).page,
+  );
   const canManage = hasPermission(membership.role, "tenant.containers.manage");
 
   return (
@@ -154,9 +159,6 @@ export default async function ContainersPage({
         <Card>
           <CardHeader description="Contenedores registrados y su estado." icon={<Boxes />} title="Listado" />
           <div className="mt-4 overflow-x-auto">
-            {containers.length > LIST_CAP ? (
-              <p className="mb-2 text-sm text-muted-foreground">Se muestran {LIST_CAP.toLocaleString("es-PA")} de {containers.length.toLocaleString("es-PA")} contenedores; las cifras de arriba cuentan todos.</p>
-            ) : null}
             {containers.length ? (
               <DataTable caption="Contenedores">
                 <TableHead>
@@ -170,7 +172,7 @@ export default async function ContainersPage({
                   </tr>
                 </TableHead>
                 <TableBody>
-                  {containers.slice(0, LIST_CAP).map((c) => (
+                  {containers.map((c) => (
                     <TableRow key={c.id}>
                       <TableCell>
                         <Link
@@ -222,6 +224,17 @@ export default async function ContainersPage({
                 title="Sin contenedores registrados"
               />
             )}
+          </div>
+          <div className="mt-4">
+            <Pagination
+              buildUrl={(target) => `/t/${tenantSlug}/containers?page=${target}`}
+              hasNext={page < pageCount}
+              hasPrev={page > 1}
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              totalPages={pageCount}
+            />
           </div>
         </Card>
       </div>

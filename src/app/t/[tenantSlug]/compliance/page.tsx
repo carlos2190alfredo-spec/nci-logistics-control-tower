@@ -1,4 +1,3 @@
-import { LIST_CAP } from "@/lib/ui/list-cap";
 import { ShieldCheck, TriangleAlert, FileWarning, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
@@ -9,6 +8,7 @@ import {
   EmptyState,
   Field,
   PageHeader,
+  Pagination,
   SelectField,
   ServerForm,
   StatusBadge,
@@ -24,7 +24,8 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
-import { getComplianceOverview } from "@/lib/server/compliance-data";
+import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
+import { parsePagination } from "@/lib/pagination/parse";
 import {
   createComplianceDocumentAction,
   verifyComplianceDocumentAction,
@@ -57,8 +58,10 @@ const SEVERITY_OPTIONS = Object.entries(complianceSeverityLabel);
 
 export default async function CompliancePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
@@ -78,27 +81,16 @@ export default async function CompliancePage({
   });
   const moreExceptions = exceptions.length > 50;
   if (moreExceptions) exceptions.pop();
-  const overview = await getComplianceOverview(tenant.id);
+  const overview = await getCompliancePage(tenant.id, parsePagination(await searchParams).page);
   const canVerify = hasPermission(membership.role, "tenant.compliance.verify");
-  const unverified = overview.documents.filter(
-    (doc) => doc.effectiveStatus === "PENDIENTE" || doc.effectiveStatus === "EN_REVISION",
-  );
-  const sameKey = (doc: (typeof overview.documents)[number]) =>
-    `${doc.entityType}:${doc.entityId}:${doc.documentType}`.toLowerCase();
-  // Entidad y tipo que ya tienen un documento verificado y sin vencer: los anteriores pueden darse por reemplazados.
-  const replaced = new Set(
-    overview.documents
-      .filter((doc) => doc.status === "VIGENTE" && doc.effectiveStatus !== "VENCIDO")
-      .map(sameKey),
-  );
-  const decisionsFor = (doc: (typeof overview.documents)[number]) => {
+  const decisionsFor = (doc: (typeof overview.rows)[number]) => {
     if (doc.status === "REEMPLAZADO" || doc.status === "NO_APLICABLE") return [];
     const out: { value: string; label: string }[] = [];
     const expired = doc.daysUntilExpiry !== null && doc.daysUntilExpiry < 0;
     if (doc.status !== "VIGENTE" && !expired) out.push({ value: "VIGENTE", label: "Verificar" });
     if (doc.status === "PENDIENTE" || doc.status === "EN_REVISION") out.push({ value: "RECHAZADO", label: "Rechazar" });
     if (doc.status === "VIGENTE") out.push({ value: "SUSPENDIDO", label: "Suspender" });
-    if (replaced.has(sameKey(doc)) && (doc.status !== "VIGENTE" || expired)) {
+    if (overview.replaced.has(complianceKey(doc)) && (doc.status !== "VIGENTE" || expired)) {
       out.push({ value: "REEMPLAZADO", label: "Reemplazado" });
     }
     return out;
@@ -167,7 +159,7 @@ export default async function CompliancePage({
           </Card>
           <Card>
             <CardHeader icon={<FileWarning />} title="Sin verificar" />
-            <p className="mt-2 text-3xl font-bold text-foreground">{unverified.length}</p>
+            <p className="mt-2 text-3xl font-bold text-foreground">{overview.unverified}</p>
             <p className="mt-1 text-xs text-muted-foreground">Avisan al asignar; bloquean cuando vencen.</p>
           </Card>
         </div>
@@ -217,10 +209,7 @@ export default async function CompliancePage({
         <Card>
           <CardHeader description="Documentos registrados y su estado efectivo." icon={<ShieldCheck />} title="Documentos" />
           <div className="mt-4 overflow-x-auto">
-            {overview.documents.length > LIST_CAP ? (
-              <p className="mb-2 text-sm text-muted-foreground">Se muestran {LIST_CAP.toLocaleString("es-PA")} de {overview.documents.length.toLocaleString("es-PA")} documentos; las cifras de arriba cuentan todos.</p>
-            ) : null}
-            {overview.documents.length ? (
+            {overview.rows.length ? (
               <DataTable caption="Documentos de cumplimiento">
                 <TableHead>
                   <tr>
@@ -234,7 +223,7 @@ export default async function CompliancePage({
                   </tr>
                 </TableHead>
                 <TableBody>
-                  {overview.documents.slice(0, LIST_CAP).map((doc) => (
+                  {overview.rows.map((doc) => (
                     <TableRow key={doc.id}>
                       <TableCell>
                         <span className="font-medium text-foreground">{complianceEntityLabel[doc.entityType]}</span>
@@ -312,6 +301,17 @@ export default async function CompliancePage({
                 title="Sin documentos de cumplimiento"
               />
             )}
+          </div>
+          <div className="mt-4">
+            <Pagination
+              buildUrl={(target) => `/t/${tenantSlug}/compliance?page=${target}`}
+              hasNext={overview.page < overview.pageCount}
+              hasPrev={overview.page > 1}
+              page={overview.page}
+              pageSize={overview.pageSize}
+              total={overview.total}
+              totalPages={overview.pageCount}
+            />
           </div>
         </Card>
 

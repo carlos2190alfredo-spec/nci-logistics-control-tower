@@ -1,4 +1,3 @@
-import { LIST_CAP } from "@/lib/ui/list-cap";
 import Link from "next/link";
 import { Flame, ShieldAlert, TriangleAlert, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -10,6 +9,7 @@ import {
   EmptyState,
   Field,
   PageHeader,
+  Pagination,
   SelectField,
   StatusBadge,
   SubmitButton,
@@ -24,7 +24,8 @@ import {
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
-import { getHazmatShipments, summarizeHazmat } from "@/lib/server/hazmat-data";
+import { getHazmatPage } from "@/lib/server/hazmat-data";
+import { parsePagination } from "@/lib/pagination/parse";
 import { createHazmatShipmentAction } from "@/lib/server/hazmat-actions";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
@@ -43,8 +44,10 @@ export const dynamic = "force-dynamic";
 
 export default async function HazmatPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
@@ -56,8 +59,10 @@ export default async function HazmatPage({
   ]);
   await requireModuleEnabled(tenant.id, "hazmat");
 
-  const shipments = await getHazmatShipments(tenant.id);
-  const counts = summarizeHazmat(shipments);
+  const { rows: shipments, counts, total, page, pageCount, pageSize } = await getHazmatPage(
+    tenant.id,
+    parsePagination(await searchParams).page,
+  );
   const canManage = hasPermission(membership.role, "tenant.hazmat.manage");
 
   return (
@@ -158,9 +163,6 @@ export default async function HazmatPage({
         <Card>
           <CardHeader description="Órdenes registradas y su aptitud de cumplimiento." icon={<Flame />} title="Órdenes" />
           <div className="mt-4 overflow-x-auto">
-            {shipments.length > LIST_CAP ? (
-              <p className="mb-2 text-sm text-muted-foreground">Se muestran {LIST_CAP.toLocaleString("es-PA")} de {shipments.length.toLocaleString("es-PA")} órdenes; las cifras de arriba cuentan todos.</p>
-            ) : null}
             {shipments.length ? (
               <DataTable caption="Órdenes de carga peligrosa">
                 <TableHead>
@@ -173,7 +175,7 @@ export default async function HazmatPage({
                   </tr>
                 </TableHead>
                 <TableBody>
-                  {shipments.slice(0, LIST_CAP).map((s) => (
+                  {shipments.map((s) => (
                     <TableRow key={s.id}>
                       <TableCell>
                         <Link
@@ -205,6 +207,17 @@ export default async function HazmatPage({
                 title="Sin órdenes registradas"
               />
             )}
+          </div>
+          <div className="mt-4">
+            <Pagination
+              buildUrl={(target) => `/t/${tenantSlug}/hazmat?page=${target}`}
+              hasNext={page < pageCount}
+              hasPrev={page > 1}
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              totalPages={pageCount}
+            />
           </div>
         </Card>
       </div>

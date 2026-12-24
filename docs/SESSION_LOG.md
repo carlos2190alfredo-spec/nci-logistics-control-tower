@@ -9,6 +9,15 @@
 
 ---
 
+## 2026-12-24 — Listados paginados y pruebas E2E intermitentes
+
+- Sesión derivada; rama `feat/paginar-listados-e2e-estables` desde `origin/main` `49697fa`, base local nueva `nci_paginas`. Sin tocar la nube ni los archivos del segundo factor.
+- Las 9 pruebas de base de datos de la paginación fallaron antes de escribir el código.
+- Se reprodujeron las tres pruebas intermitentes repitiéndolas sin reintentos; la causa se leyó en las trazas y se confirmó forzando cada condición.
+- El puerto 3000 lo ocupaba otro proyecto del dueño: las repeticiones se hicieron en el 3300.
+
+---
+
 ## 2026-12-23 — Foto para aprobar y mensajes revisados (ADR-077)
 
 - Sesión derivada, por las decisiones del dueño del 2026-12-23. Rama `claude/pod-foto-liberada-mensaje-incidente` desde `origin/main` `49697fa`, bases locales propias, PR sin fusionar.
