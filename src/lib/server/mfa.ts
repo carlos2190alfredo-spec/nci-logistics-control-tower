@@ -5,12 +5,13 @@
  */
 import { getDb } from "@/lib/server/db";
 import { audit } from "@/lib/server/audit";
+import { logger } from "@/lib/server/logger";
 import {
   encryptSecret,
   decryptSecret,
   generateTotpSecret,
   generateTotpUri,
-  verifyTotpCode,
+  matchTotpStep,
   generateRecoveryCodes,
   hashRecoveryCode,
 } from "@/lib/server/mfa-crypto";
@@ -58,8 +59,8 @@ export async function verifyAndActivateMfa(userId: string, code: string) {
   if (mfaSecret.verified) return { error: "MFA_ALREADY_ACTIVE" as const };
 
   const secret = decryptSecret(mfaSecret.encryptedSecret, mfaSecret.iv, mfaSecret.authTag);
-  const valid = verifyTotpCode(secret, code);
-  if (!valid) return { error: "INVALID_CODE" as const };
+  const step = matchTotpStep(secret, code);
+  if (step === null) return { error: "INVALID_CODE" as const };
 
   const recoveryCodes = generateRecoveryCodes();
   const codeHashes = recoveryCodes.map((c) => ({
@@ -67,16 +68,21 @@ export async function verifyAndActivateMfa(userId: string, code: string) {
     codeHash: hashRecoveryCode(c),
   }));
 
-  await db.$transaction([
-    db.userMfaSecret.update({
-      where: { userId },
-      data: { verified: true, verifiedAt: new Date() },
-    }),
-    db.mfaRecoveryCode.createMany({ data: codeHashes }),
+  const activated = await db.$transaction(async (tx) => {
+    // Con dos activaciones a la vez solo una cambia la fila; la otra no crea un segundo juego de códigos. El código
+    // usado queda canjeado (ADR-076).
+    const claimed = await tx.userMfaSecret.updateMany({
+      where: { id: mfaSecret.id, verified: false },
+      data: { verified: true, verifiedAt: new Date(), lastTotpStep: step },
+    });
+    if (claimed.count === 0) return false;
+    await tx.mfaRecoveryCode.createMany({ data: codeHashes });
     // ADR-074: un TOTP nuevo empieza sin llaves; ninguna que se colara mientras estaba apagado revive.
-    db.webauthnCredential.deleteMany({ where: { userId } }),
-    db.webauthnChallenge.deleteMany({ where: { userId } }),
-  ]);
+    await tx.webauthnCredential.deleteMany({ where: { userId } });
+    await tx.webauthnChallenge.deleteMany({ where: { userId } });
+    return true;
+  });
+  if (!activated) return { error: "MFA_ALREADY_ACTIVE" as const };
 
   await audit({
     actorId: userId,
@@ -89,13 +95,30 @@ export async function verifyAndActivateMfa(userId: string, code: string) {
   return { recoveryCodes };
 }
 
+/**
+ * Comprueba el código y lo canjea: un código aceptado no vuelve a servir para la cuenta, ni uno anterior a él
+ * (RFC 6238 §5.2, ADR-076). Quien llame no debe comprobar el código por otra vía.
+ */
 export async function verifyMfaCode(userId: string, code: string): Promise<{ valid: boolean }> {
   const db = getDb();
   const mfaSecret = await db.userMfaSecret.findUnique({ where: { userId } });
   if (!mfaSecret?.verified) return { valid: false };
 
   const secret = decryptSecret(mfaSecret.encryptedSecret, mfaSecret.iv, mfaSecret.authTag);
-  return { valid: verifyTotpCode(secret, code) };
+  const step = matchTotpStep(secret, code);
+  if (step === null) return { valid: false };
+
+  // Canje atómico, como en los códigos de recuperación: la condición se vuelve a evaluar con la fila bloqueada, así
+  // que de varias peticiones simultáneas solo una avanza el paso.
+  const claimed = await db.userMfaSecret.updateMany({
+    where: { id: mfaSecret.id, verified: true, OR: [{ lastTotpStep: null }, { lastTotpStep: { lt: step } }] },
+    data: { lastTotpStep: step },
+  });
+  if (claimed.count === 0) {
+    logger.warn("mfa totp code already used", { userId });
+    return { valid: false };
+  }
+  return { valid: true };
 }
 
 export async function verifyRecoveryCode(userId: string, code: string): Promise<{ valid: boolean; remainingCodes: number }> {

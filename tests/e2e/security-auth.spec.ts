@@ -3,7 +3,7 @@ import { config } from "dotenv";
 import { PrismaClient } from "../../src/generated/prisma";
 import { hashPassword } from "../../src/lib/server/crypto";
 import { encryptSecret } from "../../src/lib/server/mfa-crypto";
-import { login } from "./helpers/auth";
+import { login, totpCodeFor } from "./helpers/auth";
 
 config({ path: ".env.local" });
 
@@ -137,5 +137,37 @@ test.describe.serial("SEC-AUTH session rotation and management", () => {
     await expect(pageB).toHaveURL(/\/login/);
     await contextA.close();
     await contextB.close();
+  });
+
+  test("SEC-AUTH-005 un código TOTP ya usado no abre otra sesión", async ({ browser }) => {
+    test.setTimeout(180_000);
+    let code = "";
+    const enterWithCode = async () => {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await page.goto("/login", { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle");
+      await page.getByLabel("Correo").fill(testUser.email);
+      await page.getByLabel("Contraseña").fill(testUser.password);
+      await page.getByRole("button", { name: "Entrar" }).click();
+      await page.waitForURL(/\/mfa\/verify/, { timeout: 60_000 });
+      await page.waitForLoadState("networkidle");
+      // El mismo código las dos veces: se pide una sola vez, porque pedirlo borra la marca de usado.
+      code ||= await totpCodeFor(testUser.email);
+      await page.getByLabel("Código de verificación").fill(code);
+      await page.getByRole("button", { name: "Verificar" }).click();
+      return { context, page };
+    };
+
+    const first = await enterWithCode();
+    await expect(first.page).toHaveURL(/\/platform$/, { timeout: 60_000 });
+
+    const second = await enterWithCode();
+    await expect(second.page.getByText("Código incorrecto o ya usado")).toBeVisible({ timeout: 30_000 });
+    await second.page.goto("/platform");
+    await expect(second.page).not.toHaveURL(/\/platform$/);
+
+    await first.context.close();
+    await second.context.close();
   });
 });

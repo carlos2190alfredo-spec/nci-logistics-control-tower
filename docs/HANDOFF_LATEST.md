@@ -11,6 +11,15 @@
 
 ---
 
+## 2026-12-23 — Código TOTP de un solo uso (ADR-076), rama `feat/totp-un-solo-uso`
+
+- Migración aditiva `20261223180000_totp_single_use` (una columna), aplicada solo en bases locales. Sin variables, servicios ni costos; nada tocado en la nube. PR sin fusionar: lo decide el dueño.
+- **Orden de despliegue:** respaldar, migrar con `nci_app` por la conexión directa y después fusionar (`docs/MERGE_PLAN_ADR076.md`). Con el código nuevo y sin la columna **falla el acceso de todas las cuentas**.
+- Quien toque pruebas E2E: antes de escribir un código usar `totpCodeFor(correo)` de `tests/e2e/helpers/auth.ts`.
+- En local, el puerto 3000 lo usaba otro proyecto: la E2E esperó a que quedara libre.
+
+---
+
 ## 2026-12-24 — Listados paginados y pruebas E2E estables (rama `feat/paginar-listados-e2e-estables`)
 
 - Sin migración, sin variables, sin tocar la nube. PR sin fusionar.
