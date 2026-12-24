@@ -14,6 +14,13 @@ Todo en local (bases propias), sin tocar la nube.
 | `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
 | Primera E2E completa local, `next start` en UTC | 183 pasan, 3 inestables, **3 fallan**, 10 no corren. Carga de la máquina hasta 206 (12 núcleos). `SEC-AUTH-005` (nueva) pasa; ningún fallo es en el acceso |
 | Plan de Neon (`docs/MERGE_PLAN_ADR076.md`) | Ensayado en local, no en Neon |
+| Con `main` `26e3e16` traído (`f19c668`): `lint`, `tsc`, `build`, `security:check` | Correctos |
+| `pnpm test` / `pnpm test:db` sobre `f19c668` | 2294 de 2294 / 318 de 318 |
+| E2E completa repetida, `next start` en UTC, `f19c668`, servidor de esta rama | **201 de 201**, sin reintentos ni inestables (11,2 min) |
+| CI y E2E de GitHub sobre `f19c668` (PR #46) | 5 de 5 en verde; no ejecutan `pnpm test:db` |
+| No verificado | Neon, staging y Production; un teléfono real con su aplicación de códigos |
+
+La primera E2E es anterior a traer `main`; se repitió con la máquina libre (carga 13 al arrancar).
 
 ---
 
