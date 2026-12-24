@@ -49,6 +49,7 @@ import {
 } from "@/lib/server/auth";
 import { resolveHomePath } from "@/lib/server/home-path";
 import { getDb } from "@/lib/server/db";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { lockTenantForCreate, nextReference } from "@/lib/server/trip-creation";
 import { headers } from "next/headers";
@@ -602,6 +603,11 @@ export async function transitionTripAction(
   const requiresReason = transitionRequiresReason(trip.status, nextStatus, role);
   if (requiresReason && reason.length < MIN_REASON_LENGTH) {
     return actionError("Escriba el motivo (mínimo 5 caracteres). Queda en la auditoría y no lo ve el cliente.");
+  }
+  // Cancelar un viaje lo anula sin vuelta atrás (SEG-08). Los demás pasos no interrumpen a quien opera.
+  if (nextStatus === "CANCELLED") {
+    const identity = await requireRecentIdentity();
+    if (identity) return identity;
   }
 
   const applied = await db.$transaction(async (tx) => {

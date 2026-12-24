@@ -4,11 +4,13 @@ import { z } from "zod";
 import { appUrl } from "@/lib/server/app-url";
 import { getDb } from "@/lib/server/db";
 import { createOpaqueToken, hashToken } from "@/lib/server/crypto";
+import type { ReauthMethods } from "@/lib/server/action-result";
 import { requireTenantRole } from "@/lib/server/auth";
 import { audit } from "@/lib/server/audit";
 import { describeMailError, trySendMail } from "@/lib/server/mail";
 import { invitationEmail } from "@/lib/server/email-templates";
 import { logger } from "@/lib/server/logger";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { canGrantRole } from "@/lib/server/membership-rules";
 import { INVITATION_TTL_HOURS, isInvitableRole } from "@/lib/server/invitation-rules";
 import { consumeOnboardingMailQuota } from "@/lib/server/welcome-mail";
@@ -20,17 +22,27 @@ import type { TenantRole } from "@/generated/prisma";
 const invitationEmailSchema = z.string().trim().toLowerCase().email().max(200);
 
 /** Codigos estables de rechazo: la UI los traduce (no se refleja texto arbitrario en la URL). */
-export type InvitationErrorCode = "ROLE_NOT_ALLOWED" | "INVALID_EMAIL" | "ALREADY_MEMBER" | "ALREADY_PENDING" | "RATE_LIMITED";
+export type InvitationErrorCode =
+  | "ROLE_NOT_ALLOWED"
+  | "INVALID_EMAIL"
+  | "ALREADY_MEMBER"
+  | "ALREADY_PENDING"
+  | "RATE_LIMITED"
+  | "REAUTH_REQUIRED";
 
 export async function createInvitation(
   tenantSlug: string,
   email: string,
   role: TenantRole,
-): Promise<{ ok: true; warning?: string } | { ok: false; message: string; code: InvitationErrorCode }> {
+): Promise<
+  { ok: true; warning?: string } | { ok: false; message: string; code: InvitationErrorCode; reauth?: ReauthMethods }
+> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER",
     "TENANT_ADMIN",
   ]);
+  const identity = await requireRecentIdentity();
+  if (identity) return { ok: false, code: "REAUTH_REQUIRED", message: identity.message, reauth: identity.reauth };
 
   if (!isInvitableRole(role) || !canGrantRole(membership.role, role)) {
     return { ok: false, code: "ROLE_NOT_ALLOWED", message: "Rol no permitido para invitación." };

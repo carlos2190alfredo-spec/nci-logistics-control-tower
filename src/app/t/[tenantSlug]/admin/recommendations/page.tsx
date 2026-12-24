@@ -9,6 +9,7 @@ import {
   PageHeader,
   Pagination,
   SearchToolbar,
+  ServerForm,
   StatusBadge,
   SubmitButton,
   TableBody,
@@ -287,12 +288,12 @@ export default async function TenantRecommendationsPage({
                   recomendaciones, alertas y sugerencias. Activarlo NO envía datos a ningún tercero: el envío a un
                   proveedor de IA externo es un permiso aparte, más abajo.
                 </p>
-                <form action={toggleAiSettingAction} className="mt-2">
+                <ServerForm action={toggleAiSettingAction} className="mt-2 grid gap-3">
                   <input type="hidden" name="tenantSlug" value={tenantSlug} />
                   <SubmitButton>
                     {aiEnabled ? "Desactivar motor IA" : "Activar motor IA"}
                   </SubmitButton>
-                </form>
+                </ServerForm>
               </div>
             </Card>
 
@@ -317,11 +318,11 @@ export default async function TenantRecommendationsPage({
                       Concedido el {formatDay(new Date(externalConsent.grantedAt))}. Solo el propietario puede retirarlo.
                     </p>
                     {isOwner ? (
-                      <form action={setExternalAiConsentAction}>
+                      <ServerForm action={setExternalAiConsentAction}>
                         <input type="hidden" name="tenantSlug" value={tenantSlug} />
                         <input type="hidden" name="grant" value="no" />
                         <SubmitButton>Retirar el permiso</SubmitButton>
-                      </form>
+                      </ServerForm>
                     ) : null}
                   </>
                 ) : !isExternalAiAllowed() ? (
@@ -332,7 +333,7 @@ export default async function TenantRecommendationsPage({
                     </p>
                   </>
                 ) : isOwner ? (
-                  <form action={setExternalAiConsentAction} className="grid gap-3">
+                  <ServerForm action={setExternalAiConsentAction} className="grid gap-3" resetOnSuccess={false}>
                     <input type="hidden" name="tenantSlug" value={tenantSlug} />
                     <input type="hidden" name="grant" value="yes" />
                     <label className="flex items-start gap-2 text-sm">
@@ -342,7 +343,7 @@ export default async function TenantRecommendationsPage({
                       </span>
                     </label>
                     <SubmitButton>Conceder el permiso</SubmitButton>
-                  </form>
+                  </ServerForm>
                 ) : (
                   <>
                     <StatusBadge label="Sin permiso" tone="neutral" />

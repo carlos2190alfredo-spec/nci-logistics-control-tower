@@ -1,5 +1,42 @@
 # VERIFICATION LATEST
 
+## 2026-12-24 — SEG-08 con `main` `b022cad` (PR #48) traído a la rama
+
+Todo en local, sin tocar la nube. Sin reescribir la historia: fusión normal; solo chocaron los documentos de cierre.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2329 de 2329 (tres corridas seguidas) |
+| `pnpm test:db` | 367 de 367 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa, `next start` en UTC, base recién sembrada | **209 de 209**, sin reintentos (15,0 min); incluye `demo-delivery.spec.ts` (aprobar la entrega y descargar el PDF) y `recent-identity.spec.ts` |
+| No verificado | Neon, staging y Production; la siembra contra la nube; un teléfono real |
+
+La primera corrida de `pnpm test` tuvo 3 fallos en `identity-dialog.dom.test.ts`, con el equipo muy cargado: la carga en diferido de la ventana superaba las esperas. Se reprodujo simulando una carga lenta, se corrigió en la prueba y volvió a pasar.
+
+---
+
+## 2026-12-24 — Confirmar identidad antes de acciones delicadas, rama `feat/seg-08-revalidacion` (ADR-078)
+
+Todo en local (bases propias `nci_seg08` y `nci_seg08_e2e`), sin tocar la nube. Base: `origin/main` `1f823ab`.
+
+| Verificación | Resultado |
+|---|---|
+| `tests/db/recent-identity.db.test.ts` antes del cambio | 29 de 34 fallan (la acción se ejecuta sin confirmar) |
+| Las mismas después | 34 de 34 |
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2325 de 2325 |
+| `pnpm test:db` | 361 de 361 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa local, `next start` en UTC | **207 de 207**, sin reintentos (12,1 min); incluye las 4 nuevas de `recent-identity.spec.ts` |
+| Vista de la ventana | Capturas a 1280 y 375 px |
+| No verificado | Neon, staging y Production; un teléfono real; huella física (se usó el autenticador virtual de Chromium) |
+
+`pnpm test:db` no lo ejecuta la integración continua; en CI vigilan `recent-identity.test.ts` e `identity-dialog.dom.test.ts`.
+
+---
+
 ## 2026-12-24 — Datos de demostración para la entrega completa, rama `claude/demo-entrega-completa` (con `main` `1f823ab`)
 
 Todo en local (bases propias `nci_demo` y `nci_demo_e2e`), sin tocar la nube.
@@ -24,6 +61,8 @@ Todo en local (bases propias `nci_demo` y `nci_demo_e2e`), sin tocar la nube.
 ---
 
 ## 2026-12-24 — Código TOTP de un solo uso, rama `feat/totp-un-solo-uso` (ADR-076)
+
+Actualización posterior (dato de la sesión principal, no comprobado aquí): PR #46 fusionado y desplegado; migración aplicada en Neon el 2026-12-24.
 
 Todo en local (bases propias), sin tocar la nube.
 

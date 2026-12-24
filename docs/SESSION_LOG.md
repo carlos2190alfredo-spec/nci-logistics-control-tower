@@ -1,5 +1,15 @@
 # SESSION LOG
 
+## 2026-12-24 — SEG-08: confirmar la identidad (ADR-078)
+
+- Sesión derivada; rama `feat/seg-08-revalidacion` desde `origin/main` `1f823ab`, bases locales nuevas `nci_seg08` y `nci_seg08_e2e`.
+- Las pruebas de BD nuevas se ejecutaron contra el código anterior: 29 de 34 fallaron (las otras 5 fijan lo que no cambia).
+- La comprobación anterior de ADR-019 miraba la cuenta y no la sesión; ahora es por sesión y el acceso completo cuenta.
+- Las acciones de integraciones, IA, invitaciones y acceso al portal pasan a `ServerForm` para poder pedir la confirmación y repetir el envío.
+- El puerto 3000 se compartió con la sesión de datos de demostración (aviso en la carpeta de notas).
+
+---
+
 ## 2026-12-24 — Datos de demostración para la entrega completa
 
 - Sesión derivada; rama `claude/demo-entrega-completa` desde `origin/main` `9ec435d`, bases locales propias `nci_demo*`. Sin tocar la nube ni los archivos del acceso o del segundo factor.

@@ -10,10 +10,9 @@ import {
   revokeOtherSessions,
 } from "@/lib/server/auth";
 import {
-  createMfaChallenge,
-  consumeMfaChallenge,
   deactivateMfa,
-  hasRecentMfaVerification,
+  hasRecentIdentity,
+  recordIdentityVerification,
   regenerateRecoveryCodes,
   setupMfaSecret,
   userHasMfaActive,
@@ -26,6 +25,7 @@ import { getDb } from "@/lib/server/db";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { audit } from "@/lib/server/audit";
 import { logger } from "@/lib/server/logger";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 
 const totpSchema = z.object({
   code: z.string().regex(/^\d{6}$/),
@@ -151,6 +151,8 @@ export async function activateMfaAction(_: { error: string } | { recoveryCodes: 
 
   const parsed = totpSchema.safeParse({ code: formData.get("code") });
   if (!parsed.success) return { error: "Ingrese un código de 6 dígitos." };
+  // Un segundo factor nuevo sirve después para confirmar la identidad: una sesión abierta y ajena no puede ponerse uno.
+  if (await requireRecentIdentity()) return { error: "Por seguridad, recargue la página y confirme que es usted." };
   if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
 
   const result = await verifyAndActivateMfa(user.id, parsed.data.code);
@@ -192,6 +194,7 @@ export async function deactivateMfaAction(_: { error: string } | { ok: boolean }
 
   const result = await deactivateMfa(user.id);
   if ("error" in result) return { error: "MFA no está activado." };
+  await rememberIdentity(user.id);
 
   return { ok: true };
 }
@@ -217,6 +220,7 @@ export async function regenerateCodesAction(_: { error: string } | { recoveryCod
 
   const result = await regenerateRecoveryCodes(user.id);
   if ("error" in result) return { error: "MFA no está activado." };
+  await rememberIdentity(user.id);
 
   return { recoveryCodes: result.recoveryCodes };
 }
@@ -236,43 +240,54 @@ export async function getMfaStatusAction() {
   return { hasMfa, requiresMfa, remainingCodes };
 }
 
+/** Contraseña y código recién comprobados: no hace falta volver a pedirlos para una acción delicada. */
+async function rememberIdentity(userId: string) {
+  const session = await getPartialSession();
+  if (session) await recordIdentityVerification(userId, session.id, "reauth");
+}
+
+/**
+ * Vuelve a confirmar la identidad en esta sesión (ADR-019, ADR-078). Con segundo factor: el código del autenticador o
+ * un código de recuperación (la llave va por `passkey-actions.ts`). Sin él: la contraseña.
+ */
 export async function requireRecentMfaOrPasswordAction(_: unknown, formData: FormData) {
   const user = await requireAuthenticatedUser();
+  const session = await getPartialSession();
+  if (!session) redirect("/login");
+  if (await hasRecentIdentity(user.id, session.id)) return { ok: true as const };
+
   const hasMfa = await userHasMfaActive(user.id);
-
-  if (hasMfa) {
-    const recent = await hasRecentMfaVerification(user.id, 15);
-    if (recent) return { ok: true };
-
-    const code = formData.get("code");
-    if (!code || typeof code !== "string") return { error: "Ingrese su código MFA." };
-    if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
-
-    const mfaResult = await verifyMfaCode(user.id, code);
-    if (!mfaResult.valid) return { error: "Código incorrecto o ya usado. Espere el siguiente." };
-
-    const session = await getPartialSession();
-    if (session) {
-      await createMfaChallenge(user.id, session.id, "reauth");
-      const challenge = await getDb().mfaChallenge.findFirst({
-        where: { userId: user.id, sessionId: session.id, purpose: "reauth" },
-        orderBy: { createdAt: "desc" },
-      });
-      if (challenge) await consumeMfaChallenge(challenge.id, user.id);
-    }
-
-    return { ok: true };
-  }
-
-  const password = formData.get("password");
-  if (!password || typeof password !== "string") return { error: "Ingrese su contraseña." };
+  const value = String(formData.get(hasMfa ? "code" : "password") ?? "");
+  if (!value) return { error: hasMfa ? "Ingrese su código." : "Ingrese su contraseña." };
   if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
 
-  const dbUser = await getDb().user.findUnique({ where: { id: user.id } });
-  if (!dbUser) return { error: "Error interno." };
+  let valid: boolean;
+  if (hasMfa) {
+    const code = value.trim();
+    valid = /^\d{6}$/.test(code)
+      ? (await verifyMfaCode(user.id, code)).valid
+      : (await verifyRecoveryCode(user.id, code)).valid;
+  } else {
+    const account = await getDb().user.findUnique({ where: { id: user.id }, select: { passwordHash: true } });
+    valid = account !== null && (await verifyPassword(account.passwordHash, value));
+  }
+  if (!valid) {
+    await audit({ actorId: user.id, actorRole: "USER", action: "mfa.reauth_failed", entity: "User", entityId: user.id });
+    return {
+      error: hasMfa
+        ? "Código incorrecto o ya usado. Espere el siguiente (hasta 30 segundos) e intente de nuevo."
+        : "Contraseña incorrecta.",
+    };
+  }
 
-  const validPassword = await verifyPassword(dbUser.passwordHash, password);
-  if (!validPassword) return { error: "Contraseña incorrecta." };
-
-  return { ok: true };
+  await recordIdentityVerification(user.id, session.id, "reauth");
+  await audit({
+    actorId: user.id,
+    actorRole: "USER",
+    action: "auth.identity_confirmed",
+    entity: "Session",
+    entityId: session.id,
+    after: { method: hasMfa ? "mfa" : "password" },
+  });
+  return { ok: true as const };
 }

@@ -3,19 +3,27 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { IntegrationConnectorType } from "@/generated/prisma";
+import { idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { encryptCredential } from "@/lib/integrations/credential-crypto";
 import { assertConnectorAvailable, CONNECTOR_CATALOG } from "@/lib/integrations/registry";
 
-export async function saveIntegrationConfigAction(tenantSlug: string, formData: FormData) {
+export async function saveIntegrationConfigAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.integrations.manage");
 
   const connectorType = formData.get("connectorType") as string;
   const catalogEntry = CONNECTOR_CATALOG.find((c) => c.type === connectorType);
   if (!catalogEntry) throw new Error("Conector no encontrado");
   assertConnectorAvailable(catalogEntry.type);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
 
   const db = getDb();
 
@@ -98,7 +106,7 @@ export async function saveIntegrationConfigAction(tenantSlug: string, formData: 
   redirect(`/t/${tenantSlug}/admin/integrations`);
 }
 
-export async function toggleIntegrationAction(formData: FormData) {
+export async function toggleIntegrationAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const integrationId = String(formData.get("integrationId") ?? "");
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.integrations.manage");
@@ -110,8 +118,12 @@ export async function toggleIntegrationAction(formData: FormData) {
   });
 
   const newEnabled = !integration.enabled;
-  // Apagar siempre se puede; encender solo lo que tiene proveedor.
-  if (newEnabled) assertConnectorAvailable(integration.connector.type);
+  // Apagar siempre se puede; encender, solo lo que tiene proveedor y con la identidad recién confirmada.
+  if (newEnabled) {
+    assertConnectorAvailable(integration.connector.type);
+    const identity = await requireRecentIdentity();
+    if (identity) return identity;
+  }
   const newStatus = newEnabled ? "ENABLED" : "DISABLED";
 
   await db.tenantIntegration.update({
@@ -131,6 +143,7 @@ export async function toggleIntegrationAction(formData: FormData) {
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/integrations`);
+  return idleActionResult;
 }
 
 export async function testIntegrationAction(formData: FormData) {

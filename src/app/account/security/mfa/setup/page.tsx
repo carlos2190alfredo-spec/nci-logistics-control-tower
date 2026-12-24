@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
-import { requireAuthenticatedUser } from "@/lib/server/auth";
-import { userHasMfaActive } from "@/lib/server/mfa";
+import { getCurrentSession, requireAuthenticatedUser } from "@/lib/server/auth";
+import { hasRecentIdentity, userHasMfaActive } from "@/lib/server/mfa";
+import { ConfirmIdentityCard } from "@/components/confirm-identity-card";
 import { MfaSetupFlow } from "@/components/mfa-setup-flow";
 import { MfaManagePanel } from "@/components/mfa-manage-panel";
 
@@ -14,6 +15,9 @@ export const metadata = {
 export default async function MfaSetupPage() {
   const user = await requireAuthenticatedUser();
   const hasMfa = await userHasMfaActive(user.id);
+  // Activar un segundo factor pide identidad reciente (ADR-078): con la sesión ya vieja se pregunta antes del QR.
+  const session = hasMfa ? null : await getCurrentSession();
+  const confirmFirst = session !== null && !(await hasRecentIdentity(user.id, session.id));
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
@@ -31,7 +35,7 @@ export default async function MfaSetupPage() {
           </p>
         </header>
 
-        {hasMfa ? <MfaManagePanel /> : <MfaSetupFlow userEmail={user.email} />}
+        {hasMfa ? <MfaManagePanel /> : confirmFirst ? <ConfirmIdentityCard /> : <MfaSetupFlow userEmail={user.email} />}
       </div>
     </main>
   );

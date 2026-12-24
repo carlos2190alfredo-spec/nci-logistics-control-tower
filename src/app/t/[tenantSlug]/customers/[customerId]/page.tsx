@@ -3,7 +3,7 @@ import { Building2, KeyRound, Power } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { PortalUserForm } from "@/components/customers/portal-user-form";
-import { Card, CardHeader, ConfirmSubmit, DefinitionList, PageHeader, PageNotice, StatusBadge, SubmitButton } from "@/components/ui";
+import { Card, CardHeader, ConfirmSubmit, DefinitionList, PageHeader, PageNotice, ServerForm, StatusBadge, SubmitButton } from "@/components/ui";
 import { createCustomerUserAction, resendCustomerAccessAction, setCustomerAccessActiveAction } from "@/lib/server/customer-user-actions";
 import { customerRoleLabel } from "@/lib/ui/status";
 import { requireTenantPermission } from "@/lib/server/auth";
@@ -140,7 +140,7 @@ export default async function CustomerDetailPage({
                           <SubmitButton size="sm" variant="outline">Reenviar enlace</SubmitButton>
                         </form>
                       ) : null}
-                      <form action={setCustomerAccessActiveAction.bind(null, tenantSlug, member.id, !member.active)}>
+                      <ServerForm action={setCustomerAccessActiveAction.bind(null, tenantSlug, member.id, !member.active)}>
                         <ConfirmSubmit
                           confirmLabel={member.active ? "Sí, desactivar" : "Sí, reactivar"}
                           label={member.active ? "Desactivar acceso" : "Reactivar acceso"}
@@ -148,7 +148,7 @@ export default async function CustomerDetailPage({
                           size="sm"
                           variant={member.active ? "danger" : "primary"}
                         />
-                      </form>
+                      </ServerForm>
                     </div>
                   ) : null}
                 </li>

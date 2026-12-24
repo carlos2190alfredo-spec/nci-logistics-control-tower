@@ -23,7 +23,12 @@ export type ActionResult =
       message: string;
       fieldErrors?: Record<string, string>;
       values?: Record<string, string>;
+      /** La acción es delicada y hay que confirmar la identidad antes (ADR-078); dice con qué se puede. */
+      reauth?: ReauthMethods;
     };
+
+/** `mfa`: se pide un código (o la llave si `passkey`). Sin `mfa`, la contraseña. */
+export type ReauthMethods = { mfa: boolean; passkey: boolean };
 
 export const idleActionResult: ActionResult = { status: "idle" };
 

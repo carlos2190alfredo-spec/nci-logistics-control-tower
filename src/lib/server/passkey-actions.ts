@@ -16,7 +16,7 @@ import {
 import { verifyPassword } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
 import { resolveHomePath } from "@/lib/server/home-path";
-import { verifyMfaCode, verifyRecoveryCode } from "@/lib/server/mfa";
+import { recordIdentityVerification, verifyMfaCode, verifyRecoveryCode } from "@/lib/server/mfa";
 import {
   finishPasskeyAuthentication,
   finishPasskeyRegistration,
@@ -61,7 +61,11 @@ async function currentAccount() {
 }
 
 /** Vuelve a pedir contraseña y código. Devuelve el mensaje de error, o `null` si la persona es quien dice. */
-async function reauthenticate(userId: string, formData: FormData, { allowRecovery = false } = {}): Promise<string | null> {
+async function reauthenticate(
+  { user: { id: userId }, sessionId }: Awaited<ReturnType<typeof currentAccount>>,
+  formData: FormData,
+  { allowRecovery = false } = {},
+): Promise<string | null> {
   const rate = await enforceRateLimit({ scope: "auth.mfa.manage", key: userId, limit: 10, windowSeconds: 900 });
   if (!rate.allowed) return "Demasiados intentos. Espere unos minutos.";
   const parsed = reauthSchema.safeParse({ password: formData.get("password"), code: formData.get("code") });
@@ -80,6 +84,7 @@ async function reauthenticate(userId: string, formData: FormData, { allowRecover
     await audit({ actorId: userId, actorRole: "USER", action: "mfa.reauth_failed", entity: "User", entityId: userId });
     return "Contraseña o código incorrectos. Si ya usó ese código, espere el siguiente.";
   }
+  await recordIdentityVerification(userId, sessionId, "reauth");
   return null;
 }
 
@@ -88,9 +93,10 @@ export type PasskeyRegistrationStart =
   | { ok: false; message: string };
 
 export async function beginPasskeyRegistrationAction(formData: FormData): Promise<PasskeyRegistrationStart> {
-  const { user, sessionId } = await currentAccount();
+  const account = await currentAccount();
+  const { user, sessionId } = account;
   if (!normalizePasskeyName(formData.get("name"))) return { ok: false, message: "Ponga un nombre a la llave (máximo 60 letras)." };
-  const denied = await reauthenticate(user.id, formData);
+  const denied = await reauthenticate(account, formData);
   if (denied) return { ok: false, message: denied };
 
   const started = await startPasskeyRegistration({ userId: user.id, sessionId, userName: user.email });
@@ -120,10 +126,11 @@ export async function finishPasskeyRegistrationAction(name: string, response: un
 }
 
 export async function removePasskeyAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, sessionId } = await currentAccount();
+  const account = await currentAccount();
+  const { user, sessionId } = account;
   const id = z.string().uuid().safeParse(formData.get("passkeyId"));
   if (!id.success) return actionError("Llave no encontrada.");
-  const denied = await reauthenticate(user.id, formData, { allowRecovery: true });
+  const denied = await reauthenticate(account, formData, { allowRecovery: true });
   if (denied) return actionError(denied);
 
   if (!(await removePasskey(user.id, id.data))) return actionError("Llave no encontrada.");
@@ -131,6 +138,42 @@ export async function removePasskeyAction(_previous: ActionResult, formData: For
   await revokeOtherSessions(user.id, sessionId);
   revalidatePath("/account/security");
   return actionOk("Llave quitada. Las demás sesiones abiertas se cerraron.");
+}
+
+/** Confirmar la identidad con la llave antes de una acción delicada (ADR-078). Exige sesión completa. */
+export async function beginPasskeyReauthAction(): Promise<PasskeyLoginStart> {
+  const { user, sessionId } = await currentAccount();
+  const rate = await enforceRateLimit({ scope: "auth.mfa.passkey.start", key: user.id, limit: 20, windowSeconds: 900 });
+  if (!rate.allowed) return { ok: false, message: "Demasiados intentos. Espere unos minutos." };
+
+  const options = await startPasskeyAuthentication({ userId: user.id, sessionId }, "reauth");
+  return options ? { ok: true, options } : { ok: false, message: "Esta cuenta no tiene llaves. Use el código." };
+}
+
+export async function finishPasskeyReauthAction(response: unknown): Promise<{ ok: true } | { message: string }> {
+  const { user, sessionId } = await currentAccount();
+  const rate = await enforceRateLimit({ scope: "auth.mfa.manage", key: user.id, limit: 10, windowSeconds: 900 });
+  if (!rate.allowed) return { message: "Demasiados intentos. Espere unos minutos." };
+
+  const credential = parseCredential<AuthenticationResponseJSON>(response);
+  const result = credential
+    ? await finishPasskeyAuthentication({ userId: user.id, sessionId, response: credential }, "reauth")
+    : { ok: false as const, error: "INVALID" as const };
+  if (!result.ok) {
+    await audit({ actorId: user.id, actorRole: "USER", action: "mfa.reauth_failed", entity: "User", entityId: user.id });
+    return { message: "No se pudo verificar la llave. Intente de nuevo o use el código." };
+  }
+
+  await recordIdentityVerification(user.id, sessionId, "reauth");
+  await audit({
+    actorId: user.id,
+    actorRole: "USER",
+    action: "auth.identity_confirmed",
+    entity: "Session",
+    entityId: sessionId,
+    after: { method: "passkey", passkeyId: result.passkeyId },
+  });
+  return { ok: true };
 }
 
 async function pendingLogin() {

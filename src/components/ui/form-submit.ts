@@ -67,6 +67,7 @@ export function normalizeActionResult(result: ActionResult): ActionResult {
   const values = normalizeStringMap(result.values, { keepEmpty: true });
   if (fieldErrors) clean.fieldErrors = fieldErrors;
   if (values) clean.values = values;
+  if (result.reauth) clean.reauth = { mfa: result.reauth.mfa === true, passkey: result.reauth.passkey === true };
   return clean;
 }
 

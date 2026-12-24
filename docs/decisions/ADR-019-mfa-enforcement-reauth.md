@@ -1,7 +1,7 @@
 # ADR-019: Enforcement de MFA por rol y reautenticación
 
 Fecha: 2026-07-11
-Estado: Aceptada
+Estado: Aceptada. El punto 3 se aplica y se completa en ADR-078 (por sesión, sin TTL de intentos por desafío).
 
 ## Contexto
 
