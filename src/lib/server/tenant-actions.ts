@@ -17,6 +17,7 @@ import { audit } from "@/lib/server/audit";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { hashPassword } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { generateUnusablePassword } from "@/lib/server/password-reset";
 import { initialSupportMail } from "@/lib/server/support-mail-rules";
 import { sendOwnerWelcomeMail } from "@/lib/server/welcome-mail";
@@ -48,6 +49,8 @@ const createTenantSchema = z.object({
 
 export async function createTenantFullAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
 
   const form = parseForm(createTenantSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });

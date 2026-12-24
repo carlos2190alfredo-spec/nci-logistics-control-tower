@@ -8,7 +8,9 @@ import {
   DataTable,
   MetricCard,
   PageHeader,
+  ServerForm,
   StatusBadge,
+  SubmitButton,
   TableBody,
   TableCell,
   TableHead,
@@ -229,16 +231,13 @@ export default async function TenantIntegrationsPage({
                           ) : null}
                           {ti && canManage && (
                             <>
-                              <form action={toggleIntegrationAction}>
+                              <ServerForm action={toggleIntegrationAction}>
                                 <input type="hidden" name="tenantSlug" value={tenantSlug} />
                                 <input type="hidden" name="integrationId" value={ti.id} />
-                                <button
-                                  className={`text-xs font-semibold px-2 py-1 rounded ${ti.enabled ? "text-danger hover:text-danger/80" : "text-success hover:text-success/80"}`}
-                                  type="submit"
-                                >
+                                <SubmitButton size="sm" variant="ghost">
                                   {ti.enabled ? "Desactivar" : "Activar"}
-                                </button>
-                              </form>
+                                </SubmitButton>
+                              </ServerForm>
                               <form action={testIntegrationAction}>
                                 <input type="hidden" name="tenantSlug" value={tenantSlug} />
                                 <input type="hidden" name="integrationId" value={ti.id} />

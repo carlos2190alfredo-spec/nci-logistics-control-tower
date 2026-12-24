@@ -15,7 +15,7 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 
 ### Cuentas y planes
 - Funciones de plan que no se aplican (AUTZ-06). Propuesta: aplicarlas al vender planes distintos.
-- Revalidación reciente (ADR-019) sin usar en acciones sensibles (SEG-08). Propuesta: exigirla en roles, integraciones y anulaciones.
+- ~~Revalidación reciente (ADR-019) sin usar en acciones sensibles (SEG-08).~~ Hecho en ADR-078 (PR sin fusionar). Por decidir: pedirla también al aprobar excepciones de cumplimiento y en las acciones de plataforma sobre empresas. Falta purgar las constancias viejas de `mfa_challenges`.
 - ~~Un código TOTP se puede reutilizar dentro de su ventana (SEG-07).~~ Hecho en ADR-076; falta migrar la nube y fusionar (`docs/MERGE_PLAN_ADR076.md`).
 
 ### Datos y modelo

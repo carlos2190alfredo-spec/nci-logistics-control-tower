@@ -27,7 +27,7 @@ import { audit } from "@/lib/server/audit";
 import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
 
-type Purpose = "register" | "login";
+type Purpose = "register" | "login" | "reauth";
 type Account = { userId: string; sessionId: string };
 
 const party = () => relyingParty(getAppBaseUrl());
@@ -142,7 +142,7 @@ export async function finishPasskeyRegistration(input: Account & { name: string;
 }
 
 /** `null` si la cuenta no tiene llaves. */
-export async function startPasskeyAuthentication(input: Account) {
+export async function startPasskeyAuthentication(input: Account, purpose: "login" | "reauth" = "login") {
   const credentials = await getDb().webauthnCredential.findMany({
     where: { userId: input.userId },
     select: { credentialId: true, transports: true },
@@ -154,12 +154,15 @@ export async function startPasskeyAuthentication(input: Account) {
     allowCredentials: credentials.map((row) => ({ id: row.credentialId, transports: row.transports as AuthenticatorTransport[] })),
     userVerification: "preferred",
   });
-  await saveChallenge(input, "login", options.challenge);
+  await saveChallenge(input, purpose, options.challenge);
   return options;
 }
 
-export async function finishPasskeyAuthentication(input: Account & { response: AuthenticationResponseJSON }) {
-  const challenge = await claimChallenge(input, "login");
+export async function finishPasskeyAuthentication(
+  input: Account & { response: AuthenticationResponseJSON },
+  purpose: "login" | "reauth" = "login",
+) {
+  const challenge = await claimChallenge(input, purpose);
   if (!challenge) return { ok: false as const, error: "CHALLENGE" as const };
 
   const db = getDb();

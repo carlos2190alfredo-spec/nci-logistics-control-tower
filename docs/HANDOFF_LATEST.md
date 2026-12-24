@@ -1,5 +1,16 @@
 # HANDOFF LATEST
 
+## 2026-12-24 — Confirmar identidad antes de acciones delicadas (ADR-078, SEG-08), rama `feat/seg-08-revalidacion`
+
+- PR sin fusionar. **Sin migración, sin variables, sin costos, sin tocar la nube.** Al fusionar no hay nada que ejecutar.
+- Tras desplegar, las sesiones ya abiertas no tienen constancia: la primera acción delicada pedirá confirmar una vez.
+- Acción delicada nueva: llamar a `requireRecentIdentity()` después de autorizar y añadirla a `src/lib/server/recent-identity.test.ts` (CI) y a `tests/db/recent-identity.db.test.ts`.
+- Pruebas E2E: recién hecho el `login` no sale la ventana; para verla se envejecen las filas de `mfa_challenges` (`tests/e2e/recent-identity.spec.ts`).
+- Pruebas de BD que simulan `@/lib/server/auth` entero deben simular también `@/lib/server/recent-identity`.
+- Decide el dueño: pedirlo también al aprobar excepciones de cumplimiento y en las acciones de plataforma sobre empresas.
+
+---
+
 ## 2026-12-23 — Código TOTP de un solo uso (ADR-076), rama `feat/totp-un-solo-uso`
 
 - Migración aditiva `20261223180000_totp_single_use` (una columna), aplicada solo en bases locales. Sin variables, servicios ni costos; nada tocado en la nube. PR sin fusionar: lo decide el dueño.

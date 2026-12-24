@@ -1,5 +1,25 @@
 # VERIFICATION LATEST
 
+## 2026-12-24 — Confirmar identidad antes de acciones delicadas, rama `feat/seg-08-revalidacion` (ADR-078)
+
+Todo en local (bases propias `nci_seg08` y `nci_seg08_e2e`), sin tocar la nube. Base: `origin/main` `1f823ab`.
+
+| Verificación | Resultado |
+|---|---|
+| `tests/db/recent-identity.db.test.ts` antes del cambio | 29 de 34 fallan (la acción se ejecuta sin confirmar) |
+| Las mismas después | 34 de 34 |
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2325 de 2325 |
+| `pnpm test:db` | 361 de 361 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa local, `next start` en UTC | **207 de 207**, sin reintentos (12,1 min); incluye las 4 nuevas de `recent-identity.spec.ts` |
+| Vista de la ventana | Capturas a 1280 y 375 px |
+| No verificado | Neon, staging y Production; un teléfono real; huella física (se usó el autenticador virtual de Chromium) |
+
+`pnpm test:db` no lo ejecuta la integración continua; en CI vigilan `recent-identity.test.ts` e `identity-dialog.dom.test.ts`.
+
+---
+
 ## 2026-12-24 — Código TOTP de un solo uso, rama `feat/totp-un-solo-uso` (ADR-076)
 
 Todo en local (bases propias), sin tocar la nube.

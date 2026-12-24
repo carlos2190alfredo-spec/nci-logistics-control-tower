@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-24
 
+> **En PR sin fusionar (rama `feat/seg-08-revalidacion`, sin migración, sin tocar la nube) — ADR-078 (SEG-08):** antes de cambiar roles o accesos, activar integraciones y anular, el servidor exige haber demostrado la identidad en los últimos 15 minutos en esa sesión. Quien acaba de entrar no ve nada; después se abre una ventana que pide el código, la huella o llave, o la contraseña (cuentas sin segundo factor). Cortar un acceso no lo pide. No fusionado.
+
 > **En PR sin fusionar (rama `feat/paginar-listados-e2e-estables`, sin migración, sin tocar la nube):** contenedores, carga peligrosa y cumplimiento se paginan de 20 en 20, con contadores de toda la empresa (adenda de ADR-069); las descargas CSV siguen completas. Además se corrigieron tres pruebas E2E intermitentes (firma bajo la cabecera, esperas cortas, service worker y auditoría leídos antes de tiempo); solo cambian las pruebas.
 
 > **En PR (rama `feat/totp-un-solo-uso`, con migración sin aplicar en la nube) — ADR-076:** un código TOTP aceptado no vuelve a servir para la cuenta, ni uno anterior a él, también con peticiones simultáneas. Tras usar un código hay que esperar al siguiente (hasta 30 s). La migración `20261223180000_totp_single_use` se aplica **antes** de fusionar: sin la columna no puede entrar nadie. Plan: `docs/MERGE_PLAN_ADR076.md`. No fusionado.

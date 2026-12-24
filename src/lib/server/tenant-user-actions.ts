@@ -14,6 +14,7 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { hashPassword } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { logger } from "@/lib/server/logger";
 import {
   MembershipRuleError,
@@ -74,6 +75,8 @@ export async function createTenantUserAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
   const form = parseForm(createUserSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
@@ -206,6 +209,8 @@ export async function updateTenantUserAction(
 ): Promise<ActionResult> {
   membershipId = toRecordId(membershipId);
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
   const form = parseForm(updateUserSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
@@ -294,6 +299,8 @@ export async function toggleMembershipAction(_previous: ActionResult, formData: 
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const membershipId = toRecordId(formData.get("membershipId"));
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
 
   const db = getDb();
   let target;

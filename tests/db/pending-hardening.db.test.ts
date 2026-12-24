@@ -129,7 +129,7 @@ describe("intentos sobre la cuenta (SEG-06, SEG-07)", () => {
 describe("permisos (AUTZ-04, AUTZ-07)", () => {
   it("solo el propietario guarda integraciones", async () => {
     actAs(admin);
-    expect(await failure(saveIntegrationConfigAction(tenant.slug, form({ connectorType: "WHATSAPP" })))).toContain("REDIRECT:");
+    expect(await failure(saveIntegrationConfigAction(tenant.slug, idleActionResult, form({ connectorType: "WHATSAPP" })))).toContain("REDIRECT:");
   });
 
   it("con Cumplimiento apagado no se aprueban excepciones", async () => {

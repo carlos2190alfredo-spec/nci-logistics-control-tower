@@ -6,6 +6,7 @@ import {
   CardHeader,
   Field,
   PageHeader,
+  ServerForm,
   StatusBadge,
   SubmitButton,
 } from "@/components/ui";
@@ -99,7 +100,7 @@ export default async function ConfigureIntegrationPage({
               icon={<Link2 />}
               title="Configuración"
             />
-            <form action={boundAction} className="mt-4 grid gap-4">
+            <ServerForm action={boundAction} className="mt-4 grid gap-4" resetOnSuccess={false}>
               <input type="hidden" name="connectorType" value={upperType} />
 
               {catalogEntry.configSchema.length > 0 && (
@@ -148,7 +149,7 @@ export default async function ConfigureIntegrationPage({
               )}
 
               <SubmitButton>Guardar configuración</SubmitButton>
-            </form>
+            </ServerForm>
           </Card>
 
           <div className="grid gap-4">
