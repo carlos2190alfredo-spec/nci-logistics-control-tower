@@ -1,6 +1,16 @@
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
 
+/** Filas por página de los listados (ADR-065, ADR-069). */
+export const LIST_PAGE_SIZE = DEFAULT_PAGE_SIZE;
+
+/** Página dentro del rango real: una página fuera de rango muestra la última. */
+export function pageBounds(total: number, requested: number, pageSize: number = LIST_PAGE_SIZE) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, requested), pageCount);
+  return { page, pageCount, pageSize, skip: (page - 1) * pageSize, take: pageSize };
+}
+
 export type PaginationParams = {
   page: number;
   pageSize: number;
