@@ -113,7 +113,7 @@ export function EvidenceForm({
         <div onChange={handleEvidenceFileChange}>
           <Field
             accept="image/jpeg,image/png,image/webp,application/pdf"
-            help={`Formatos: JPG, PNG, WEBP o PDF. Máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}; las fotos se reducen automáticamente.`}
+            help={`Incluya al menos una foto: un PDF solo no basta para aprobar la entrega. Formatos: JPG, PNG, WEBP o PDF. Máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}; las fotos se reducen automáticamente.`}
             label="Fotografía o documento de evidencia"
             name="evidenceFile"
             type="file"

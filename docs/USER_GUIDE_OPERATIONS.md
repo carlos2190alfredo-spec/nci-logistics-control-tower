@@ -29,6 +29,7 @@
 
 - Registrar y gestionar incidencias asociadas a viajes.
 - Categorias: accidente, demora, dano de carga, mecanico, etc.
+- El mensaje para el cliente que escribe un conductor no se publica solo: aparece en «Requiere atención» y en Incidencias → **Por revisar**. Se puede corregir y **Publicar para el cliente**, o **Descartar mensaje** (propietario, administrador, operaciones y despacho).
 
 ### Documentos
 
@@ -39,7 +40,7 @@
 ### POD (Proof of Delivery)
 
 - Revisar la evidencia antes de aprobarla: en la tarjeta del viaje, «Ver foto» o «Descargar», la observación y la firma del receptor (propietario, administrador y gerente de operaciones).
-- Aprobar evidencia de entrega.
+- Aprobar evidencia de entrega. Hace falta al menos una foto que se pueda abrir: un PDF no cuenta. Si la tarjeta dice que no se puede aprobar, esperar a que la foto salga de revisión o rechazar la evidencia y pedir otra foto.
 - Generar PDF de prueba de entrega con fotos y firma del receptor.
 - El POD se genera automaticamente cuando la evidencia es aprobada.
 

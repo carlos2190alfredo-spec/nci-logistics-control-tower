@@ -211,7 +211,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     }
     const driverCard = driverTripCard(page, tripId);
     await driverCard.getByLabel("Descripción interna de incidencia").fill("Demora E2E por espera en terminal.");
-    await driverCard.getByLabel("Mensaje visible al cliente").fill("Incidencia E2E visible para cliente.");
+    await driverCard.getByLabel("Mensaje para el cliente").fill("Incidencia E2E visible para cliente.");
     await driverCard.getByRole("button", { name: "Reportar" }).click();
     await expect.poll(() => db.incident.count({ where: { tripId } }), SERVER_ACTION).toBe(1);
     await page.waitForLoadState("networkidle");
@@ -245,6 +245,12 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await logout(page);
 
     await login(page, ...users.operations);
+    // ADR-077: el mensaje del conductor no llega al cliente hasta que operaciones lo publica.
+    const reported = await db.incident.findFirstOrThrow({ where: { tripId } });
+    expect(reported).toMatchObject({ visibleToCustomer: false, customerMessage: "Incidencia E2E visible para cliente." });
+    await gotoSettled(page, `/t/panatruck-demo/incidents?ver=revisar`);
+    await page.getByTestId(`incident-card-${reported.id}`).filter({ visible: true }).getByRole("button", { name: "Publicar para el cliente" }).click();
+    await expect.poll(async () => (await db.incident.findUniqueOrThrow({ where: { id: reported.id } })).visibleToCustomer, SERVER_ACTION).toBe(true);
     await gotoSettled(page, `/t/panatruck-demo/trips?viaje=${tripId}`);
     const proofCard = page.getByTestId(`trip-card-${tripId}`);
     await proofCard.getByRole("button", { name: "Aprobar evidencia y generar POD" }).click();

@@ -14,6 +14,7 @@ const SITES: [name: string, file: string, marker: string][] = [
   ["revocar enlace de seguimiento", "src/components/operations/tracking-panel.tsx", "action={revoke}"],
   ["borrar excepción de agenda", "src/app/t/[tenantSlug]/admin/drivers/[driverId]/schedule/page.tsx", "action={deleteAvailabilityExceptionAction}"],
   ["cancelar solicitud (cliente)", "src/app/t/[tenantSlug]/portal/page.tsx", 'value="cancel"'],
+  ["descartar mensaje para el cliente", "src/components/tenant/incident-card.tsx", "action={discardCustomerMessageAction"],
   ["cerrar todas las sesiones", "src/app/account/sessions/page.tsx", "action={revokeAllSessionsAction}"],
 ];
 
