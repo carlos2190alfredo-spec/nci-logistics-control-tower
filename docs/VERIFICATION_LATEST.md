@@ -1,5 +1,27 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Foto para aprobar y mensajes revisados (ADR-077), rama `claude/pod-foto-liberada-mensaje-incidente`
+
+Todo en local (bases propias `nci_pod` y `nci_pod_e2e`), sin tocar la nube. Con `main` en `74b5787` (PR #44) traído.
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas nuevas antes de implementar | Fallan: 11 de 18 de base de datos (las otras 7 fijan lo que no cambia) y 8 unitarias |
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test` | 2294 de 2294 |
+| `pnpm test:db` | 308 de 308 |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa contra `next start` en UTC | 200 de 200, sin reintentos ni inestables |
+| Capturas en escritorio y ancho de teléfono | Aviso de no aprobable y vista «Por revisar», revisadas |
+| CI y E2E de GitHub | Ver el PR (CI no ejecuta `pnpm test:db`) |
+| No verificado | Staging y Production; un teléfono real; foto real retenida por el antivirus |
+
+Una primera E2E completa falló (101 pasan, 49 fallan) por ejecutar `next start` sin `APP_ENV=local`; se repitió con el
+entorno que usa CI. Antes del resultado final, una prueba unitaria de salud (`health-cache`) falló una vez por tiempo con
+la máquina cargada y pasó sola.
+
+---
+
 ## 2026-12-23 — Fusiones y despliegue del día (`main` `49697fa`)
 
 | Verificación | Resultado | Fuente |
