@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { config } from "dotenv";
 import { PrismaClient } from "../../src/generated/prisma";
 import { login } from "./helpers/auth";
@@ -56,6 +56,14 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
+// El registro ocurre en un `useEffect` tras hidratar: justo después de cargar puede no existir aún, o no tener ningún
+// worker. `ready` espera a que haya uno activo, y para entonces `install` ya guardó el shell.
+async function waitForServiceWorker(page: Page) {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+}
+
 test.describe("PWA-E2E PWA installability and service worker", () => {
   test("PWA-E2E-001 manifest is served with correct fields", async ({ page }) => {
     const response = await page.goto("/manifest.webmanifest");
@@ -85,7 +93,7 @@ test.describe("PWA-E2E PWA installability and service worker", () => {
 
   test("PWA-E2E-002 service worker registers and caches shell", async ({ page }) => {
     await page.goto("/login");
-    await page.waitForLoadState("networkidle");
+    await waitForServiceWorker(page);
 
     const swState = await page.evaluate(async () => {
       if (!("serviceWorker" in navigator)) return "not_supported";
@@ -102,23 +110,7 @@ test.describe("PWA-E2E PWA installability and service worker", () => {
 
   test("PWA-E2E-003 offline fallback page is cached by service worker", async ({ page }) => {
     await page.goto("/login");
-    await page.waitForLoadState("networkidle");
-
-    await page.evaluate(async () => {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg?.installing || reg?.waiting) {
-        await new Promise<void>((resolve) => {
-          const sw = reg.installing || reg.waiting!;
-          if (sw.state === "activated") return resolve();
-          sw.addEventListener("statechange", function handler() {
-            if (sw.state === "activated") {
-              sw.removeEventListener("statechange", handler);
-              resolve();
-            }
-          });
-        });
-      }
-    });
+    await waitForServiceWorker(page);
 
     const offlineCached = await page.evaluate(async () => {
       // Busca en todos los caches del origen: no depende del nombre de la version del SW.

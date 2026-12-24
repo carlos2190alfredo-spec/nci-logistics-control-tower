@@ -36,6 +36,14 @@ async function logout(page: Page) {
   await expect(page).toHaveURL(/\/login$/);
 }
 
+// Margen para lo que hace el servidor tras un clic (subida, escaneo, re-codificar la imagen, generar el PDF): los 5 s por
+// defecto de `expect.poll` se agotan con la máquina cargada y la prueba fallaba con la petición aún en curso.
+const SERVER_ACTION = { timeout: 30_000 };
+
+async function tripStatus(tripId: string) {
+  return (await db.trip.findUnique({ where: { id: tripId }, select: { status: true } }))?.status;
+}
+
 function driverTripCard(page: Page, tripId: string) {
   return page.getByTestId(`driver-trip-card-${tripId}`);
 }
@@ -45,6 +53,8 @@ async function advanceDriver(page: Page, tripId: string, status: string) {
   const card = driverTripCard(page, tripId);
   await card.locator('select[name="nextStatus"]').selectOption(status);
   await card.getByRole("button", { name: "Confirmar acción" }).click();
+  // `networkidle` no espera a la sincronización (la página ya estaba cargada): el paso siguiente espera a la base.
+  await expect.poll(() => tripStatus(tripId), SERVER_ACTION).toBe(status);
   await page.waitForLoadState("networkidle");
 }
 
@@ -138,7 +148,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await page.getByLabel("Booking o referencia").fill(booking);
     await page.getByRole("button", { name: "Crear solicitud" }).click();
     await page.waitForLoadState("networkidle");
-    await expect.poll(async () => db.serviceRequest.count({ where: { origin: uniqueOrigin, destination: uniqueDestination } })).toBe(1);
+    await expect.poll(async () => db.serviceRequest.count({ where: { origin: uniqueOrigin, destination: uniqueDestination } }), SERVER_ACTION).toBe(1);
     await logout(page);
 
     const request = await db.serviceRequest.findFirstOrThrow({
@@ -153,7 +163,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await requestCard.getByRole("button", { name: "Confirmar y convertir" }).click();
     await page.waitForLoadState("networkidle");
 
-    await expect.poll(async () => db.trip.count({ where: { serviceRequestId: request.id } })).toBe(1);
+    await expect.poll(async () => db.trip.count({ where: { serviceRequestId: request.id } }), SERVER_ACTION).toBe(1);
     const trip = await db.trip.findFirstOrThrow({ where: { serviceRequestId: request.id } });
     tripId = trip.id;
     tripReference = trip.reference;
@@ -170,7 +180,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await expect.poll(async () => {
       const assigned = await db.trip.findUnique({ where: { id: tripId }, select: { status: true, driverId: true } });
       return assigned?.driverId ? assigned.status : "UNASSIGNED";
-    }).toBe("ASSIGNED");
+    }, SERVER_ACTION).toBe("ASSIGNED");
     await logout(page);
 
     await login(page, ...users.driver);
@@ -180,12 +190,12 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     // reenviaba «confirmado», el servidor respondía DUPLICATE y la pantalla decía «confirmada» sin que nada cambiara).
     await waitForStreamSettled(page);
     await driverTripCard(page, tripId).getByRole("button", { name: "Confirmar acción" }).click();
-    await expect.poll(async () => (await db.trip.findUnique({ where: { id: tripId }, select: { status: true } }))?.status).toBe("DRIVER_CONFIRMED");
+    await expect.poll(() => tripStatus(tripId), SERVER_ACTION).toBe("DRIVER_CONFIRMED");
     await page.waitForLoadState("networkidle");
     await waitForStreamSettled(page);
     await expect(driverTripCard(page, tripId).getByText(/Acción confirmada por el servidor: «/)).toBeVisible();
     await driverTripCard(page, tripId).getByRole("button", { name: "Confirmar acción" }).click();
-    await expect.poll(async () => (await db.trip.findUnique({ where: { id: tripId }, select: { status: true } }))?.status).toBe("EN_ROUTE_TO_ORIGIN");
+    await expect.poll(() => tripStatus(tripId), SERVER_ACTION).toBe("EN_ROUTE_TO_ORIGIN");
     await page.waitForLoadState("networkidle");
     for (const status of [
       "ARRIVED_AT_ORIGIN",
@@ -203,6 +213,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await driverCard.getByLabel("Descripción interna de incidencia").fill("Demora E2E por espera en terminal.");
     await driverCard.getByLabel("Mensaje para el cliente").fill("Incidencia E2E visible para cliente.");
     await driverCard.getByRole("button", { name: "Reportar" }).click();
+    await expect.poll(() => db.incident.count({ where: { tripId } }), SERVER_ACTION).toBe(1);
     await page.waitForLoadState("networkidle");
 
     const refreshedDriverCard = driverTripCard(page, tripId);
@@ -218,15 +229,18 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await expect(refreshedDriverCard.getByLabel("Nombre del receptor")).toHaveValue("Receptor E2E");
     await expect(refreshedDriverCard.getByLabel("Observación de entrega")).toHaveValue("Entrega E2E sin novedades finales.");
     const pad = refreshedDriverCard.locator("canvas");
-    await pad.scrollIntoViewIfNeeded();
+    // La cabecera fija tapa la parte alta de la ventana: `scrollIntoViewIfNeeded` daba por visible un recuadro que estaba
+    // debajo, el `mouse.down` caía en la cabecera y la firma quedaba vacía. `hover` comprueba que el punto recibe eventos.
+    await pad.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pad.hover({ position: { x: 30, y: 40 } });
     const box = (await pad.boundingBox())!;
-    await page.mouse.move(box.x + 30, box.y + 40);
     await page.mouse.down();
     await page.mouse.move(box.x + 120, box.y + 70, { steps: 8 });
     await page.mouse.move(box.x + 200, box.y + 35, { steps: 8 });
     await page.mouse.up();
+    await expect(refreshedDriverCard.locator('input[name="signatureData"]')).toHaveValue(/^data:image\/png;base64,/);
     await refreshedDriverCard.getByRole("button", { name: "Registrar evidencia y firma" }).click();
-    await expect.poll(async () => (await db.trip.findUnique({ where: { id: tripId }, select: { status: true } }))?.status).toBe("EVIDENCE_SUBMITTED");
+    await expect.poll(() => tripStatus(tripId), SERVER_ACTION).toBe("EVIDENCE_SUBMITTED");
     await page.waitForLoadState("networkidle");
     await logout(page);
 
@@ -236,7 +250,7 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     expect(reported).toMatchObject({ visibleToCustomer: false, customerMessage: "Incidencia E2E visible para cliente." });
     await gotoSettled(page, `/t/panatruck-demo/incidents?ver=revisar`);
     await page.getByTestId(`incident-card-${reported.id}`).filter({ visible: true }).getByRole("button", { name: "Publicar para el cliente" }).click();
-    await expect.poll(async () => (await db.incident.findUniqueOrThrow({ where: { id: reported.id } })).visibleToCustomer).toBe(true);
+    await expect.poll(async () => (await db.incident.findUniqueOrThrow({ where: { id: reported.id } })).visibleToCustomer, SERVER_ACTION).toBe(true);
     await gotoSettled(page, `/t/panatruck-demo/trips?viaje=${tripId}`);
     const proofCard = page.getByTestId(`trip-card-${tripId}`);
     await proofCard.getByRole("button", { name: "Aprobar evidencia y generar POD" }).click();
@@ -244,11 +258,13 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     await expect.poll(async () => {
       const approved = await db.trip.findUnique({ where: { id: tripId }, select: { status: true, proofReady: true } });
       return approved?.proofReady ? approved.status : "POD_PENDING";
-    }).toBe("EVIDENCE_APPROVED");
+    }, SERVER_ACTION).toBe("EVIDENCE_APPROVED");
     await gotoSettled(page, `/t/panatruck-demo/trips?viaje=${tripId}`);
     const closeCard = page.getByTestId(`trip-card-${tripId}`);
     await closeCard.locator('select[name="nextStatus"]').selectOption("CLOSED");
     await closeCard.getByRole("button", { name: "Avanzar" }).click();
+    // Sin esto se cerraba sesión con el cierre aún en curso y el portal podía no decir «Servicio cerrado».
+    await expect.poll(() => tripStatus(tripId), SERVER_ACTION).toBe("CLOSED");
     await page.waitForLoadState("networkidle");
     await logout(page);
 

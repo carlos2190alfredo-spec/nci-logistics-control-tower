@@ -1,7 +1,8 @@
 import { getDb } from "@/lib/server/db";
 import type { FreeTimeResult } from "@/lib/containers/free-time";
 import { containerClocks, type ContainerClocks } from "@/lib/containers/clocks";
-import type { Container } from "@/generated/prisma";
+import { pageBounds } from "@/lib/pagination/parse";
+import type { Container, ContainerStatus } from "@/generated/prisma";
 
 export type ContainerWithFreeTime = Container & { clocks: ContainerClocks; freeTime: FreeTimeResult | null };
 
@@ -9,18 +10,6 @@ export type ContainerWithFreeTime = Container & { clocks: ContainerClocks; freeT
 function withClocks<T extends Container>(container: T, now: Date) {
   const clocks = containerClocks(container, now);
   return { ...container, clocks, freeTime: clocks.current?.result ?? null };
-}
-
-/** Lista los contenedores del tenant con sus relojes calculados (determinista). */
-export async function getContainers(
-  tenantId: string,
-  now: Date = new Date(),
-): Promise<ContainerWithFreeTime[]> {
-  const containers = await getDb().container.findMany({
-    where: { tenantId },
-    orderBy: [{ returnDeadline: "asc" }, { createdAt: "desc" }],
-  });
-  return containers.map((c) => withClocks(c, now));
 }
 
 /** Detalle de un contenedor con sus cargos y relojes. */
@@ -39,17 +28,45 @@ export type ContainerCounts = {
   accruing: number;
 };
 
-/** Métricas de cabecera para el dashboard de contenedores. */
-export function summarizeContainers(rows: ContainerWithFreeTime[]): ContainerCounts {
-  let active = 0;
+const CLOSED_STATUSES: ContainerStatus[] = ["EXPEDIENTE_CERRADO", "CANCELADO"];
+
+/** Cifras de cabecera sobre TODOS los contenedores de la empresa; de los abiertos solo se leen sus relojes. */
+export async function getContainerCounts(tenantId: string, now: Date = new Date()): Promise<ContainerCounts> {
+  const db = getDb();
+  const [total, open] = await Promise.all([
+    db.container.count({ where: { tenantId } }),
+    db.container.findMany({
+      where: { tenantId, status: { notIn: CLOSED_STATUSES } },
+      select: {
+        status: true,
+        availableAt: true,
+        gateOutAt: true,
+        emptyReturnedAt: true,
+        freeDays: true,
+        demurrageFreeDays: true,
+        detentionFreeDays: true,
+      },
+    }),
+  ]);
   let atRisk = 0;
   let accruing = 0;
-  for (const c of rows) {
-    if (c.status === "EXPEDIENTE_CERRADO" || c.status === "CANCELADO") continue;
-    active += 1;
-    const risk = c.freeTime?.risk;
+  for (const container of open) {
+    const risk = containerClocks(container, now).current?.result?.risk;
     if (risk === "RIESGO_PROXIMO" || risk === "RIESGO_ALTO") atRisk += 1;
     if (risk === "CARGO_ACUMULANDOSE") accruing += 1;
   }
-  return { total: rows.length, active, atRisk, accruing };
+  return { total, active: open.length, atRisk, accruing };
+}
+
+/** Una página del listado con sus relojes; `total` y `counts` son los de la empresa (ADR-069). */
+export async function getContainersPage(tenantId: string, requested: number, now: Date = new Date()) {
+  const counts = await getContainerCounts(tenantId, now);
+  const { skip, take, ...bounds } = pageBounds(counts.total, requested);
+  const rows = await getDb().container.findMany({
+    where: { tenantId },
+    orderBy: [{ returnDeadline: "asc" }, { createdAt: "desc" }, { id: "desc" }],
+    skip,
+    take,
+  });
+  return { rows: rows.map((container) => withClocks(container, now)), counts, total: counts.total, ...bounds };
 }

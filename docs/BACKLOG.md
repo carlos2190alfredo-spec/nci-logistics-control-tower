@@ -37,8 +37,9 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 ## Pendiente técnico
 
 - `@smithy/core` 3.29.2 sigue marcada como obsoleta (fallo al ocultar datos con un logger propio). Ningún cliente S3 del proyecto usa logger propio: sin exposición. Subirlo con el próximo salto del SDK de AWS, probando contra el almacenamiento real.
-- `service-workflow.spec.ts`: 1 falla intermitente de 9 corridas sin causa registrada.
-- Listados de contenedores, carga peligrosa y cumplimiento sin paginar (se dibujan 1 000 filas).
+- `ATTACHMENT-E2E-004` falló una vez con `read ECONNRESET` (carga de la máquina ~250), probablemente por reutilizar una conexión que el servidor acababa de cerrar. No se reprodujo en las repeticiones siguientes; sin corregir.
+- Las auditorías de varias acciones se escriben después de la transacción: si el proceso muere en medio, el cambio queda sin rastro.
+- Cumplimiento: los contadores y el orden se calculan leyendo todos los documentos de la empresa (lectura reducida). Con decenas de miles habrá que llevarlo a la base.
 - Mejora del render visual de la firma en el POD PDF.
 - `actions.ts` demasiado grande (solo refactor; no se recomienda ahora).
 

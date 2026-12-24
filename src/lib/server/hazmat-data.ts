@@ -6,14 +6,8 @@ import {
   type EvaluatedDoc,
 } from "@/lib/hazmat/requirements";
 import { evaluateHazmatReadiness, type HazmatReadiness } from "@/lib/hazmat/readiness";
+import { pageBounds } from "@/lib/pagination/parse";
 import type { ComplianceEntityType, HazmatShipment } from "@/generated/prisma";
-
-export async function getHazmatShipments(tenantId: string): Promise<HazmatShipment[]> {
-  return getDb().hazmatShipment.findMany({
-    where: { tenantId },
-    orderBy: { createdAt: "desc" },
-  });
-}
 
 export async function getHazmatShipment(tenantId: string, id: string) {
   return getDb().hazmatShipment.findFirst({ where: { id, tenantId } });
@@ -82,16 +76,33 @@ export type HazmatCounts = {
   needsReview: number;
 };
 
-export function summarizeHazmat(rows: HazmatShipment[]): HazmatCounts {
-  let active = 0;
-  let blocked = 0;
-  let needsReview = 0;
-  for (const s of rows) {
-    if (s.status !== "EXPEDIENTE_CERRADO" && s.status !== "CANCELADA") active += 1;
-    if (s.complianceState === "NO_CUMPLE") blocked += 1;
-    if (s.complianceState === "NO_VERIFICADO" || s.complianceState === "REQUIERE_APROBACION") {
-      needsReview += 1;
-    }
+/** Cifras de cabecera sobre TODAS las órdenes de la empresa, agregadas en la base. */
+export async function getHazmatCounts(tenantId: string): Promise<HazmatCounts> {
+  const groups = await getDb().hazmatShipment.groupBy({
+    by: ["status", "complianceState"],
+    where: { tenantId },
+    _count: { _all: true },
+  });
+  const counts: HazmatCounts = { total: 0, active: 0, blocked: 0, needsReview: 0 };
+  for (const { status, complianceState, _count } of groups) {
+    const n = _count._all;
+    counts.total += n;
+    if (status !== "EXPEDIENTE_CERRADO" && status !== "CANCELADA") counts.active += n;
+    if (complianceState === "NO_CUMPLE") counts.blocked += n;
+    if (complianceState === "NO_VERIFICADO" || complianceState === "REQUIERE_APROBACION") counts.needsReview += n;
   }
-  return { total: rows.length, active, blocked, needsReview };
+  return counts;
+}
+
+/** Una página de órdenes, las más recientes primero; `total` y `counts` son los de la empresa (ADR-069). */
+export async function getHazmatPage(tenantId: string, requested: number) {
+  const counts = await getHazmatCounts(tenantId);
+  const { skip, take, ...bounds } = pageBounds(counts.total, requested);
+  const rows = await getDb().hazmatShipment.findMany({
+    where: { tenantId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip,
+    take,
+  });
+  return { rows, counts, total: counts.total, ...bounds };
 }

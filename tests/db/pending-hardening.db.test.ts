@@ -28,12 +28,12 @@ vi.mock("@/lib/server/mail", () => ({ sendMail: () => new Promise(() => undefine
 
 import { buildTenantContext } from "@/lib/ai/context-builder";
 import { getComplianceOverview, getTripsEligibility } from "@/lib/server/compliance-data";
-import { getContainers, summarizeContainers } from "@/lib/server/container-data";
+import { getContainerCounts } from "@/lib/server/container-data";
 import { approveComplianceExceptionAction } from "@/lib/server/exception-actions";
 import { idleActionResult } from "@/lib/server/action-result";
 import { listVehicles } from "@/lib/server/fleet-data";
 import { addFinancialEntryAction } from "@/lib/server/finance-actions";
-import { getHazmatShipments, summarizeHazmat } from "@/lib/server/hazmat-data";
+import { getHazmatCounts } from "@/lib/server/hazmat-data";
 import { saveIntegrationConfigAction } from "@/lib/server/integration-actions";
 import { deactivateMfaAction } from "@/lib/server/mfa-actions";
 import { requestResetAction } from "@/lib/server/password-reset-actions";
@@ -183,8 +183,8 @@ describe("cifras sobre todo, no sobre las primeras filas (DB-15)", () => {
     await db.complianceDocument.create({
       data: { tenantId: other.id, entityType: "VEHICULO", entityId: "ULTIMO", documentType: "Seguro", name: "Seguro", status: "VIGENTE", blocksDispatch: true, expiresAt: new Date("2020-01-01T00:00:00Z") },
     });
-    expect(summarizeContainers(await getContainers(other.id)).total).toBe(1_001);
-    expect(summarizeHazmat(await getHazmatShipments(other.id)).total).toBe(1_001);
+    expect((await getContainerCounts(other.id)).total).toBe(1_001);
+    expect((await getHazmatCounts(other.id)).total).toBe(1_001);
     const overview = await getComplianceOverview(other.id);
     expect(Object.values(overview.counts).reduce((sum, n) => sum + n, 0)).toBe(2_001);
     const lights = await getTripsEligibility(other.id, [{ id: "t", driver: null, vehicle: { code: "ULTIMO", plate: "ZZ" } }]);

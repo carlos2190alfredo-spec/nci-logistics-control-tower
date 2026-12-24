@@ -1,5 +1,27 @@
 # VERIFICATION LATEST
 
+## 2026-12-24 — Listados paginados y pruebas E2E intermitentes, rama `feat/paginar-listados-e2e-estables` (con `main` `26e3e16`)
+
+Todo en local (bases propias `nci_paginas` y `nci_paginas_full`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| 9 pruebas de BD de paginación antes de escribir el código | 9 fallan |
+| Pruebas anteriores con la condición forzada (firma bajo la cabecera, envío lento, registro lento del service worker, auditoría lenta) | Fallan: `E2E-FLOW-001`, `PWA-E2E-002`, `PWA-E2E-003`, `SVC-KM-001`, `SVC-KM-002` |
+| Pruebas corregidas con la misma condición | Pasan (la de auditoría lenta, repetida con la versión final) |
+| `service-workflow` y `pwa-photo-sync` ×6, sin reintentos (antes de traer `main`) | 102 de 102 |
+| `service-workflow` ×3, sin reintentos (con `main` traído) | 12 de 12 |
+| `service-due-km` ×6, sin reintentos | 18 de 18 (una corrección anterior mía agotaba el tiempo en `SVC-KM-002`; arreglada antes de esta corrida) |
+| `tsc --noEmit`, `eslint` | Sin errores |
+| `pnpm test` | 2294 de 2294 |
+| `pnpm test:db` | 317 de 317 |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa contra `next start` en UTC, sin reintentos | 202 de 202 |
+| CI y E2E de GitHub | Ver el PR |
+| No verificado | Los listados paginados en la nube y en un teléfono real |
+
+---
+
 ## 2026-12-23 — Foto para aprobar y mensajes revisados (ADR-077), rama `claude/pod-foto-liberada-mensaje-incidente`
 
 Todo en local (bases propias `nci_pod` y `nci_pod_e2e`), sin tocar la nube. Con `main` en `74b5787` (PR #44) traído.
