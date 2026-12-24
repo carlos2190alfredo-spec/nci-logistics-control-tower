@@ -76,7 +76,11 @@ export function generateTotpUri(secret: string, userEmail: string): string {
   return totp.toString();
 }
 
-export function verifyTotpCode(secret: string, code: string): boolean {
+/**
+ * Paso de 30 s al que pertenece el código (el actual, el anterior o el siguiente), o `null` si no corresponde a ninguno.
+ * Que coincida NO basta para aceptarlo: hay que canjear el paso para que no sirva dos veces (`verifyMfaCode`, ADR-076).
+ */
+export function matchTotpStep(secret: string, code: string): number | null {
   const totp = new TOTP({
     issuer: TOTP_ISSUER,
     algorithm: "SHA1",
@@ -84,8 +88,9 @@ export function verifyTotpCode(secret: string, code: string): boolean {
     period: 30,
     secret,
   });
-  const delta = totp.validate({ token: code, window: 1 });
-  return delta !== null;
+  const timestamp = Date.now();
+  const delta = totp.validate({ token: code, window: 1, timestamp });
+  return delta === null ? null : totp.counter({ timestamp }) + delta;
 }
 
 export function generateRecoveryCodes(): string[] {

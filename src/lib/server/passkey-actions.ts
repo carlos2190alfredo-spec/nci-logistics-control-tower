@@ -78,7 +78,7 @@ async function reauthenticate(userId: string, formData: FormData, { allowRecover
       : allowRecovery && (await verifyRecoveryCode(userId, code)).valid);
   if (!ok) {
     await audit({ actorId: userId, actorRole: "USER", action: "mfa.reauth_failed", entity: "User", entityId: userId });
-    return "Contraseña o código incorrectos.";
+    return "Contraseña o código incorrectos. Si ya usó ese código, espere el siguiente.";
   }
   return null;
 }

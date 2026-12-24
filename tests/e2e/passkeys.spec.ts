@@ -1,9 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { config } from "dotenv";
-import { TOTP } from "otpauth";
 import { PrismaClient } from "../../src/generated/prisma";
 import { hashRecoveryCode } from "../../src/lib/server/mfa-crypto";
-import { login, SEED_TOTP_SECRET } from "./helpers/auth";
+import { login, totpCodeFor } from "./helpers/auth";
 import { createThrowawayTenant, destroyThrowawayTenant, type ThrowawayTenant } from "./helpers/tenant-factory";
 
 /**
@@ -17,7 +16,7 @@ const db = new PrismaClient();
 let tenant: ThrowawayTenant;
 let ownerId: string;
 
-const totpNow = () => new TOTP({ secret: SEED_TOTP_SECRET, algorithm: "SHA1", digits: 6, period: 30 }).generate();
+const totpNow = () => totpCodeFor(tenant.owner.email);
 
 async function passwordStep(page: Page) {
   await page.goto("/login", { waitUntil: "domcontentloaded" });
@@ -60,13 +59,13 @@ test("PASSKEY-001 alta con contraseña y código, entrada con la llave, y baja",
   await card.locator("summary", { hasText: "Agregar huella o llave" }).click();
   await card.getByLabel("Nombre para reconocerla").fill("Huella de prueba");
   await card.getByLabel("Su contraseña").fill("no-es-la-contraseña");
-  await card.getByLabel("Código del autenticador").fill(totpNow());
+  await card.getByLabel("Código del autenticador").fill(await totpNow());
   await card.getByRole("button", { name: "Agregar huella o llave" }).click();
   await expect(card).toContainText("Contraseña o código incorrectos", { timeout: 30_000 });
   expect(await db.webauthnCredential.count({ where: { userId: ownerId } })).toBe(0);
 
   await card.getByLabel("Su contraseña").fill(tenant.owner.password);
-  await card.getByLabel("Código del autenticador").fill(totpNow());
+  await card.getByLabel("Código del autenticador").fill(await totpNow());
   await card.getByRole("button", { name: "Agregar huella o llave" }).click();
   await expect(card.getByTestId("passkey-row")).toContainText("Huella de prueba", { timeout: 30_000 });
   await expect(card.getByTestId("passkey-row")).toContainText("aún sin usar");
@@ -83,7 +82,7 @@ test("PASSKEY-001 alta con contraseña y código, entrada con la llave, y baja",
   // El código de siempre sigue sirviendo.
   await context.clearCookies();
   await passwordStep(page);
-  await page.getByLabel("Código de verificación").fill(totpNow());
+  await page.getByLabel("Código de verificación").fill(await totpNow());
   await page.getByRole("button", { name: "Verificar" }).click();
   await page.waitForURL(new RegExp(`/t/${tenant.slug}`), { timeout: 60_000 });
 

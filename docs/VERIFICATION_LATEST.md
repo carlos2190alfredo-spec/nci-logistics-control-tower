@@ -1,5 +1,33 @@
 # VERIFICATION LATEST
 
+## 2026-12-24 — Código TOTP de un solo uso, rama `feat/totp-un-solo-uso` (ADR-076)
+
+Todo en local (bases propias), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| 10 pruebas de BD nuevas antes del cambio | 7 fallan (entran 8 peticiones simultáneas; 4 activaciones crean 4 juegos de códigos) |
+| Las mismas después | 10 de 10 |
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2285 de 2285 |
+| `pnpm test:db` | 300 de 300 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| Primera E2E completa local, `next start` en UTC | 183 pasan, 3 inestables, **3 fallan**, 10 no corren. Carga de la máquina hasta 206 (12 núcleos). `SEC-AUTH-005` (nueva) pasa; ningún fallo es en el acceso |
+| Plan de Neon (`docs/MERGE_PLAN_ADR076.md`) | Ensayado en local, no en Neon |
+| Con `main` `26e3e16` traído (`f19c668`): `lint`, `tsc`, `build`, `security:check` | Correctos |
+| `pnpm test` / `pnpm test:db` sobre `f19c668` | 2294 de 2294 / 318 de 318 |
+| E2E completa repetida, `next start` en UTC, `f19c668`, servidor de esta rama | **201 de 201**, sin reintentos ni inestables (11,2 min) |
+| CI y E2E de GitHub sobre `f19c668` (PR #46) | 5 de 5 en verde; no ejecutan `pnpm test:db` |
+| No verificado | Neon, staging y Production; un teléfono real con su aplicación de códigos |
+
+La primera E2E es anterior a traer `main`; se repitió con la máquina libre (carga 13 al arrancar).
+
+Después se trajo `main` `9ec435d` (PR #47), merge `e8c0cec`; solo chocaron documentos. Sobre `e8c0cec`: `lint`, `tsc`,
+`build`, `security:check` y `security:audit` correctos; `pnpm test` 2294 de 2294; `pnpm test:db` 327 de 327; E2E completa
+contra `next start` en UTC **203 de 203**, sin reintentos (14,1 min).
+
+---
+
 ## 2026-12-24 — Listados paginados y pruebas E2E intermitentes, rama `feat/paginar-listados-e2e-estables` (con `main` `26e3e16`)
 
 Todo en local (bases propias `nci_paginas` y `nci_paginas_full`), sin tocar la nube.

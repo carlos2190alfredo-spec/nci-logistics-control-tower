@@ -16,7 +16,7 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 ### Cuentas y planes
 - Funciones de plan que no se aplican (AUTZ-06). Propuesta: aplicarlas al vender planes distintos.
 - Revalidación reciente (ADR-019) sin usar en acciones sensibles (SEG-08). Propuesta: exigirla en roles, integraciones y anulaciones.
-- Un código TOTP se puede reutilizar dentro de su ventana (SEG-07): pide una columna y migrar la nube.
+- ~~Un código TOTP se puede reutilizar dentro de su ventana (SEG-07).~~ Hecho en ADR-076; falta migrar la nube y fusionar (`docs/MERGE_PLAN_ADR076.md`).
 
 ### Datos y modelo
 - Estado de activos como enum y documentos de cumplimiento enlazados por UUID: piden migración.
