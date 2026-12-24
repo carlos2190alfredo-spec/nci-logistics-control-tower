@@ -1,6 +1,8 @@
 # CURRENT STATE
 
-Fecha: 2026-12-23
+Fecha: 2026-12-24
+
+> **En PR sin fusionar (rama `feat/paginar-listados-e2e-estables`, sin migración, sin tocar la nube):** contenedores, carga peligrosa y cumplimiento se paginan de 20 en 20, con contadores de toda la empresa (adenda de ADR-069); las descargas CSV siguen completas. Además se corrigieron tres pruebas E2E intermitentes (firma bajo la cabecera, esperas cortas, service worker y auditoría leídos antes de tiempo); solo cambian las pruebas.
 
 > **En PR en borrador (rama `feat/ubicacion-en-vivo`, con migración sin aplicar en la nube) — ADR-073:** ubicación en vivo del conductor. Módulo `live_position` apagado y **bloqueado** hasta que se declare revisado el texto de consentimiento (`LIVE_LOCATION_LEGAL_REVIEW`). Consentimiento propio y revocable, pausa en el servidor, solo durante un viaje en curso, borrado antes de 7 días, visible para propietario, administrador y operaciones. Envía la pantalla abierta o Traccar Client (**sin probar en un teléfono**). La migración se aplica antes de fusionar. No fusionado.
 

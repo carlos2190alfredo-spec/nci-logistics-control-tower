@@ -1,5 +1,14 @@
 # SESSION LOG
 
+## 2026-12-24 — Listados paginados y pruebas E2E intermitentes
+
+- Sesión derivada; rama `feat/paginar-listados-e2e-estables` desde `origin/main` `49697fa`, base local nueva `nci_paginas`. Sin tocar la nube ni los archivos del segundo factor.
+- Las 9 pruebas de base de datos de la paginación fallaron antes de escribir el código.
+- Se reprodujeron las tres pruebas intermitentes repitiéndolas sin reintentos; la causa se leyó en las trazas y se confirmó forzando cada condición.
+- El puerto 3000 lo ocupaba otro proyecto del dueño: las repeticiones se hicieron en el 3300.
+
+---
+
 ## 2026-12-23 — Huella o llave de acceso (ADR-074)
 
 - Pedido por el dueño (relayado por la sesión coordinadora). Rama `feat/llaves-webauthn` desde `origin/main` `6de6aa8`, base local propia, PR en borrador sin fusionar.

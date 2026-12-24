@@ -1,5 +1,15 @@
 # HANDOFF LATEST
 
+## 2026-12-24 — Listados paginados y pruebas E2E estables (rama `feat/paginar-listados-e2e-estables`)
+
+- Sin migración, sin variables, sin tocar la nube. PR sin fusionar.
+- Listados de contenedores, carga peligrosa y cumplimiento: 20 por página (`?page=N`), contadores sobre toda la empresa, sin el aviso de tope de 1 000. Adenda en ADR-069.
+- Causas de las intermitencias, todas en las pruebas: (1) la firma se dibujaba bajo la cabecera fija; (2) `expect.poll` de 5 s con la subida aún en curso; (3) service worker consultado antes de registrarse; (4) auditoría leída antes de escribirse.
+- Para demostrarlo se forzó cada condición (retraso en la base local, en la petición y en el registro, y el lienzo bajo la cabecera): las pruebas anteriores fallan y las corregidas pasan.
+- El `.env.local` de una copia de trabajo para `next start` necesita `APP_ENV=local`; en otro puerto, también `NEXT_PUBLIC_APP_URL` y `ALLOWED_ORIGINS`.
+
+---
+
 ## 2026-12-23 — Ubicación en vivo del conductor en PR en borrador (ADR-073)
 
 - Rama `feat/ubicacion-en-vivo` desde `6de6aa8`. Migración `20261223045502_live_location` (tres tablas nuevas), aplicada solo en una base local propia. Sin servicios, claves ni costos; nada tocado en la nube.

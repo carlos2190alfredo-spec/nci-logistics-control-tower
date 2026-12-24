@@ -39,6 +39,14 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
+// La acción escribe la auditoría DESPUÉS de la transacción: se espera la fila concreta, no «la última» en cuanto cambia
+// la lectura (con el equipo cargado todavía era la anterior).
+async function odometerAudit(path: string, equals: string | boolean) {
+  const where = { tenantId: tenant.id, action: "vehicle.odometer", after: { path: [path], equals } };
+  await expect.poll(() => db.auditLog.count({ where }), { timeout: 30_000 }).toBe(1);
+  return db.auditLog.findFirstOrThrow({ where });
+}
+
 const reading = async () => (await db.vehicle.findFirstOrThrow({ where: { tenantId: tenant.id, code: ASSET } })).odometerKm;
 
 test("SVC-KM-001 el aviso por km depende de la lectura del odómetro y se corrige con «corrección»", async ({ page }) => {
@@ -95,8 +103,8 @@ test("SVC-KM-001 el aviso por km depende de la lectura del odómetro y se corrig
   await form.locator('input[name="correction"]').check();
   await form.getByRole("button", { name: "Registrar odómetro" }).click();
   await expect.poll(reading, { timeout: 30_000 }).toBe(90_000);
-  const audit = await db.auditLog.findFirstOrThrow({ where: { tenantId: tenant.id, action: "vehicle.odometer" }, orderBy: { createdAt: "desc" } });
-  expect(JSON.stringify(audit.after)).toContain("correction");
+  const audit = await odometerAudit("correction", true);
+  expect(audit.after).toMatchObject({ odometerKm: 90_000, source: "manual", correction: true });
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(dueRow).toHaveCount(0);
 
@@ -124,8 +132,8 @@ test("SVC-KM-002 completar una orden con odómetro actualiza la lectura del veh�
   const row = page.locator("tr:visible", { hasText: "Servicio por km" }).first();
   await row.getByRole("button", { name: "Completar" }).click();
   await expect.poll(reading, { timeout: 30_000 }).toBe(111_000);
-  const audit = await db.auditLog.findFirstOrThrow({ where: { tenantId: tenant.id, action: "vehicle.odometer" }, orderBy: { createdAt: "desc" } });
-  expect(JSON.stringify(audit.after)).toContain("maintenance_order");
+  const audit = await odometerAudit("orderId", order.id);
+  expect(audit.after).toMatchObject({ odometerKm: 111_000, source: "maintenance_order" });
   expect((await db.maintenanceOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("COMPLETADO");
   // La lectura se fecha con la creación de la orden (cuando se tomó), no con «hoy».
   const stamped = await db.vehicle.findFirstOrThrow({ where: { tenantId: tenant.id, code: ASSET } });
@@ -151,14 +159,19 @@ test("SVC-KM-002 completar una orden con odómetro actualiza la lectura del veh�
   await expect(staleButton).toBeVisible({ timeout: 60_000 });
   await page.locator("tr:visible", { hasText: "Orden doble" }).first().getByRole("button", { name: "Completar" }).click();
   await expect.poll(reading, { timeout: 30_000 }).toBe(120_000);
+  const transitions = () => db.auditLog.count({ where: { tenantId: tenant.id, action: "maintenance.transition", entityId: twice.id } });
+  await expect.poll(transitions, { timeout: 30_000 }).toBe(1);
   const done = await db.maintenanceOrder.findUniqueOrThrow({ where: { id: twice.id } });
   await db.vehicle.updateMany({ where: { tenantId: tenant.id, code: ASSET }, data: { odometerKm: 100_000 } });
+  // `networkidle` se resolvía al instante y las comprobaciones podían correr antes de que llegara el segundo envío.
+  const staleResponse = stale.waitForResponse((r) => r.request().method() === "POST" && r.url().includes(`/t/${tenant.slug}/maintenance`), { timeout: 30_000 });
   await staleButton.click();
-  await stale.waitForLoadState("networkidle");
+  // Las cabeceras llevan la redirección de la acción, así que ya terminó de escribir (el cuerpo no se llega a leer).
+  expect((await staleResponse).headers()["x-action-redirect"]).toContain("/maintenance");
   const after = await db.maintenanceOrder.findUniqueOrThrow({ where: { id: twice.id } });
   expect(after.completedAt?.getTime()).toBe(done.completedAt?.getTime());
   expect(await reading()).toBe(100_000);
-  expect(await db.auditLog.count({ where: { tenantId: tenant.id, action: "maintenance.transition", entityId: twice.id } })).toBe(1);
+  expect(await transitions()).toBe(1);
 });
 
 test("SVC-KM-003 un despachador no ve ni puede registrar el odómetro", async ({ page }) => {
