@@ -1670,6 +1670,8 @@ model UserMfaSecret {
   verified        Boolean   @default(false)
   createdAt       DateTime  @default(now()) @map("created_at")
   verifiedAt      DateTime? @map("verified_at")
+  /// Paso de 30 s del último código TOTP aceptado: ese y los anteriores ya no sirven (ADR-076).
+  lastTotpStep    Int?      @map("last_totp_step")
   user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_mfa_secrets")

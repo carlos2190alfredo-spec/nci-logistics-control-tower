@@ -104,7 +104,7 @@ export async function verifyMfaLoginAction(_: { error: string } | null, formData
       entity: "Session",
       entityId: session.id,
     });
-    return { error: "Código incorrecto. Intente de nuevo." };
+    return { error: "Código incorrecto o ya usado. Espere el siguiente e intente de nuevo." };
   }
 
   await promoteSessionToMfaVerified(session.id);
@@ -188,7 +188,7 @@ export async function deactivateMfaAction(_: { error: string } | { ok: boolean }
   if (!code || typeof code !== "string") return { error: "Ingrese un código TOTP." };
 
   const mfaResult = await verifyMfaCode(user.id, code);
-  if (!mfaResult.valid) return { error: "Código TOTP incorrecto." };
+  if (!mfaResult.valid) return { error: "Código TOTP incorrecto o ya usado. Espere el siguiente." };
 
   const result = await deactivateMfa(user.id);
   if ("error" in result) return { error: "MFA no está activado." };
@@ -213,7 +213,7 @@ export async function regenerateCodesAction(_: { error: string } | { recoveryCod
   if (!code || typeof code !== "string") return { error: "Ingrese un código TOTP." };
 
   const mfaResult = await verifyMfaCode(user.id, code);
-  if (!mfaResult.valid) return { error: "Código TOTP incorrecto." };
+  if (!mfaResult.valid) return { error: "Código TOTP incorrecto o ya usado. Espere el siguiente." };
 
   const result = await regenerateRecoveryCodes(user.id);
   if ("error" in result) return { error: "MFA no está activado." };
@@ -249,7 +249,7 @@ export async function requireRecentMfaOrPasswordAction(_: unknown, formData: For
     if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
 
     const mfaResult = await verifyMfaCode(user.id, code);
-    if (!mfaResult.valid) return { error: "Código incorrecto." };
+    if (!mfaResult.valid) return { error: "Código incorrecto o ya usado. Espere el siguiente." };
 
     const session = await getPartialSession();
     if (session) {

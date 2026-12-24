@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-23
 
+> **En PR (rama `feat/totp-un-solo-uso`, con migración sin aplicar en la nube) — ADR-076:** un código TOTP aceptado no vuelve a servir para la cuenta, ni uno anterior a él, también con peticiones simultáneas. Tras usar un código hay que esperar al siguiente (hasta 30 s). La migración `20261223180000_totp_single_use` se aplica **antes** de fusionar: sin la columna no puede entrar nadie. Plan: `docs/MERGE_PLAN_ADR076.md`. No fusionado.
+
 > **En PR en borrador (rama `feat/ubicacion-en-vivo`, con migración sin aplicar en la nube) — ADR-073:** ubicación en vivo del conductor. Módulo `live_position` apagado y **bloqueado** hasta que se declare revisado el texto de consentimiento (`LIVE_LOCATION_LEGAL_REVIEW`). Consentimiento propio y revocable, pausa en el servidor, solo durante un viaje en curso, borrado antes de 7 días, visible para propietario, administrador y operaciones. Envía la pantalla abierta o Traccar Client (**sin probar en un teléfono**). La migración se aplica antes de fusionar. No fusionado.
 
 > **PR #38 fusionado en `main` (`bd3c67e`), con su migración aplicada en Neon (dato de la sesión principal) — ADR-074:** huella o llave de acceso (WebAuthn) como segundo factor adicional al código TOTP; el TOTP y los códigos de recuperación no cambian. Alta y baja piden contraseña y código; los desafíos son de un solo uso. Las llaves quedan atadas al dominio configurado. La migración se aplica antes de fusionar. No probado con un aparato físico. No fusionado.

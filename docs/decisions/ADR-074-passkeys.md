@@ -21,7 +21,7 @@ Fecha: 2026-12-23 · Estado: **Aceptado** (rama en PR, sin fusionar). Cierra el 
 - En una dirección distinta de la configurada (por ejemplo una vista previa de Vercel) la llave no funciona; el código sí.
 - Dos tablas nuevas (`webauthn_credentials`, `webauthn_challenges`), con RLS. La migración se aplica **antes** de fusionar: desactivar o activar el TOTP también las toca.
 - El proyecto de Vercel usa Node 22.x (leído el 2026-12-23), compatible con la librería.
-- **Debilidad anterior que sigue abierta (SEG-07):** un código TOTP sirve más de una vez mientras está vigente, también para registrar una llave. Pide una columna para recordar el último usado.
+- **Debilidad anterior que sigue abierta (SEG-07):** un código TOTP sirve más de una vez mientras está vigente, también para registrar una llave. Pide una columna para recordar el último usado. **Cerrada en ADR-076.**
 - No probado con una huella o llave física: la E2E usa el autenticador virtual de Chromium y las pruebas de BD firman con claves ES256 generadas en la prueba.
 
 ## Decisiones del dueño (con propuesta)

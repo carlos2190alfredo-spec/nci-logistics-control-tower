@@ -1,5 +1,14 @@
 # SESSION LOG
 
+## 2026-12-23 — Código TOTP de un solo uso (ADR-076)
+
+- Tarea de la sesión coordinadora. Rama `feat/totp-un-solo-uso` desde `origin/main` `49697fa`, base local propia (`nci_totp`), PR sin fusionar.
+- Las pruebas de base de datos fallaron antes del cambio (7 de 10: entraban 8 peticiones simultáneas con el mismo código y 4 activaciones a la vez creaban 4 juegos de códigos de recuperación).
+- Plan de Neon ensayado en local con un rol sin superusuario: se vio que sin la columna no entra nadie, tampoco las cuentas sin MFA.
+- Sin tocar la nube.
+
+---
+
 ## 2026-12-23 — Huella o llave de acceso (ADR-074)
 
 - Pedido por el dueño (relayado por la sesión coordinadora). Rama `feat/llaves-webauthn` desde `origin/main` `6de6aa8`, base local propia, PR en borrador sin fusionar.

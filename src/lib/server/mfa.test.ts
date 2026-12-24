@@ -4,7 +4,7 @@ import { TOTP } from "otpauth";
 import {
   generateTotpSecret,
   generateTotpUri,
-  verifyTotpCode,
+  matchTotpStep,
   generateRecoveryCodes,
   hashRecoveryCode,
 } from "./mfa-crypto";
@@ -45,18 +45,19 @@ describe("TOTP code verification", () => {
       period: 30,
       secret,
     });
-    const code = totp.generate();
-    expect(verifyTotpCode(secret, code)).toBe(true);
+    const step = totp.counter();
+    // El paso devuelto es el del código, aunque el periodo cambie entre generarlo y comprobarlo.
+    expect(matchTotpStep(secret, totp.generate())).toBeGreaterThanOrEqual(step);
   });
 
   it("rejects an invalid code", () => {
     const secret = generateTotpSecret();
-    expect(verifyTotpCode(secret, "000000")).toBe(false);
+    expect(matchTotpStep(secret, "000000")).toBeNull();
   });
 
   it("rejects non-numeric codes", () => {
     const secret = generateTotpSecret();
-    expect(verifyTotpCode(secret, "abcdef")).toBe(false);
+    expect(matchTotpStep(secret, "abcdef")).toBeNull();
   });
 });
 

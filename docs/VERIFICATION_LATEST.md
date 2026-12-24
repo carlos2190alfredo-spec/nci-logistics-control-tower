@@ -1,5 +1,20 @@
 # VERIFICATION LATEST
 
+## 2026-12-24 — Código TOTP de un solo uso, rama `feat/totp-un-solo-uso` (ADR-076)
+
+Todo en local (bases propias), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| 10 pruebas de BD nuevas antes del cambio | 7 fallan (entran 8 peticiones simultáneas; 4 activaciones crean 4 juegos de códigos) |
+| Las mismas después | 10 de 10 |
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2285 de 2285 |
+| `pnpm test:db` | 300 de 300 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| Primera E2E completa local, `next start` en UTC | 183 pasan, 3 inestables, **3 fallan**, 10 no corren. Carga de la máquina hasta 206 (12 núcleos). `SEC-AUTH-005` (nueva) pasa; ningún fallo es en el acceso |
+| Plan de Neon (`docs/MERGE_PLAN_ADR076.md`) | Ensayado en local, no en Neon |
+
 ## 2026-12-23 — Ubicación en vivo del conductor, rama `feat/ubicacion-en-vivo`
 
 Todo en local (base propia `nci_vivo`), sin tocar la nube.
