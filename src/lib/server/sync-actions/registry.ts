@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { Prisma, TenantRole } from "@/generated/prisma";
 import { ErrorCodes } from "@/lib/server/errors";
-import { INCIDENT_REPORT_ROLES } from "@/lib/domain/incident-followup";
+import { INCIDENT_REPORT_ROLES, isCustomerMessagePending, publishesCustomerMessage } from "@/lib/domain/incident-followup";
+import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
 
 export type SyncCtx = {
@@ -13,7 +14,13 @@ export type SyncCtx = {
 };
 
 export type SyncHandlerResult =
-  | { ok: true; entityId: string; audit: { action: string; entity: string; after: Record<string, unknown> } }
+  | {
+      ok: true;
+      entityId: string;
+      audit: { action: string; entity: string; after: Record<string, unknown> };
+      /** Avisos: corren solo si la transacción confirmó. */
+      afterCommit?: () => Promise<void>;
+    }
   | { ok: false; errorCode: string; retryable: boolean };
 
 /**
@@ -46,7 +53,7 @@ const reportIncidentHandler: SyncHandler = async (ctx, formData, tx) => {
       formData.get("internalDescription") ||
       formData.get("customerMessage") ||
       "Incidencia registrada.",
-    customerMessage: formData.get("customerMessage")?.toString() || undefined,
+    customerMessage: formData.get("customerMessage")?.toString().trim() || undefined,
   });
 
   const trip = await tx.trip.findFirst({
@@ -55,7 +62,7 @@ const reportIncidentHandler: SyncHandler = async (ctx, formData, tx) => {
       tenantId: ctx.tenantId,
       ...(ctx.role === "DRIVER" ? { driver: { userId: ctx.userId }, status: { notIn: [...TERMINAL_TRIP_STATUSES] } } : {}),
     },
-    select: { id: true, customerAccountId: true },
+    select: { id: true, customerAccountId: true, reference: true },
   });
   if (!trip) return { ok: false, errorCode: ErrorCodes.RESOURCE_NOT_FOUND, retryable: false };
 
@@ -68,11 +75,19 @@ const reportIncidentHandler: SyncHandler = async (ctx, formData, tx) => {
       priority: "MEDIUM",
       internalDescription: parsed.internalDescription,
       customerMessage: parsed.customerMessage ?? null,
-      visibleToCustomer: Boolean(parsed.customerMessage),
+      // ADR-077: el mensaje del conductor no sale hasta que operaciones lo revise.
+      visibleToCustomer: publishesCustomerMessage(ctx.role, parsed.customerMessage),
     },
   });
 
-  return { ok: true, entityId: incident.id, audit: { action: "incident.create.sync", entity: "Incident", after: parsed } };
+  return {
+    ok: true,
+    entityId: incident.id,
+    audit: { action: "incident.create.sync", entity: "Incident", after: parsed },
+    afterCommit: isCustomerMessagePending(incident)
+      ? () => notifyCustomerMessageToReview({ tenantId: ctx.tenantId, customerAccountId: trip.customerAccountId, tripReference: trip.reference })
+      : undefined,
+  };
 };
 
 // ---------------------------------------------------------------------------

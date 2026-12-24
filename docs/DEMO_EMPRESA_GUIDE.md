@@ -35,7 +35,7 @@ Hace el dueño, con su cuenta de plataforma y su MFA:
 | 2 | Operaciones | En **Solicitudes**, **Confirmar y convertir** | Pasa a «Por asignar» en el Resumen |
 | 3 | Operaciones | En **Viajes activos**, elegir vehículo, equipo y conductor y pulsar **Asignar** | Estado «Asignado»; si hay conflicto de agenda o un vencimiento, el motivo se explica |
 | 4 | Operaciones | Escribir la **hora de llegada** y **Guardar** | El cliente la ve en su portal |
-| 5 | Conductor (teléfono) | Abrir la app, **Avanzar** el viaje, reportar una **incidencia** visible al cliente | El cliente ve el mensaje; el centro de control, la incidencia |
+| 5 | Conductor (teléfono) | Abrir la app, **Avanzar** el viaje, reportar una **incidencia** con mensaje para el cliente. Operaciones abre **Incidencias → Por revisar** y pulsa **Publicar para el cliente** | El cliente no ve nada hasta que operaciones publica; luego ve el mensaje |
 | 6 | Conductor | **Sin señal**: avanzar otro paso y tomar la foto; luego recuperar la señal | Insignia «Sin conexión», cola de pendientes y sincronización al volver |
 | 7 | Conductor | **Evidencia**: foto, nombre de quien recibe, firma | El viaje pasa a «Evidencia enviada» |
 | 8 | Operaciones | **Ver foto** y la firma, y **Aprobar evidencia y generar POD** | Se genera el POD en PDF |
@@ -46,7 +46,7 @@ Extras si hay tiempo: Ctrl/Cmd + K, importar clientes por CSV, invitar a otro us
 
 ## 4. Límites conocidos
 
-- **PDF como evidencia:** el campo de la app del conductor lo permite, pero queda retenido. En la demostración, solo fotos.
+- **PDF como evidencia:** el campo de la app del conductor lo permite, pero queda retenido. En la demostración, solo fotos: sin una foto, la entrega no se puede aprobar.
 - **Salud del servicio:** `/api/internal/health` responde 503 porque el antivirus está apagado. No afecta a los usuarios.
 - **Velocidad:** la pantalla de Viajes activos es la más pesada; con pocos viajes responde bien. Con muchos viajes de prueba puede tardar unos segundos.
 - **Primera sesión del día:** el primer acceso tras un rato sin uso puede tardar más.

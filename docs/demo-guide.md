@@ -21,7 +21,7 @@ Recorrido:
 2. Entrar como operaciones y convertir a viaje.
 3. Asignar unidad/conductor desde centro de control.
 4. Entrar como conductor y avanzar estados.
-5. Registrar incidencia visible al cliente, evidencia y firma.
-6. Aprobar evidencia desde operaciones para generar POD PDF.
+5. Registrar incidencia con mensaje para el cliente, evidencia con foto y firma.
+6. Como operaciones, publicar el mensaje en Incidencias → Por revisar y aprobar la evidencia para generar el POD PDF (sin foto no se puede aprobar).
 7. Cerrar desde operaciones.
 8. Volver como cliente, consultar cierre, documentos autorizados y descargar POD.

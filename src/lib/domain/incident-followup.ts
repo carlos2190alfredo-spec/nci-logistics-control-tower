@@ -32,3 +32,25 @@ export function incidentFollowUps(current: IncidentStatus): IncidentFollowUp[] {
 export function canFollowUpIncidents(role: TenantRole) {
   return (INCIDENT_FOLLOWUP_ROLES as readonly TenantRole[]).includes(role);
 }
+
+/*
+ * Mensaje para el cliente (ADR-077). El del conductor espera a que operaciones lo publique, corrija o descarte.
+ * Pendiente = hay mensaje y no está visible; descartado = sin mensaje (el texto queda en la auditoría).
+ */
+
+/** true si el mensaje sale al cliente al registrarse, sin revisión. */
+export function publishesCustomerMessage(author: TenantRole, message: string | null | undefined): boolean {
+  return Boolean(message) && author !== "DRIVER";
+}
+
+export function isCustomerMessagePending(incident: { customerMessage: string | null; visibleToCustomer: boolean }): boolean {
+  return Boolean(incident.customerMessage) && !incident.visibleToCustomer;
+}
+
+/** La misma condición para consultar; úsela siempre junto al `tenantId`. */
+export const PENDING_CUSTOMER_MESSAGE_WHERE = { visibleToCustomer: false, customerMessage: { not: null } } as const;
+
+/** Lo revisa quien hace el seguimiento. */
+export function canReviewCustomerMessage(role: TenantRole) {
+  return canFollowUpIncidents(role);
+}

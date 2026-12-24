@@ -8,7 +8,7 @@ const tx = {
   tripEvent: { create: vi.fn() },
   tripAssignment: { updateMany: vi.fn() },
   proofOfDelivery: { updateMany: vi.fn(), findUniqueOrThrow: vi.fn(), findUnique: vi.fn(async () => null), upsert: vi.fn() },
-  document: { updateMany: vi.fn(), create: vi.fn(), findMany: vi.fn(async () => [{ objectKey: "tenants/acme/evidence/vieja.jpg" }]) },
+  document: { updateMany: vi.fn(), create: vi.fn(), count: vi.fn(async () => 1), findMany: vi.fn(async () => [{ objectKey: "tenants/acme/evidence/vieja.jpg" }]) },
   fileAttachment: { updateMany: vi.fn() },
   // Sin `count`: la referencia sale del maximo del sufijo bajo el bloqueo del tenant (ADR-038);
   // un `count()` accidental fallaria aqui con "is not a function".
@@ -333,9 +333,11 @@ describe("evidence visibility (AT-05)", () => {
           objectKey: "tenants/acme/trips/TR-1/evidence/acta.pdf",
         }),
       ],
-      fileAttachments: [],
+      // COD-09: la foto está liberada (sin eso no se aprueba).
+      fileAttachments: [{ proofId: PROOF_ID, objectKey: "tenants/acme/trips/TR-1/evidence/photo.jpg", mimeType: "image/jpeg", status: "AVAILABLE", rejectedAt: null }],
       events: [],
     });
+    tx.document.count.mockResolvedValue(1);
     const result = await approveProofAction(
       "acme",
       { status: "idle" },
@@ -366,6 +368,25 @@ describe("evidence visibility (AT-05)", () => {
       pod: "INTERNAL",
       "evidence-pdf": "CUSTOMER_VISIBLE",
     });
+  });
+
+  it("COD-09: sin una foto liberada no aprueba, no genera el POD y no escribe nada", async () => {
+    asRole("OPERATIONS_MANAGER");
+    db.trip.findFirst.mockResolvedValue(
+      trip({
+        status: "EVIDENCE_SUBMITTED",
+        proof: { id: PROOF_ID, status: "SUBMITTED" },
+        tenant: TENANT,
+        customerAccount: { name: "Cliente" },
+        documents: [],
+        fileAttachments: [{ proofId: PROOF_ID, objectKey: null, mimeType: "application/pdf", status: "PENDING_SCAN", rejectedAt: null }],
+        events: [],
+      }),
+    );
+    const result = await approveProofAction("acme", { status: "idle" }, form({ tripId: TRIP_ID }));
+    expect(result).toMatchObject({ status: "error", message: expect.stringMatching(/foto/) });
+    expect(generateProofOfDeliveryPdf).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
   });
 
   it("rechazar devuelve la evidencia a INTERNAL y la desliga de la prueba", async () => {
