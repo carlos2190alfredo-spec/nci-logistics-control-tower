@@ -105,12 +105,7 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Prisma migrate & seed
-        run: |
-          pnpm prisma generate
-          pnpm prisma migrate deploy
-          pnpm db:seed
-
+      # El seed guarda la foto de las entregas de demostración: el almacén va primero.
       - name: Wait for S3 and initialize storage bucket
         run: |
           for i in $(seq 1 30); do
@@ -118,6 +113,12 @@ jobs:
             sleep 2
           done
           pnpm storage:init
+
+      - name: Prisma migrate & seed
+        run: |
+          pnpm prisma generate
+          pnpm prisma migrate deploy
+          pnpm db:seed
 
       - name: Build
         run: pnpm build

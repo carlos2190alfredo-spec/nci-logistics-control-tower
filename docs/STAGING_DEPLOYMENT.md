@@ -173,6 +173,9 @@ APP_ENV=staging DATABASE_URL="<conexión de sesión de arriba>" pnpm db:seed
 - Todas las cuentas demo usan esa contraseña. Las cuentas con MFA (plataforma y owners)
   usan ese secreto TOTP, que hay que cargar en una app autenticadora.
 - El seed imprime el destino (`host:puerto/base`, sin credenciales) antes de escribir.
+- Desde el 2026-12-24 también escribe en el almacén (foto y PDF ficticios de las entregas demo): exporte las variables
+  `MINIO_*` y `STORAGE_REGION` del mismo entorno que la base, y las del antivirus si las tiene. Si el antivirus no
+  responde, su propia imagen generada se libera reconstruida (ADR-054).
 - Con el perfil `local` el seed, `pnpm demo:seed`, `pnpm demo:reset` y `pnpm demo:status` se
   niegan a correr contra un host que no sea local (`localhost`, `127.0.0.1`, `[::1]`,
   `postgres`): publicarían las credenciales demo del repositorio. `ALLOW_REMOTE_SEED=true`

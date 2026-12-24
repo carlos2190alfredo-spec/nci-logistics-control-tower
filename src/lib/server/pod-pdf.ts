@@ -96,8 +96,10 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
       doc.image(image, 52, y + 4, { fit: [252, 82] });
       doc.moveDown();
       doc.y = y + 96;
+      const signedAt = pdfDate(proof.approvedAt ?? proof.deliveredAt);
       doc.fontSize(9).fillColor("#64748b").text(
-        `Firma capturada digitalmente por ${proof.receiverName} el ${pdfDate(proof.approvedAt ?? proof.deliveredAt)}.`,
+        // La hora en español ya termina en punto («a. m.»): no se añade otro.
+        `Firma capturada digitalmente por ${proof.receiverName} el ${signedAt}${signedAt.endsWith(".") ? "" : "."}`,
       );
     } catch (error) {
       logger.warn("signature embed failed", { tripId: trip.id, error: error instanceof Error ? error.message : "unknown" });

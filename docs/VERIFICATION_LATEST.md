@@ -1,5 +1,28 @@
 # VERIFICATION LATEST
 
+## 2026-12-24 — Datos de demostración para la entrega completa, rama `claude/demo-entrega-completa` (con `main` `1f823ab`)
+
+Todo en local (bases propias `nci_demo` y `nci_demo_e2e`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Recorrido nuevo (`demo-delivery.spec.ts`) con el seed anterior | Falla: sin foto no se puede aprobar, firma SVG y sin documentos |
+| `demo-evidence.test.ts` y `demo-evidence.db.test.ts` antes de implementar | No cargan: el módulo no existe |
+| Prueba del pie de la firma antes de corregirlo | Falla (termina en dos puntos) |
+| Seed sobre una base sembrada con la versión anterior | Cambia la firma a PNG y añade foto y PDF |
+| Seed repetido | Las mismas filas e ids |
+| Seed con el almacén caído y después levantado | Primero falla con el motivo; después completa |
+| PDF de `TR-0007` revisado a la vista | Firma completa dentro de su recuadro |
+| `tsc --noEmit`, `eslint` | Sin errores |
+| `pnpm test` | 2298 de 2298 |
+| `pnpm test:db` | 333 de 333 |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa contra `next start` en UTC, base recién sembrada | 205 de 205 |
+| CI y E2E de GitHub | Ver el PR |
+| No verificado | La siembra contra Neon y R2; la demostración de la nube sigue como estaba |
+
+---
+
 ## 2026-12-24 — Código TOTP de un solo uso, rama `feat/totp-un-solo-uso` (ADR-076)
 
 Todo en local (bases propias), sin tocar la nube.
