@@ -8,7 +8,16 @@ import { setTenantModuleAction } from "@/lib/server/module-actions";
  * Módulos opcionales del tenant (ADR-039): el dueño o administrador enciende solo lo
  * que su operación usa. Apagar un módulo oculta la sección; los datos se conservan.
  */
-export function ModulesCard({ tenantSlug, enabled }: { tenantSlug: string; enabled: OptionalModuleKey[] }) {
+export function ModulesCard({
+  tenantSlug,
+  enabled,
+  locked = [],
+}: {
+  tenantSlug: string;
+  enabled: OptionalModuleKey[];
+  /** Módulos que este despliegue no permite encender todavía (p. ej. pendientes de revisión legal). */
+  locked?: OptionalModuleKey[];
+}) {
   const on = new Set(enabled);
   const action = setTenantModuleAction.bind(null, tenantSlug);
   return (
@@ -21,6 +30,7 @@ export function ModulesCard({ tenantSlug, enabled }: { tenantSlug: string; enabl
       <ul className="mt-4 grid gap-3">
         {OPTIONAL_MODULES.map((module) => {
           const isOn = on.has(module.key);
+          const isLocked = locked.includes(module.key);
           return (
             <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3" key={module.key}>
               <div className="min-w-0">
@@ -28,8 +38,13 @@ export function ModulesCard({ tenantSlug, enabled }: { tenantSlug: string; enabl
                   {module.label} <Badge tone={isOn ? "success" : "neutral"}>{isOn ? "Activo" : "Apagado"}</Badge>
                 </p>
                 <p className="text-xs text-muted-foreground">{module.description}</p>
+                {isLocked ? (
+                  <p className="mt-1 text-xs font-semibold text-foreground">
+                    Bloqueado: el texto de consentimiento está pendiente de revisión legal.
+                  </p>
+                ) : null}
               </div>
-              <ActionForm action={action} className="shrink-0">
+              {isLocked ? null : <ActionForm action={action} className="shrink-0">
                 <input name="module" type="hidden" value={module.key} />
                 <input name="enabled" type="hidden" value={isOn ? "false" : "true"} />
                 <button
@@ -38,7 +53,7 @@ export function ModulesCard({ tenantSlug, enabled }: { tenantSlug: string; enabl
                 >
                   {isOn ? "Apagar" : "Activar"}
                 </button>
-              </ActionForm>
+              </ActionForm>}
             </li>
           );
         })}

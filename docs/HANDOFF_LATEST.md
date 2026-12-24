@@ -1,5 +1,15 @@
 # HANDOFF LATEST
 
+## 2026-12-23 — Ubicación en vivo del conductor en PR en borrador (ADR-073)
+
+- Rama `feat/ubicacion-en-vivo` desde `6de6aa8`. Migración `20261223045502_live_location` (tres tablas nuevas), aplicada solo en una base local propia. Sin servicios, claves ni costos; nada tocado en la nube.
+- **Orden de despliegue:** respaldar, aplicar la migración y después fusionar. La app del conductor consulta esas tablas aunque el módulo esté apagado.
+- No se puede encender sin `LIVE_LOCATION_LEGAL_REVIEW="2026-12-live-v1"`, que solo se pone cuando un abogado apruebe el texto.
+- Pendiente del dueño (propuestas en ADR-073): piloto de Traccar en teléfonos reales; si el despachador la ve; 7 días y tope para viajes olvidados; revisión legal; migrar y fusionar apagado.
+- La revisión independiente encontró que «Pausar» no detenía a Traccar, que el código del teléfono sobrevivía al cierre de sesión y que retirar podía dejar puntos; corregido con pruebas.
+
+---
+
 ## 2026-12-23 — Huella o llave de acceso en PR en borrador (ADR-074)
 
 - Rama `feat/llaves-webauthn` desde `6de6aa8`, independiente de la de ubicación en vivo. Migración `20261223060000_passkeys` (dos tablas nuevas), aplicada solo en una base local propia. Dos paquetes nuevos (`@simplewebauthn`, MIT); sin servicios ni costos.

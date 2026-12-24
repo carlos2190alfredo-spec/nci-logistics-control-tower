@@ -37,6 +37,9 @@ vi.mock("@/lib/server/file-pipeline", () => ({
 
 import { POST } from "@/app/api/t/[tenantSlug]/driver/attachment/route";
 import { idleActionResult } from "@/lib/server/action-result";
+import { LIVE_LOCATION_CONSENT_VERSION } from "@/lib/domain/live-location";
+import { moduleFeatureKey } from "@/lib/modules";
+import { getLiveBoard, recordLivePoint } from "@/lib/server/live-location";
 import { linkPreviousDriverEvidence } from "@/lib/server/late-evidence";
 import { processOfflineBatch } from "@/lib/server/offline-sync";
 import { reassignInRouteAction } from "@/lib/server/reassign-actions";
@@ -127,6 +130,38 @@ describe("cambio en ruta", () => {
     expect(event.note).toBe("Cambio en ruta: conductor C-ANA → C-BETO.");
     expect(await db.tripAssignment.count({ where: { tripId: trip.id, active: true, driverId: who.beto.driverId } })).toBe(1);
     expect(await db.auditLog.count({ where: { tenantId: tenant.id, action: "trip.reassign_in_route", entityId: trip.id } })).toBe(1);
+  });
+
+  it("con ubicación en vivo (ADR-073), la posición del conductor anterior no pasa por la del nuevo", async () => {
+    const review = process.env.LIVE_LOCATION_LEGAL_REVIEW;
+    process.env.LIVE_LOCATION_LEGAL_REVIEW = LIVE_LOCATION_CONSENT_VERSION;
+    try {
+      await db.tenantFeature.create({ data: { tenantId: tenant.id, key: moduleFeatureKey("live_position"), enabled: true } });
+      for (const { userId } of [who.ana, who.beto]) {
+        await db.tenantMembership.create({ data: { tenantId: tenant.id, userId, role: "DRIVER" } });
+        await db.driverLiveLocationConsent.create({
+          data: { tenantId: tenant.id, userId, textVersion: LIVE_LOCATION_CONSENT_VERSION, acceptedAt: new Date(Date.now() - 6 * HOUR) },
+        });
+      }
+      const send = (userId: string, latitude: number, agoMs: number) =>
+        recordLivePoint({ tenantId: tenant.id, userId, source: "APP", point: { latitude, longitude: -79.5, accuracyM: 10, capturedAt: new Date(Date.now() - agoMs) } });
+      const trip = await tripInRoute();
+      const row = async () => (await getLiveBoard(tenant.id)).find((item) => item.tripId === trip.id);
+
+      expect(await send(who.ana.userId, 9.1, 60_000)).toEqual({ stored: true });
+      expect((await row())?.last?.latitude).toBeCloseTo(9.1);
+      expect(await change(trip.id)).toMatchObject({ status: "success" });
+
+      // Ni el relevado sigue aportando, ni se muestra su último punto, ni entra lo que el nuevo capturó antes del cambio.
+      expect(await send(who.ana.userId, 9.2, 0)).toEqual({ stored: false, reason: "NO_ACTIVE_TRIP" });
+      expect((await row())?.last).toBeNull();
+      expect(await send(who.beto.userId, 9.3, 30 * 60_000)).toEqual({ stored: false, reason: "NO_ACTIVE_TRIP" });
+      expect(await send(who.beto.userId, 9.4, 0)).toEqual({ stored: true });
+      expect((await row())?.last?.latitude).toBeCloseTo(9.4);
+    } finally {
+      if (review === undefined) delete process.env.LIVE_LOCATION_LEGAL_REVIEW;
+      else process.env.LIVE_LOCATION_LEGAL_REVIEW = review;
+    }
   });
 
   it("exige motivo y algún cambio, y solo con el viaje en la calle", async () => {

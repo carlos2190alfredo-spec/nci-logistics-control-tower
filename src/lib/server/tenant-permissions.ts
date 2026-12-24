@@ -37,6 +37,7 @@ export type TenantPermission =
   | "tenant.trips.create"
   | "tenant.tracking.manage"
   | "tenant.driverPosition.view"
+  | "tenant.livePosition.view"
   | "tenant.evidence.view";
 
 const PERMISSION_MAP: Record<TenantPermission, TenantRole[]> = {
@@ -83,6 +84,8 @@ const PERMISSION_MAP: Record<TenantPermission, TenantRole[]> = {
   "tenant.tracking.manage": ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER"],
   // Posición del conductor al cambiar de estado (ADR-044): dato personal; solo mando operativo, nunca clientes ni conductores ajenos.
   "tenant.driverPosition.view": ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"],
+  // Ubicación en vivo durante un viaje (ADR-073): dato personal; solo mando operativo. El despachador, pendiente del dueño.
+  "tenant.livePosition.view": ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"],
   // Fotos, archivos y firma de la entrega (ADR-059): datos de terceros; solo mando operativo.
   "tenant.evidence.view": ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"],
 };

@@ -10,8 +10,13 @@ import { LogoutGuard } from "@/components/offline/logout-guard";
 import { DriverViewSnapshot } from "@/components/offline/driver-view-snapshot";
 import { OfflineIncidentFormClient } from "@/components/offline/offline-incident-form";
 import { LocationConsentCard } from "@/components/offline/location-consent-card";
+import { LiveLocationConsentCard } from "@/components/offline/live-location-consent-card";
+import { LiveLocationDevice } from "@/components/offline/live-location-device";
+import { LiveLocationSharing } from "@/components/offline/live-location-sharing";
 import { TripNavigationLinks } from "@/components/offline/trip-navigation-links";
 import { hasActiveConsent } from "@/lib/domain/driver-position";
+import { formatPositionAge } from "@/lib/domain/live-location";
+import { getDriverLiveState } from "@/lib/server/live-location";
 import { getEnabledModules } from "@/lib/server/modules";
 import {
   Alert,
@@ -85,6 +90,16 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
     : null;
   const consentAccepted = hasActiveConsent(positionConsent);
 
+  // Ubicación en vivo (ADR-073): módulo apagado y bloqueado por defecto. La tarjeta sigue visible con el módulo
+  // apagado si queda un consentimiento que el conductor pueda retirar.
+  const liveOn = enabledModules.includes("live_position");
+  const live = membership.role === "DRIVER" ? await getDriverLiveState(tenant.id, user.id) : null;
+  const deviceStatus = live?.device
+    ? live.device.lastSeenAt
+      ? `Código activo. Último envío recibido ${formatPositionAge(live.device.lastSeenAt)}.`
+      : "Código activo. Aún no se ha recibido nada de ese teléfono."
+    : null;
+
   // Copia mínima para verlos sin señal (ADR-071): solo para el propio conductor, nunca la vista de oficina.
   const offlineView =
     membership.role === "DRIVER" && driver
@@ -129,6 +144,20 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
           <DriverViewSnapshot view={offlineView} />
           <SyncStatus />
           <PendingActionsPanel />
+          {live && liveOn && live.consentAccepted ? (
+            <>
+              <LiveLocationSharing hasActiveTrip={live.hasActiveTrip} paused={live.paused} tenantSlug={tenantSlug} />
+              <LiveLocationDevice status={deviceStatus} tenantSlug={tenantSlug} />
+            </>
+          ) : null}
+          {live && (liveOn || live.consentOnFile) ? (
+            <LiveLocationConsentCard
+              accepted={liveOn && live.consentAccepted}
+              available={liveOn}
+              tenantSlug={tenantSlug}
+              withdrawable={live.consentOnFile}
+            />
+          ) : null}
           {positionModuleOn ? <LocationConsentCard accepted={consentAccepted} tenantSlug={tenantSlug} /> : null}
           {trips.length ? (
             trips.map((trip, index) => {

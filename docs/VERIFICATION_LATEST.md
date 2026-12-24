@@ -1,5 +1,25 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Ubicación en vivo del conductor, rama `feat/ubicacion-en-vivo`
+
+Todo en local (base propia `nci_vivo`), sin tocar la nube.
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas nuevas antes de construir | Fallan (módulo inexistente) |
+| 8 pruebas de BD de los hallazgos de la revisión, antes de corregir | 8 fallan |
+| `tsc --noEmit`, `eslint src tests` | Sin errores |
+| `pnpm test` | 2263 de 2263 |
+| `pnpm test:db` | 227 de 227 |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa contra `next start` en UTC | 186 de 186, sin reintentos |
+| CI y E2E de GitHub | Ver el PR |
+| Con `main` `81e2548` traído | E2E completa en local 196 de 196 sobre `b26f9bb` (también `lint`, `tsc`, `build`, `security:check`; `pnpm test` 2274 de 2274; `pnpm test:db` 266 de 266). `81e2548` se trajo después y lo verifica GitHub |
+| Con `main` `3785f1e` (#36) traído | `lint`, `tsc`, `build`, `security:check`, `security:audit` correctos; `pnpm test` 2283 de 2283; `pnpm test:db` 279 de 279 (con una prueba nueva: el cambio de conductor en ruta no mezcla posiciones); E2E completa local 197 de 197; CI y E2E de GitHub verdes |
+| No verificado | Traccar Client y la pantalla del conductor en un teléfono real; texto legal; staging y Production |
+
+---
+
 ## 2026-12-23 — Huella o llave de acceso, rama `feat/llaves-webauthn` (con `main` `9bc3e9d`)
 
 Todo en local (base propia `nci_llaves`), sin tocar la nube.

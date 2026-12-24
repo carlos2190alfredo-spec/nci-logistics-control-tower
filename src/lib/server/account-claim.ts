@@ -21,6 +21,7 @@ export async function resetUnclaimedAccount(
   await tx.userMfaSecret.deleteMany({ where: { userId } });
   await tx.mfaRecoveryCode.deleteMany({ where: { userId } });
   await tx.mfaChallenge.deleteMany({ where: { userId } });
+  await tx.driverLocationDevice.deleteMany({ where: { userId } });
   await tx.webauthnCredential.deleteMany({ where: { userId } });
   await tx.webauthnChallenge.deleteMany({ where: { userId } });
   await tx.passwordResetToken.updateMany({

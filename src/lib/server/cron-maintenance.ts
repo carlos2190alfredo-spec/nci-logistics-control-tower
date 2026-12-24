@@ -11,6 +11,7 @@ import { FilePipelineError, promoteFile, rejectFile, scanFile, type PipelineDeps
 import { CDR_IMAGE_MIME_TYPES, isCdrImageMime, isCdrReleaseEnabled } from "@/lib/server/image-cdr";
 import { logger } from "@/lib/server/logger";
 import { positionRetentionCutoff } from "@/lib/domain/driver-position";
+import { liveLocationPurgeCutoff } from "@/lib/domain/live-location";
 import { pruneExpiredRateLimits } from "@/lib/server/rate-limit";
 
 /**
@@ -61,6 +62,8 @@ export type PruneSummary = {
   syncReceipts: number | null;
   /** Posiciones del conductor pasado su plazo de retención (ADR-044). */
   tripPositions?: number | null;
+  /** Puntos de ubicación en vivo pasados los días de retención (ADR-073). */
+  livePositions?: number | null;
   /** Enlaces de seguimiento vencidos o revocados hace más de 30 días (ADR-043). */
   trackingLinks?: number | null;
   /** Desafíos de llaves de acceso ya vencidos (ADR-074). */
@@ -351,7 +354,7 @@ async function countOrNull(label: string, fn: () => Promise<number>): Promise<nu
 /** Purga registros con vencimiento propio que ninguna ruta limpiaba (crecen sin limite). */
 export async function pruneExpiredRecords(now: Date = new Date()): Promise<PruneSummary> {
   const db = getDb();
-  const [rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, passkeyChallenges] = await Promise.all([
+  const [rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, passkeyChallenges, livePositions] = await Promise.all([
     countOrNull("rate_limit_buckets", () => pruneExpiredRateLimits()),
     countOrNull(
       "offline_command_receipts",
@@ -374,8 +377,12 @@ export async function pruneExpiredRecords(now: Date = new Date()): Promise<Prune
       },
     ),
     countOrNull("webauthn_challenges", async () => (await db.webauthnChallenge.deleteMany({ where: { expiresAt: { lt: now } } })).count),
+    countOrNull(
+      "trip_live_positions",
+      async () => (await db.tripLivePosition.deleteMany({ where: { capturedAt: { lt: liveLocationPurgeCutoff(now) } } })).count,
+    ),
   ]);
-  return { rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, passkeyChallenges };
+  return { rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, passkeyChallenges, livePositions };
 }
 
 /** Ejecuta los health checks (datos frescos, sin cache) y levanta o resuelve la alerta. */

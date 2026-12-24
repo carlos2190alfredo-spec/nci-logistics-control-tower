@@ -2,7 +2,9 @@
 
 Fecha: 2026-12-23
 
-> **En PR en borrador (rama `feat/llaves-webauthn`, con migración sin aplicar en la nube) — ADR-074:** huella o llave de acceso (WebAuthn) como segundo factor adicional al código TOTP; el TOTP y los códigos de recuperación no cambian. Alta y baja piden contraseña y código; los desafíos son de un solo uso. Las llaves quedan atadas al dominio configurado. La migración se aplica antes de fusionar. No probado con un aparato físico. No fusionado.
+> **En PR en borrador (rama `feat/ubicacion-en-vivo`, con migración sin aplicar en la nube) — ADR-073:** ubicación en vivo del conductor. Módulo `live_position` apagado y **bloqueado** hasta que se declare revisado el texto de consentimiento (`LIVE_LOCATION_LEGAL_REVIEW`). Consentimiento propio y revocable, pausa en el servidor, solo durante un viaje en curso, borrado antes de 7 días, visible para propietario, administrador y operaciones. Envía la pantalla abierta o Traccar Client (**sin probar en un teléfono**). La migración se aplica antes de fusionar. No fusionado.
+
+> **PR #38 fusionado en `main` (`bd3c67e`), con su migración aplicada en Neon (dato de la sesión principal) — ADR-074:** huella o llave de acceso (WebAuthn) como segundo factor adicional al código TOTP; el TOTP y los códigos de recuperación no cambian. Alta y baja piden contraseña y código; los desafíos son de un solo uso. Las llaves quedan atadas al dominio configurado. La migración se aplica antes de fusionar. No probado con un aparato físico. No fusionado.
 
 > **En revisión (rama `claude/reasignar-en-ruta`, sin migración, sin tocar la nube) — ADR-072:** con el viaje en ruta se puede cambiar unidad, equipo o conductor, con motivo interno obligatorio y las mismas guardas de la asignación. El viaje conserva su estado; el conductor anterior deja de verlo y sus pasos en cola se rechazan. Las fotos y los incidentes que registró antes del cambio entran hasta 72 h después, marcados como subidos tras el cambio (la hora la declara su teléfono y puede falsearse: riesgo aceptado por el dueño). Un incidente tardío avisa a operaciones (decisión del dueño); su mensaje al cliente no se publica.
 

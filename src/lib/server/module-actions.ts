@@ -5,6 +5,7 @@ import { actionError, actionOk, type ActionResult } from "@/lib/server/action-re
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { isModuleLocked } from "@/lib/server/modules";
 import { isOptionalModuleKey, moduleFeatureKey, OPTIONAL_MODULES } from "@/lib/modules";
 
 /**
@@ -24,6 +25,9 @@ export async function setTenantModuleAction(
     return actionError("Módulo no válido.");
   }
   const enabled = enabledRaw === "true";
+  if (enabled && isModuleLocked(key)) {
+    return actionError("No se puede activar: el texto de consentimiento está pendiente de revisión legal.");
+  }
   const featureKey = moduleFeatureKey(key);
 
   await getDb().tenantFeature.upsert({
