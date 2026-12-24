@@ -1,5 +1,22 @@
 # VERIFICATION LATEST
 
+## 2026-12-24 — SEG-08 con `main` `b022cad` (PR #48) traído a la rama
+
+Todo en local, sin tocar la nube. Sin reescribir la historia: fusión normal; solo chocaron los documentos de cierre.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `pnpm build` | Correctos |
+| `pnpm test` | 2329 de 2329 (tres corridas seguidas) |
+| `pnpm test:db` | 367 de 367 |
+| `security:check`, `security:audit` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa, `next start` en UTC, base recién sembrada | **209 de 209**, sin reintentos (15,0 min); incluye `demo-delivery.spec.ts` (aprobar la entrega y descargar el PDF) y `recent-identity.spec.ts` |
+| No verificado | Neon, staging y Production; la siembra contra la nube; un teléfono real |
+
+La primera corrida de `pnpm test` tuvo 3 fallos en `identity-dialog.dom.test.ts`, con el equipo muy cargado: la carga en diferido de la ventana superaba las esperas. Se reprodujo simulando una carga lenta, se corrigió en la prueba y volvió a pasar.
+
+---
+
 ## 2026-12-24 — Confirmar identidad antes de acciones delicadas, rama `feat/seg-08-revalidacion` (ADR-078)
 
 Todo en local (bases propias `nci_seg08` y `nci_seg08_e2e`), sin tocar la nube. Base: `origin/main` `1f823ab`.

@@ -7,7 +7,7 @@
 - Acción delicada nueva: llamar a `requireRecentIdentity()` después de autorizar y añadirla a `src/lib/server/recent-identity.test.ts` (CI) y a `tests/db/recent-identity.db.test.ts`.
 - Pruebas E2E: recién hecho el `login` no sale la ventana; para verla se envejecen las filas de `mfa_challenges` (`tests/e2e/recent-identity.spec.ts`).
 - Pruebas de BD que simulan `@/lib/server/auth` entero deben simular también `@/lib/server/recent-identity`.
-- Decide el dueño: pedirlo también al aprobar excepciones de cumplimiento y en las acciones de plataforma sobre empresas.
+- Decidido por el dueño (2026-12-24): **no** se pide al aprobar excepciones de cumplimiento ni en las acciones de plataforma sobre empresas. No volver a proponerlo.
 
 ---
 

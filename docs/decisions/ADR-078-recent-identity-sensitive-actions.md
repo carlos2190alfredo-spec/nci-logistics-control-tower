@@ -53,7 +53,7 @@ conductores y avanza pasos del conductor, que no incluyen cancelar.
 - **Cortar un acceso nunca se frena:** revocar un enlace de seguimiento o una invitación, apagar una integración, retirar
   el permiso de IA, cerrar sesiones, retirar un teléfono o el permiso de ubicación. Desactivar a una persona sí pide
   confirmación, porque es cambiar su rol y la misma acción la reactiva.
-- **No son de las tres categorías, pero son delicadas (decide el dueño):** aprobar una excepción de cumplimiento
+- **No son de las tres categorías; el dueño decidió el 2026-12-24 dejarlas sin confirmación:** aprobar una excepción de cumplimiento
   (`approveComplianceExceptionAction`); suspender, archivar o reactivar una empresa, cambiar su plan o sus datos y
   reiniciar la demostración (plataforma).
 - **Otras:** `setTenantModuleAction` (pantallas, no integraciones; incluye seguimiento y posición), vincular un conductor
