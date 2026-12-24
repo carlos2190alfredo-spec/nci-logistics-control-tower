@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-23
 
+> **En PR sin fusionar (rama `claude/pod-foto-liberada-mensaje-incidente`, sin migración, sin tocar la nube) — ADR-077:** no se aprueba una entrega sin al menos una foto liberada (un PDF no cuenta) y el mensaje del conductor para el cliente queda pendiente hasta que operaciones lo publica, corrige o descarta. La entrega «Evidencia enviada» de los datos de demostración no tiene foto y ya no se puede aprobar.
+
 > **Cierre del 2026-12-23 (datos de la sesión principal; los de la nube no se verificaron al escribir esto):** #33 y #35 a #41, #38 (`bd3c67e`) y #34 (`49697fa`) están fusionados y no quedan PR de código abiertos. Las migraciones `20261223060000_passkeys` y `20261223045502_live_location` se aplicaron en Neon con `nci_app`; las tablas quedaron con ese dueño, ninguna sin RLS y ninguna migración fallida. Vercel en `success`; `/login`, liveness y `health?scope=core` en 200. El dueño probó la huella con su cuenta en Production y confirmó que funcionó (dato de la sesión principal; sin detalle de aparato ni navegador). Sin probar: la pantalla del conductor con sesión y teléfono real.
 
 > **PR #34 fusionado en `main` (`49697fa`), con su migración aplicada en Neon (dato de la sesión principal) — ADR-073:** ubicación en vivo del conductor. Módulo `live_position` apagado y **bloqueado** hasta que se declare revisado el texto de consentimiento (`LIVE_LOCATION_LEGAL_REVIEW`). Consentimiento propio y revocable, pausa en el servidor, solo durante un viaje en curso, borrado antes de 7 días, visible para propietario, administrador y operaciones. Envía la pantalla abierta o Traccar Client (**sin probar en un teléfono**).

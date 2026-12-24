@@ -26,8 +26,11 @@ import {
   POD_MIME_TYPE,
   POD_OBJECT_KEY_SEGMENT,
   evidenceDocumentIdsToPublish,
+  proofApprovalBlock,
+  releasedProofPhotoIds,
 } from "@/lib/domain/proof-evidence";
-import { INCIDENT_REPORT_ROLES } from "@/lib/domain/incident-followup";
+import { INCIDENT_REPORT_ROLES, isCustomerMessagePending, publishesCustomerMessage } from "@/lib/domain/incident-followup";
+import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import { parseTenantLocal } from "@/lib/datetime";
 import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
@@ -674,7 +677,7 @@ export async function transitionTripAction(
 export async function reportIncidentAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...INCIDENT_REPORT_ROLES]);
   const tripId = toRecordId(formData.get("tripId"));
-  const customerMessage = String(formData.get("customerMessage") ?? "").slice(0, 500);
+  const customerMessage = String(formData.get("customerMessage") ?? "").trim().slice(0, 500);
   const internalDescription = String(formData.get("internalDescription") ?? "").slice(0, 500);
   const db = getDb();
   // AUTZ-01: el conductor solo sobre un viaje suyo sin cerrar; la misma regla que la sincronización sin conexión.
@@ -696,7 +699,8 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
       priority: "MEDIUM",
       internalDescription: internalDescription || customerMessage || "Incidencia registrada.",
       customerMessage: customerMessage || null,
-      visibleToCustomer: Boolean(customerMessage),
+      // ADR-077: el mensaje del conductor no sale hasta que operaciones lo revise.
+      visibleToCustomer: publishesCustomerMessage(membership.role, customerMessage),
     },
   });
 
@@ -709,6 +713,9 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
     entityId: incident.id,
     after: incident,
   });
+  if (isCustomerMessagePending(incident)) {
+    await notifyCustomerMessageToReview({ tenantId: tenant.id, customerAccountId: trip.customerAccountId, tripReference: trip.reference });
+  }
   revalidatePath(`/t/${tenantSlug}`);
   revalidatePath(`/t/${tenantSlug}/portal`);
   redirect(`/t/${tenantSlug}`);
@@ -947,6 +954,10 @@ export async function approveProofAction(
   }
 
   const proofId = trip.proof.id;
+  // COD-09: sin al menos una foto que operaciones pueda abrir no se aprueba (ADR-077).
+  const photoBlock = proofApprovalBlock(proofId, trip.documents, trip.fileAttachments);
+  if (photoBlock) return actionError(photoBlock);
+  const photoIds = releasedProofPhotoIds(proofId, trip.documents, trip.fileAttachments);
   // Evidencia revisada que se publica al cliente junto con el POD (nace INTERNAL).
   const publishDocumentIds = evidenceDocumentIdsToPublish(trip.documents, proofId);
   const published = new Set(publishDocumentIds);
@@ -991,6 +1002,10 @@ export async function approveProofAction(
         },
       });
       if (claimed.count === 0 || moved.count === 0) throw new StaleStateError();
+      // La foto con la que se pasó la regla sigue ligada a esta prueba al confirmar.
+      if ((await tx.document.count({ where: { id: { in: photoIds }, tenantId: tenant.id, tripId: trip.id, proofId } })) === 0) {
+        throw new StaleStateError();
+      }
       const proof = await tx.proofOfDelivery.findUniqueOrThrow({ where: { id: trip.proof!.id } });
       // Publicacion de la evidencia revisada: solo aqui pasa a CUSTOMER_VISIBLE.
       if (publishDocumentIds.length > 0) {

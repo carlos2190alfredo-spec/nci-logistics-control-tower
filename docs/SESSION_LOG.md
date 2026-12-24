@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-23 — Foto para aprobar y mensajes revisados (ADR-077)
+
+- Sesión derivada, por las decisiones del dueño del 2026-12-23. Rama `claude/pod-foto-liberada-mensaje-incidente` desde `origin/main` `49697fa`, bases locales propias, PR sin fusionar.
+- Las pruebas nuevas se ejecutaron antes de implementar y fallaron.
+- Tres pruebas antiguas cambiaron porque describían el comportamiento anterior (aprobar sin foto, mensaje publicado al instante, una sola notificación en el incidente tardío).
+- No se tocaron `mfa.ts` ni los listados de contenedores, carga peligrosa o cumplimiento. Se usó ADR-077 porque otra sesión ya usa el 076.
+
 ## 2026-12-23 — Cierre de documentos
 
 - La sesión principal informó las fusiones, respaldos, migraciones y comprobaciones de Production del día; se registran como dato suyo.

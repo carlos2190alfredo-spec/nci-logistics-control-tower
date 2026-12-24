@@ -1,3 +1,4 @@
+import { PENDING_CUSTOMER_MESSAGE_WHERE } from "@/lib/domain/incident-followup";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
 import { countByDispatchPhase, DISPATCH_PHASES, statusesOfPhase, type DispatchPhaseKey } from "@/lib/domain/dispatch-phase";
 import { escapeLikePattern } from "@/lib/server/like";
@@ -45,7 +46,10 @@ const activeTripInclude = {
   proof: true,
   documents: true,
   // Estado de cada archivo de evidencia (ADR-055): el propietario ve si sigue en revisión de seguridad.
-  fileAttachments: { select: { id: true, filename: true, status: true, proofId: true }, orderBy: { createdAt: "asc" } },
+  fileAttachments: {
+    select: { id: true, filename: true, status: true, proofId: true, objectKey: true, mimeType: true, rejectedAt: true },
+    orderBy: { createdAt: "asc" },
+  },
   // La tarjeta toma el último como «el más reciente»: sin orden era cualquiera (COD-22).
   events: { orderBy: { createdAt: "asc" } },
   // Quién llevaba el viaje y desde cuándo: marca las fotos subidas tras un cambio en ruta (ADR-072).
@@ -214,9 +218,15 @@ export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { 
   return { trips, total, page: bounds.page, pageCount: bounds.pageCount, pageSize: bounds.pageSize };
 }
 
-export async function getTenantIncidentsPage(viewer: TenantViewer, requested: number, resolved = false) {
+export type IncidentListView = "open" | "resolved" | "review";
+
+export async function getTenantIncidentsPage(viewer: TenantViewer, requested: number, view: IncidentListView = "open") {
   assertCanViewOperations(viewer);
-  const where = { tenantId: viewer.tenantId, status: resolved ? ("RESOLVED" as const) : { not: "RESOLVED" as const } };
+  const where = {
+    tenantId: viewer.tenantId,
+    // ADR-077: un mensaje por revisar se lista aunque la incidencia ya esté resuelta.
+    ...(view === "review" ? PENDING_CUSTOMER_MESSAGE_WHERE : { status: view === "resolved" ? ("RESOLVED" as const) : { not: "RESOLVED" as const } }),
+  };
   const total = await getDb().incident.count({ where });
   const bounds = pageBounds(total, requested, LIST_PAGE_SIZE);
   const incidents = await getDb().incident.findMany({
@@ -272,6 +282,11 @@ export async function getTenantIncidents(viewer: TenantViewer, take = 50) {
     orderBy: { createdAt: "desc" },
     take,
   });
+}
+
+export async function getTenantPendingMessageCount(viewer: TenantViewer) {
+  assertCanViewOperations(viewer);
+  return getDb().incident.count({ where: { tenantId: viewer.tenantId, ...PENDING_CUSTOMER_MESSAGE_WHERE } });
 }
 
 export async function getTenantOpenIncidentCount(viewer: TenantViewer) {

@@ -11,6 +11,8 @@ import { ErrorCodes, type ErrorCode } from "@/lib/server/errors";
 import { authorizeLateUpload } from "@/lib/server/late-evidence";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
+import { publishesCustomerMessage } from "@/lib/domain/incident-followup";
+import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import {
   canonicalizePayload,
   DRIVER_ALLOWED_TRANSITIONS,
@@ -313,7 +315,8 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
 
 async function processIncident(ctx: SyncContext, command: OfflineCommand): Promise<OfflineCommandResult> {
   if (command.payload.actionType !== "trip.incident") throw new Error("wrong action");
-  const { tripId, category, internalDescription, customerMessage } = command.payload;
+  const { tripId, category, internalDescription } = command.payload;
+  const customerMessage = command.payload.customerMessage?.trim() || null;
   const payloadHash = hashPayload(command.payload);
 
   const db = getDb();
@@ -323,7 +326,7 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
   });
   if (!trip) return reject(command, ErrorCodes.RESOURCE_NOT_FOUND);
   // ADR-072: quien ya no lleva el viaje puede entregar el incidente que registró antes del cambio. Entra marcado y
-  // avisa a operaciones; el mensaje al cliente no se publica y la respuesta no trae datos del viaje.
+  // avisa a operaciones; el mensaje al cliente no se publica solo y la respuesta no trae datos del viaje.
   const late = trip.driverId !== ctx.driverId;
   if (late) {
     const verdict = await authorizeLateUpload({
@@ -370,8 +373,9 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
           category,
           priority: "MEDIUM",
           internalDescription: late ? `${LATE_INCIDENT_PREFIX}${internalDescription}` : internalDescription,
-          customerMessage: customerMessage ?? null,
-          visibleToCustomer: !late && Boolean(customerMessage),
+          customerMessage,
+          // ADR-077: el del conductor espera revisión; el tardío tampoco se publica solo, sea quien sea (ADR-072).
+          visibleToCustomer: !late && publishesCustomerMessage(ctx.role, customerMessage),
         },
       });
       await tx.offlineCommandReceipt.update({
@@ -413,6 +417,9 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
       ? `El conductor anterior reportó una incidencia, subida tras el cambio: ${category}.`
       : `Conductor reporto incidencia sincronizada offline: ${category}.`,
   });
+  if (customerMessage && (late || !publishesCustomerMessage(ctx.role, customerMessage))) {
+    await notifyCustomerMessageToReview({ tenantId: ctx.tenantId, customerAccountId: trip.customerAccountId, tripReference: trip.reference });
+  }
 
   await audit({
     tenantId: ctx.tenantId,

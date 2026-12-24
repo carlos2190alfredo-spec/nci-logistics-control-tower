@@ -224,7 +224,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                   ) : null}
 
                   <Collapsible className="mt-4" defaultOpen icon={<TriangleAlert />} summary="Reportar incidencia" tone="warning">
-                    <OfflineIncidentFormClient tripId={trip.id} tripReference={trip.reference} />
+                    <OfflineIncidentFormClient requiresReview={membership.role === "DRIVER"} tripId={trip.id} tripReference={trip.reference} />
                   </Collapsible>
 
                   {showEvidence ? (

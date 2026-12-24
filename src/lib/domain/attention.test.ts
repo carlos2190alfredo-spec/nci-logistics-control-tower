@@ -86,3 +86,13 @@ describe("bandeja «Requiere atención hoy» (ADR-039)", () => {
     expect(buildAttentionItems({ trips: [...trips].reverse() }, NOW)).toEqual(first);
   });
 });
+
+describe("mensajes para el cliente por revisar (ADR-077)", () => {
+  it("aparecen en una sola fila que lleva a la lista de revisión", () => {
+    expect(buildAttentionItems({ trips: [], messagesToReview: 0 }, NOW)).toEqual([]);
+    expect(buildAttentionItems({ trips: [], messagesToReview: 1 }, NOW)).toMatchObject([
+      { kind: "message_to_review", path: "/incidents?ver=revisar", title: "1 mensaje para clientes por revisar" },
+    ]);
+    expect(buildAttentionItems({ trips: [], messagesToReview: 3 }, NOW)[0]?.title).toBe("3 mensajes para clientes por revisar");
+  });
+});

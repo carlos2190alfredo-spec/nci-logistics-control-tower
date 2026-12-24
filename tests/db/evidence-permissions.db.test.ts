@@ -241,12 +241,22 @@ describe("reenviar y aprobar a la vez (DB-11)", () => {
   it("si los datos cambian mientras se genera el POD, no se aprueba lo que nadie revisó", async () => {
     const target = await trip("EVIDENCE_SUBMITTED", { driverId });
     const proof = await db.proofOfDelivery.create({ data: { tenantId: tenant.id, tripId: target.id, receiverName: "Revisado", signatureSvg: signature } });
+    // Con su foto liberada (COD-09): lo que debe frenar la aprobación es el cambio, no la falta de foto.
+    await db.document.create({
+      data: {
+        tenantId: tenant.id, customerAccountId: basics.customerId, tripId: target.id, proofId: proof.id, filename: "foto.jpg",
+        mimeType: "image/jpeg", sizeBytes: 1, bucket: "b", objectKey: `tenants/${tenant.slug}/trips/${target.reference}/evidence/foto.jpg`,
+      },
+    });
+    let generated = false;
     hooks.duringPodUpload = async () => {
+      generated = true;
       await db.proofOfDelivery.update({ where: { id: proof.id }, data: { receiverName: "Cambiado" } });
     };
     actAs(members.owner);
     const result = await approveProofAction(tenant.slug, idleActionResult, form({ tripId: target.id }));
     hooks.duringPodUpload = null;
+    expect(generated).toBe(true);
     expect(result).toMatchObject({ status: "error" });
     expect((await db.proofOfDelivery.findUniqueOrThrow({ where: { id: proof.id } })).status).toBe("SUBMITTED");
   });

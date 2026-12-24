@@ -7,6 +7,7 @@ import { dispatchPhaseOf, tripStateLayers } from "@/lib/domain/dispatch-phase";
 import { IN_ROUTE_REASSIGN_ROLES, IN_ROUTE_REASSIGNABLE_STATUSES, isInRouteReassignEvent, wasUploadedAfterChange } from "@/lib/domain/reassign";
 import { ASSIGNABLE_TRIP_STATUSES, ETA_EDITABLE_TRIP_STATUSES, exceptionStatuses, nextStatuses } from "@/lib/domain/state-machine";
 import { TripExceptionFields } from "@/components/operations/trip-exception-fields";
+import { proofApprovalBlock } from "@/lib/domain/proof-evidence";
 import { toTenantLocalInput } from "@/lib/datetime";
 import { isRescheduleEvent, RESCHEDULABLE_TRIP_STATUSES, RESCHEDULE_ROLES } from "@/lib/domain/reschedule";
 import { reassignInRouteAction } from "@/lib/server/reassign-actions";
@@ -49,7 +50,7 @@ export type OperationsTrip = Prisma.TripGetPayload<{
     serviceRequest: { select: { cargoDetails: true; priority: true; source: true; internalNotes: true; customerNotes: true } };
     proof: true;
     documents: true;
-    fileAttachments: { select: { id: true; filename: true; status: true; proofId: true } };
+    fileAttachments: { select: { id: true; filename: true; status: true; proofId: true; objectKey: true; mimeType: true; rejectedAt: true } };
     events: true;
     assignments: { select: { createdAt: true; driver: { select: { userId: true } } } };
     stops: true;
@@ -124,6 +125,9 @@ export function TripOperationsCard({
   const proofPendingFiles = proofFiles.filter(
     (file) => file.status !== "AVAILABLE" && (!proofHasAvailableFile || (file.status !== "REJECTED" && file.status !== "INFECTED")),
   );
+  // COD-09: el mismo motivo con el que el servidor rechazaría la aprobación.
+  const approvalBlock =
+    trip.proof?.status === "SUBMITTED" ? proofApprovalBlock(trip.proof.id, trip.documents, trip.fileAttachments) : null;
   const requiresEquipment = trip.serviceType?.requiresEquipment ?? true;
   const cargo = summarizeCargo(trip.serviceRequest?.cargoDetails);
 
@@ -594,9 +598,15 @@ export function TripOperationsCard({
             ) : null}
             {trip.proof.status === "SUBMITTED" ? (
               <>
+                {/* Texto fijo y no `Alert`: no debe interrumpir al lector en cada visita. */}
+                {approvalBlock ? (
+                  <p className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning-strong" data-testid="proof-approval-block">
+                    {approvalBlock}
+                  </p>
+                ) : null}
                 <ActionForm action={approveProofAction.bind(null, tenantSlug)} className="grid gap-2">
                   <input name="tripId" type="hidden" value={trip.id} />
-                  <SubmitButton className="w-full" variant="success">
+                  <SubmitButton className="w-full" disabled={approvalBlock !== null} variant="success">
                     Aprobar evidencia y generar POD
                   </SubmitButton>
                 </ActionForm>

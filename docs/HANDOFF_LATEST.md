@@ -1,5 +1,15 @@
 # HANDOFF LATEST
 
+## 2026-12-23 — Foto obligatoria para aprobar y mensajes del conductor revisados (ADR-077)
+
+- Rama `claude/pod-foto-liberada-mensaje-incidente` desde `origin/main` `49697fa`. PR sin fusionar. Sin migración, sin variables, sin costos, sin tocar la nube.
+- Al fusionar: nada que ejecutar. Los mensajes ya publicados no cambian; los incidentes tardíos sin publicar (ADR-072) aparecen en «Por revisar».
+- La entrega «Evidencia enviada» sembrada por `prisma/seed.ts` no tiene foto: en la demostración, rechazarla y enviarla con foto, o usar una entrega nueva.
+- Para revisar: propietario, administrador, operaciones y despacho. Seguridad no revisa.
+- Otras ramas abiertas también editan estos cuatro documentos: al fusionar la segunda se conservan ambas entradas.
+
+---
+
 ## 2026-12-23 — Cierre del día
 
 Datos de la sesión principal; los de la nube no se verificaron al escribir este documento.
