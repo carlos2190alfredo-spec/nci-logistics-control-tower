@@ -5,7 +5,7 @@
 Detalle y propuesta en una línea. Nada de esto se ha implementado.
 
 ### Operación y permisos
-- **Antivirus (D2), decidido el 2026-12-23:** sigue apagado («solo fotos»). Los PDF siguen en cuarentena. COD-09 cerrado (ADR-077): sin una foto liberada no se aprueba la entrega. Pendiente: añadir una foto a la entrega «Evidencia enviada» de los datos de demostración, que ahora no se puede aprobar.
+- **Antivirus (D2), decidido el 2026-12-23:** sigue apagado («solo fotos»). Los PDF siguen en cuarentena. COD-09 cerrado (ADR-077): sin una foto liberada no se aprueba la entrega. ~~La entrega «Evidencia enviada» de los datos de demostración no tenía foto~~: el seed ya la crea (2026-12-24). La base de demostración en la nube no cambia hasta que se vuelva a sembrar allí, con aprobación del dueño.
 - **Decidido el 2026-12-23:** reasignar en un viaje en ruta, sí (lo lleva otra sesión); ver el viaje sin señal (D9), sí (PR aparte); ubicación en vivo, para después.
 - **Texto de consentimiento (D10, ADR-057):** pendiente de revisión.
 - **TENANT_ADMIN** no asigna ni aprueba evidencia, y ve el feedback aunque la matriz no lo diga igual en todas las pantallas (AUTZ-07). Propuesta: que la matriz de permisos sea la única fuente.
@@ -15,8 +15,8 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 
 ### Cuentas y planes
 - Funciones de plan que no se aplican (AUTZ-06). Propuesta: aplicarlas al vender planes distintos.
-- ~~Revalidación reciente (ADR-019) sin usar en acciones sensibles (SEG-08).~~ Hecho en ADR-078 (PR sin fusionar). Por decidir: pedirla también al aprobar excepciones de cumplimiento y en las acciones de plataforma sobre empresas. Falta purgar las constancias viejas de `mfa_challenges`.
-- ~~Un código TOTP se puede reutilizar dentro de su ventana (SEG-07).~~ Hecho en ADR-076; falta migrar la nube y fusionar (`docs/MERGE_PLAN_ADR076.md`).
+- ~~Revalidación reciente (ADR-019) sin usar en acciones sensibles (SEG-08).~~ Hecho en ADR-078 (PR #49). Por decidir: pedirla también al aprobar excepciones de cumplimiento y en las acciones de plataforma sobre empresas. Falta purgar las constancias viejas de `mfa_challenges`.
+- ~~Un código TOTP se puede reutilizar dentro de su ventana (SEG-07).~~ Hecho en ADR-076 (PR #46 fusionado y desplegado, migración aplicada en Neon el 2026-12-24; dato de la sesión principal).
 
 ### Datos y modelo
 - Estado de activos como enum y documentos de cumplimiento enlazados por UUID: piden migración.
@@ -40,7 +40,7 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 - `ATTACHMENT-E2E-004` falló una vez con `read ECONNRESET` (carga de la máquina ~250), probablemente por reutilizar una conexión que el servidor acababa de cerrar. No se reprodujo en las repeticiones siguientes; sin corregir.
 - Las auditorías de varias acciones se escriben después de la transacción: si el proceso muere en medio, el cambio queda sin rastro.
 - Cumplimiento: los contadores y el orden se calculan leyendo todos los documentos de la empresa (lectura reducida). Con decenas de miles habrá que llevarlo a la base.
-- Mejora del render visual de la firma en el POD PDF.
+- ~~Mejora del render visual de la firma en el POD PDF~~: revisado el 2026-12-24 sobre un PDF generado; la firma sale completa en su recuadro y el dibujo no se cambió. Se quitó el punto doble del pie («a. m..»).
 - `actions.ts` demasiado grande (solo refactor; no se recomienda ahora).
 
 ## Resuelto (entradas anteriores, comprobadas el 2026-12-23)

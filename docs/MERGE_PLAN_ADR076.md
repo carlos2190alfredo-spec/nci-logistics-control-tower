@@ -1,7 +1,10 @@
 # Plan de fusión de ADR-076 (código TOTP de un solo uso) sobre Neon
 
-Fecha: 2026-12-23. **Nada de esto se ha ejecutado en la nube.** Cada paso contra Neon o Vercel necesita la aprobación
-del dueño. Production despliega `main` sola: por eso se **migra antes de fusionar**.
+**Ya aplicado (2026-12-24, dato de la sesión principal):** migración en Neon, PR #46 fusionado y desplegado. El plan
+queda como registro y como guía de vuelta atrás.
+
+Fecha del plan: 2026-12-23. Cada paso contra Neon o Vercel necesita la aprobación del dueño. Production despliega
+`main` sola: por eso se **migra antes de fusionar**.
 
 > **El orden no es opcional.** Con el código nuevo y sin la columna, **nadie puede entrar**: el acceso de cualquier
 > cuenta, tenga o no MFA, falla (`P2022`, ensayado en local).

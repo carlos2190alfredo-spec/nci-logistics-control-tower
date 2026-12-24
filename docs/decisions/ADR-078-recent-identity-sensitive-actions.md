@@ -1,6 +1,6 @@
 # ADR-078 — Confirmar la identidad antes de cambiar roles, activar integraciones y anular
 
-Fecha: 2026-12-24. Estado: aceptada (decisión del dueño del 2026-12-23; en PR sin fusionar). Sin migración.
+Fecha: 2026-12-24. Estado: aceptada (decisión del dueño del 2026-12-23; PR #49). Sin migración.
 Cierra SEG-08. Completa ADR-019 y usa ADR-074 (huella o llave) y ADR-076 (código de un solo uso).
 
 ## Contexto

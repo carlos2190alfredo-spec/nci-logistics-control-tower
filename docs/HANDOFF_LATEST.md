@@ -2,7 +2,7 @@
 
 ## 2026-12-24 — Confirmar identidad antes de acciones delicadas (ADR-078, SEG-08), rama `feat/seg-08-revalidacion`
 
-- PR sin fusionar. **Sin migración, sin variables, sin costos, sin tocar la nube.** Al fusionar no hay nada que ejecutar.
+- PR #49: el dueño aprobó fusionarlo y lo fusiona la sesión principal (dato de ella). **Sin migración, sin variables, sin costos, sin tocar la nube.** Al fusionar no hay nada que ejecutar.
 - Tras desplegar, las sesiones ya abiertas no tienen constancia: la primera acción delicada pedirá confirmar una vez.
 - Acción delicada nueva: llamar a `requireRecentIdentity()` después de autorizar y añadirla a `src/lib/server/recent-identity.test.ts` (CI) y a `tests/db/recent-identity.db.test.ts`.
 - Pruebas E2E: recién hecho el `login` no sale la ventana; para verla se envejecen las filas de `mfa_challenges` (`tests/e2e/recent-identity.spec.ts`).
@@ -11,8 +11,20 @@
 
 ---
 
+## 2026-12-24 — Datos de demostración para la entrega completa (rama `claude/demo-entrega-completa`)
+
+- Sin migración, sin variables nuevas, sin costos, sin tocar la nube. PR sin fusionar.
+- `scripts/lib/demo-evidence.ts` genera la foto y la firma; la foto pasa por la validación, cuarentena, revisión y publicación de la app, siempre filtrada por empresa. Sin antivirus, solo esa imagen se libera reconstruida (ADR-054).
+- El seed ahora necesita el almacén (en CI se movió `storage:init` antes del seed). Contra una nube exporte también `MINIO_*` y `STORAGE_REGION`.
+- Repetir el seed no duplica nada ni deshace una entrega aprobada o rechazada. Para ensayar de nuevo: `pnpm db:reset`.
+- Recorrido en `docs/DEMO_DATA_GUIDE.md`.
+- Pendiente del dueño: decidir si se siembra la base de demostración en la nube (no se hizo).
+
+---
+
 ## 2026-12-23 — Código TOTP de un solo uso (ADR-076), rama `feat/totp-un-solo-uso`
 
+- **Actualización 2026-12-24 (dato de la sesión principal):** PR #46 fusionado y desplegado, con su migración aplicada en Neon. Lo que sigue es como se entregó.
 - Migración aditiva `20261223180000_totp_single_use` (una columna), aplicada solo en bases locales. Sin variables, servicios ni costos; nada tocado en la nube. PR sin fusionar: lo decide el dueño.
 - **Orden de despliegue:** respaldar, migrar con `nci_app` por la conexión directa y después fusionar (`docs/MERGE_PLAN_ADR076.md`). Con el código nuevo y sin la columna **falla el acceso de todas las cuentas**.
 - Quien toque pruebas E2E: antes de escribir un código usar `totpCodeFor(correo)` de `tests/e2e/helpers/auth.ts`.
