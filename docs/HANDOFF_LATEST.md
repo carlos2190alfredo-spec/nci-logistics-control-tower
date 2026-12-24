@@ -8,12 +8,13 @@ Datos de la sesión principal; los de la nube no se verificaron al escribir este
 - Neon: respaldos verificados `scheduled-2026-12-23_23-44-04` y `scheduled-2026-12-24_00-09-41`; migraciones `20261223060000_passkeys` y `20261223045502_live_location` aplicadas con `nci_app`; tablas con ese dueño, 0 sin RLS, 0 migraciones fallidas.
 - Production: Vercel `success`; `/login`, liveness y `health?scope=core` en 200.
 - Comprobantes sin firma: 0 aprobaciones en la ventana; no hay que regenerar.
-- Sin probar: huella o llave con una cuenta real; pantalla del conductor con sesión y en un teléfono real.
+- El dueño probó la huella con su cuenta en Production y confirmó que funcionó (dato de la sesión principal; sin detalle de aparato ni navegador).
+- Sin probar: la pantalla del conductor con sesión y en un teléfono real.
 
 ### Lo que queda
 
 Del dueño:
-- Probar el acceso con MFA en Production; registrar su huella con una cuenta real, entrar con ella y quitarla. Fijar el dominio antes de que la gente registre llaves.
+- Fijar el dominio antes de que la gente registre llaves: las registradas quedan atadas al actual.
 - Abrir «Mis viajes» como conductor en un teléfono real. Si quiere ubicación en vivo: piloto con Traccar Client y decidir si el despachador la ve, los 7 días y el tope para viajes olvidados (ADR-073).
 - Revisión legal de los consentimientos (ubicación incluida; sin ella `live_position` no se enciende) y de la IA externa (D7).
 - Alertas, sink de logs y dominio propio; guardar `BACKUP_ENCRYPTION_KEY` fuera de la Mac.

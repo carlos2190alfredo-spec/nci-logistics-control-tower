@@ -9,7 +9,8 @@
 | Migraciones `20261223060000_passkeys` y `20261223045502_live_location` en Neon con `nci_app` | Aplicadas; tablas con ese dueño; 0 sin RLS; 0 fallidas | Sesión principal |
 | Vercel; `/login`, liveness y `health?scope=core` | `success`; 200 | Sesión principal |
 | Comprobantes aprobados en la ventana sin firma | 0 | Sesión principal |
-| Huella o llave con una cuenta real; pantalla del conductor con sesión y teléfono real | **No probado** | — |
+| Huella con la cuenta del dueño en Production | Funcionó, según el dueño («Sí, funcionó»); aparato y navegador no indicados | Sesión principal |
+| Pantalla del conductor con sesión y teléfono real | **No probado** | — |
 
 Lo marcado como «Sesión principal» no se verificó al escribir este documento. Este cambio es solo de documentación: no se ejecutaron pruebas locales.
 
