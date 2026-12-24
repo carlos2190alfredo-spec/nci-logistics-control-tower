@@ -78,3 +78,67 @@ export function isEvidenceFileReadable(input: {
   if (input.attachmentStatus) return input.attachmentStatus === "AVAILABLE";
   return isPodObjectKey(input.objectKey) || input.uploadedById === null;
 }
+
+type ProofPhotoDocument = {
+  id: string;
+  proofId: string | null;
+  objectKey: string;
+  mimeType: string;
+  uploadedById: string | null;
+};
+
+type ProofPhotoAttachment = {
+  proofId: string | null;
+  objectKey: string | null;
+  mimeType: string;
+  status: FileStatus;
+  rejectedAt: Date | null;
+};
+
+const isImage = (mimeType: string) => mimeType.startsWith("image/");
+
+/**
+ * Fotos de la entrega que operaciones puede abrir (COD-09, ADR-077): imágenes ligadas a la prueba que la ruta de
+ * evidencia entrega. Un PDF no es una foto, y la firma tampoco.
+ */
+export function releasedProofPhotoIds(
+  proofId: string,
+  documents: readonly ProofPhotoDocument[],
+  attachments: readonly ProofPhotoAttachment[],
+): string[] {
+  const statusByKey = new Map(attachments.map((file) => [file.objectKey, file.status]));
+  return documents
+    .filter(
+      (document) =>
+        document.proofId === proofId &&
+        isImage(document.mimeType) &&
+        !isPodObjectKey(document.objectKey) &&
+        isEvidenceFileReadable({
+          attachmentStatus: statusByKey.get(document.objectKey) ?? null,
+          objectKey: document.objectKey,
+          uploadedById: document.uploadedById,
+        }),
+    )
+    .map((document) => document.id);
+}
+
+/** Estados de una foto que todavía puede terminar liberándose sola. */
+const STILL_UNDER_REVIEW: readonly FileStatus[] = ["QUARANTINE", "PENDING_SCAN", "SCANNING", "CLEAN"];
+
+export const PROOF_PHOTO_PENDING_MESSAGE =
+  "Todavía no se puede aprobar: la foto de la entrega sigue en revisión de seguridad. Espere unos minutos y recargue la página. Si no se libera, rechace la evidencia y pida otra foto.";
+export const PROOF_PHOTO_MISSING_MESSAGE =
+  "No se puede aprobar: la entrega no tiene ninguna foto que se pueda abrir (un PDF no cuenta como foto). Rechace la evidencia e indique al conductor que la envíe de nuevo con una foto.";
+
+/** Por qué esta evidencia no se puede aprobar todavía, o `null` si tiene al menos una foto liberada. */
+export function proofApprovalBlock(
+  proofId: string,
+  documents: readonly ProofPhotoDocument[],
+  attachments: readonly ProofPhotoAttachment[],
+): string | null {
+  if (releasedProofPhotoIds(proofId, documents, attachments).length > 0) return null;
+  const waiting = attachments.some(
+    (file) => file.proofId === proofId && isImage(file.mimeType) && !file.rejectedAt && STILL_UNDER_REVIEW.includes(file.status),
+  );
+  return waiting ? PROOF_PHOTO_PENDING_MESSAGE : PROOF_PHOTO_MISSING_MESSAGE;
+}

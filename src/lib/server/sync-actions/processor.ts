@@ -151,6 +151,7 @@ async function processAction(ctx: SyncCtx, action: SyncAction): Promise<SyncActi
       entityId: done.entityId,
       ...done.audit,
     });
+    await done.afterCommit?.();
     return outcome(action, "ACCEPTED", { serverEntityId: done.entityId });
   } catch (error) {
     if (error instanceof ReceiptAlreadyClaimed) {

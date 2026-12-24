@@ -5,7 +5,7 @@
 Detalle y propuesta en una línea. Nada de esto se ha implementado.
 
 ### Operación y permisos
-- **Antivirus (D2), decidido el 2026-12-23:** sigue apagado («solo fotos»). Queda una consecuencia: los PDF siguen en cuarentena y se puede aprobar una evidencia sin ningún archivo liberado (COD-09). Propuesta: exigir al menos una foto liberada.
+- **Antivirus (D2), decidido el 2026-12-23:** sigue apagado («solo fotos»). Los PDF siguen en cuarentena. COD-09 cerrado (ADR-077): sin una foto liberada no se aprueba la entrega. Pendiente: añadir una foto a la entrega «Evidencia enviada» de los datos de demostración, que ahora no se puede aprobar.
 - **Decidido el 2026-12-23:** reasignar en un viaje en ruta, sí (lo lleva otra sesión); ver el viaje sin señal (D9), sí (PR aparte); ubicación en vivo, para después.
 - **Texto de consentimiento (D10, ADR-057):** pendiente de revisión.
 - **TENANT_ADMIN** no asigna ni aprueba evidencia, y ve el feedback aunque la matriz no lo diga igual en todas las pantallas (AUTZ-07). Propuesta: que la matriz de permisos sea la única fuente.

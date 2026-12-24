@@ -6,7 +6,7 @@ import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { canFollowUpIncidents } from "@/lib/domain/incident-followup";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { parsePagination } from "@/lib/pagination/parse";
-import { getTenantIncidentsPage } from "@/lib/server/tenant-dashboard-data";
+import { getTenantIncidentsPage, getTenantPendingMessageCount } from "@/lib/server/tenant-dashboard-data";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 
@@ -24,13 +24,28 @@ export default async function TenantIncidentsPage({
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.view");
   const query = await searchParams;
-  const resolved = query.ver === "resueltas";
-  const { incidents, total, page, pageCount, pageSize } = await getTenantIncidentsPage(
-    { tenantId: tenant.id, role: membership.role },
-    parsePagination(query).page,
-    resolved,
-  );
+  const view = query.ver === "resueltas" ? "resolved" : query.ver === "revisar" ? "review" : "open";
+  const resolved = view === "resolved";
+  const viewer = { tenantId: tenant.id, role: membership.role };
+  const [{ incidents, total, page, pageCount, pageSize }, toReview] = await Promise.all([
+    getTenantIncidentsPage(viewer, parsePagination(query).page, view),
+    getTenantPendingMessageCount(viewer),
+  ]);
   const basePath = `/t/${tenantSlug}/incidents`;
+  const viewQuery = view === "resolved" ? "ver=resueltas" : view === "review" ? "ver=revisar" : "";
+  const copy = {
+    open: {
+      description: total === 0 ? "La operación no registra novedades." : `${total} incidencia(s) abierta(s).`,
+      title: "Incidencias abiertas",
+      empty: "Todas las incidencias han sido resueltas.",
+    },
+    resolved: { description: `${total} incidencia(s) resuelta(s).`, title: "Incidencias resueltas", empty: "Todavía no hay incidencias resueltas." },
+    review: {
+      description: `${total} mensaje(s) para clientes por revisar.`,
+      title: "Mensajes por revisar",
+      empty: "No hay mensajes pendientes de revisión.",
+    },
+  }[view];
   const canFollowUp = canFollowUpIncidents(membership.role);
 
   return (
@@ -52,19 +67,14 @@ export default async function TenantIncidentsPage({
             { label: tenant.name, href: `/t/${tenantSlug}` },
             { label: "Incidencias" },
           ]}
-          description={
-            resolved
-              ? `${total} incidencia(s) resuelta(s).`
-              : total === 0
-                ? "La operación no registra novedades."
-                : `${total} incidencia(s) abierta(s).`
-          }
+          description={copy.description}
           title="Incidencias"
         />
 
         <SegmentedLinks
           items={[
-            { href: basePath, label: "Abiertas", active: !resolved },
+            { href: basePath, label: "Abiertas", active: view === "open" },
+            { href: `${basePath}?ver=revisar`, label: toReview ? `Por revisar (${toReview})` : "Por revisar", active: view === "review" },
             { href: `${basePath}?ver=resueltas`, label: "Resueltas", active: resolved },
           ]}
           label="Estado de las incidencias"
@@ -74,7 +84,7 @@ export default async function TenantIncidentsPage({
           <CardHeader
             description="Reportes internos y visibles al cliente."
             icon={<TriangleAlert />}
-            title={resolved ? "Incidencias resueltas" : "Incidencias abiertas"}
+            title={copy.title}
           />
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {incidents.length ? (
@@ -84,7 +94,7 @@ export default async function TenantIncidentsPage({
             ) : (
               <div className="col-span-full">
                 <EmptyState
-                  description={resolved ? "Todavía no hay incidencias resueltas." : "Todas las incidencias han sido resueltas."}
+                  description={copy.empty}
                   icon={<TriangleAlert />}
                   title="Sin incidencias"
                 />
@@ -93,7 +103,7 @@ export default async function TenantIncidentsPage({
           </div>
           <div className="mt-4">
             <Pagination
-              buildUrl={(target) => `${basePath}?${resolved ? "ver=resueltas&" : ""}page=${target}`}
+              buildUrl={(target) => `${basePath}?${viewQuery ? `${viewQuery}&` : ""}page=${target}`}
               hasNext={page < pageCount}
               hasPrev={page > 1}
               page={page}

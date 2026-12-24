@@ -31,7 +31,8 @@ import { ActivityItem } from "@/components/tenant/activity-item";
 import { IncidentCard } from "@/components/tenant/incident-card";
 import { RequestCard } from "@/components/tenant/request-card";
 import { requireTenantPermission } from "@/lib/server/auth";
-import { getTenantOverview } from "@/lib/server/tenant-dashboard-data";
+import { canReviewCustomerMessage } from "@/lib/domain/incident-followup";
+import { getTenantOverview, getTenantPendingMessageCount } from "@/lib/server/tenant-dashboard-data";
 import { getComplianceOverview } from "@/lib/server/compliance-data";
 import { getContainers, summarizeContainers } from "@/lib/server/container-data";
 import { getServicesDue } from "@/lib/server/maintenance-data";
@@ -90,7 +91,10 @@ export default async function TenantControlTowerPage({
   ]);
   const complianceAtRisk = compliance ? compliance.counts.VENCIDO + compliance.counts.PROXIMO_A_VENCER : 0;
 
-  const attentionItems = buildAttentionItems({ trips: activeTrips, requests, incidents, servicesDue: servicesDue ?? [] });
+  const messagesToReview = canReviewCustomerMessage(membership.role)
+    ? await getTenantPendingMessageCount({ tenantId: tenant.id, role: membership.role })
+    : 0;
+  const attentionItems = buildAttentionItems({ trips: activeTrips, requests, incidents, servicesDue: servicesDue ?? [], messagesToReview });
   const selectedTrip = activeTrips[0];
   const base = `/t/${tenantSlug}`;
   const canCreateTrips = hasPermission(membership.role, "tenant.trips.create");

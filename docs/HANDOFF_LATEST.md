@@ -9,6 +9,47 @@
 
 ---
 
+## 2026-12-23 — Foto obligatoria para aprobar y mensajes del conductor revisados (ADR-077)
+
+- Rama `claude/pod-foto-liberada-mensaje-incidente` desde `origin/main` `49697fa`. PR sin fusionar. Sin migración, sin variables, sin costos, sin tocar la nube.
+- Al fusionar: nada que ejecutar. Los mensajes ya publicados no cambian; los incidentes tardíos sin publicar (ADR-072) aparecen en «Por revisar».
+- La entrega «Evidencia enviada» sembrada por `prisma/seed.ts` no tiene foto: en la demostración, rechazarla y enviarla con foto, o usar una entrega nueva.
+- Para revisar: propietario, administrador, operaciones y despacho. Seguridad no revisa.
+- Otras ramas abiertas también editan estos cuatro documentos: al fusionar la segunda se conservan ambas entradas.
+
+---
+
+## 2026-12-23 — Cierre del día
+
+Datos de la sesión principal; los de la nube no se verificaron al escribir este documento.
+
+- Fusionados: #33, #35 a #41, #38 (`bd3c67e`) y #34 (`49697fa`). Sin PR de código abiertos.
+- Neon: respaldos verificados `scheduled-2026-12-23_23-44-04` y `scheduled-2026-12-24_00-09-41`; migraciones `20261223060000_passkeys` y `20261223045502_live_location` aplicadas con `nci_app`; tablas con ese dueño, 0 sin RLS, 0 migraciones fallidas.
+- Production: Vercel `success`; `/login`, liveness y `health?scope=core` en 200.
+- Comprobantes sin firma: 0 aprobaciones en la ventana; no hay que regenerar.
+- El dueño probó la huella con su cuenta en Production y confirmó que funcionó (dato de la sesión principal; sin detalle de aparato ni navegador).
+- Sin probar: la pantalla del conductor con sesión y en un teléfono real.
+
+### Lo que queda
+
+Del dueño:
+- Fijar el dominio antes de que la gente registre llaves: las registradas quedan atadas al actual.
+- Abrir «Mis viajes» como conductor en un teléfono real. Si quiere ubicación en vivo: piloto con Traccar Client y decidir si el despachador la ve, los 7 días y el tope para viajes olvidados (ADR-073).
+- Revisión legal de los consentimientos (ubicación incluida; sin ella `live_position` no se enciende) y de la IA externa (D7).
+- Alertas, sink de logs y dominio propio; guardar `BACKUP_ENCRYPTION_KEY` fuera de la Mac.
+- Cargar reglas regulatorias (`ComplianceRule`) y registrar odómetros.
+- Demostración: nombre de la empresa y correo del propietario; borrar el viaje TR-0011 y la tarifa de 100.00 USD del recorrido del 2026-12-05 en la base de demostración (`BACKLOG.md` la llama staging).
+
+Pendientes anotados en `BACKLOG.md`, sin implementar:
+- Seguridad: un código del autenticador se puede reutilizar mientras está vigente (SEG-07); revalidación en acciones sensibles (SEG-08); matriz de permisos única (AUTZ-07); funciones de plan sin aplicar (AUTZ-06).
+- Operación: exigir una foto liberada al aprobar evidencia (COD-09); aprobar el mensaje del conductor antes de que lo vea el cliente; aviso o bloqueo al vencer el servicio de un equipo.
+- Datos y producto: estado de activos como enum y documentos por UUID; facturación con rentabilidad (FIN-13); menú y portal del cliente; integraciones reales y WhatsApp.
+- Técnico: listados sin paginar; `service-workflow.spec.ts` intermitente; `@smithy/core` obsoleta; firma en el PDF; partir `actions.ts`.
+
+`BACKLOG.md` tiene líneas viejas (respaldo diario por activar, plan de Supabase, reasignación y ubicación «para después») que este PR no edita.
+
+---
+
 ## 2026-12-23 — Ubicación en vivo del conductor en PR en borrador (ADR-073)
 
 - Rama `feat/ubicacion-en-vivo` desde `6de6aa8`. Migración `20261223045502_live_location` (tres tablas nuevas), aplicada solo en una base local propia. Sin servicios, claves ni costos; nada tocado en la nube.

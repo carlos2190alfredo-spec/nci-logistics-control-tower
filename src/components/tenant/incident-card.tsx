@@ -1,8 +1,8 @@
 import { Eye, EyeOff } from "lucide-react";
-import { ActionForm, Badge, Collapsible, SelectField, StatusBadge, SubmitButton, TextArea } from "@/components/ui";
-import { incidentFollowUpLabel, incidentFollowUps } from "@/lib/domain/incident-followup";
+import { ActionForm, Badge, Collapsible, ConfirmSubmit, SelectField, StatusBadge, SubmitButton, TextArea } from "@/components/ui";
+import { incidentFollowUpLabel, incidentFollowUps, isCustomerMessagePending } from "@/lib/domain/incident-followup";
 import { LATE_INCIDENT_PREFIX } from "@/lib/domain/reassign";
-import { followUpIncidentAction } from "@/lib/server/incident-actions";
+import { approveCustomerMessageAction, discardCustomerMessageAction, followUpIncidentAction } from "@/lib/server/incident-actions";
 import {
   incidentPriorityLabel,
   incidentPriorityTone,
@@ -23,11 +23,13 @@ export function IncidentCard({
   followUpSlug?: string;
 }) {
   const followUps = followUpSlug ? incidentFollowUps(incident.status) : [];
-  // ADR-072: lo entregó quien ya no llevaba el viaje; su mensaje al cliente no se publicó.
+  // ADR-072: lo entregó quien ya no llevaba el viaje.
   const late = incident.internalDescription.startsWith(LATE_INCIDENT_PREFIX);
+  // ADR-077: el mensaje sin publicar va aparte; arriba queda lo que se anotó para la operación.
+  const pending = isCustomerMessagePending(incident);
   const description = late
     ? incident.internalDescription.slice(LATE_INCIDENT_PREFIX.length)
-    : (incident.customerMessage ?? incident.internalDescription);
+    : ((pending ? null : incident.customerMessage) ?? incident.internalDescription);
   return (
     <div className="rounded-lg border border-border p-3.5" data-testid={`incident-card-${incident.id}`}>
       <div className="flex items-start justify-between gap-2">
@@ -36,9 +38,6 @@ export function IncidentCard({
       </div>
       {late ? <StatusBadge label="Subido tras el cambio" tone="warning" /> : null}
       <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{description}</p>
-      {late && incident.customerMessage ? (
-        <p className="mt-1 text-xs text-muted-foreground">Mensaje para el cliente, sin publicar: {incident.customerMessage}</p>
-      ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint-foreground">
         <Badge tone={incidentPriorityTone[incident.priority]}>
           {incidentPriorityLabel[incident.priority]}
@@ -62,6 +61,38 @@ export function IncidentCard({
           <span className="block font-semibold uppercase tracking-wide text-muted-foreground">Nota interna</span>
           {incident.resolution}
         </p>
+      ) : null}
+      {pending ? (
+        <div className="mt-2.5 grid gap-2 rounded-md border border-warning/30 bg-warning-soft/60 p-2.5" data-testid="customer-message-review">
+          <p className="text-xs font-semibold text-warning-strong">Mensaje para el cliente por revisar</p>
+          {followUpSlug ? (
+            <>
+              <ActionForm action={approveCustomerMessageAction.bind(null, followUpSlug)} className="grid gap-2">
+                <input name="incidentId" type="hidden" value={incident.id} />
+                <TextArea
+                  defaultValue={incident.customerMessage ?? ""}
+                  help="Puede corregirlo. El cliente no lo ve hasta que lo publique."
+                  label="Mensaje para el cliente"
+                  maxLength={500}
+                  name="message"
+                  required
+                  rows={3}
+                />
+                <SubmitButton variant="success">Publicar para el cliente</SubmitButton>
+              </ActionForm>
+              <ActionForm action={discardCustomerMessageAction.bind(null, followUpSlug)}>
+                <input name="incidentId" type="hidden" value={incident.id} />
+                <ConfirmSubmit
+                  confirmLabel="Sí, descartar"
+                  label="Descartar mensaje"
+                  message="¿Descartar este mensaje? El cliente no lo verá; la incidencia se conserva."
+                />
+              </ActionForm>
+            </>
+          ) : (
+            <p className="text-sm break-words text-foreground">{incident.customerMessage}</p>
+          )}
+        </div>
       ) : null}
       {followUpSlug && followUps.length ? (
         <Collapsible className="mt-2.5" summary="Atender o resolver">

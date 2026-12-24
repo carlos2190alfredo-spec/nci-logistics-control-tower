@@ -15,6 +15,46 @@ Todo en local (bases propias), sin tocar la nube.
 | Primera E2E completa local, `next start` en UTC | 183 pasan, 3 inestables, **3 fallan**, 10 no corren. Carga de la máquina hasta 206 (12 núcleos). `SEC-AUTH-005` (nueva) pasa; ningún fallo es en el acceso |
 | Plan de Neon (`docs/MERGE_PLAN_ADR076.md`) | Ensayado en local, no en Neon |
 
+---
+
+## 2026-12-23 — Foto para aprobar y mensajes revisados (ADR-077), rama `claude/pod-foto-liberada-mensaje-incidente`
+
+Todo en local (bases propias `nci_pod` y `nci_pod_e2e`), sin tocar la nube. Con `main` en `74b5787` (PR #44) traído.
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas nuevas antes de implementar | Fallan: 11 de 18 de base de datos (las otras 7 fijan lo que no cambia) y 8 unitarias |
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test` | 2294 de 2294 |
+| `pnpm test:db` | 308 de 308 |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| E2E completa contra `next start` en UTC | 200 de 200, sin reintentos ni inestables |
+| Capturas en escritorio y ancho de teléfono | Aviso de no aprobable y vista «Por revisar», revisadas |
+| CI y E2E de GitHub | Ver el PR (CI no ejecuta `pnpm test:db`) |
+| No verificado | Staging y Production; un teléfono real; foto real retenida por el antivirus |
+
+Una primera E2E completa falló (101 pasan, 49 fallan) por ejecutar `next start` sin `APP_ENV=local`; se repitió con el
+entorno que usa CI. Antes del resultado final, una prueba unitaria de salud (`health-cache`) falló una vez por tiempo con
+la máquina cargada y pasó sola.
+
+---
+
+## 2026-12-23 — Fusiones y despliegue del día (`main` `49697fa`)
+
+| Verificación | Resultado | Fuente |
+|---|---|---|
+| Fusiones de #33, #35 a #41, #38 y #34 en `main`; sin PR abiertos | Confirmado en Git y GitHub | Esta sesión |
+| Respaldos de Neon `scheduled-2026-12-23_23-44-04` y `scheduled-2026-12-24_00-09-41` | Verificados | Sesión principal |
+| Migraciones `20261223060000_passkeys` y `20261223045502_live_location` en Neon con `nci_app` | Aplicadas; tablas con ese dueño; 0 sin RLS; 0 fallidas | Sesión principal |
+| Vercel; `/login`, liveness y `health?scope=core` | `success`; 200 | Sesión principal |
+| Comprobantes aprobados en la ventana sin firma | 0 | Sesión principal |
+| Huella con la cuenta del dueño en Production | Funcionó, según el dueño («Sí, funcionó»); aparato y navegador no indicados | Sesión principal |
+| Pantalla del conductor con sesión y teléfono real | **No probado** | — |
+
+Lo marcado como «Sesión principal» no se verificó al escribir este documento. Este cambio es solo de documentación: no se ejecutaron pruebas locales.
+
+---
+
 ## 2026-12-23 — Ubicación en vivo del conductor, rama `feat/ubicacion-en-vivo`
 
 Todo en local (base propia `nci_vivo`), sin tocar la nube.

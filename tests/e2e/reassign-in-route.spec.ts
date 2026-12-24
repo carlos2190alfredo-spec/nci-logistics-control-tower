@@ -77,7 +77,7 @@ test("RUTA-001 cambiar el conductor en ruta con motivo y recibir lo que registr�
   // Ana se queda sin señal y registra un incidente: queda en la cola de su teléfono.
   await ana.context().setOffline(true);
   await ana.getByLabel("Descripción interna de incidencia").first().fill("Llanta pinchada antes del relevo");
-  await ana.getByLabel("Mensaje visible al cliente").first().fill("Vamos con retraso");
+  await ana.getByLabel("Mensaje para el cliente").first().fill("Vamos con retraso");
   await ana.getByRole("button", { name: "Reportar" }).first().click();
   await expect(ana.getByText("Incidencia guardada. Se enviará cuando vuelva la conexión.")).toBeVisible();
 
@@ -98,7 +98,8 @@ test("RUTA-001 cambiar el conductor en ruta con motivo y recibir lo que registr�
   await expect(ana.getByText(reference)).toHaveCount(0);
   await open(ops, "/incidents");
   await expect(ops.getByText("Subido tras el cambio").filter({ visible: true })).toBeVisible();
-  await expect(ops.getByText("Mensaje para el cliente, sin publicar: Vamos con retraso").filter({ visible: true })).toBeVisible();
+  // ADR-077: su mensaje para el cliente espera revisión, como cualquier mensaje de conductor.
+  await expect(ops.getByTestId("customer-message-review").filter({ visible: true }).getByLabel("Mensaje para el cliente")).toHaveValue("Vamos con retraso");
 
   const beto = await session(browser, drivers.beto);
   await open(beto, "/driver");

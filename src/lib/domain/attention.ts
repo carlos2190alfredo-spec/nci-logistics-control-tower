@@ -18,6 +18,7 @@ export type AttentionKind =
   | "proof_to_approve"
   | "request_waiting"
   | "incident_open"
+  | "message_to_review"
   | "service_due";
 
 export type AttentionItem = {
@@ -69,6 +70,8 @@ export function buildAttentionItems(
     trips: readonly AttentionTrip[];
     requests?: readonly AttentionRequest[];
     incidents?: readonly AttentionIncident[];
+    /** Mensajes del conductor para clientes sin publicar (ADR-077); solo para quien puede revisarlos. */
+    messagesToReview?: number;
     /** Servicios de flota vencidos o por vencer (solo si el tenant tiene el módulo de mantenimiento y el rol lo ve). */
     servicesDue?: readonly (Pick<ServiceDue, "assetType" | "assetCode" | "state" | "daysLeft"> & Partial<Pick<ServiceDue, "kmLeft">>)[];
   },
@@ -123,6 +126,13 @@ export function buildAttentionItems(
         title: `Incidencia ${incident.priority === "CRITICAL" ? "crítica" : "alta"} · ${incident.trip?.reference ?? incident.category}`,
         detail: "Requiere seguimiento." });
     }
+  }
+
+  const toReview = input.messagesToReview ?? 0;
+  if (toReview > 0) {
+    items.push({ id: "incident:messages", kind: "message_to_review", severity: "warning", rank: 24, path: "/incidents?ver=revisar",
+      title: `${toReview} mensaje${toReview === 1 ? "" : "s"} para clientes por revisar`,
+      detail: "El cliente no los ve hasta que se publiquen." });
   }
 
   // Servicios de flota: van DESPUÉS de lo operativo del día (rangos ≥ 42), los más atrasados primero, y a lo sumo

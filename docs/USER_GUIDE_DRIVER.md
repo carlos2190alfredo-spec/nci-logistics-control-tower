@@ -28,11 +28,11 @@ Los estados se avanzan secuencialmente:
 
 - Crear incidencias durante cualquier punto del viaje.
 - Categorias disponibles: accidente, demora, dano, mecanico, etc.
-- Las incidencias son visibles para operaciones y el cliente.
+- Las incidencias las ve operaciones. El mensaje para el cliente lo revisa operaciones antes de que el cliente lo vea.
 
 ### Tomar fotos de evidencia
 
-- Capturar fotos como evidencia de entrega.
+- Capturar fotos como evidencia de entrega. Sin al menos una foto, operaciones no puede aprobar la entrega.
 - Las fotos se procesan offline: se almacenan en IndexedDB hasta sincronizar.
 - Datos EXIF se eliminan automaticamente por privacidad.
 - Las fotos pasan por escaneo antivirus antes de estar disponibles.
