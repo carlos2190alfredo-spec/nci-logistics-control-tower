@@ -259,18 +259,26 @@ export async function incrementChallengeAttempts(challengeId: string): Promise<{
   return { exhausted: challenge.attempts >= challenge.maxAttempts };
 }
 
-export async function hasRecentMfaVerification(userId: string, windowMinutes: number = 15): Promise<boolean> {
-  const db = getDb();
-  const since = new Date(Date.now() - windowMinutes * 60 * 1000);
+/** Cuánto vale haber demostrado la identidad antes de volver a pedirla (ADR-019, ADR-078). */
+export const RECENT_IDENTITY_MINUTES = 15;
 
-  const recent = await db.mfaChallenge.findFirst({
-    where: {
-      userId,
-      completedAt: { gte: since },
-      purpose: { in: ["login", "reauth"] },
-    },
-    orderBy: { completedAt: "desc" },
+/**
+ * Deja constancia de que en ESTA sesión se acaba de demostrar la identidad: al entrar (contraseña y, si la cuenta lo
+ * usa, segundo factor) o al volver a confirmarla. Quien llame debe haber comprobado la prueba antes.
+ */
+export async function recordIdentityVerification(userId: string, sessionId: string, purpose: "login" | "reauth") {
+  const now = new Date();
+  await getDb().mfaChallenge.create({
+    data: { userId, sessionId, purpose, expiresAt: now, completedAt: now },
   });
+}
 
+/** Solo cuenta la sesión que pregunta: lo confirmado en otra sesión de la misma cuenta no sirve (SEG-08). */
+export async function hasRecentIdentity(userId: string, sessionId: string): Promise<boolean> {
+  const since = new Date(Date.now() - RECENT_IDENTITY_MINUTES * 60 * 1000);
+  const recent = await getDb().mfaChallenge.findFirst({
+    where: { userId, sessionId, completedAt: { gte: since }, purpose: { in: ["login", "reauth"] } },
+    select: { id: true },
+  });
   return recent !== null;
 }

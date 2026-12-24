@@ -10,6 +10,7 @@ import {
   Field,
   PageHeader,
   SelectField,
+  ServerForm,
   StatusBadge,
   SubmitButton,
   TableBody,
@@ -18,6 +19,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from "@/components/ui";
+import type { ActionResult } from "@/lib/server/action-result";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { createInvitation, listPendingInvitations } from "@/lib/server/invitation-actions";
@@ -62,11 +64,13 @@ export default async function TenantInvitationsPage({
 
   const invitations = await listPendingInvitations(tenantSlug);
 
-  async function handleInvite(formData: FormData) {
+  async function handleInvite(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
     "use server";
     const email = formData.get("email") as string;
     const role = formData.get("role") as string;
     const result = await createInvitation(tenantSlug, email, role as "TENANT_ADMIN");
+    // Falta confirmar la identidad: el formulario la pide y repite el envío (ADR-078).
+    if (!result.ok && result.reauth) return { status: "error", message: result.message, reauth: result.reauth };
     const code = !result.ok ? result.code.toLowerCase() : result.warning ? "mail_failed" : "sent";
     redirect(`/t/${tenantSlug}/admin/invitations?notice=${code}`);
   }
@@ -130,13 +134,14 @@ export default async function TenantInvitationsPage({
 
           <Card>
             <CardHeader description="Envia una invitación a un nuevo usuario." icon={<Mail />} title="Nueva invitación" />
-            <form action={handleInvite} className="mt-4 grid gap-3.5">
+            {/* La clave cambia con cada invitación nueva: el formulario vuelve a quedar en blanco. */}
+            <ServerForm action={handleInvite} className="mt-4 grid gap-3.5" key={invitations[0]?.id ?? "sin-invitaciones"}>
               <Field label="Correo electrónico" name="email" placeholder="usuario@ejemplo.com" type="email" />
               <SelectField help={ROLE_HELP} label="Rol" name="role">
                 <RoleOptions />
               </SelectField>
               <SubmitButton>Enviar invitación</SubmitButton>
-            </form>
+            </ServerForm>
           </Card>
         </div>
       </div>

@@ -11,6 +11,8 @@ vi.mock("@/lib/server/auth", () => ({
   requirePlatformRole: async () => (session.current as { user: unknown }).user,
   requiresMfaForRole: () => false,
 }));
+// La identidad reciente (SEG-08) se prueba en recent-identity.db.test.ts; aquí se da por confirmada.
+vi.mock("@/lib/server/recent-identity", () => ({ requireRecentIdentity: async () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); } }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));

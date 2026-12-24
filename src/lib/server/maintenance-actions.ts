@@ -9,6 +9,7 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
@@ -168,6 +169,12 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, _prev
   if (!(allowedFrom as readonly string[]).includes(order.status)) {
     revalidatePath(`/t/${tenantSlug}/maintenance`);
     redirect(`/t/${tenantSlug}/maintenance`);
+  }
+
+  // Cancelar anula la orden y libera el equipo que bloqueaba (SEG-08).
+  if (parsed.action === "cancel") {
+    const identity = await requireRecentIdentity();
+    if (identity) return identity;
   }
 
   // La orden y la lectura del odómetro cambian juntas o ninguna. Al completar una orden de un vehículo con odómetro,

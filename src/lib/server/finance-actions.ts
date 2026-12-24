@@ -14,6 +14,7 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantPermission, requireTenantRole } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 
 const CATEGORIES = [
@@ -112,6 +113,8 @@ export async function voidFinancialEntryAction(
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.finance.manage");
   await requireModuleEnabled(tenant.id, "finance");
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
   const parsed = parseForm(voidSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   if (!z.string().uuid().safeParse(entryId).success) return actionError("La línea no existe en su empresa.");

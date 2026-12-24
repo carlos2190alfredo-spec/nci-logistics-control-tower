@@ -4,6 +4,7 @@ import type { CustomerRole, PlatformRole, TenantMembership, TenantRole } from "@
 import { createOpaqueToken, hashPassword, hashToken, keyedHash, verifyPassword } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
 import { audit } from "@/lib/server/audit";
+import { recordIdentityVerification } from "@/lib/server/mfa";
 import { logger } from "@/lib/server/logger";
 import {
   MFA_REQUIRED_TENANT_ROLES,
@@ -114,6 +115,8 @@ export async function signIn(email: string, password: string): Promise<{ ok: tru
     where: { id: user.id },
     data: { failedLoginAttempts: 0, lastLoginAt: new Date() },
   });
+  // Acaba de demostrar la contraseña. Con segundo factor, la constancia llega al completarlo, no antes.
+  if (!mfaActive) await recordIdentityVerification(user.id, session.id, "login");
   await audit({
     actorId: user.id,
     actorRole: user.platformRole ?? "USER",
@@ -229,15 +232,17 @@ export async function getPartialSession() {
   return session;
 }
 
+/** Se llama tras comprobar el segundo factor (código, código de recuperación o llave). */
 export async function promoteSessionToMfaVerified(sessionId: string) {
   const db = getDb();
-  await db.session.update({
+  const session = await db.session.update({
     where: { id: sessionId },
     data: {
       authLevel: "MFA_VERIFIED",
       expiresAt: new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000),
     },
   });
+  await recordIdentityVerification(session.userId, sessionId, "login");
 }
 
 /** Devuelve la sesión activa completa o null (para la UI de gestión). */

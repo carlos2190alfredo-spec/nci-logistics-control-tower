@@ -7,6 +7,7 @@ import type { AiRecommendationStatus, Prisma } from "@/generated/prisma";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { buildTenantContext } from "@/lib/ai/context-builder";
 import {
   EXTERNAL_AI_PROVIDER,
@@ -128,16 +129,20 @@ export async function generateRecommendationsAction(formData: FormData) {
  * Consentimiento SEPARADO para enviar datos a un proveedor externo de IA (INT-02). Solo el propietario, porque es una
  * transferencia de datos personales a un tercero fuera del país. Activar el «Motor IA» no lo concede.
  */
-export async function setExternalAiConsentAction(formData: FormData) {
+export async function setExternalAiConsentAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const grant = formData.get("grant") === "yes";
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER"]);
   // Retirar el permiso siempre se puede; concederlo, no hasta que exista revisión legal.
-  if (grant && !isExternalAiAllowed()) return;
+  if (grant && !isExternalAiAllowed()) return idleActionResult;
+  if (grant) {
+    const identity = await requireRecentIdentity();
+    if (identity) return identity;
+  }
   // Sin la casilla de comprensión marcada no se concede (la página la exige; el servidor no se fía de ella).
   if (grant && formData.get("understood") !== "on") {
     revalidatePath(`/t/${tenantSlug}/admin/recommendations`);
-    return;
+    return idleActionResult;
   }
 
   const db = getDb();
@@ -163,9 +168,10 @@ export async function setExternalAiConsentAction(formData: FormData) {
 
   revalidatePath(`/t/${tenantSlug}/admin/recommendations`);
   revalidatePath(`/t/${tenantSlug}/admin/operations-copilot`);
+  return idleActionResult;
 }
 
-export async function toggleAiSettingAction(formData: FormData) {
+export async function toggleAiSettingAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN",
@@ -175,6 +181,12 @@ export async function toggleAiSettingAction(formData: FormData) {
   const existing = await db.tenantAiSetting.findUnique({
     where: { tenantId: tenant.id },
   });
+
+  // Con el permiso de IA externa ya concedido, encender el motor vuelve a enviar datos a un tercero.
+  if (!existing?.enabled && hasExternalAiConsent(existing?.config)) {
+    const identity = await requireRecentIdentity();
+    if (identity) return identity;
+  }
 
   if (existing) {
     await db.tenantAiSetting.update({
@@ -200,4 +212,5 @@ export async function toggleAiSettingAction(formData: FormData) {
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/recommendations`);
+  return idleActionResult;
 }

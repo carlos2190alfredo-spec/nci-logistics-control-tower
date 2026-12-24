@@ -21,6 +21,7 @@ const KIT_FILES = [
   "field.tsx",
   "form-context.tsx",
   "form-section.tsx",
+  "identity-dialog.tsx",
   "page-notice.tsx",
   "segmented-links.tsx",
   "server-form.tsx",

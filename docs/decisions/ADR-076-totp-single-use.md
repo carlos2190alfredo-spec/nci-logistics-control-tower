@@ -1,6 +1,6 @@
 # ADR-076 — Un código TOTP sirve una sola vez
 
-Fecha: 2026-12-23 · Estado: **Aceptado** (rama en PR, sin fusionar). Cierra lo que quedaba de SEG-07 (ADR-061, ADR-070, ADR-074): un código aceptado seguía sirviendo mientras estaba vigente.
+Fecha: 2026-12-23 · Estado: **Aceptado** (PR #46 fusionado y desplegado; migración aplicada en Neon el 2026-12-24, dato de la sesión principal). Cierra lo que quedaba de SEG-07 (ADR-061, ADR-070, ADR-074): un código aceptado seguía sirviendo mientras estaba vigente.
 
 ## Decisión
 - `user_mfa_secrets.last_totp_step` (entero, opcional) guarda el **paso de 30 s del último código aceptado**. Solo se acepta un código de un paso **posterior** (RFC 6238 §5.2).

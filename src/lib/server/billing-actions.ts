@@ -10,6 +10,7 @@ import { actionError, actionOk, type ActionResult, idleActionResult } from "@/li
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { requireModuleEnabled } from "@/lib/server/modules";
 
@@ -146,6 +147,8 @@ const annulSchema = z.object({
  */
 export async function annulBillingMarkAction(tenantSlug: string, tripId: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await authorize(tenantSlug);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
   const parsed = parseForm(annulSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   if (!z.string().uuid().safeParse(tripId).success) return actionError("Ese viaje no está marcado como facturado.");

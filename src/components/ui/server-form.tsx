@@ -19,6 +19,8 @@
  *   segundo envío se ignora y se retira el mensaje del envío anterior.
  * - excepción inesperada (red, 500, despliegue nuevo): mensaje en español y los
  *   datos siguen ahí.
+ * - acción delicada sin identidad reciente (ADR-078): abre la ventana para confirmar y, al confirmar, repite el
+ *   envío con los mismos datos. Quien decide es el servidor; aquí solo se pregunta.
  * - `redirect()` (y `notFound()`) dentro de la acción: Next RECHAZA la promesa
  *   con un error `NEXT_REDIRECT`; `ServerForm` lo deja propagar hasta el router
  *   (ver `form-submit.ts`). No se convierte en mensaje de error.
@@ -47,12 +49,28 @@
  *   deshabilitado y el formulario usa `method="dialog"` (un envío nativo no
  *   navega ni vuelca los campos en la URL).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Alert } from "@/components/ui/alert";
 import { EMPTY_FIELD_ERRORS, removeFieldError, type FieldErrors } from "@/components/ui/field-state";
 import { FormContext, useHydrated, type FormContextValue } from "@/components/ui/form-context";
 import { runFormAction, type FormAction, type FormActionOutcome } from "@/components/ui/form-submit";
 import { idleActionResult, type ActionResult } from "@/lib/server/action-result";
+
+const IdentityDialog = lazy(() => import("@/components/ui/identity-dialog").then((module) => ({ default: module.IdentityDialog })));
+
+const NOT_CONFIRMED_MESSAGE = "No se hizo el cambio: falta confirmar que es usted.";
 
 export type ServerFormProps = {
   /** Server action `(previous, formData) => ActionResult`, normalmente enlazada con `.bind(null, tenantSlug)`. */
@@ -97,6 +115,8 @@ export function ServerForm({ action, children, className, resetOnSuccess = true,
   const previousRef = useRef<ActionResult>(idleActionResult);
   /** Botón que originó el envío: se le devuelve el foco al terminar si el foco se perdió. */
   const submitterRef = useRef<HTMLElement | null>(null);
+  /** Lo último enviado: se repite tal cual después de confirmar la identidad. */
+  const formDataRef = useRef<FormData | null>(null);
   /** Si la persona navegó a otra página mientras corría la acción, no se toca el estado ni se llama a `onSuccess`. */
   const mountedRef = useRef(true);
 
@@ -120,9 +140,13 @@ export function ServerForm({ action, children, className, resetOnSuccess = true,
     event.preventDefault();
     if (inFlightRef.current) return;
     const submitter = submitterOf(event.nativeEvent);
-    const formData = readFormData(event.currentTarget, submitter);
+    send(readFormData(event.currentTarget, submitter), submitter);
+  }
+
+  function send(formData: FormData, submitter: HTMLElement | null) {
     inFlightRef.current = true;
     submitterRef.current = submitter;
+    formDataRef.current = formData;
     // Se retira el mensaje anterior: durante el envío no debe verse un "Guardado" viejo y,
     // al volver a montarse, un éxito idéntico se anuncia otra vez a los lectores de pantalla
     // (si el nodo no cambia, una región viva no repite lo mismo). Los errores por campo se
@@ -154,9 +178,12 @@ export function ServerForm({ action, children, className, resetOnSuccess = true,
     };
   }, []);
 
+  const reauth = result.status === "error" ? result.reauth : undefined;
+
   // Cada fallo es un objeto nuevo: el efecto se repite aunque el mensaje sea el mismo.
   useEffect(() => {
-    if (result.status === "error") feedbackRef.current?.focus();
+    // Con la ventana de identidad abierta el foco es suyo.
+    if (result.status === "error" && !result.reauth) feedbackRef.current?.focus();
   }, [result]);
 
   // El botón pulsado se deshabilita mientras corre y el navegador suelta el foco:
@@ -173,30 +200,45 @@ export function ServerForm({ action, children, className, resetOnSuccess = true,
   const context = useMemo<FormContextValue>(() => ({ pending, ready, fieldErrors, clearError }), [pending, ready, fieldErrors, clearError]);
 
   return (
-    <FormContext.Provider value={context}>
-      <form
-        aria-busy={pending || undefined}
-        aria-label={label}
-        className={className}
-        data-testid={testId}
-        id={id}
-        method="dialog"
-        onChange={handleChange}
-        onSubmit={handleSubmit}
-        ref={formRef}
-      >
-        {children}
-        {result.status === "error" ? (
-          <div className="col-span-full scroll-mt-24 rounded-lg" ref={feedbackRef} tabIndex={-1}>
-            <Alert tone="danger">{result.message}</Alert>
-          </div>
-        ) : null}
-        {result.status === "success" ? (
-          <div aria-live="polite" className="col-span-full">
-            <Alert tone="success">{result.message}</Alert>
-          </div>
-        ) : null}
-      </form>
-    </FormContext.Provider>
+    <>
+      <FormContext.Provider value={context}>
+        <form
+          aria-busy={pending || undefined}
+          aria-label={label}
+          className={className}
+          data-testid={testId}
+          id={id}
+          method="dialog"
+          onChange={handleChange}
+          onSubmit={handleSubmit}
+          ref={formRef}
+        >
+          {children}
+          {result.status === "error" && !reauth ? (
+            <div className="col-span-full scroll-mt-24 rounded-lg" ref={feedbackRef} tabIndex={-1}>
+              <Alert tone="danger">{result.message}</Alert>
+            </div>
+          ) : null}
+          {result.status === "success" ? (
+            <div aria-live="polite" className="col-span-full">
+              <Alert tone="success">{result.message}</Alert>
+            </div>
+          ) : null}
+        </form>
+      </FormContext.Provider>
+      {/* Fuera del formulario y de su contexto: la ventana tiene el suyo. */}
+      {reauth ? (
+        <Suspense fallback={null}>
+          <IdentityDialog
+            methods={reauth}
+            onCancel={() => setResult({ status: "error", message: NOT_CONFIRMED_MESSAGE })}
+            onConfirmed={() => {
+              setResult(idleActionResult);
+              if (formDataRef.current && !inFlightRef.current) send(formDataRef.current, null);
+            }}
+          />
+        </Suspense>
+      ) : null}
+    </>
   );
 }

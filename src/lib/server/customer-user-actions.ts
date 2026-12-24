@@ -14,6 +14,7 @@ import { getDb } from "@/lib/server/db";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { generateUnusablePassword } from "@/lib/server/password-reset";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { lockTenantForCreate } from "@/lib/server/trip-creation";
 import { consumeOnboardingMailQuota, sendCustomerWelcomeMail } from "@/lib/server/welcome-mail";
 
@@ -27,6 +28,8 @@ const TX_OPTIONS = { timeout: 15_000, maxWait: 5_000 } as const;
 
 export async function createCustomerUserAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.customers.portal");
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
   const parsed = parseForm(portalUserInputSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const input = parsed.data;
@@ -147,9 +150,18 @@ export async function createCustomerUserAction(tenantSlug: string, _previous: Ac
 }
 
 /** Desactiva o reactiva el acceso de una persona (se enlaza con `.bind(null, slug, membershipId, active)`). */
-export async function setCustomerAccessActiveAction(tenantSlug: string, membershipId: string, active: boolean): Promise<void> {
+export async function setCustomerAccessActiveAction(
+  tenantSlug: string,
+  membershipId: string,
+  active: boolean,
+  // Los pone el formulario (`ServerForm`); la acción no los necesita.
+  _previous?: ActionResult,
+  _formData?: FormData,
+): Promise<ActionResult> {
   membershipId = toRecordId(membershipId);
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.customers.portal");
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
   const db = getDb();
   const result = await db.$transaction(async (tx) => {
     await lockTenantForCreate(tx, tenant.id);

@@ -193,7 +193,7 @@ describe("copiloto", () => {
   });
 
   it("sin revisión legal no se puede conceder el permiso de IA externa", async () => {
-    await setExternalAiConsentAction(form({ grant: "yes", understood: "on" }));
+    await setExternalAiConsentAction(idleActionResult, form({ grant: "yes", understood: "on" }));
     const setting = await db.tenantAiSetting.findUniqueOrThrow({ where: { tenantId: tenant.id } });
     expect(JSON.stringify(setting.config)).not.toContain("grantedAt");
   });
@@ -206,9 +206,9 @@ describe("integraciones sin proveedor (INT-09)", () => {
       (await db.integrationConnector.create({ data: { type: "GPS", name: "GPS", description: "GPS", version: "1.0.0" } }));
     const integration = await db.tenantIntegration.create({ data: { tenantId: tenant.id, connectorId: connector.id } });
     const data = form({ integrationId: integration.id });
-    await expect(toggleIntegrationAction(data)).rejects.toThrow("no disponible");
+    await expect(toggleIntegrationAction(idleActionResult, data)).rejects.toThrow("no disponible");
     await expect(testIntegrationAction(data)).rejects.toThrow("no disponible");
-    await expect(saveIntegrationConfigAction(tenant.slug, form({ connectorType: "GPS" }))).rejects.toThrow("no disponible");
+    await expect(saveIntegrationConfigAction(tenant.slug, idleActionResult, form({ connectorType: "GPS" }))).rejects.toThrow("no disponible");
     expect(await db.tenantIntegration.findUniqueOrThrow({ where: { id: integration.id } })).toMatchObject({
       enabled: false, status: "DISABLED",
     });
