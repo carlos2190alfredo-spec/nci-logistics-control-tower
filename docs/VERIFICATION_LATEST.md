@@ -1,5 +1,20 @@
 # VERIFICATION LATEST
 
+## 2026-12-23 — Fusiones y despliegue del día (`main` `49697fa`)
+
+| Verificación | Resultado | Fuente |
+|---|---|---|
+| Fusiones de #33, #35 a #41, #38 y #34 en `main`; sin PR abiertos | Confirmado en Git y GitHub | Esta sesión |
+| Respaldos de Neon `scheduled-2026-12-23_23-44-04` y `scheduled-2026-12-24_00-09-41` | Verificados | Sesión principal |
+| Migraciones `20261223060000_passkeys` y `20261223045502_live_location` en Neon con `nci_app` | Aplicadas; tablas con ese dueño; 0 sin RLS; 0 fallidas | Sesión principal |
+| Vercel; `/login`, liveness y `health?scope=core` | `success`; 200 | Sesión principal |
+| Comprobantes aprobados en la ventana sin firma | 0 | Sesión principal |
+| Huella o llave con una cuenta real; pantalla del conductor con sesión y teléfono real | **No probado** | — |
+
+Lo marcado como «Sesión principal» no se verificó al escribir este documento. Este cambio es solo de documentación: no se ejecutaron pruebas locales.
+
+---
+
 ## 2026-12-23 — Ubicación en vivo del conductor, rama `feat/ubicacion-en-vivo`
 
 Todo en local (base propia `nci_vivo`), sin tocar la nube.

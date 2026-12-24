@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-23 — Cierre de documentos
+
+- La sesión principal informó las fusiones, respaldos, migraciones y comprobaciones de Production del día; se registran como dato suyo.
+- Comprobado aquí solo en Git y GitHub: las fusiones están en `main` (`49697fa`) y no había PR abiertos. PR solo de documentación, sin fusionar.
+
+---
+
 ## 2026-12-23 — Huella o llave de acceso (ADR-074)
 
 - Pedido por el dueño (relayado por la sesión coordinadora). Rama `feat/llaves-webauthn` desde `origin/main` `6de6aa8`, base local propia, PR en borrador sin fusionar.
