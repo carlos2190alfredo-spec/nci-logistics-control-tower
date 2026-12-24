@@ -1,5 +1,13 @@
 # SESSION LOG
 
+## 2026-12-24 — El seed respeta las entregas hechas en ensayos
+
+- Sesión derivada; rama `claude/seed-respeta-entregas` desde `main` `b022cad`.
+- Con aprobación del dueño se revisó la nube en modo de solo lectura antes de sembrar: un viaje demo tenía una entrega del 2026-12-23 que el seed habría sacado de revisión.
+- Se reprodujo en una base local con el seed anterior y se corrigió.
+
+---
+
 ## 2026-12-24 — SEG-08: confirmar la identidad (ADR-078)
 
 - Sesión derivada; rama `feat/seg-08-revalidacion` desde `origin/main` `1f823ab`, bases locales nuevas `nci_seg08` y `nci_seg08_e2e`.

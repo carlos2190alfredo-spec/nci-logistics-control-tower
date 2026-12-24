@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error
 vi.mock("@/lib/providers/notifications", () => ({ sendLocalNotification: vi.fn() }));
 vi.mock("@/lib/server/tracking-notify", () => ({ notifyTrackingMilestone: vi.fn() }));
 
-import { ensureDemoDeliveryEvidence } from "../../scripts/lib/demo-evidence";
+import { ensureDemoDeliveryEvidence, keepsDemoTripStatus } from "../../scripts/lib/demo-evidence";
 import { approveProofAction } from "@/lib/server/actions";
 import { idleActionResult } from "@/lib/server/action-result";
 import { getAntivirusProvider, setAntivirusProvider } from "@/lib/server/antivirus";
@@ -170,5 +170,38 @@ describe("evidencia ficticia de la demostración", () => {
       setAntivirusProvider(real);
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("re-sembrar y las entregas hechas por una persona", () => {
+  const keeps = (reference: string, seedStatus: Parameters<typeof keepsDemoTripStatus>[1]["seedStatus"], tenantId = tenant.id) =>
+    keepsDemoTripStatus(db, { tenantId, reference, seedStatus });
+
+  it("no devuelve a su estado inicial un viaje en el que alguien registró una entrega", async () => {
+    const trip = await delivery("EVIDENCE_SUBMITTED");
+    expect(await keeps(trip.reference, "ARRIVED_AT_DESTINATION")).toBe(true);
+
+    await db.proofOfDelivery.update({ where: { tripId: trip.id }, data: { status: "REJECTED" } });
+    expect(await keeps(trip.reference, "ARRIVED_AT_DESTINATION")).toBe(true);
+  });
+
+  it("la entrega pendiente del propio seed vuelve a «Evidencia enviada», y una ya revisada no", async () => {
+    const trip = await delivery("EVIDENCE_SUBMITTED");
+    expect(await keeps(trip.reference, "EVIDENCE_SUBMITTED")).toBe(false);
+
+    await db.proofOfDelivery.update({ where: { tripId: trip.id }, data: { status: "APPROVED", approvedAt: new Date() } });
+    expect(await keeps(trip.reference, "EVIDENCE_SUBMITTED")).toBe(true);
+  });
+
+  it("los viajes cerrados del seed y los que no tienen entrega vuelven a su estado inicial", async () => {
+    const closed = await delivery("CLOSED");
+    expect(await keeps(closed.reference, "CLOSED")).toBe(false);
+    expect(await keeps("DEV-SIN-ENTREGA", "ARRIVED_AT_DESTINATION")).toBe(false);
+  });
+
+  it("no mira las entregas de otra empresa", async () => {
+    const foreign = await delivery("EVIDENCE_SUBMITTED", other, otherBasics);
+    expect(await keeps(foreign.reference, "ARRIVED_AT_DESTINATION")).toBe(false);
+    expect(await keeps(foreign.reference, "ARRIVED_AT_DESTINATION", other.id)).toBe(true);
   });
 });

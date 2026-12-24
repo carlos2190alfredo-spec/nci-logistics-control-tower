@@ -27,7 +27,8 @@ El seed necesita el almacén levantado: guarda una foto ficticia y una firma inv
 2. Entrar como `cliente@clienteportuario.local` y descargar el PDF de entrega de ese viaje en el portal.
 
 `PANATRUCK-DEMO-TR-0008` ya está cerrado, con foto y PDF (su cliente no tiene usuario de portal). Repetir el seed no
-duplica nada ni deshace una aprobación; para ensayar otra vez desde cero, `pnpm db:reset`.
+duplica nada ni deshace una aprobación. Los viajes de demostración vuelven a su estado inicial, salvo aquellos en los que
+alguien registró una entrega durante un ensayo; para empezar otra vez desde cero, `pnpm db:reset`.
 
 ## demo:seed
 

@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-24 — El seed respeta las entregas hechas en ensayos (rama `claude/seed-respeta-entregas`)
+
+- Sin migración, sin variables, sin costos. PR sin fusionar.
+- Un viaje demo con entrega registrada por una persona conserva su estado al volver a sembrar (`keepsDemoTripStatus` en `scripts/lib/demo-evidence.ts`). Lo demás sigue igual: la entrega pendiente del propio seed y los viajes cerrados se reponen.
+- Antes de sembrar la nube hay que usar esta versión del seed (fusionarla o sembrar desde esta rama).
+- Nube: solo se hizo una revisión de lectura, con aprobación del dueño. No se ha sembrado.
+
+---
+
 ## 2026-12-24 — Confirmar identidad antes de acciones delicadas (ADR-078, SEG-08), rama `feat/seg-08-revalidacion`
 
 - PR #49: el dueño aprobó fusionarlo y lo fusiona la sesión principal (dato de ella). **Sin migración, sin variables, sin costos, sin tocar la nube.** Al fusionar no hay nada que ejecutar.
