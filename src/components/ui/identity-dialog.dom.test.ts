@@ -3,6 +3,8 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SubmitButton } from "@/components/ui/button";
 import { mount, settle, typeInto, unmountAll } from "@/components/ui/dom-test-utils";
+// `ServerForm` la carga en diferido: aquí se deja ya cargada, o con la máquina ocupada las esperas se quedan cortas.
+import "@/components/ui/identity-dialog";
 import { Field } from "@/components/ui/field";
 import type { FormAction } from "@/components/ui/form-submit";
 import { ServerForm } from "@/components/ui/server-form";
