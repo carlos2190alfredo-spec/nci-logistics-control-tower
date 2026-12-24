@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-24 — El seed respeta las entregas hechas en ensayos (rama `claude/seed-respeta-entregas`)
+
+- Sin migración, sin variables, sin costos. PR sin fusionar.
+- Un viaje demo con entrega registrada por una persona conserva su estado al volver a sembrar (`keepsDemoTripStatus` en `scripts/lib/demo-evidence.ts`). Lo demás sigue igual: la entrega pendiente del propio seed y los viajes cerrados se reponen.
+- Antes de sembrar la nube hay que usar esta versión del seed (fusionarla o sembrar desde esta rama).
+- Nube: solo se hizo una revisión de lectura, con aprobación del dueño. No se ha sembrado.
+
+---
+
 ## 2026-12-24 — Datos de demostración para la entrega completa (rama `claude/demo-entrega-completa`)
 
 - Sin migración, sin variables nuevas, sin costos, sin tocar la nube. PR sin fusionar.

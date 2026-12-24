@@ -1,5 +1,21 @@
 # VERIFICATION LATEST
 
+## 2026-12-24 — El seed respeta las entregas, rama `claude/seed-respeta-entregas` (desde `main` `b022cad`)
+
+| Verificación | Resultado |
+|---|---|
+| Seed anterior sobre una base local con una entrega en `TR-0006` | El viaje vuelve a «Llegada al destino» con la entrega sin revisar |
+| Seed corregido sobre el mismo caso | El viaje sigue en «Evidencia enviada» |
+| Pruebas nuevas de `demo-evidence.db.test.ts` antes de implementar | 4 fallan |
+| `tsc --noEmit`, `eslint` | Sin errores |
+| `pnpm test` / `pnpm test:db` | 2298 de 2298 / 337 de 337 |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| `demo-delivery.spec.ts` sobre una base recién sembrada | 2 de 2 |
+| E2E completa | No se corrió en local; la corre GitHub (ver el PR) |
+| Nube | Solo lectura (migraciones al día, clave del autenticador correcta, almacén responde). Sin sembrar |
+
+---
+
 ## 2026-12-24 — Datos de demostración para la entrega completa, rama `claude/demo-entrega-completa` (con `main` `1f823ab`)
 
 Todo en local (bases propias `nci_demo` y `nci_demo_e2e`), sin tocar la nube.

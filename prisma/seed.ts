@@ -95,7 +95,7 @@ async function main() {
   }
 
   // Import diferido: varios módulos de la app leen el entorno al cargarse, y dotenv corre arriba.
-  const { demoSignaturePng, ensureDemoDeliveryEvidence } = await import("../scripts/lib/demo-evidence");
+  const { demoSignaturePng, ensureDemoDeliveryEvidence, keepsDemoTripStatus } = await import("../scripts/lib/demo-evidence");
   const demoSignature = await demoSignaturePng();
   const deliveries: { tenantId: string; tripId: string }[] = [];
 
@@ -303,20 +303,13 @@ async function main() {
         },
       });
 
-      // Re-sembrar no devuelve a «Evidencia enviada» una entrega que ya se aprobó o rechazó en un ensayo.
-      const reviewed =
-        status === "EVIDENCE_SUBMITTED" &&
-        (await prisma.proofOfDelivery.count({
-          where: {
-            tenantId: tenant.id,
-            status: { not: "SUBMITTED" },
-            trip: { reference: `${tenant.slug.toUpperCase()}-TR-${String(index).padStart(4, "0")}` },
-          },
-        })) > 0;
+      const reference = `${tenant.slug.toUpperCase()}-TR-${String(index).padStart(4, "0")}`;
+      // Re-sembrar no deshace una entrega hecha o revisada en un ensayo.
+      const keepsStatus = await keepsDemoTripStatus(prisma, { tenantId: tenant.id, reference, seedStatus: status });
 
       const trip = await prisma.trip.upsert({
-        where: { tenantId_reference: { tenantId: tenant.id, reference: `${tenant.slug.toUpperCase()}-TR-${String(index).padStart(4, "0")}` } },
-        update: reviewed
+        where: { tenantId_reference: { tenantId: tenant.id, reference } },
+        update: keepsStatus
           ? {}
           : {
               status,
@@ -330,7 +323,7 @@ async function main() {
           vehicleId: vehicles[(index - 1) % vehicles.length].id,
           equipmentId: equipment[(index - 1) % equipment.length].id,
           driverId: drivers[(index - 1) % drivers.length].id,
-          reference: `${tenant.slug.toUpperCase()}-TR-${String(index).padStart(4, "0")}`,
+          reference,
           status,
           origin: request.origin,
           destination: request.destination,

@@ -5,7 +5,7 @@
  */
 import { HeadObjectCommand } from "@aws-sdk/client-s3";
 import sharp from "sharp";
-import type { PrismaClient, TenantRole } from "../../src/generated/prisma";
+import type { PrismaClient, TenantRole, TripStatus } from "../../src/generated/prisma";
 import { EVIDENCE_DOCUMENT_VISIBILITY, POD_MIME_TYPE, releasedProofPhotoIds } from "@/lib/domain/proof-evidence";
 import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
 import { CDR_RELEASE_ENV } from "@/lib/server/image-cdr";
@@ -161,6 +161,22 @@ async function ensurePod(db: PrismaClient, trip: DemoTrip) {
       uploadedById: await memberId(db, trip.tenantId, ["OPERATIONS_MANAGER", "TENANT_OWNER"]),
     },
   });
+}
+
+/**
+ * Repetir el seed devuelve los viajes de demostración a su estado inicial, menos los que tienen una entrega hecha por
+ * una persona en un ensayo: devolverlos la dejaría guardada pero sin poder revisarse.
+ */
+export async function keepsDemoTripStatus(
+  db: PrismaClient,
+  { tenantId, reference, seedStatus }: { tenantId: string; reference: string; seedStatus: TripStatus },
+): Promise<boolean> {
+  // El seed solo crea entregas en los viajes que nacen cerrados o con la evidencia enviada; los cerrados los repone.
+  if (seedStatus === "CLOSED") return false;
+  const proof = await db.proofOfDelivery.findFirst({ where: { tenantId, trip: { tenantId, reference } }, select: { status: true } });
+  if (!proof) return false;
+  // La entrega pendiente que trae el propio seed sí vuelve a «Evidencia enviada».
+  return !(seedStatus === "EVIDENCE_SUBMITTED" && proof.status === "SUBMITTED");
 }
 
 /** Deja lista la prueba de entrega de un viaje sembrado. Las rechazadas se respetan: esperan una foto nueva. */

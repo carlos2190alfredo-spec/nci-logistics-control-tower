@@ -1,5 +1,13 @@
 # SESSION LOG
 
+## 2026-12-24 — El seed respeta las entregas hechas en ensayos
+
+- Sesión derivada; rama `claude/seed-respeta-entregas` desde `main` `b022cad`.
+- Con aprobación del dueño se revisó la nube en modo de solo lectura antes de sembrar: un viaje demo tenía una entrega del 2026-12-23 que el seed habría sacado de revisión.
+- Se reprodujo en una base local con el seed anterior y se corrigió.
+
+---
+
 ## 2026-12-24 — Datos de demostración para la entrega completa
 
 - Sesión derivada; rama `claude/demo-entrega-completa` desde `origin/main` `9ec435d`, bases locales propias `nci_demo*`. Sin tocar la nube ni los archivos del acceso o del segundo factor.

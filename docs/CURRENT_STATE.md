@@ -2,7 +2,9 @@
 
 Fecha: 2026-12-24
 
-> **En PR sin fusionar (rama `claude/demo-entrega-completa`, sin migración, sin tocar la nube):** los datos de `pnpm db:seed` permiten recorrer la entrega completa: la entrega «Evidencia enviada» trae una foto ficticia liberada y firma PNG (se aprueba y el PDF sale firmado), y el viaje cerrado trae foto publicada y PDF. La demostración de la nube no cambia hasta que se siembre allí, con aprobación del dueño.
+> **En PR sin fusionar (rama `claude/seed-respeta-entregas`, sin migración):** repetir `pnpm db:seed` ya no devuelve a su estado inicial un viaje demo en el que alguien registró una entrega; antes la dejaba guardada pero sin poder revisarse. Se detectó con una revisión de solo lectura de la nube (un viaje demo con una entrega del 2026-12-23). La nube sigue sin sembrar.
+
+> **PR #48 fusionado en `main` (`b022cad`, sin migración; la nube no se ha sembrado):** los datos de `pnpm db:seed` permiten recorrer la entrega completa: la entrega «Evidencia enviada» trae una foto ficticia liberada y firma PNG (se aprueba y el PDF sale firmado), y el viaje cerrado trae foto publicada y PDF. La demostración de la nube no cambia hasta que se siembre allí, con aprobación del dueño.
 
 > **En PR sin fusionar (rama `feat/paginar-listados-e2e-estables`, sin migración, sin tocar la nube):** contenedores, carga peligrosa y cumplimiento se paginan de 20 en 20, con contadores de toda la empresa (adenda de ADR-069); las descargas CSV siguen completas. Además se corrigieron tres pruebas E2E intermitentes (firma bajo la cabecera, esperas cortas, service worker y auditoría leídos antes de tiempo); solo cambian las pruebas.
 
