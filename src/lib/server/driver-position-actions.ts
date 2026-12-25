@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { LOCATION_CONSENT_VERSION } from "@/lib/domain/driver-position";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
-import { audit } from "@/lib/server/audit";
+import { audit, auditAccessCut } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requireModuleEnabled } from "@/lib/server/modules";
@@ -24,19 +24,21 @@ export async function acceptLocationConsentAction(
   await requireModuleEnabled(tenant.id, "driver_position");
 
   const now = new Date();
-  await getDb().driverLocationConsent.upsert({
-    where: { tenantId_userId: { tenantId: tenant.id, userId: user.id } },
-    create: { tenantId: tenant.id, userId: user.id, textVersion: LOCATION_CONSENT_VERSION, acceptedAt: now },
-    update: { textVersion: LOCATION_CONSENT_VERSION, acceptedAt: now, revokedAt: null },
-  });
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "driver_position.consent.accept",
-    entity: "DriverLocationConsent",
-    entityId: user.id,
-    after: { textVersion: LOCATION_CONSENT_VERSION },
+  await getDb().$transaction(async (tx) => {
+    await tx.driverLocationConsent.upsert({
+      where: { tenantId_userId: { tenantId: tenant.id, userId: user.id } },
+      create: { tenantId: tenant.id, userId: user.id, textVersion: LOCATION_CONSENT_VERSION, acceptedAt: now },
+      update: { textVersion: LOCATION_CONSENT_VERSION, acceptedAt: now, revokedAt: null },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "driver_position.consent.accept",
+      entity: "DriverLocationConsent",
+      entityId: user.id,
+      after: { textVersion: LOCATION_CONSENT_VERSION },
+    }, tx);
   });
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk("Gracias. Se registrará su posición al cambiar un viaje de estado. Puede retirarlo cuando quiera.");
@@ -61,7 +63,7 @@ export async function revokeLocationConsentAction(
   ]);
   if (revoked.count === 0 && deleted.count === 0) return actionError("No había un consentimiento vigente.");
 
-  await audit({
+  await auditAccessCut({
     tenantId: tenant.id,
     actorId: user.id,
     actorRole: membership.role,

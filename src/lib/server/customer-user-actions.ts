@@ -83,6 +83,12 @@ export async function createCustomerUserAction(tenantSlug: string, _previous: Ac
             data: { tenantId: account.tenantId, customerAccountId: account.id, userId: created.id, role: input.role },
             select: { id: true },
           });
+          // La constancia entra con el alta; si el correo falla después, el alta no se revierte.
+          await audit({
+            tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+            action: "customer_user.create", entity: "CustomerMembership", entityId: row.id,
+            after: { customerAccountId: account.id, role: input.role },
+          }, tx);
           return { kind: "created" as const, userId: created.id, membershipId: row.id };
         }
         case "reactivate_membership":
@@ -90,6 +96,10 @@ export async function createCustomerUserAction(tenantSlug: string, _previous: Ac
             where: { id: decision.membershipId, tenantId: tenant.id },
             data: { active: true, role: input.role },
           });
+          await audit({
+            tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+            action: "customer_user.reactivate", entity: "CustomerMembership", entityId: decision.membershipId, after: { role: input.role },
+          }, tx);
           return { kind: "reactivated" as const, membershipId: decision.membershipId };
         case "already_has_access":
           return { kind: "already" as const };
@@ -117,20 +127,8 @@ export async function createCustomerUserAction(tenantSlug: string, _previous: Ac
   if (outcome.kind === "already") return actionOk("Esa persona ya tiene acceso a este cliente.");
 
   revalidatePath(`/t/${tenantSlug}`, "layout");
-  if (outcome.kind === "reactivated") {
-    await audit({
-      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-      action: "customer_user.reactivate", entity: "CustomerMembership", entityId: outcome.membershipId, after: { role: input.role },
-    });
-    return actionOk("Acceso reactivado. La persona entra con su contraseña actual.");
-  }
+  if (outcome.kind === "reactivated") return actionOk("Acceso reactivado. La persona entra con su contraseña actual.");
 
-  // Auditar ANTES de enviar el correo; si el correo falla la alta no se revierte.
-  await audit({
-    tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-    action: "customer_user.create", entity: "CustomerMembership", entityId: outcome.membershipId,
-    after: { customerAccountId: account.id, role: input.role },
-  });
   const mail = await sendCustomerWelcomeMail({
     tenantId: tenant.id,
     tenantName: tenant.name,
@@ -178,15 +176,13 @@ export async function setCustomerAccessActiveAction(
       if (other > 0) return { notice: "acceso-otro-cliente", customerId: row.customerAccountId };
     }
     await tx.customerMembership.updateMany({ where: { id: row.id, tenantId: tenant.id }, data: { active } });
-    return { notice: active ? "acceso-reactivado" : "acceso-desactivado", customerId: row.customerAccountId };
-  }, TX_OPTIONS);
-
-  if (result.notice === "acceso-reactivado" || result.notice === "acceso-desactivado") {
     await audit({
       tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
       action: active ? "customer_user.reactivate" : "customer_user.deactivate", entity: "CustomerMembership", entityId: membershipId,
-    });
-  }
+    }, tx);
+    return { notice: active ? "acceso-reactivado" : "acceso-desactivado", customerId: row.customerAccountId };
+  }, TX_OPTIONS);
+
   revalidatePath(`/t/${tenantSlug}`, "layout");
   redirect(
     result.customerId

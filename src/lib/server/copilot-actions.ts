@@ -2,7 +2,7 @@
 
 import { tenantCalendarDate } from "@/lib/datetime";
 import { revalidatePath } from "next/cache";
-import type { TenantRole } from "@/generated/prisma";
+import type { Prisma, TenantRole } from "@/generated/prisma";
 import { audit } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -11,8 +11,7 @@ import { getDeepSeekHealthStatus } from "@/lib/ai/deepseek-health";
 import { hasExternalAiConsent } from "@/lib/ai/external-consent";
 import type { CopilotResult } from "@/lib/ai/report";
 
-async function logInvocation(tenantId: string, userId: string, requestId: string, purpose: string, log: CopilotLog) {
-  const db = getDb();
+async function logInvocation(db: Prisma.TransactionClient, tenantId: string, userId: string, requestId: string, purpose: string, log: CopilotLog) {
   await db.aiInvocation.create({ data: { tenantId, userId, requestId, purpose, ...log } });
 
   // Clave diaria (@db.Date) por día de la EMPRESA: el cupo del día no se reinicia a las 19:00 de Panamá.
@@ -58,15 +57,18 @@ async function summarize(
     externalAiConsent: hasExternalAiConsent(aiSetting.config),
   });
 
-  await logInvocation(tenant.id, user.id, requestId, purpose, log);
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: `ai.copilot.${purpose}`,
-    entity: "Tenant",
-    entityId: tenant.id,
-    after: { provider: log.provider, status: log.status, errorCode: log.errorCode ?? null },
+  // La llamada al proveedor ya ocurrió; su registro de uso y su constancia se guardan juntos.
+  await getDb().$transaction(async (tx) => {
+    await logInvocation(tx, tenant.id, user.id, requestId, purpose, log);
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: `ai.copilot.${purpose}`,
+      entity: "Tenant",
+      entityId: tenant.id,
+      after: { provider: log.provider, status: log.status, errorCode: log.errorCode ?? null },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/operations-copilot`);

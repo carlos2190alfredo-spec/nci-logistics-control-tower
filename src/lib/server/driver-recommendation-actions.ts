@@ -224,21 +224,20 @@ export async function generateDriverRecommendationAction(_previous: ActionResult
         })),
       });
     }
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "driver.recommendation.generated",
-    entity: "Trip",
-    entityId: trip.id,
-    after: {
-      recommendedDriver: result.recommended?.driverName ?? null,
-      score: result.recommended?.score ?? null,
-      riskLevel: result.riskLevel,
-      candidatesEvaluated: allScored.length,
-    },
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "driver.recommendation.generated",
+      entity: "Trip",
+      entityId: trip.id,
+      after: {
+        recommendedDriver: result.recommended?.driverName ?? null,
+        score: result.recommended?.score ?? null,
+        riskLevel: result.riskLevel,
+        candidatesEvaluated: allScored.length,
+      },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}`);

@@ -56,20 +56,20 @@ export async function importCatalogCsvAction(
   }
 
   try {
-    const outcome = await getDb().$transaction(
-      (tx) => applyCatalogImport(tx, { tenantId: tenant.id, kind, rows: validation.valid }),
-      BULK_TRANSACTION_OPTIONS,
-    );
+    const outcome = await getDb().$transaction(async (tx) => {
+      const result = await applyCatalogImport(tx, { tenantId: tenant.id, kind, rows: validation.valid });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "catalog.import",
+        entity: "Catalog",
+        entityId: tenant.id,
+        after: { kind, created: result.created, skippedExisting: result.skippedExisting, invalid: validation.invalid.length },
+      }, tx);
+      return result;
+    }, BULK_TRANSACTION_OPTIONS);
 
-    await audit({
-      tenantId: tenant.id,
-      actorId: user.id,
-      actorRole: membership.role,
-      action: "catalog.import",
-      entity: "Catalog",
-      entityId: tenant.id,
-      after: { kind, created: outcome.created, skippedExisting: outcome.skippedExisting, invalid: validation.invalid.length },
-    });
     revalidatePath(`/t/${tenantSlug}`, "layout");
 
     const label = IMPORT_KIND_LABEL[kind].toLowerCase();

@@ -5,7 +5,7 @@
  *
  * SIN "use server": estas funciones reciben identificadores ya verificados; publicarlas sería un agujero.
  */
-import type { TripStatus } from "@/generated/prisma";
+import type { Prisma, TripStatus } from "@/generated/prisma";
 import {
   hasActiveLiveConsent,
   LIVE_LOCATION_ACTIVE_STATUSES,
@@ -105,23 +105,36 @@ export async function recordLivePoint(input: {
   });
 }
 
-export async function acceptLiveConsent(tenantId: string, userId: string): Promise<void> {
+/** Constancia de quien llama, en la misma transacción que el cambio: si falla, el cambio se revierte. */
+type RecordInTx = (tx: Prisma.TransactionClient) => Promise<void>;
+
+export async function acceptLiveConsent(tenantId: string, userId: string, record?: RecordInTx): Promise<void> {
   const now = new Date();
-  await getDb().driverLiveLocationConsent.upsert({
-    where: { tenantId_userId: { tenantId, userId } },
-    create: { tenantId, userId, textVersion: LIVE_LOCATION_CONSENT_VERSION, acceptedAt: now },
-    update: { textVersion: LIVE_LOCATION_CONSENT_VERSION, acceptedAt: now, revokedAt: null, pausedAt: null, resumedAt: null },
+  await getDb().$transaction(async (tx) => {
+    await tx.driverLiveLocationConsent.upsert({
+      where: { tenantId_userId: { tenantId, userId } },
+      create: { tenantId, userId, textVersion: LIVE_LOCATION_CONSENT_VERSION, acceptedAt: now },
+      update: { textVersion: LIVE_LOCATION_CONSENT_VERSION, acceptedAt: now, revokedAt: null, pausedAt: null, resumedAt: null },
+    });
+    await record?.(tx);
   });
 }
 
-/** Pausa o reanuda el envío del conductor. `false` si no había un consentimiento vigente que pausar. */
-export async function setLiveSharingPaused(tenantId: string, userId: string, paused: boolean): Promise<boolean> {
+/**
+ * Pausa o reanuda el envío del conductor. `false` si no había un consentimiento vigente que pausar. Al pausar no se
+ * pasa `record`: pausar no depende de que se pueda escribir la constancia.
+ */
+export async function setLiveSharingPaused(tenantId: string, userId: string, paused: boolean, record?: RecordInTx): Promise<boolean> {
   const now = new Date();
-  const result = await getDb().driverLiveLocationConsent.updateMany({
-    where: { tenantId, userId, revokedAt: null, pausedAt: paused ? null : { not: null } },
-    data: paused ? { pausedAt: now } : { pausedAt: null, resumedAt: now },
+  return getDb().$transaction(async (tx) => {
+    const result = await tx.driverLiveLocationConsent.updateMany({
+      where: { tenantId, userId, revokedAt: null, pausedAt: paused ? null : { not: null } },
+      data: paused ? { pausedAt: now } : { pausedAt: null, resumedAt: now },
+    });
+    if (result.count === 0) return false;
+    await record?.(tx);
+    return true;
   });
-  return result.count > 0;
 }
 
 /** Retirar siempre se puede: borra las posiciones guardadas y el código del teléfono, solo en esta empresa. */
@@ -139,13 +152,16 @@ export async function withdrawLiveConsent(tenantId: string, userId: string) {
 }
 
 /** Genera el código del teléfono (se muestra una sola vez). Sustituye al anterior. */
-export async function createDeviceCode(tenantId: string, userId: string): Promise<string> {
+export async function createDeviceCode(tenantId: string, userId: string, record?: RecordInTx): Promise<string> {
   const code = createOpaqueToken();
   const data = { codeHash: hashToken(code), createdAt: new Date(), lastSeenAt: null };
-  await getDb().driverLocationDevice.upsert({
-    where: { tenantId_userId: { tenantId, userId } },
-    create: { tenantId, userId, ...data },
-    update: data,
+  await getDb().$transaction(async (tx) => {
+    await tx.driverLocationDevice.upsert({
+      where: { tenantId_userId: { tenantId, userId } },
+      create: { tenantId, userId, ...data },
+      update: data,
+    });
+    await record?.(tx);
   });
   return code;
 }

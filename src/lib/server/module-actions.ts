@@ -30,19 +30,21 @@ export async function setTenantModuleAction(
   }
   const featureKey = moduleFeatureKey(key);
 
-  await getDb().tenantFeature.upsert({
-    where: { tenantId_key: { tenantId: tenant.id, key: featureKey } },
-    update: { enabled },
-    create: { tenantId: tenant.id, key: featureKey, enabled },
-  });
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: enabled ? "module.enable" : "module.disable",
-    entity: "TenantFeature",
-    entityId: featureKey,
-    after: { enabled },
+  await getDb().$transaction(async (tx) => {
+    await tx.tenantFeature.upsert({
+      where: { tenantId_key: { tenantId: tenant.id, key: featureKey } },
+      update: { enabled },
+      create: { tenantId: tenant.id, key: featureKey, enabled },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: enabled ? "module.enable" : "module.disable",
+      entity: "TenantFeature",
+      entityId: featureKey,
+      after: { enabled },
+    }, tx);
   });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   const label = OPTIONAL_MODULES.find((module) => module.key === key)?.label ?? key;

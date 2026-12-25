@@ -1,4 +1,5 @@
 import type { PrismaClient, TenantRole } from "@/generated/prisma";
+import { audit } from "@/lib/server/audit";
 import { hashPassword, hashToken } from "@/lib/server/crypto";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import {
@@ -20,6 +21,8 @@ import {
  * - El token llega en claro solo en el enlace; en la base solo existe su hash SHA-256.
  * - El enlace es de un solo uso: se "reclama" con un `updateMany` condicional (`usedAt` nulo y no vencida) dentro de
  *   la misma transacción que crea la cuenta y la membresía. Dos aceptaciones simultáneas: gana una.
+ * - La constancia en la auditoría entra en esa transacción: si no se puede escribir, no se crea nada y el enlace
+ *   sigue sirviendo.
  * - Una cuenta que ya existe NO se une con solo tener el enlace: debe haber iniciado sesión con esa cuenta
  *   (`planInvitationAcceptance`).
  */
@@ -178,6 +181,15 @@ export async function acceptInvitation(
       if (existing) return { ok: false, reason: "ALREADY_MEMBER" };
 
       await tx.tenantMembership.create({ data: { tenantId: invitation.tenant.id, userId, role: invitation.role } });
+      await audit({
+        tenantId: invitation.tenant.id,
+        actorId: userId,
+        actorRole: invitation.role,
+        action: "invitation.accept",
+        entity: "UserInvitation",
+        entityId: invitation.id,
+        after: { newAccount: newAccount !== null, role: invitation.role },
+      }, tx);
       return {
         ok: true,
         newAccount: newAccount !== null,

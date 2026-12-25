@@ -1,9 +1,9 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { CustomerRole, PlatformRole, TenantMembership, TenantRole } from "@/generated/prisma";
+import type { CustomerRole, PlatformRole, Prisma, TenantMembership, TenantRole } from "@/generated/prisma";
 import { createOpaqueToken, hashPassword, hashToken, keyedHash, verifyPassword } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
-import { audit } from "@/lib/server/audit";
+import { audit, auditAccessCut } from "@/lib/server/audit";
 import { recordIdentityVerification } from "@/lib/server/mfa";
 import { logger } from "@/lib/server/logger";
 import {
@@ -84,12 +84,6 @@ export async function signIn(email: string, password: string): Promise<{ ok: tru
 
   const cookieStore = await cookies();
   const previousToken = cookieStore.get(sessionCookieName)?.value;
-  if (previousToken) {
-    await db.session.updateMany({
-      where: { tokenHash: hashToken(previousToken), revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-  }
 
   const mfaActive = user.mfaSecret?.verified === true;
   const authLevel: AuthLevel = mfaActive ? "PARTIAL_MFA_PENDING" : "PASSWORD_ONLY";
@@ -100,30 +94,38 @@ export async function signIn(email: string, password: string): Promise<{ ok: tru
     : new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
   const { userAgent, ipHash } = await collectRequestMetadata();
 
-  const session = await db.session.create({
-    data: {
-      userId: user.id,
-      tokenHash: hashToken(token),
-      expiresAt,
-      userAgent,
-      ipHash,
-      lastSeenAt: new Date(),
-      authLevel,
-    },
-  });
-  await db.user.update({
-    where: { id: user.id },
-    data: { failedLoginAttempts: 0, lastLoginAt: new Date() },
-  });
-  // Acaba de demostrar la contraseña. Con segundo factor, la constancia llega al completarlo, no antes.
-  if (!mfaActive) await recordIdentityVerification(user.id, session.id, "login");
-  await audit({
-    actorId: user.id,
-    actorRole: user.platformRole ?? "USER",
-    action: "auth.login",
-    entity: "Session",
-    entityId: session.id,
-    after: mfaActive ? { mfaRequired: true } : undefined,
+  await db.$transaction(async (tx) => {
+    if (previousToken) {
+      await tx.session.updateMany({
+        where: { tokenHash: hashToken(previousToken), revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+    const session = await tx.session.create({
+      data: {
+        userId: user.id,
+        tokenHash: hashToken(token),
+        expiresAt,
+        userAgent,
+        ipHash,
+        lastSeenAt: new Date(),
+        authLevel,
+      },
+    });
+    await tx.user.update({
+      where: { id: user.id },
+      data: { failedLoginAttempts: 0, lastLoginAt: new Date() },
+    });
+    // Acaba de demostrar la contraseña. Con segundo factor, la constancia llega al completarlo, no antes.
+    if (!mfaActive) await recordIdentityVerification(user.id, session.id, "login", tx);
+    await audit({
+      actorId: user.id,
+      actorRole: user.platformRole ?? "USER",
+      action: "auth.login",
+      entity: "Session",
+      entityId: session.id,
+      after: mfaActive ? { mfaRequired: true } : undefined,
+    }, tx);
   });
 
   cookieStore.set(sessionCookieName, token, {
@@ -152,7 +154,7 @@ export async function signOut() {
   if (session) {
     // ADR-073: el teléfono que enviaba la ubicación en nombre de esta cuenta deja de poder hacerlo.
     await getDb().driverLocationDevice.deleteMany({ where: { userId: session.user.id } });
-    await audit({
+    await auditAccessCut({
       actorId: session.user.id,
       actorRole: session.user.platformRole ?? "USER",
       action: "auth.logout",
@@ -232,17 +234,22 @@ export async function getPartialSession() {
   return session;
 }
 
-/** Se llama tras comprobar el segundo factor (código, código de recuperación o llave). */
-export async function promoteSessionToMfaVerified(sessionId: string) {
-  const db = getDb();
-  const session = await db.session.update({
-    where: { id: sessionId },
-    data: {
-      authLevel: "MFA_VERIFIED",
-      expiresAt: new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000),
-    },
+/**
+ * Se llama tras comprobar el segundo factor (código, código de recuperación o llave). `record` va en la misma
+ * transacción: si la constancia no se puede escribir, la sesión sigue a medias.
+ */
+export async function promoteSessionToMfaVerified(sessionId: string, record?: (tx: Prisma.TransactionClient) => Promise<void>) {
+  await getDb().$transaction(async (tx) => {
+    const session = await tx.session.update({
+      where: { id: sessionId },
+      data: {
+        authLevel: "MFA_VERIFIED",
+        expiresAt: new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000),
+      },
+    });
+    await recordIdentityVerification(session.userId, sessionId, "login", tx);
+    await record?.(tx);
   });
-  await recordIdentityVerification(session.userId, sessionId, "login");
 }
 
 /** Devuelve la sesión activa completa o null (para la UI de gestión). */
@@ -433,7 +440,7 @@ export async function revokeAllUserSessions(userId: string, reason: string) {
     data: { revokedAt: now },
   });
   await db.driverLocationDevice.deleteMany({ where: { userId } });
-  await audit({
+  await auditAccessCut({
     actorId: userId,
     actorRole: "USER",
     action: "auth.sessions.revoke_all",
@@ -452,7 +459,7 @@ export async function revokeSessionById(userId: string, sessionId: string) {
     data: { revokedAt: new Date() },
   });
   if (result.count > 0) {
-    await audit({
+    await auditAccessCut({
       actorId: userId,
       actorRole: "USER",
       action: "auth.sessions.revoke_one",
@@ -486,7 +493,7 @@ export async function revokeOtherSessions(userId: string, currentSessionId: stri
     where: { userId, revokedAt: null, id: { not: currentSessionId } },
     data: { revokedAt: new Date() },
   });
-  await audit({
+  await auditAccessCut({
     actorId: userId,
     actorRole: "USER",
     action: "auth.sessions.revoke_others",

@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Seguimiento de incidencias (ADR-065): quién puede, con qué nota y qué queda guardado.
-const db = { incident: { findFirst: vi.fn(), updateMany: vi.fn() } };
+const db = {
+  incident: { findFirst: vi.fn(), updateMany: vi.fn() },
+  $transaction: vi.fn((run: (client: unknown) => unknown): unknown => run(db)),
+};
 const session = { user: { id: "user-1" }, tenant: { id: "tenant-1" }, membership: { role: "DISPATCHER" } };
 const { audit, requireTenantRole } = vi.hoisted(() => ({ audit: vi.fn(), requireTenantRole: vi.fn() }));
 
@@ -41,7 +44,7 @@ describe("followUpIncidentAction", () => {
       where: { id: ID, tenantId: "tenant-1", status: "OPEN" },
       data: { status: "RESOLVED", resolution: "Se entregó con la unidad de relevo" },
     });
-    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "incident.resolve", entityId: ID }));
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "incident.resolve", entityId: ID }), db);
   });
 
   it.each([

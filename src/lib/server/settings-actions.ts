@@ -38,19 +38,21 @@ export async function updateSupportMailAction(
     where: { tenantId: tenant.id },
     select: { supportMail: true },
   });
-  await db.tenantBranding.upsert({
-    where: { tenantId: tenant.id },
-    update: { supportMail: raw },
-    create: { tenantId: tenant.id, wordmark: tenant.name, supportMail: raw },
-  });
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "tenant.support_mail.update",
-    entity: "TenantBranding",
-    before: { supportMail: before?.supportMail ?? null },
-    after: { supportMail: raw },
+  await db.$transaction(async (tx) => {
+    await tx.tenantBranding.upsert({
+      where: { tenantId: tenant.id },
+      update: { supportMail: raw },
+      create: { tenantId: tenant.id, wordmark: tenant.name, supportMail: raw },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "tenant.support_mail.update",
+      entity: "TenantBranding",
+      before: { supportMail: before?.supportMail ?? null },
+      after: { supportMail: raw },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/settings`);

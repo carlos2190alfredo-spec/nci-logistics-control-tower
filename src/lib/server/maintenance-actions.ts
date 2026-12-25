@@ -82,39 +82,40 @@ export async function createMaintenanceOrderAction(
   const cost = input.cost ? parseAmount(input.cost) : null;
   if (input.cost && cost === null) return actionError("Revise el costo.", { fieldErrors: { cost: AMOUNT_MESSAGE } });
 
-  const created = await db.maintenanceOrder.create({
-    data: {
+  await db.$transaction(async (tx) => {
+    const created = await tx.maintenanceOrder.create({
+      data: {
+        tenantId: tenant.id,
+        assetType: input.assetType,
+        assetCode: resolved.code,
+        type: input.type,
+        description: input.description,
+        provider: input.provider ?? null,
+        cost,
+        scheduledAt: parseDate(input.scheduledAt),
+        odometerKm: parseKm(input.odometerKm),
+        nextServiceKm: parseKm(input.nextServiceKm),
+        nextServiceAt: parseDate(input.nextServiceAt),
+        blocksAsset,
+        status: "PROGRAMADO",
+        createdById: user.id,
+      },
+    });
+    await audit({
       tenantId: tenant.id,
-      assetType: input.assetType,
-      assetCode: resolved.code,
-      type: input.type,
-      description: input.description,
-      provider: input.provider ?? null,
-      cost,
-      scheduledAt: parseDate(input.scheduledAt),
-      odometerKm: parseKm(input.odometerKm),
-      nextServiceKm: parseKm(input.nextServiceKm),
-      nextServiceAt: parseDate(input.nextServiceAt),
-      blocksAsset,
-      status: "PROGRAMADO",
-      createdById: user.id,
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "maintenance.create",
-    entity: "MaintenanceOrder",
-    entityId: created.id,
-    after: {
-      assetType: input.assetType,
-      assetCode: resolved.code,
-      ...(resolved.code !== wanted ? { typedAs: wanted } : {}),
-      type: input.type,
-      blocksAsset,
-    },
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "maintenance.create",
+      entity: "MaintenanceOrder",
+      entityId: created.id,
+      after: {
+        assetType: input.assetType,
+        assetCode: resolved.code,
+        ...(resolved.code !== wanted ? { typedAs: wanted } : {}),
+        type: input.type,
+        blocksAsset,
+      },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/maintenance`);
@@ -181,7 +182,7 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, _prev
   // esa lectura pasa a ser la última del vehículo si es MAYOR que la guardada (nunca baja una más alta: para corregir
   // hacia abajo se usa el registro manual con «corrección»). La lectura se fecha con la creación de la orden, que es
   // cuando se tomó, no con «hoy»: así «lectura vieja» sigue siendo visible.
-  const outcome = await db.$transaction(async (tx) => {
+  await db.$transaction(async (tx) => {
     const moved = await tx.maintenanceOrder.updateMany({
       where: { id: order.id, tenantId: tenant.id, status: order.status },
       data: {
@@ -191,22 +192,7 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, _prev
         ...(cost !== null ? { cost } : {}),
       },
     });
-    if (moved.count === 0) return { moved: false as const };
-    let bumped: { vehicleId: string; before: number | null; after: number } | null = null;
-    if (parsed.action === "complete" && order.assetType === "VEHICULO" && order.odometerKm !== null) {
-      const vehicle = await findVehicleByCode(tenant.id, order.assetCode, tx);
-      if (vehicle) {
-        const result = await tx.vehicle.updateMany({
-          where: { id: vehicle.id, tenantId: tenant.id, OR: [{ odometerKm: null }, { odometerKm: { lt: order.odometerKm } }] },
-          data: { odometerKm: order.odometerKm, odometerAt: order.createdAt },
-        });
-        if (result.count > 0) bumped = { vehicleId: vehicle.id, before: vehicle.odometerKm, after: order.odometerKm };
-      }
-    }
-    return { moved: true as const, bumped };
-  });
-
-  if (outcome.moved) {
+    if (moved.count === 0) return;
     await audit({
       tenantId: tenant.id,
       actorId: user.id,
@@ -216,15 +202,24 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, _prev
       entityId: order.id,
       before: { status: order.status },
       after: { status: nextStatus },
-    });
-    if (outcome.bumped) {
-      await audit({
-        tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-        action: "vehicle.odometer", entity: "Vehicle", entityId: outcome.bumped.vehicleId,
-        before: { odometerKm: outcome.bumped.before }, after: { odometerKm: outcome.bumped.after, source: "maintenance_order", orderId: order.id },
-      });
+    }, tx);
+    if (parsed.action === "complete" && order.assetType === "VEHICULO" && order.odometerKm !== null) {
+      const vehicle = await findVehicleByCode(tenant.id, order.assetCode, tx);
+      if (vehicle) {
+        const result = await tx.vehicle.updateMany({
+          where: { id: vehicle.id, tenantId: tenant.id, OR: [{ odometerKm: null }, { odometerKm: { lt: order.odometerKm } }] },
+          data: { odometerKm: order.odometerKm, odometerAt: order.createdAt },
+        });
+        if (result.count > 0) {
+          await audit({
+            tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+            action: "vehicle.odometer", entity: "Vehicle", entityId: vehicle.id,
+            before: { odometerKm: vehicle.odometerKm }, after: { odometerKm: order.odometerKm, source: "maintenance_order", orderId: order.id },
+          }, tx);
+        }
+      }
     }
-  }
+  });
 
   revalidatePath(`/t/${tenantSlug}`, "layout");
   redirect(`/t/${tenantSlug}/maintenance`);
@@ -288,24 +283,27 @@ export async function recordOdometerAction(tenantSlug: string, _previous: Action
 
   // Escritura condicionada a la lectura que vimos (y, sin corrección, a que no baje): si otra persona registró en
   // medio, no se pisa en silencio.
-  const written = await db.vehicle.updateMany({
-    where: {
-      id: vehicle.id,
-      tenantId: tenant.id,
-      ...(vehicle.odometerKm === null ? { odometerKm: null } : correction ? { odometerKm: vehicle.odometerKm } : { odometerKm: { gte: vehicle.odometerKm, lte: km } }),
-    },
-    data: { odometerKm: km, odometerAt: new Date() },
+  const written = await db.$transaction(async (tx) => {
+    const result = await tx.vehicle.updateMany({
+      where: {
+        id: vehicle.id,
+        tenantId: tenant.id,
+        ...(vehicle.odometerKm === null ? { odometerKm: null } : correction ? { odometerKm: vehicle.odometerKm } : { odometerKm: { gte: vehicle.odometerKm, lte: km } }),
+      },
+      data: { odometerKm: km, odometerAt: new Date() },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+      action: "vehicle.odometer", entity: "Vehicle", entityId: vehicle.id,
+      before: { odometerKm: vehicle.odometerKm },
+      after: { odometerKm: km, source: "manual", ...(correction && vehicle.odometerKm !== null && km < vehicle.odometerKm ? { correction: true } : {}) },
+    }, tx);
+    return true;
   });
-  if (written.count === 0) {
+  if (!written) {
     return actionError("Otra persona actualizó el odómetro de este vehículo mientras tanto. Recargue la página y vuelva a intentarlo.");
   }
-
-  await audit({
-    tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-    action: "vehicle.odometer", entity: "Vehicle", entityId: vehicle.id,
-    before: { odometerKm: vehicle.odometerKm },
-    after: { odometerKm: km, source: "manual", ...(correction && vehicle.odometerKm !== null && km < vehicle.odometerKm ? { correction: true } : {}) },
-  });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   return actionOk(`Odómetro de ${vehicle.code} registrado: ${km.toLocaleString("es-PA")} km.`);
 }
@@ -333,20 +331,21 @@ export async function fixMaintenanceOrderCodeAction(
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
 
   const wanted = parsed.data.assetCode.trim().replace(/\s+/g, " ");
-  const fixed = await fixOrderCode(tenant.id, parsed.data.orderId, wanted);
+  const fixed = await fixOrderCode(tenant.id, parsed.data.orderId, wanted, (tx, change) =>
+    audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "maintenance.fix_code",
+      entity: "MaintenanceOrder",
+      entityId: parsed.data.orderId,
+      before: { assetCode: change.before },
+      after: { assetCode: change.code },
+    }, tx),
+  );
   if (!fixed.ok) {
     return fixed.field ? actionError("Revise el activo.", { fieldErrors: { assetCode: fixed.message } }) : actionError(fixed.message);
   }
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "maintenance.fix_code",
-    entity: "MaintenanceOrder",
-    entityId: parsed.data.orderId,
-    before: { assetCode: fixed.before },
-    after: { assetCode: fixed.code },
-  });
   revalidatePath(`/t/${tenantSlug}/maintenance`);
   revalidatePath(`/t/${tenantSlug}/trips`);
   revalidatePath(`/t/${tenantSlug}/finance`);

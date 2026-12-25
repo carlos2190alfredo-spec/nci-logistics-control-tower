@@ -80,17 +80,16 @@ export async function verifyAndActivateMfa(userId: string, code: string) {
     // ADR-074: un TOTP nuevo empieza sin llaves; ninguna que se colara mientras estaba apagado revive.
     await tx.webauthnCredential.deleteMany({ where: { userId } });
     await tx.webauthnChallenge.deleteMany({ where: { userId } });
+    await audit({
+      actorId: userId,
+      actorRole: "USER",
+      action: "mfa.activated",
+      entity: "UserMfaSecret",
+      entityId: mfaSecret.id,
+    }, tx);
     return true;
   });
   if (!activated) return { error: "MFA_ALREADY_ACTIVE" as const };
-
-  await audit({
-    actorId: userId,
-    actorRole: "USER",
-    action: "mfa.activated",
-    entity: "UserMfaSecret",
-    entityId: mfaSecret.id,
-  });
 
   return { recoveryCodes };
 }
@@ -136,22 +135,25 @@ export async function verifyRecoveryCode(userId: string, code: string): Promise<
 
   // SEG-07: canje atómico. Con dos peticiones simultáneas solo una cambia la fila (`usedAt` sigue nulo en la
   // condición); la otra recibe 0 filas y se rechaza.
-  const claimed = await db.mfaRecoveryCode.updateMany({
-    where: { id: existing.id, usedAt: null },
-    data: { usedAt: new Date() },
+  const claimed = await db.$transaction(async (tx) => {
+    const result = await tx.mfaRecoveryCode.updateMany({
+      where: { id: existing.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      actorId: userId,
+      actorRole: "USER",
+      action: "mfa.recovery_code_used",
+      entity: "MfaRecoveryCode",
+      entityId: existing.id,
+    }, tx);
+    return true;
   });
-  if (claimed.count === 0) {
+  if (!claimed) {
     const remaining = await db.mfaRecoveryCode.count({ where: { userId, usedAt: null } });
     return { valid: false, remainingCodes: remaining };
   }
-
-  await audit({
-    actorId: userId,
-    actorRole: "USER",
-    action: "mfa.recovery_code_used",
-    entity: "MfaRecoveryCode",
-    entityId: existing.id,
-  });
 
   const remaining = await db.mfaRecoveryCode.count({ where: { userId, usedAt: null } });
   return { valid: true, remainingCodes: remaining };
@@ -163,21 +165,20 @@ export async function deactivateMfa(userId: string) {
   const mfaSecret = await db.userMfaSecret.findUnique({ where: { userId } });
   if (!mfaSecret?.verified) return { error: "MFA_NOT_ACTIVE" as const };
 
-  await db.$transaction([
-    db.userMfaSecret.delete({ where: { userId } }),
-    db.mfaRecoveryCode.deleteMany({ where: { userId } }),
-    db.mfaChallenge.deleteMany({ where: { userId } }),
+  await db.$transaction(async (tx) => {
+    await tx.userMfaSecret.delete({ where: { userId } });
+    await tx.mfaRecoveryCode.deleteMany({ where: { userId } });
+    await tx.mfaChallenge.deleteMany({ where: { userId } });
     // ADR-074: las llaves son un segundo factor añadido al TOTP; sin él no quedan.
-    db.webauthnCredential.deleteMany({ where: { userId } }),
-    db.webauthnChallenge.deleteMany({ where: { userId } }),
-  ]);
-
-  await audit({
-    actorId: userId,
-    actorRole: "USER",
-    action: "mfa.deactivated",
-    entity: "User",
-    entityId: userId,
+    await tx.webauthnCredential.deleteMany({ where: { userId } });
+    await tx.webauthnChallenge.deleteMany({ where: { userId } });
+    await audit({
+      actorId: userId,
+      actorRole: "USER",
+      action: "mfa.deactivated",
+      entity: "User",
+      entityId: userId,
+    }, tx);
   });
 
   return { ok: true };
@@ -195,17 +196,16 @@ export async function regenerateRecoveryCodes(userId: string) {
     codeHash: hashRecoveryCode(c),
   }));
 
-  await db.$transaction([
-    db.mfaRecoveryCode.deleteMany({ where: { userId } }),
-    db.mfaRecoveryCode.createMany({ data: codeHashes }),
-  ]);
-
-  await audit({
-    actorId: userId,
-    actorRole: "USER",
-    action: "mfa.recovery_codes_regenerated",
-    entity: "User",
-    entityId: userId,
+  await db.$transaction(async (tx) => {
+    await tx.mfaRecoveryCode.deleteMany({ where: { userId } });
+    await tx.mfaRecoveryCode.createMany({ data: codeHashes });
+    await audit({
+      actorId: userId,
+      actorRole: "USER",
+      action: "mfa.recovery_codes_regenerated",
+      entity: "User",
+      entityId: userId,
+    }, tx);
   });
 
   return { recoveryCodes };
@@ -266,9 +266,14 @@ export const RECENT_IDENTITY_MINUTES = 15;
  * Deja constancia de que en ESTA sesión se acaba de demostrar la identidad: al entrar (contraseña y, si la cuenta lo
  * usa, segundo factor) o al volver a confirmarla. Quien llame debe haber comprobado la prueba antes.
  */
-export async function recordIdentityVerification(userId: string, sessionId: string, purpose: "login" | "reauth") {
+export async function recordIdentityVerification(
+  userId: string,
+  sessionId: string,
+  purpose: "login" | "reauth",
+  tx: Pick<ReturnType<typeof getDb>, "mfaChallenge"> = getDb(),
+) {
   const now = new Date();
-  await getDb().mfaChallenge.create({
+  await tx.mfaChallenge.create({
     data: { userId, sessionId, purpose, expiresAt: now, completedAt: now },
   });
 }

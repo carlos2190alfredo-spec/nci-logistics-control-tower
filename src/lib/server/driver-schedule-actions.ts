@@ -35,16 +35,15 @@ export async function saveDriverScheduleAction(
     await tx.driverWorkSchedule.createMany({
       data: parsed.schedules.map((entry) => ({ tenantId: tenant.id, driverId: driver.id, ...entry })),
     });
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "driver.schedule.saved",
-    entity: "Driver",
-    entityId: driver.id,
-    after: { scheduleCount: parsed.schedules.length },
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "driver.schedule.saved",
+      entity: "Driver",
+      entityId: driver.id,
+      after: { scheduleCount: parsed.schedules.length },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/drivers/${driver.id}/schedule`);
@@ -80,18 +79,19 @@ export async function addAvailabilityExceptionAction(
   const driver = await db.driver.findFirst({ where: { id: driverId, tenantId: tenant.id } });
   if (!driver) return actionError("El conductor no existe.");
 
-  const exception = await db.driverAvailabilityException.create({
-    data: { tenantId: tenant.id, driverId: driver.id, date, type, reason, startTimeLocal, endTimeLocal },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "driver.availability_exception.created",
-    entity: "DriverAvailabilityException",
-    entityId: exception.id,
-    after: { type, date: dateStr },
+  await db.$transaction(async (tx) => {
+    const exception = await tx.driverAvailabilityException.create({
+      data: { tenantId: tenant.id, driverId: driver.id, date, type, reason, startTimeLocal, endTimeLocal },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "driver.availability_exception.created",
+      entity: "DriverAvailabilityException",
+      entityId: exception.id,
+      after: { type, date: dateStr },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/drivers/${driver.id}/schedule`);
@@ -113,15 +113,16 @@ export async function deleteAvailabilityExceptionAction(_previous: ActionResult,
   });
   if (!exception) return actionError("La excepción no existe en su empresa.");
 
-  await db.driverAvailabilityException.delete({ where: { id: exception.id } });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "driver.availability_exception.deleted",
-    entity: "DriverAvailabilityException",
-    entityId: exception.id,
+  await db.$transaction(async (tx) => {
+    await tx.driverAvailabilityException.delete({ where: { id: exception.id } });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "driver.availability_exception.deleted",
+      entity: "DriverAvailabilityException",
+      entityId: exception.id,
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/drivers/${exception.driverId}/schedule`);

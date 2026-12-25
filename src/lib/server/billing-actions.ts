@@ -63,15 +63,17 @@ export async function saveRateCardAction(tenantSlug: string, _previous: ActionRe
 
   const where = { tenantId_customerAccountId_serviceTypeId: { tenantId: tenant.id, customerAccountId: customer.id, serviceTypeId: service.id } };
   const before = await db.rateCard.findUnique({ where, select: { amountMinor: true, active: true } });
-  const saved = await db.rateCard.upsert({
-    where,
-    create: { tenantId: tenant.id, customerAccountId: customer.id, serviceTypeId: service.id, amountMinor, currency: BILLING_CURRENCY, createdById: user.id },
-    update: { amountMinor, active: true },
-  });
-  await audit({
-    tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-    action: before ? "rate_card.update" : "rate_card.create", entity: "RateCard", entityId: saved.id,
-    before: before ?? undefined, after: { customer: customer.name, service: service.name, amountMinor, currency: BILLING_CURRENCY },
+  await db.$transaction(async (tx) => {
+    const saved = await tx.rateCard.upsert({
+      where,
+      create: { tenantId: tenant.id, customerAccountId: customer.id, serviceTypeId: service.id, amountMinor, currency: BILLING_CURRENCY, createdById: user.id },
+      update: { amountMinor, active: true },
+    });
+    await audit({
+      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+      action: before ? "rate_card.update" : "rate_card.create", entity: "RateCard", entityId: saved.id,
+      before: before ?? undefined, after: { customer: customer.name, service: service.name, amountMinor, currency: BILLING_CURRENCY },
+    }, tx);
   });
   revalidatePath(`/t/${tenantSlug}/finance/billing`);
   return actionOk(`Tarifa de «${customer.name}» para «${service.name}» guardada.`);
@@ -80,12 +82,16 @@ export async function saveRateCardAction(tenantSlug: string, _previous: ActionRe
 /** Activa o desactiva una tarifa. Desactivada = el par queda «sin tarifa» (no se borra el historial). */
 export async function setRateCardActiveAction(tenantSlug: string, rateCardId: string, active: boolean): Promise<ActionResult> {
   const { user, tenant, membership } = await authorize(tenantSlug);
-  const result = await getDb().rateCard.updateMany({ where: { id: toRecordId(rateCardId), tenantId: tenant.id }, data: { active } });
-  if (result.count === 0) return actionError("La tarifa no existe en su empresa.");
-  await audit({
-    tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-    action: active ? "rate_card.activate" : "rate_card.deactivate", entity: "RateCard", entityId: rateCardId,
+  const updated = await getDb().$transaction(async (tx) => {
+    const result = await tx.rateCard.updateMany({ where: { id: toRecordId(rateCardId), tenantId: tenant.id }, data: { active } });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+      action: active ? "rate_card.activate" : "rate_card.deactivate", entity: "RateCard", entityId: rateCardId,
+    }, tx);
+    return true;
   });
+  if (!updated) return actionError("La tarifa no existe en su empresa.");
   revalidatePath(`/t/${tenantSlug}/finance/billing`);
   return idleActionResult;
 }
@@ -113,16 +119,18 @@ export async function markTripBilledAction(tenantSlug: string, tripId: string, _
   if (!rate) return actionError("Defina primero la tarifa de este cliente y servicio.");
   let notice = "facturado";
   try {
-    const mark = await db.tripBillingMark.create({
-      data: {
-        tenantId: tenant.id, tripId: trip.id, amountMinor: rate.amountMinor, currency: rate.currency,
-        invoiceRef: parsed.data.invoiceRef || null, markedById: user.id,
-      },
-    });
-    await audit({
-      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-      action: "trip.billing_mark", entity: "Trip", entityId: trip.id,
-      after: { reference: trip.reference, amountMinor: mark.amountMinor, currency: mark.currency, invoiceRef: mark.invoiceRef },
+    await db.$transaction(async (tx) => {
+      const mark = await tx.tripBillingMark.create({
+        data: {
+          tenantId: tenant.id, tripId: trip.id, amountMinor: rate.amountMinor, currency: rate.currency,
+          invoiceRef: parsed.data.invoiceRef || null, markedById: user.id,
+        },
+      });
+      await audit({
+        tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+        action: "trip.billing_mark", entity: "Trip", entityId: trip.id,
+        after: { reference: trip.reference, amountMinor: mark.amountMinor, currency: mark.currency, invoiceRef: mark.invoiceRef },
+      }, tx);
     });
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
@@ -158,14 +166,18 @@ export async function annulBillingMarkAction(tenantSlug: string, tripId: string,
     select: { id: true, amountMinor: true, currency: true, invoiceRef: true, markedById: true, markedAt: true, trip: { select: { reference: true } } },
   });
   if (!mark) return actionError("Ese viaje no está marcado como facturado.");
-  const removed = await db.tripBillingMark.deleteMany({ where: { id: mark.id, tenantId: tenant.id } });
-  if (removed.count === 0) return actionError("Esa marca ya estaba anulada.");
-  await audit({
-    tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-    action: "trip.billing_mark.annul", entity: "Trip", entityId: tripId,
-    before: { reference: mark.trip.reference, amountMinor: mark.amountMinor, currency: mark.currency, invoiceRef: mark.invoiceRef, markedById: mark.markedById, markedAt: mark.markedAt.toISOString() },
-    after: { reason: parsed.data.reason },
+  const removed = await db.$transaction(async (tx) => {
+    const result = await tx.tripBillingMark.deleteMany({ where: { id: mark.id, tenantId: tenant.id } });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+      action: "trip.billing_mark.annul", entity: "Trip", entityId: tripId,
+      before: { reference: mark.trip.reference, amountMinor: mark.amountMinor, currency: mark.currency, invoiceRef: mark.invoiceRef, markedById: mark.markedById, markedAt: mark.markedAt.toISOString() },
+      after: { reason: parsed.data.reason },
+    }, tx);
+    return true;
   });
+  if (!removed) return actionError("Esa marca ya estaba anulada.");
   revalidatePath(`/t/${tenantSlug}/finance/billing`);
   redirect(`/t/${tenantSlug}/finance/billing?aviso=marca-anulada`);
 }

@@ -1,4 +1,4 @@
-import type { TenantRole } from "@/generated/prisma";
+import type { Prisma, TenantRole } from "@/generated/prisma";
 import { judgeLateUpload, removalOf, type AssignmentSpan } from "@/lib/domain/reassign";
 import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { audit } from "@/lib/server/audit";
@@ -93,13 +93,17 @@ export async function linkPreviousDriverEvidence(tenantId: string, tripId: strin
   });
 }
 
-export async function recordLatePhoto(input: {
-  tenantId: string;
-  tripId: string;
-  userId: string;
-  userRole: TenantRole;
-  fileAttachmentId: string;
-}) {
+/** Va en la transacción que crea el documento de la foto tardía. */
+export async function recordLatePhoto(
+  input: {
+    tenantId: string;
+    tripId: string;
+    userId: string;
+    userRole: TenantRole;
+    fileAttachmentId: string;
+  },
+  tx: Prisma.TransactionClient,
+) {
   await audit({
     tenantId: input.tenantId,
     actorId: input.userId,
@@ -108,5 +112,5 @@ export async function recordLatePhoto(input: {
     entity: "Trip",
     entityId: input.tripId,
     after: { fileAttachmentId: input.fileAttachmentId },
-  });
+  }, tx);
 }

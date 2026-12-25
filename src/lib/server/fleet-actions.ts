@@ -54,13 +54,14 @@ export async function createVehicleAction(tenantSlug: string, _previous: ActionR
             : "Ya existe un vehículo con esa placa o número de unidad.",
         );
       }
-      return tx.vehicle.create({ data: { tenantId: tenant.id, plate, code, type } });
+      const vehicle = await tx.vehicle.create({ data: { tenantId: tenant.id, plate, code, type } });
+      await audit({
+        tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+        action: "vehicle.create", entity: "Vehicle", entityId: vehicle.id, after: { plate: vehicle.plate, code: vehicle.code },
+      }, tx);
+      return vehicle;
     }, TX_OPTIONS);
 
-    await audit({
-      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-      action: "vehicle.create", entity: "Vehicle", entityId: created.id, after: { plate: created.plate, code: created.code },
-    });
     revalidatePath(`/t/${tenantSlug}`, "layout");
     return actionOk(`Vehículo ${created.plate} agregado.`);
   } catch (error) {
@@ -107,16 +108,20 @@ export async function updateVehicleAction(
   }
 
   try {
-    const result = await db.vehicle.updateMany({ where: { id: vehicle.id, tenantId: tenant.id }, data: { plate, type } });
-    if (result.count === 0) return actionError("El vehículo no existe en su empresa.");
+    const updated = await db.$transaction(async (tx) => {
+      const result = await tx.vehicle.updateMany({ where: { id: vehicle.id, tenantId: tenant.id }, data: { plate, type } });
+      if (result.count === 0) return false;
+      await audit({
+        tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+        action: "vehicle.update", entity: "Vehicle", entityId: vehicle.id, before: { plate: vehicle.plate, type: vehicle.type }, after: { plate, type },
+      }, tx);
+      return true;
+    });
+    if (!updated) return actionError("El vehículo no existe en su empresa.");
   } catch (error) {
     if (isUniqueViolation(error)) return actionError("Ya existe otro vehículo con esa placa.");
     throw error;
   }
-  await audit({
-    tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-    action: "vehicle.update", entity: "Vehicle", entityId: vehicle.id, before: { plate: vehicle.plate, type: vehicle.type }, after: { plate, type },
-  });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   return actionOk("Cambios guardados.");
 }
@@ -141,13 +146,14 @@ export async function createEquipmentAction(tenantSlug: string, _previous: Actio
             : "Ya existe un equipo con ese código.",
         );
       }
-      return tx.equipment.create({ data: { tenantId: tenant.id, code, type } });
+      const equipment = await tx.equipment.create({ data: { tenantId: tenant.id, code, type } });
+      await audit({
+        tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+        action: "equipment.create", entity: "Equipment", entityId: equipment.id, after: { code: equipment.code },
+      }, tx);
+      return equipment;
     }, TX_OPTIONS);
 
-    await audit({
-      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-      action: "equipment.create", entity: "Equipment", entityId: created.id, after: { code: created.code },
-    });
     revalidatePath(`/t/${tenantSlug}`, "layout");
     return actionOk(`Equipo ${created.code} agregado.`);
   } catch (error) {
@@ -167,15 +173,19 @@ export async function updateEquipmentAction(
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
   const parsed = parseForm(equipmentUpdateSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
-  const result = await getDb().equipment.updateMany({
-    where: { id: equipmentId, tenantId: tenant.id },
-    data: { type: parsed.data.type },
+  const updated = await getDb().$transaction(async (tx) => {
+    const result = await tx.equipment.updateMany({
+      where: { id: equipmentId, tenantId: tenant.id },
+      data: { type: parsed.data.type },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+      action: "equipment.update", entity: "Equipment", entityId: equipmentId, after: { type: parsed.data.type },
+    }, tx);
+    return true;
   });
-  if (result.count === 0) return actionError("El equipo no existe en su empresa.");
-  await audit({
-    tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-    action: "equipment.update", entity: "Equipment", entityId: equipmentId, after: { type: parsed.data.type },
-  });
+  if (!updated) return actionError("El equipo no existe en su empresa.");
   revalidatePath(`/t/${tenantSlug}`, "layout");
   return actionOk("Cambios guardados.");
 }
@@ -223,6 +233,10 @@ export async function setAssetActiveAction(
       const data = { status: active ? "AVAILABLE" : "INACTIVE" };
       if (kind === "vehicle") await tx.vehicle.updateMany({ where: { id: assetId, tenantId: tenant.id }, data });
       else await tx.equipment.updateMany({ where: { id: assetId, tenantId: tenant.id }, data });
+      await audit({
+        tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+        action: `${kind}.${active ? "reactivate" : "deactivate"}`, entity: kind === "vehicle" ? "Vehicle" : "Equipment", entityId: assetId,
+      }, tx);
       return active ? "activo-reactivado" : "activo-inactivado";
     }, TX_OPTIONS);
   } catch (error) {
@@ -230,12 +244,6 @@ export async function setAssetActiveAction(
     throw error;
   }
 
-  if (notice === "activo-reactivado" || notice === "activo-inactivado") {
-    await audit({
-      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-      action: `${kind}.${active ? "reactivate" : "deactivate"}`, entity: kind === "vehicle" ? "Vehicle" : "Equipment", entityId: assetId,
-    });
-  }
   revalidatePath(`/t/${tenantSlug}`, "layout");
   redirect(notice === "activo-no-existe" ? `${list}&aviso=${notice}` : `${back}?aviso=${notice}`);
 }

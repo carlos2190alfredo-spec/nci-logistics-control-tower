@@ -80,7 +80,7 @@ describe("rescheduleTripAction", () => {
     // El cliente recibe la fecha nueva, nunca el motivo.
     expect(event.note).not.toContain("carga lista");
     expect(JSON.stringify(notify.mock.calls)).not.toContain("carga lista");
-    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "trip.reschedule", entityId: ID }));
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "trip.reschedule", entityId: ID }), tx);
   });
 
   it("vuelve a revisar choques: con otro viaje del mismo conductor no guarda nada", async () => {

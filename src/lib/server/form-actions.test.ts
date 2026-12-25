@@ -6,6 +6,7 @@ const db = {
   tripFinancialEntry: { create: vi.fn() },
   container: { findFirst: vi.fn(), create: vi.fn() },
   containerCharge: { create: vi.fn() },
+  $transaction: vi.fn((run: (client: unknown) => unknown): unknown => run(db)),
 };
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));

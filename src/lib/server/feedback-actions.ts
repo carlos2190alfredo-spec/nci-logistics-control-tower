@@ -27,20 +27,21 @@ export async function changeFeedbackStatusAction(_previous: ActionResult, formDa
     if (!feedback) return actionError("El comentario no existe o no tiene acceso a él.");
     const oldStatus = feedback.status;
 
-    await db.tenantFeedback.update({
-      where: { id: feedbackId },
-      data: { status: newStatus },
-    });
-
-    await audit({
-      tenantId: feedback.tenantId,
-      actorId: user.id,
-      actorRole: user.platformRole,
-      action: "feedback.status_change",
-      entity: "TenantFeedback",
-      entityId: feedbackId,
-      before: { status: oldStatus },
-      after: { status: newStatus },
+    await db.$transaction(async (tx) => {
+      await tx.tenantFeedback.update({
+        where: { id: feedbackId },
+        data: { status: newStatus },
+      });
+      await audit({
+        tenantId: feedback.tenantId,
+        actorId: user.id,
+        actorRole: user.platformRole,
+        action: "feedback.status_change",
+        entity: "TenantFeedback",
+        entityId: feedbackId,
+        before: { status: oldStatus },
+        after: { status: newStatus },
+      }, tx);
     });
 
     revalidatePath("/platform/feedback");
@@ -56,20 +57,21 @@ export async function changeFeedbackStatusAction(_previous: ActionResult, formDa
     if (!feedback) return actionError("El comentario no existe o no tiene acceso a él.");
     const oldStatus = feedback.status;
 
-    await db.tenantFeedback.update({
-      where: { id: feedbackId },
-      data: { status: newStatus },
-    });
-
-    await audit({
-      tenantId: tenant.id,
-      actorId: user.id,
-      actorRole: membership.role,
-      action: "feedback.status_change",
-      entity: "TenantFeedback",
-      entityId: feedbackId,
-      before: { status: oldStatus },
-      after: { status: newStatus },
+    await db.$transaction(async (tx) => {
+      await tx.tenantFeedback.update({
+        where: { id: feedbackId },
+        data: { status: newStatus },
+      });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "feedback.status_change",
+        entity: "TenantFeedback",
+        entityId: feedbackId,
+        before: { status: oldStatus },
+        after: { status: newStatus },
+      }, tx);
     });
 
     revalidatePath(`/t/${tenantSlug}/admin/feedback`);
@@ -89,24 +91,25 @@ export async function respondToFeedbackAction(_previous: ActionResult, formData:
   const feedback = await db.tenantFeedback.findUnique({ where: { id: feedbackId } });
   if (!feedback) return actionError("El comentario no existe o no tiene acceso a él.");
 
-  await db.tenantFeedback.update({
-    where: { id: feedbackId },
-    data: {
-      response,
-      respondedById: user.id,
-      respondedAt: new Date(),
-      status: feedback.status === "SUBMITTED" ? "IN_REVIEW" : feedback.status,
-    },
-  });
-
-  await audit({
-    tenantId: feedback.tenantId,
-    actorId: user.id,
-    actorRole: user.platformRole,
-    action: "feedback.respond",
-    entity: "TenantFeedback",
-    entityId: feedbackId,
-    after: { responseLength: response.length },
+  await db.$transaction(async (tx) => {
+    await tx.tenantFeedback.update({
+      where: { id: feedbackId },
+      data: {
+        response,
+        respondedById: user.id,
+        respondedAt: new Date(),
+        status: feedback.status === "SUBMITTED" ? "IN_REVIEW" : feedback.status,
+      },
+    });
+    await audit({
+      tenantId: feedback.tenantId,
+      actorId: user.id,
+      actorRole: user.platformRole,
+      action: "feedback.respond",
+      entity: "TenantFeedback",
+      entityId: feedbackId,
+      after: { responseLength: response.length },
+    }, tx);
   });
 
   revalidatePath("/platform/feedback");
@@ -128,22 +131,23 @@ export async function addFeedbackCommentAction(_previous: ActionResult, formData
     const feedback = await db.tenantFeedback.findUnique({ where: { id: feedbackId } });
     if (!feedback) return actionError("El comentario no existe o no tiene acceso a él.");
 
-    await db.feedbackComment.create({
-      data: {
-        feedbackId,
-        authorId: user.id,
-        body,
-        isInternal,
-      },
-    });
-
-    await audit({
-      tenantId: feedback.tenantId,
-      actorId: user.id,
-      actorRole: user.platformRole,
-      action: "feedback.comment",
-      entity: "FeedbackComment",
-      after: { feedbackId, isInternal },
+    await db.$transaction(async (tx) => {
+      await tx.feedbackComment.create({
+        data: {
+          feedbackId,
+          authorId: user.id,
+          body,
+          isInternal,
+        },
+      });
+      await audit({
+        tenantId: feedback.tenantId,
+        actorId: user.id,
+        actorRole: user.platformRole,
+        action: "feedback.comment",
+        entity: "FeedbackComment",
+        after: { feedbackId, isInternal },
+      }, tx);
     });
 
     revalidatePath("/platform/feedback");
@@ -159,22 +163,23 @@ export async function addFeedbackCommentAction(_previous: ActionResult, formData
     });
     if (!own) return actionError("El comentario no existe o no tiene acceso a él.");
 
-    await db.feedbackComment.create({
-      data: {
-        feedbackId,
-        authorId: user.id,
-        body,
-        isInternal: false,
-      },
-    });
-
-    await audit({
-      tenantId: tenant.id,
-      actorId: user.id,
-      actorRole: membership.role,
-      action: "feedback.comment",
-      entity: "FeedbackComment",
-      after: { feedbackId },
+    await db.$transaction(async (tx) => {
+      await tx.feedbackComment.create({
+        data: {
+          feedbackId,
+          authorId: user.id,
+          body,
+          isInternal: false,
+        },
+      });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "feedback.comment",
+        entity: "FeedbackComment",
+        after: { feedbackId },
+      }, tx);
     });
 
     revalidatePath(`/t/${tenantSlug}/admin/feedback`);

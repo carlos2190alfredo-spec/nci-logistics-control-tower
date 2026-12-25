@@ -34,28 +34,30 @@ export async function startSupportSessionAction(_previous: ActionResult, formDat
 
   // Cerrar automáticamente cualquier sesión previa aún activa del mismo usuario
   // sobre el mismo tenant, para mantener el estado de auditoría consistente.
-  await db.tenantSupportSession.updateMany({
-    where: { tenantId: parsed.tenantId, userId: user.id, endedAt: null },
-    data: { endedAt: new Date(), endedById: user.id, closeNotes: "Reemplazada por nueva sesión" },
-  });
+  await db.$transaction(async (tx) => {
+    await tx.tenantSupportSession.updateMany({
+      where: { tenantId: parsed.tenantId, userId: user.id, endedAt: null },
+      data: { endedAt: new Date(), endedById: user.id, closeNotes: "Reemplazada por nueva sesión" },
+    });
 
-  const created = await db.tenantSupportSession.create({
-    data: {
+    const created = await tx.tenantSupportSession.create({
+      data: {
+        tenantId: parsed.tenantId,
+        userId: user.id,
+        reason: parsed.reason,
+        expiresAt: new Date(Date.now() + parsed.durationMinutes * 60_000),
+      },
+    });
+
+    await audit({
       tenantId: parsed.tenantId,
-      userId: user.id,
-      reason: parsed.reason,
-      expiresAt: new Date(Date.now() + parsed.durationMinutes * 60_000),
-    },
-  });
-
-  await audit({
-    tenantId: parsed.tenantId,
-    actorId: user.id,
-    actorRole: user.platformRole ?? "PLATFORM_SUPPORT",
-    action: "support.session.start",
-    entity: "TenantSupportSession",
-    entityId: created.id,
-    after: { reason: parsed.reason, durationMinutes: parsed.durationMinutes },
+      actorId: user.id,
+      actorRole: user.platformRole ?? "PLATFORM_SUPPORT",
+      action: "support.session.start",
+      entity: "TenantSupportSession",
+      entityId: created.id,
+      after: { reason: parsed.reason, durationMinutes: parsed.durationMinutes },
+    }, tx);
   });
 
   revalidatePath(`/platform/tenants/${parsed.tenantId}`);
@@ -91,19 +93,20 @@ export async function endSupportSessionAction(_previous: ActionResult, formData:
     redirect(`/platform/tenants/${existing.tenantId}?error=support_session_not_yours`);
   }
 
-  await db.tenantSupportSession.update({
-    where: { id: parsed.sessionId },
-    data: { endedAt: new Date(), endedById: user.id, closeNotes: parsed.closeNotes ?? null },
-  });
-
-  await audit({
-    tenantId: existing.tenantId,
-    actorId: user.id,
-    actorRole: user.platformRole ?? "PLATFORM_SUPPORT",
-    action: "support.session.end",
-    entity: "TenantSupportSession",
-    entityId: parsed.sessionId,
-    after: { closeNotes: parsed.closeNotes ?? null },
+  await db.$transaction(async (tx) => {
+    await tx.tenantSupportSession.update({
+      where: { id: parsed.sessionId },
+      data: { endedAt: new Date(), endedById: user.id, closeNotes: parsed.closeNotes ?? null },
+    });
+    await audit({
+      tenantId: existing.tenantId,
+      actorId: user.id,
+      actorRole: user.platformRole ?? "PLATFORM_SUPPORT",
+      action: "support.session.end",
+      entity: "TenantSupportSession",
+      entityId: parsed.sessionId,
+      after: { closeNotes: parsed.closeNotes ?? null },
+    }, tx);
   });
 
   revalidatePath(`/platform/tenants/${existing.tenantId}`);

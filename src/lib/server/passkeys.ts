@@ -23,7 +23,7 @@ import {
   relyingParty,
 } from "@/lib/domain/passkeys";
 import { getAppBaseUrl } from "@/lib/server/app-url";
-import { audit } from "@/lib/server/audit";
+import { audit, auditAccessCut } from "@/lib/server/audit";
 import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
 
@@ -118,25 +118,29 @@ export async function finishPasskeyRegistration(input: Account & { name: string;
   if (await db.webauthnCredential.findUnique({ where: { credentialId: info.credential.id }, select: { id: true } })) {
     return { ok: false as const, error: "DUPLICATE" as const };
   }
-  const created = await db.webauthnCredential.create({
-    data: {
-      userId: input.userId,
-      credentialId: info.credential.id,
-      publicKey: new Uint8Array(info.credential.publicKey),
-      counter: BigInt(info.credential.counter),
-      transports: info.credential.transports ?? [],
-      backedUp: info.credentialBackedUp,
-      name: input.name,
-    },
-    select: { id: true },
-  });
-  await audit({
-    actorId: input.userId,
-    actorRole: "USER",
-    action: "mfa.passkey_registered",
-    entity: "WebauthnCredential",
-    entityId: created.id,
-    after: { name: input.name, backedUp: info.credentialBackedUp },
+  // La llave y su constancia se guardan juntas: no queda una puerta nueva sin rastro.
+  const created = await db.$transaction(async (tx) => {
+    const credential = await tx.webauthnCredential.create({
+      data: {
+        userId: input.userId,
+        credentialId: info.credential.id,
+        publicKey: new Uint8Array(info.credential.publicKey),
+        counter: BigInt(info.credential.counter),
+        transports: info.credential.transports ?? [],
+        backedUp: info.credentialBackedUp,
+        name: input.name,
+      },
+      select: { id: true },
+    });
+    await audit({
+      actorId: input.userId,
+      actorRole: "USER",
+      action: "mfa.passkey_registered",
+      entity: "WebauthnCredential",
+      entityId: credential.id,
+      after: { name: input.name, backedUp: info.credentialBackedUp },
+    }, tx);
+    return credential;
   });
   return { ok: true as const, id: created.id };
 }
@@ -207,7 +211,7 @@ export async function removePasskey(userId: string, passkeyId: string): Promise<
   if (!passkey) return null;
   const deleted = await db.webauthnCredential.deleteMany({ where: { id: passkey.id, userId } });
   if (deleted.count === 0) return null;
-  await audit({
+  await auditAccessCut({
     actorId: userId,
     actorRole: "USER",
     action: "mfa.passkey_removed",

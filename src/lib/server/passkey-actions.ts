@@ -164,14 +164,16 @@ export async function finishPasskeyReauthAction(response: unknown): Promise<{ ok
     return { message: "No se pudo verificar la llave. Intente de nuevo o use el código." };
   }
 
-  await recordIdentityVerification(user.id, sessionId, "reauth");
-  await audit({
-    actorId: user.id,
-    actorRole: "USER",
-    action: "auth.identity_confirmed",
-    entity: "Session",
-    entityId: sessionId,
-    after: { method: "passkey", passkeyId: result.passkeyId },
+  await getDb().$transaction(async (tx) => {
+    await recordIdentityVerification(user.id, sessionId, "reauth", tx);
+    await audit({
+      actorId: user.id,
+      actorRole: "USER",
+      action: "auth.identity_confirmed",
+      entity: "Session",
+      entityId: sessionId,
+      after: { method: "passkey", passkeyId: result.passkeyId },
+    }, tx);
   });
   return { ok: true };
 }
@@ -216,14 +218,15 @@ export async function finishPasskeyLoginAction(response: unknown): Promise<{ mes
     return { message: "No se pudo verificar la llave. Intente de nuevo o use el código." };
   }
 
-  await promoteSessionToMfaVerified(session.id);
-  await audit({
-    actorId: session.userId,
-    actorRole: "USER",
-    action: "mfa.login_verified_passkey",
-    entity: "Session",
-    entityId: session.id,
-    after: { passkeyId: result.passkeyId },
-  });
+  await promoteSessionToMfaVerified(session.id, (tx) =>
+    audit({
+      actorId: session.userId,
+      actorRole: "USER",
+      action: "mfa.login_verified_passkey",
+      entity: "Session",
+      entityId: session.id,
+      after: { passkeyId: result.passkeyId },
+    }, tx),
+  );
   redirect(await resolveHomePath(session.userId));
 }

@@ -74,48 +74,48 @@ export async function createHazmatShipmentAction(
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
 
-  let created;
   try {
-    created = await getDb().hazmatShipment.create({
-      data: {
+    await getDb().$transaction(async (tx) => {
+      const shipment = await tx.hazmatShipment.create({
+        data: {
+          tenantId: tenant.id,
+          reference: parsed.reference,
+          productName: parsed.productName,
+          productType: parsed.productType ?? null,
+          unNumber: parsed.unNumber ?? null,
+          hazardClass: parsed.hazardClass,
+          safetyDataSheetRef: parsed.safetyDataSheetRef ?? null,
+          cargoOwner: parsed.cargoOwner ?? null,
+          loadPoint: parsed.loadPoint ?? null,
+          deliveryPoint: parsed.deliveryPoint ?? null,
+          quantity: num(parsed.quantity),
+          unit: parsed.unit ?? null,
+          driverCode: parsed.driverCode ?? null,
+          vehicleCode: parsed.vehicleCode ?? null,
+          tankCode: parsed.tankCode ?? null,
+          authorizedRoute: parsed.authorizedRoute ?? null,
+          authorizedSchedule: parsed.authorizedSchedule ?? null,
+          contingencyPlanRef: parsed.contingencyPlanRef ?? null,
+          notes: parsed.notes ?? null,
+          status: "ORDEN_RECIBIDA",
+          complianceState: "NO_VERIFICADO",
+        },
+      });
+      await audit({
         tenantId: tenant.id,
-        reference: parsed.reference,
-        productName: parsed.productName,
-        productType: parsed.productType ?? null,
-        unNumber: parsed.unNumber ?? null,
-        hazardClass: parsed.hazardClass,
-        safetyDataSheetRef: parsed.safetyDataSheetRef ?? null,
-        cargoOwner: parsed.cargoOwner ?? null,
-        loadPoint: parsed.loadPoint ?? null,
-        deliveryPoint: parsed.deliveryPoint ?? null,
-        quantity: num(parsed.quantity),
-        unit: parsed.unit ?? null,
-        driverCode: parsed.driverCode ?? null,
-        vehicleCode: parsed.vehicleCode ?? null,
-        tankCode: parsed.tankCode ?? null,
-        authorizedRoute: parsed.authorizedRoute ?? null,
-        authorizedSchedule: parsed.authorizedSchedule ?? null,
-        contingencyPlanRef: parsed.contingencyPlanRef ?? null,
-        notes: parsed.notes ?? null,
-        status: "ORDEN_RECIBIDA",
-        complianceState: "NO_VERIFICADO",
-      },
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "hazmat.create",
+        entity: "HazmatShipment",
+        entityId: shipment.id,
+        after: { reference: parsed.reference, hazardClass: parsed.hazardClass, unNumber: parsed.unNumber },
+      }, tx);
     });
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     const message = "Ya existe un envío con esa referencia.";
     return actionError(message, { fieldErrors: { reference: message } });
   }
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "hazmat.create",
-    entity: "HazmatShipment",
-    entityId: created.id,
-    after: { reference: parsed.reference, hazardClass: parsed.hazardClass, unNumber: parsed.unNumber },
-  });
 
   revalidatePath(`/t/${tenantSlug}/hazmat`);
   return actionOk("Envío registrado.");
@@ -138,19 +138,20 @@ export async function refreshHazmatComplianceAction(tenantSlug: string, _previou
   if (!shipment) return actionError("El embarque no existe en su empresa.");
 
   const readiness = await computeHazmatReadiness(tenant.id, shipment);
-  await getDb().hazmatShipment.update({
-    where: { id: shipmentId },
-    data: { complianceState: readiness.state },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "hazmat.compliance.refresh",
-    entity: "HazmatShipment",
-    entityId: shipmentId,
-    after: { complianceState: readiness.state, blocking: readiness.blockingIssues.length },
+  await getDb().$transaction(async (tx) => {
+    await tx.hazmatShipment.update({
+      where: { id: shipmentId },
+      data: { complianceState: readiness.state },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "hazmat.compliance.refresh",
+      entity: "HazmatShipment",
+      entityId: shipmentId,
+      after: { complianceState: readiness.state, blocking: readiness.blockingIssues.length },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/hazmat/${shipmentId}`);
@@ -185,40 +186,45 @@ export async function approveHazmatDispatchAction(
 
   if (!hazmatAllowsDispatch(readiness.state)) {
     // No cumple: se registra el estado pero NO se aprueba.
-    await db.hazmatShipment.update({ where: { id: shipment.id }, data: { complianceState: readiness.state } });
-    await audit({
-      tenantId: tenant.id,
-      actorId: user.id,
-      actorRole: membership.role,
-      action: "hazmat.approve.blocked",
-      entity: "HazmatShipment",
-      entityId: shipment.id,
-      after: { complianceState: readiness.state, blocking: readiness.blockingIssues.map((i) => i.key) },
+    await db.$transaction(async (tx) => {
+      await tx.hazmatShipment.update({ where: { id: shipment.id }, data: { complianceState: readiness.state } });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "hazmat.approve.blocked",
+        entity: "HazmatShipment",
+        entityId: shipment.id,
+        after: { complianceState: readiness.state, blocking: readiness.blockingIssues.map((i) => i.key) },
+      }, tx);
     });
     revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
     return actionError("No cumple los requisitos bloqueantes. Resuelva la documentación antes de aprobar.");
   }
 
-  const approved = await db.hazmatShipment.updateMany({
-    where: { id: shipment.id, tenantId: tenant.id, status: shipment.status, approvedAt: null },
-    data: {
-      complianceState: readiness.state,
-      approvedById: user.id,
-      approvedAt: new Date(),
-      ...(shipment.status === "ELEGIBILIDAD_CALCULADA" ? { status: "APROBACION_OPERACIONAL" as const } : {}),
-    },
+  const approved = await db.$transaction(async (tx) => {
+    const result = await tx.hazmatShipment.updateMany({
+      where: { id: shipment.id, tenantId: tenant.id, status: shipment.status, approvedAt: null },
+      data: {
+        complianceState: readiness.state,
+        approvedById: user.id,
+        approvedAt: new Date(),
+        ...(shipment.status === "ELEGIBILIDAD_CALCULADA" ? { status: "APROBACION_OPERACIONAL" as const } : {}),
+      },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "hazmat.approve",
+      entity: "HazmatShipment",
+      entityId: shipment.id,
+      after: { complianceState: readiness.state, approved: true },
+    }, tx);
+    return true;
   });
-  if (approved.count === 0) return actionError("La orden cambió mientras la revisaba. Recargue la página.");
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "hazmat.approve",
-    entity: "HazmatShipment",
-    entityId: shipment.id,
-    after: { complianceState: readiness.state, approved: true },
-  });
+  if (!approved) return actionError("La orden cambió mientras la revisaba. Recargue la página.");
 
   revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
   return actionOk("Despacho aprobado.");
@@ -260,15 +266,17 @@ export async function transitionHazmatAction(
   if (nextStatus === HAZMAT_DISPATCH_STATUS) {
     const readiness = await computeHazmatReadiness(tenant.id, shipment);
     if (!hazmatAllowsDispatch(readiness.state)) {
-      await db.hazmatShipment.update({ where: { id: shipment.id }, data: { complianceState: readiness.state } });
-      await audit({
-        tenantId: tenant.id,
-        actorId: user.id,
-        actorRole: membership.role,
-        action: "hazmat.dispatch.blocked",
-        entity: "HazmatShipment",
-        entityId: shipment.id,
-        after: { complianceState: readiness.state, blocking: readiness.blockingIssues.map((i) => i.key) },
+      await db.$transaction(async (tx) => {
+        await tx.hazmatShipment.update({ where: { id: shipment.id }, data: { complianceState: readiness.state } });
+        await audit({
+          tenantId: tenant.id,
+          actorId: user.id,
+          actorRole: membership.role,
+          action: "hazmat.dispatch.blocked",
+          entity: "HazmatShipment",
+          entityId: shipment.id,
+          after: { complianceState: readiness.state, blocking: readiness.blockingIssues.map((i) => i.key) },
+        }, tx);
       });
       revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
       return actionError(
@@ -277,22 +285,25 @@ export async function transitionHazmatAction(
     }
   }
 
-  const moved = await db.hazmatShipment.updateMany({
-    where: { id: shipment.id, tenantId: tenant.id, status: shipment.status },
-    data: { status: nextStatus },
+  const moved = await db.$transaction(async (tx) => {
+    const result = await tx.hazmatShipment.updateMany({
+      where: { id: shipment.id, tenantId: tenant.id, status: shipment.status },
+      data: { status: nextStatus },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "hazmat.transition",
+      entity: "HazmatShipment",
+      entityId: shipment.id,
+      before: { status: shipment.status },
+      after: { status: nextStatus },
+    }, tx);
+    return true;
   });
-  if (moved.count === 0) return actionError("La orden cambió mientras la revisaba. Recargue la página.");
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "hazmat.transition",
-    entity: "HazmatShipment",
-    entityId: shipment.id,
-    before: { status: shipment.status },
-    after: { status: nextStatus },
-  });
+  if (!moved) return actionError("La orden cambió mientras la revisaba. Recargue la página.");
 
   revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
   return actionOk("Estado actualizado.");
@@ -333,27 +344,30 @@ export async function updateHazmatShipmentAction(
   const readiness = await computeHazmatReadiness(tenant.id, { ...shipment, ...data });
   const withdraw = Boolean(shipment.approvedAt);
   const revertStatus = withdraw || hazmatNeedsApproval(shipment.status) || shipment.status === "APROBACION_OPERACIONAL";
-  const saved = await db.hazmatShipment.updateMany({
-    where: { id: shipment.id, tenantId: tenant.id, status: shipment.status },
-    data: {
-      ...data,
-      complianceState: readiness.state,
-      ...(withdraw ? { approvedAt: null, approvedById: null } : {}),
-      ...(revertStatus ? { status: "ELEGIBILIDAD_CALCULADA" as const } : {}),
-    },
+  const saved = await db.$transaction(async (tx) => {
+    const result = await tx.hazmatShipment.updateMany({
+      where: { id: shipment.id, tenantId: tenant.id, status: shipment.status },
+      data: {
+        ...data,
+        complianceState: readiness.state,
+        ...(withdraw ? { approvedAt: null, approvedById: null } : {}),
+        ...(revertStatus ? { status: "ELEGIBILIDAD_CALCULADA" as const } : {}),
+      },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "hazmat.update",
+      entity: "HazmatShipment",
+      entityId: shipment.id,
+      before: Object.fromEntries(changed.map((key) => [key, shipment[key]])),
+      after: { ...Object.fromEntries(changed.map((key) => [key, data[key]])), approvalWithdrawn: withdraw },
+    }, tx);
+    return true;
   });
-  if (saved.count === 0) return actionError("La orden cambió mientras la revisaba. Recargue la página.");
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "hazmat.update",
-    entity: "HazmatShipment",
-    entityId: shipment.id,
-    before: Object.fromEntries(changed.map((key) => [key, shipment[key]])),
-    after: { ...Object.fromEntries(changed.map((key) => [key, data[key]])), approvalWithdrawn: withdraw },
-  });
+  if (!saved) return actionError("La orden cambió mientras la revisaba. Recargue la página.");
 
   revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
   return actionOk(withdraw ? "Orden actualizada. La aprobación se retiró: debe aprobarse de nuevo." : "Orden actualizada.");

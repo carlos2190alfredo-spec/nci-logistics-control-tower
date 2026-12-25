@@ -86,29 +86,30 @@ export async function createTrackingLinkAction(
   }
 
   const token = createOpaqueToken();
-  const link = await db.trackingLink.create({
-    data: {
+  await db.$transaction(async (tx) => {
+    const link = await tx.trackingLink.create({
+      data: {
+        tenantId: tenant.id,
+        tripId: trip.id,
+        tokenHash: hashToken(token),
+        recipientEmail,
+        createdById: user.id,
+        expiresAt: trackingExpiry(now),
+      },
+      select: { id: true },
+    });
+    // La auditoría guarda solo si hubo correo: ni el token ni la dirección.
+    await audit({
       tenantId: tenant.id,
-      tripId: trip.id,
-      tokenHash: hashToken(token),
-      recipientEmail,
-      createdById: user.id,
-      expiresAt: trackingExpiry(now),
-    },
-    select: { id: true },
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "tracking.link.create",
+      entity: "TrackingLink",
+      entityId: link.id,
+      after: { tripId: trip.id, withEmail: Boolean(recipientEmail) },
+    }, tx);
   });
   const url = appUrl(`/seguimiento/${encodeURIComponent(token)}`);
-
-  // La auditoría guarda solo si hubo correo: ni el token ni la dirección.
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "tracking.link.create",
-    entity: "TrackingLink",
-    entityId: link.id,
-    after: { tripId: trip.id, withEmail: Boolean(recipientEmail) },
-  });
 
   let message = `Enlace de seguimiento creado para ${trip.reference}. Cópielo ahora: no se vuelve a mostrar.`;
   if (recipientEmail) {
@@ -144,20 +145,24 @@ export async function revokeTrackingLinkAction(
   const parsed = revokeSchema.safeParse({ linkId: String(formData.get("linkId") ?? "") });
   if (!parsed.success) return actionError("Enlace no válido.");
 
-  const result = await getDb().trackingLink.updateMany({
-    where: { id: parsed.data.linkId, tenantId: tenant.id, revokedAt: null },
-    data: { revokedAt: new Date() },
+  const revoked = await getDb().$transaction(async (tx) => {
+    const result = await tx.trackingLink.updateMany({
+      where: { id: parsed.data.linkId, tenantId: tenant.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "tracking.link.revoke",
+      entity: "TrackingLink",
+      entityId: parsed.data.linkId,
+    }, tx);
+    return true;
   });
-  if (result.count === 0) return actionError("El enlace no existe, ya estaba revocado o no pertenece a esta empresa.");
+  if (!revoked) return actionError("El enlace no existe, ya estaba revocado o no pertenece a esta empresa.");
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "tracking.link.revoke",
-    entity: "TrackingLink",
-    entityId: parsed.data.linkId,
-  });
   revalidatePath(`/t/${tenantSlug}/trips`);
   return actionOk("Enlace revocado: ya no muestra nada.");
 }

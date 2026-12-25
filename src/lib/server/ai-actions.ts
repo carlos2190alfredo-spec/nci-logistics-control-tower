@@ -4,7 +4,7 @@ import { toRecordId } from "@/lib/ids";
 import { actionError, idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { revalidatePath } from "next/cache";
 import type { AiRecommendationStatus, Prisma } from "@/generated/prisma";
-import { audit } from "@/lib/server/audit";
+import { audit, auditAccessCut } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
@@ -36,25 +36,26 @@ export async function changeRecommendationStatusAction(_previous: ActionResult, 
   if (!rec) return actionError("La recomendación no existe en su empresa.");
 
   const now = new Date();
-  await db.aiRecommendation.update({
-    where: { id: recommendationId },
-    data: {
-      status: newStatus,
-      viewedAt: newStatus === "VIEWED" ? now : rec.viewedAt,
-      actedAt: newStatus === "ACTED" ? now : rec.actedAt,
-      dismissedAt: newStatus === "DISMISSED" ? now : rec.dismissedAt,
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: `recommendation.${newStatus.toLowerCase()}`,
-    entity: "AiRecommendation",
-    entityId: recommendationId,
-    before: { status: rec.status },
-    after: { status: newStatus },
+  await db.$transaction(async (tx) => {
+    await tx.aiRecommendation.update({
+      where: { id: recommendationId },
+      data: {
+        status: newStatus,
+        viewedAt: newStatus === "VIEWED" ? now : rec.viewedAt,
+        actedAt: newStatus === "ACTED" ? now : rec.actedAt,
+        dismissedAt: newStatus === "DISMISSED" ? now : rec.dismissedAt,
+      },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: `recommendation.${newStatus.toLowerCase()}`,
+      entity: "AiRecommendation",
+      entityId: recommendationId,
+      before: { status: rec.status },
+      after: { status: newStatus },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/recommendations`);
@@ -78,48 +79,50 @@ export async function generateRecommendationsAction(formData: FormData) {
   const engine = new RulesBasedRecommendationEngine();
   const result = engine.evaluate(tenant.id, context);
 
-  for (const rec of result.recommendations) {
-    const existing = await db.aiRecommendation.findFirst({
-      where: {
-        tenantId: tenant.id,
-        ruleId: rec.ruleId,
-        status: { in: ["PENDING", "VIEWED"] },
-      },
-    });
-    if (existing) continue;
+  await db.$transaction(async (tx) => {
+    for (const rec of result.recommendations) {
+      const existing = await tx.aiRecommendation.findFirst({
+        where: {
+          tenantId: tenant.id,
+          ruleId: rec.ruleId,
+          status: { in: ["PENDING", "VIEWED"] },
+        },
+      });
+      if (existing) continue;
 
-    await db.aiRecommendation.create({
+      await tx.aiRecommendation.create({
+        data: {
+          tenantId: tenant.id,
+          ruleId: rec.ruleId,
+          type: rec.type,
+          priority: rec.priority,
+          title: rec.title,
+          description: rec.description,
+          data: (rec.data ?? {}) as Record<string, string | number>,
+          actionRequired: rec.actionRequired,
+        },
+      });
+    }
+
+    await tx.aiInsightEvent.create({
       data: {
         tenantId: tenant.id,
-        ruleId: rec.ruleId,
-        type: rec.type,
-        priority: rec.priority,
-        title: rec.title,
-        description: rec.description,
-        data: (rec.data ?? {}) as Record<string, string | number>,
-        actionRequired: rec.actionRequired,
+        type: "manual_generation",
+        rulesRun: result.rulesRun,
+        matchesFound: result.matchesFound,
+        durationMs: result.durationMs,
+        data: { triggeredBy: user.id },
       },
     });
-  }
 
-  await db.aiInsightEvent.create({
-    data: {
+    await audit({
       tenantId: tenant.id,
-      type: "manual_generation",
-      rulesRun: result.rulesRun,
-      matchesFound: result.matchesFound,
-      durationMs: result.durationMs,
-      data: { triggeredBy: user.id },
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "ai.generate_recommendations",
-    entity: "AiInsightEvent",
-    after: { rulesRun: result.rulesRun, matchesFound: result.matchesFound },
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "ai.generate_recommendations",
+      entity: "AiInsightEvent",
+      after: { rulesRun: result.rulesRun, matchesFound: result.matchesFound },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/recommendations`);
@@ -150,21 +153,31 @@ export async function setExternalAiConsentAction(_previous: ActionResult, formDa
   const before = hasExternalAiConsent(existing?.config);
   const nextConfig = grant ? withExternalAiConsent(existing?.config, user.id) : withoutExternalAiConsent(existing?.config);
 
-  await db.tenantAiSetting.upsert({
-    where: { tenantId: tenant.id },
-    update: { config: nextConfig as Prisma.InputJsonValue },
-    create: { tenantId: tenant.id, enabled: false, config: nextConfig as Prisma.InputJsonValue },
-  });
-
-  await audit({
+  const save = (client: Prisma.TransactionClient) =>
+    client.tenantAiSetting.upsert({
+      where: { tenantId: tenant.id },
+      update: { config: nextConfig as Prisma.InputJsonValue },
+      create: { tenantId: tenant.id, enabled: false, config: nextConfig as Prisma.InputJsonValue },
+    });
+  const entry = {
     tenantId: tenant.id,
     actorId: user.id,
     actorRole: membership.role,
-    action: grant ? "ai.external_consent.grant" : "ai.external_consent.revoke",
     entity: "TenantAiSetting",
     before: { externalAiConsent: before },
     after: { externalAiConsent: grant, provider: EXTERNAL_AI_PROVIDER },
-  });
+  };
+
+  if (grant) {
+    await db.$transaction(async (tx) => {
+      await save(tx);
+      await audit({ ...entry, action: "ai.external_consent.grant" }, tx);
+    });
+  } else {
+    // Retirar corta el envío de datos a un tercero: no se revierte si la constancia falla.
+    await save(db);
+    await auditAccessCut({ ...entry, action: "ai.external_consent.revoke" });
+  }
 
   revalidatePath(`/t/${tenantSlug}/admin/recommendations`);
   revalidatePath(`/t/${tenantSlug}/admin/operations-copilot`);
@@ -188,27 +201,28 @@ export async function toggleAiSettingAction(_previous: ActionResult, formData: F
     if (identity) return identity;
   }
 
-  if (existing) {
-    await db.tenantAiSetting.update({
-      where: { tenantId: tenant.id },
-      data: { enabled: !existing.enabled },
-    });
-  } else {
-    await db.tenantAiSetting.create({
-      data: { tenantId: tenant.id, enabled: true },
-    });
-  }
-
   const newEnabled = existing ? !existing.enabled : true;
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: newEnabled ? "ai.enable" : "ai.disable",
-    entity: "TenantAiSetting",
-    before: { enabled: existing?.enabled ?? false },
-    after: { enabled: newEnabled },
+  await db.$transaction(async (tx) => {
+    if (existing) {
+      await tx.tenantAiSetting.update({
+        where: { tenantId: tenant.id },
+        data: { enabled: newEnabled },
+      });
+    } else {
+      await tx.tenantAiSetting.create({
+        data: { tenantId: tenant.id, enabled: true },
+      });
+    }
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: newEnabled ? "ai.enable" : "ai.disable",
+      entity: "TenantAiSetting",
+      before: { enabled: existing?.enabled ?? false },
+      after: { enabled: newEnabled },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/recommendations`);

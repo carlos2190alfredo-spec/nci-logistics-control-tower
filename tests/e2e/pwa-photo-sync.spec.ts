@@ -208,10 +208,16 @@ test.describe("ATTACHMENT-E2E attachment endpoint", () => {
     }
   });
 
+  // Playwright reutiliza conexiones (agente global) y el servidor cierra las inactivas a los ~6 s (5 s + margen de
+  // Node): si el inicio de sesión de en medio tarda justo eso, la petición sale por un socket recién cerrado y falla
+  // con `read ECONNRESET`. Un reintento, que Playwright solo hace ante ese error, la manda por una conexión nueva.
+  const retryReset = { maxRetries: 1 };
+
   test("ATTACHMENT-E2E-001 POST without auth returns 401 or redirect", async ({ request }) => {
     const response = await request.post(`/api/t/${tenantSlug}/driver/attachment`, {
       headers: { Origin: "http://localhost:3000" },
       maxRedirects: 0,
+      ...retryReset,
     });
     expect([301, 302, 303, 307, 401, 403]).toContain(response.status());
   });
@@ -227,6 +233,7 @@ test.describe("ATTACHMENT-E2E attachment endpoint", () => {
 
     const response = await request.post(`/api/t/${tenantSlug}/driver/attachment`, {
       headers: { Cookie: cookieHeader },
+      ...retryReset,
     });
     expect(response.status()).toBe(403);
   });
@@ -238,7 +245,7 @@ test.describe("ATTACHMENT-E2E attachment endpoint", () => {
 
     const response = await request.get(
       `/api/t/${tenantSlug}/driver/attachment?idempotencyKey=non-existent-key`,
-      { headers: { Cookie: cookieHeader } },
+      { headers: { Cookie: cookieHeader }, ...retryReset },
     );
     expect(response.status()).toBe(404);
     const body = await response.json();
@@ -252,6 +259,7 @@ test.describe("ATTACHMENT-E2E attachment endpoint", () => {
 
     const response = await request.get(`/api/t/${tenantSlug}/driver/attachment`, {
       headers: { Cookie: cookieHeader },
+      ...retryReset,
     });
     expect(response.status()).toBe(400);
     const body = await response.json();
