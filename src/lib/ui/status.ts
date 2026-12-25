@@ -159,10 +159,19 @@ export const customerRoleLabel: Record<CustomerRole, string> = {
   CUSTOMER_VIEWER: "Consulta",
 };
 
+/** Rol con el que alguien aparece en la auditoría: del equipo, del cliente, de la plataforma o el propio sistema. */
+export function actorRoleLabel(role: string | null | undefined): string {
+  if (!role) return "—";
+  if (role in tenantRoleLabel) return tenantRoleLabel[role as TenantRole];
+  if (role in customerRoleLabel) return customerRoleLabel[role as CustomerRole];
+  if (role.startsWith("PLATFORM_")) return "Plataforma";
+  return { CUSTOMER: "Cliente", SYSTEM: "Sistema", USER: "Usuario" }[role] ?? role;
+}
+
 export const notificationChannelLabel: Record<NotificationChannel, string> = {
   PORTAL: "Portal",
   EMAIL: "Correo",
-  MOCK_WHATSAPP: "WhatsApp demo",
+  MOCK_WHATSAPP: "WhatsApp simulado",
 };
 
 export const priorityLabel: Record<"NORMAL" | "URGENT", string> = {

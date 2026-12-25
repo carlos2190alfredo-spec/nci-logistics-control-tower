@@ -186,7 +186,7 @@ async function main() {
         secondary: tenantInput.secondary,
         accent: tenantInput.accent,
         supportMail: `soporte@${tenantInput.slug}.local`,
-        footerText: "Tecnologia desarrollada por NCI Automation",
+        footerText: "Tecnología desarrollada por NCI Automation",
       },
     });
     await prisma.tenantSettings.upsert({ where: { tenantId: tenant.id }, update: {}, create: { tenantId: tenant.id } });

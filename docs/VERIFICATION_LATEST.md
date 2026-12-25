@@ -1,5 +1,22 @@
 # VERIFICATION LATEST
 
+## 2026-12-25 — Ensayo de la demostración, rama `claude/ensayo-demo-local` (desde `main` `8809e41`)
+
+Todo en local, base `nci_ensayo`, build de producción en el puerto 3100. La nube no se tocó.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint`, `security:check`, `pnpm build` | Correctos |
+| `pnpm test` | 2350 de 2350 |
+| `pnpm test:db` | 391 de 391 |
+| `demo-rehearsal.spec.ts` | 6 de 6. ENSAYO-001 a 005, ejecutadas contra el código anterior, fallan; 006 cubre algo que ya funcionaba |
+| Specs de las pantallas tocadas (ocho archivos más `demo-rehearsal`, TZ=UTC) | 55 en verde, 1 inestable (`A11Y-005`, pasó al reintentar) y 2 fallos: `L7-001` y `L7-002` escriben a mano el origen del puerto 3000 |
+| `offline-app.spec.ts` con ese origen cambiado a 3100 solo para la corrida | 11 de 11 |
+| Recorrido de la guía a 1440 y 390 px (propietario, operaciones, despachador, conductor, portal, plataforma) | Consola y red sin errores; fallos hallados en `CURRENT_STATE.md` |
+| Suite E2E completa y `security:audit` | No ejecutados en local: los corre la CI |
+
+---
+
 ## 2026-12-25 — Menú único, portal y `.env.example`, rama `claude/demo-navegacion-portal` (desde `main` `11f489e`)
 
 Todo en local, bases `nci_nav` y `nci_nav_e2e`. La nube no se tocó.

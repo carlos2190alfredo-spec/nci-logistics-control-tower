@@ -5,6 +5,7 @@ import {
   moduleFeatureKey,
   newTenantModuleFeatureRows,
   resolveEnabledModules,
+  featureDisplayName,
 } from "@/lib/modules";
 
 describe("módulos opcionales (ADR-039)", () => {
@@ -54,5 +55,17 @@ describe("módulos opcionales (ADR-039)", () => {
     expect(isOptionalModuleKey("hazmat")).toBe(true);
     expect(isOptionalModuleKey("module.hazmat")).toBe(false);
     expect(isOptionalModuleKey("admin")).toBe(false);
+  });
+});
+
+describe("featureDisplayName (lo que ve la empresa, no la clave técnica)", () => {
+  it("nombra los módulos opcionales por su etiqueta", () => {
+    expect(featureDisplayName("module.containers")).toBe("Contenedores");
+    for (const key of OPTIONAL_MODULE_KEYS) expect(featureDisplayName(moduleFeatureKey(key))).not.toContain("module.");
+  });
+
+  it("nombra las funciones del plan y deja la clave si es desconocida", () => {
+    expect(featureDisplayName("driver_app")).toBe("App del conductor");
+    expect(featureDisplayName("otra_cosa")).toBe("otra_cosa");
   });
 });

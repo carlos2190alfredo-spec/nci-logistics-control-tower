@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-25
 
+> **En PR sin fusionar (rama `claude/ensayo-demo-local`, sin migración, sin tocar la nube) — ensayo de la demostración:** se recorrió `DEMO_EMPRESA_GUIDE.md` en local con cada rol. Se corrigió: las fotos de «Capturar foto» se quedaban en «Pendiente» y no se unían a la entrega; «Cambiar plan» venía marcado en «Demo»; «Configuración» tenía otro menú y mostraba claves `module.*`; la activación de MFA se salía de la pantalla en teléfono; en Seguridad la columna MFA salía cortada; el aviso «sin conexión» no se quitaba; y varios textos sin tilde o con códigos de rol. La guía queda ajustada a las pantallas. Sin corregir, por ser decisiones: ver `HANDOFF_LATEST.md`.
+
 > **En PR sin fusionar (rama `claude/demo-navegacion-portal`, sin migración, sin tocar la nube) — ADR-080:** un solo menú para el centro de control y la administración (cada rol ve solo lo que ya podía abrir; no cambian permisos); el portal del cliente tiene búsqueda en el servidor y barra inferior en el teléfono; `.env.example` copiado tal cual ya no rompe el seed ni los envíos del conductor.
 
 > **En PR sin fusionar (rama `claude/pendientes-tecnicos`, sin migración, sin tocar la nube) — ADR-079:** el cambio y su constancia en la auditoría se confirman juntos: si la constancia no se puede escribir, el cambio se revierte (salvo los cortes que la persona hace sobre lo suyo, como cerrar sesión). El mantenimiento diario borra las filas de `mfa_challenges` de hace más de un día (ADR-078). Corregida la prueba intermitente `ATTACHMENT-E2E-004` (solo cambia la prueba).

@@ -1,5 +1,20 @@
 # HANDOFF LATEST
 
+## 2026-12-25 — Ensayo de la demostración en local (rama `claude/ensayo-demo-local`)
+
+- Sin migración, sin variables, sin costos, sin tocar la nube. PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño.
+- Lista nueva del conductor que dependa de IndexedDB: releer cuando cambie `photoSync.lastResult` del `useOfflineContext`, o no verá lo que sube en segundo plano.
+- Puede chocar en los documentos (no en el código) con el PR #53.
+- Pendiente de decisión del dueño, sin tocar:
+  - Con Cumplimiento apagado, los viajes muestran «Cumplimiento: Información incompleta».
+  - La entrada «Portal cliente» del equipo lleva al Resumen: el portal solo se enseña con una cuenta de cliente.
+  - La entrega exige el archivo aunque ya haya fotos capturadas; tras enviar, el formulario sigue visible.
+  - La asignación muestra solo códigos; la app del conductor no muestra instrucciones ni contacto del sitio.
+  - Las empresas ya creadas conservan el pie «Tecnologia…» sin tilde (el valor por defecto de la columna necesita migración; las nuevas y el seed ya salen bien).
+  - En administración quedan códigos técnicos de acciones y entidades de auditoría, y la palabra «tenant»; en plataforma, «TRIAL» y códigos de servicios.
+
+---
+
 ## 2026-12-25 — Menú único, búsqueda y barra móvil del portal, y `.env.example` (rama `claude/demo-navegacion-portal`)
 
 - Sin migración, sin variables, sin costos, sin tocar la nube. PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño. Al fusionar no hay nada que ejecutar.

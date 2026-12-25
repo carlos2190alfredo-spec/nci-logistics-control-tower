@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-25 — Ensayo de la demostración en local
+
+- Sesión derivada; rama `claude/ensayo-demo-local` desde `origin/main` `8809e41`, base local `nci_ensayo`, build de producción en el puerto 3100.
+- Recorrido de la guía con propietario, operaciones, despachador, conductor, cliente del portal y plataforma, a 1440 y 390 px; empresa creada desde cero con correos en Mailpit y MFA.
+- Corregidos los fallos claros (ver `CURRENT_STATE.md`) con pruebas unitarias y `tests/e2e/demo-rehearsal.spec.ts`; las cinco de navegador fallan sin las correcciones.
+- Guía ajustada a las pantallas y adenda en ADR-080.
+
 ## 2026-12-25 — Menú único, portal y `.env.example` (ADR-080)
 
 - Sesión derivada; rama `claude/demo-navegacion-portal` desde `origin/main` `11f489e`, bases locales nuevas `nci_nav` y `nci_nav_e2e`. Sin tocar la nube.

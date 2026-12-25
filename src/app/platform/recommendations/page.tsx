@@ -91,7 +91,7 @@ export default async function PlatformRecommendationsPage() {
                 {recommendations.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center text-faint-foreground py-8">
-                      No hay recomendaciones generadas aun. Activa el motor IA para un tenant desde su configuración.
+                      No hay recomendaciones generadas aún. Activa el motor IA para un tenant desde su configuración.
                     </TableCell>
                   </TableRow>
                 ) : (

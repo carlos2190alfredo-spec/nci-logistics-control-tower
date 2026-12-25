@@ -199,7 +199,7 @@ export default async function TenantRecommendationsPage({
                     {recommendations.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={6} className="text-center text-faint-foreground py-8">
-                          No hay recomendaciones generadas aun.
+                          No hay recomendaciones generadas aún.
                         </TableCell>
                       </TableRow>
                     ) : (

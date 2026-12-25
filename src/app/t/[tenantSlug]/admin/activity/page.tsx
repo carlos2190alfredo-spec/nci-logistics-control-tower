@@ -14,7 +14,7 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import type { StatusTone } from "@/lib/ui/status";
+import { actorRoleLabel, type StatusTone } from "@/lib/ui/status";
 import { formatDateShort } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -103,7 +103,7 @@ export default async function TenantActivityPage({
                       <TableCell className="font-semibold">
                         {log.actorId ? (actorMap.get(log.actorId) ?? "Desconocido") : "Sistema"}
                       </TableCell>
-                      <TableCell className="text-xs text-faint-foreground">{log.actorRole ?? "—"}</TableCell>
+                      <TableCell className="text-xs text-faint-foreground">{actorRoleLabel(log.actorRole)}</TableCell>
                       <TableCell className="text-xs text-faint-foreground">
                         {formatDateShort(log.createdAt)}
                       </TableCell>

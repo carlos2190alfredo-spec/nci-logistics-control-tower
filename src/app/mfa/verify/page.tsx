@@ -43,7 +43,7 @@ export default async function MfaVerifyPage() {
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-faint-foreground">
-          ¿Perdio su dispositivo? Use un código de recuperación.
+          ¿Perdió su dispositivo? Use un código de recuperación.
         </p>
       </div>
     </main>

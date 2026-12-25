@@ -31,7 +31,7 @@ export default async function ResetTokenPage({ params }: { params: Promise<{ tok
           {validation.ok ? (
             <>
               <p className="mt-2 text-sm text-muted-foreground">
-                Elija una contraseña nueva. Al confirmar, se cerraran todas las sesiones activas de su cuenta.
+                Elija una contraseña nueva. Al confirmar, se cerrarán todas las sesiones activas de su cuenta.
               </p>
               <div className="mt-6">
                 <ResetPasswordForm token={token} />

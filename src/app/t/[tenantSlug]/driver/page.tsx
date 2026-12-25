@@ -219,7 +219,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
 
                   {proofWaiting ? (
                     <Alert className="mt-4" tone="success" title="Evidencia enviada">
-                      Operaciones esta revisando su evidencia. No se requiere acción adicional.
+                      Operaciones está revisando su evidencia. No se requiere acción adicional.
                     </Alert>
                   ) : null}
 
@@ -257,7 +257,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
             })
           ) : (
             <EmptyState
-              description="Cuando operaciones le asigne un viaje, aparecera aquí con la siguiente acción a realizar."
+              description="Cuando operaciones le asigne un viaje, aparecerá aquí con la siguiente acción a realizar."
               icon={<Truck />}
               title="Sin viajes asignados"
             />
