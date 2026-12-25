@@ -29,7 +29,7 @@ describe("portalListFilters (ADR-080)", () => {
 
   it("no busca en campos internos y escapa los comodines", () => {
     const text = JSON.stringify(portalListFilters(scope, "50%_x"));
-    for (const internal of ["internalNotes", "description", "rootCause", "internal"]) expect(text).not.toContain(`"${internal}"`);
+    for (const internal of ["internalNotes", "internalDescription", "resolution", "customerNotes"]) expect(text).not.toContain(`"${internal}"`);
     expect(text).toContain("50\\\\%\\\\_x");
   });
 
