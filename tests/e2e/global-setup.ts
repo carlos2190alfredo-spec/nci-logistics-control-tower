@@ -1,3 +1,4 @@
+import { loadLocalEnvForE2E } from "../../scripts/lib/e2e-env";
 import { PrismaClient } from "../../src/generated/prisma";
 
 /**
@@ -7,6 +8,8 @@ import { PrismaClient } from "../../src/generated/prisma";
  * `auth.login` y hacen que tests tardíos fallen con "Demasiados intentos".
  */
 export default async function globalSetup() {
+  // Las variables que se definan aquí las heredan las pruebas.
+  loadLocalEnvForE2E();
   const db = new PrismaClient();
   try {
     await db.rateLimitBucket.deleteMany({

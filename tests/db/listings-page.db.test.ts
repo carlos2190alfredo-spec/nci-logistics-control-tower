@@ -53,7 +53,8 @@ beforeAll(async () => {
       { ...doc, entityId: "ZZ-VENCIDO", status: "VIGENTE" as const, expiresAt: day(-5), blocksDispatch: true },
       { ...doc, entityId: "ZZ-PEND", status: "PENDIENTE" as const },
       { ...doc, entityId: "ZZ-REEMPLAZADO", status: "SUSPENDIDO" as const, expiresAt: day(1) },
-      { ...doc, entityId: "ZZ-REEMPLAZADO", status: "VIGENTE" as const },
+      // Registrado mucho antes: queda al final del orden, en otra página que el suspendido.
+      { ...doc, entityId: "ZZ-REEMPLAZADO", status: "VIGENTE" as const, createdAt: day(-60) },
     ],
   });
   await db.complianceDocument.create({
@@ -152,8 +153,11 @@ describe("cumplimiento por páginas", () => {
   });
 
   it("sabe qué entidad ya tiene un documento vigente aunque esté en otra página", async () => {
+    const first = await load(1);
     const third = await load(3);
-    expect(third.replaced.has("vehiculo:zz-reemplazado:placa")).toBe(true);
+    expect(first.rows.filter((row) => row.entityId === "ZZ-REEMPLAZADO").map((row) => row.status)).toEqual(["SUSPENDIDO"]);
+    expect(third.rows.some((row) => row.entityId === "ZZ-REEMPLAZADO" && row.status === "VIGENTE")).toBe(true);
+    expect(first.replaced.has("vehiculo:zz-reemplazado:placa")).toBe(true);
   });
 
   it("una página fuera de rango muestra la última y cada empresa solo ve lo suyo", async () => {

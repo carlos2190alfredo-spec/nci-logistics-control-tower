@@ -55,3 +55,19 @@ id. Sin migración. `LIST_CAP` se eliminó.
   cumplimiento siguen completos. Ninguna de las tres pantallas tenía filtros.
 - **Límite.** Un documento de cumplimiento recién registrado queda en la posición que le da su vencimiento, que puede
   ser otra página; las tres listas no tienen buscador.
+
+## Addendum 2026-12-25: cumplimiento cuenta en la base
+
+Sustituye, solo para cumplimiento, la frase «se leen de todos los documentos solo las columnas que deciden el estado».
+Sin migración y sin cambios en lo que se ve.
+
+- **Cifras y semáforo.** Una sola consulta agrupa en PostgreSQL por estado efectivo y por «bloquea despacho»
+  (`getComplianceTotals`). La usan la pantalla de Cumplimiento y el panel de inicio. De la tabla solo salen las
+  20 filas de la página; el orden ya lo daba la base.
+- **Regla repetida.** El estado efectivo (ADR-064, días de calendario de Panamá) está ahora en TypeScript
+  (`computeExpiry` + `reconcileStatus`) y en SQL. El semáforo sigue en un solo sitio (`summarizeTallies`).
+  `tests/db/compliance-totals.db.test.ts` compara ambos cálculos sobre todos los estados, fechas en los bordes y
+  ventanas de aviso: quien cambie la regla cambia las dos.
+- **«Reemplazado».** Se consulta solo para las entidades de la página, sin distinguir mayúsculas.
+- **Aislamiento.** La consulta filtra por la empresa resuelta en el servidor; hay pruebas con dos empresas.
+- **Sin cambiar.** El PDF y el semáforo de cada viaje siguen leyendo los documentos completos de la empresa.
