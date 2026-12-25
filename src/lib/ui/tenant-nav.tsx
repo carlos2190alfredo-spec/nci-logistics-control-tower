@@ -25,12 +25,14 @@ import {
 import type { ShellNavGroup, ShellNavItem } from "@/components/shell/shell-chrome";
 import type { TenantRole } from "@/generated/prisma";
 import { hasPermission, type TenantPermission } from "@/lib/server/tenant-permissions";
+import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 
 /**
  * Navegacion unica del tenant (Fase 2, ADR-039): Hoy · Viajes · Clientes · Flota y
- * conductores · Dinero · Configuracion. La visibilidad de cada enlace sale del mismo
- * mapa de permisos que protege las paginas en el servidor (`hasPermission`), de modo
- * que el menu y el acceso real no pueden divergir. Los items con `module` se ocultan
+ * conductores · Dinero · Configuracion, mas las secciones de administracion para quien
+ * puede abrirlas (ADR-080). La visibilidad de cada enlace operativo sale del mismo mapa
+ * de permisos que protege las paginas en el servidor (`hasPermission`); la de
+ * administracion, de la lista de roles de cada pagina. Los items con `module` se ocultan
  * en el cliente cuando el tenant tiene ese modulo opcional apagado (`ShellChrome`).
  */
 export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellNavGroup[] {
@@ -104,6 +106,7 @@ export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellN
         ...when(can("tenant.settings.edit"), { label: "Configuración", href: `${base}/settings`, icon: <Settings /> }),
       ],
     },
+    ...getTenantAdminNavGroups(tenantSlug, role),
   ];
   return groups.filter((group) => group.items.length > 0);
 }

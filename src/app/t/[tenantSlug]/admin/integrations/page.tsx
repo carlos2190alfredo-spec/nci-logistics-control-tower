@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Link2 } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -20,7 +20,6 @@ import {
 import { requireTenantRole } from "@/lib/server/auth";
 import { hasPermission } from "@/lib/server/tenant-permissions";
 import { getDb } from "@/lib/server/db";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { CONNECTOR_CATALOG, INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import { getConnectorHealth } from "@/lib/server/connector-health-data";
 import { toggleIntegrationAction, testIntegrationAction } from "@/lib/server/integration-actions";
@@ -107,17 +106,12 @@ export default async function TenantIntegrationsPage({
   const health = await getConnectorHealth(tenant.id);
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
+            { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Integraciones" },
           ]}
           description="Configura y gestiona los conectores de integración del tenant."
@@ -301,6 +295,6 @@ export default async function TenantIntegrationsPage({
           </Card>
         )}
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

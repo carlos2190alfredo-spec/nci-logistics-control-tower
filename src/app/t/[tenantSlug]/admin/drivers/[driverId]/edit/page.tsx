@@ -1,7 +1,7 @@
 import { isUuid } from "@/lib/ids";
 import { Edit } from "lucide-react";
 import { notFound } from "next/navigation";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Alert,
   Card,
@@ -14,7 +14,6 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { updateDriverAction } from "@/lib/server/tenant-user-actions";
 import { linkDriverUserAction } from "@/lib/server/driver-link-actions";
 
@@ -38,7 +37,7 @@ export default async function EditDriverPage({
   if (!isUuid(driverId)) notFound();
   const { aviso } = await searchParams;
   const notice = typeof aviso === "string" ? LINK_NOTICES[aviso] : undefined;
-  const { user, tenant } = await requireTenantRole(tenantSlug, [
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
   ]);
   const db = getDb();
@@ -60,17 +59,11 @@ export default async function EditDriverPage({
   const candidates = driverUsers.map((row) => row.user).filter((account) => !linkedElsewhere.has(account.id));
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
             { label: "Conductores", href: `/t/${tenantSlug}/admin/drivers` },
             { label: driver.name },
           ]}
@@ -125,6 +118,6 @@ export default async function EditDriverPage({
           )}
         </Card>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

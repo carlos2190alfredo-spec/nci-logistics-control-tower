@@ -19,6 +19,11 @@ export type ShellNavItem = {
   exact?: boolean;
   /** Módulo opcional (ADR-039): el ítem se oculta si el tenant lo tiene apagado. */
   module?: OptionalModuleKey;
+  /**
+   * Pestaña propia en la barra inferior móvil (ADR-080), para menús de una sola pantalla como el portal, donde las
+   * secciones son anclas. Si algún ítem la declara, la barra sale de los ítems y no de los grupos.
+   */
+  tabLabel?: string;
 };
 
 export type ShellNavGroup = {
@@ -69,6 +74,57 @@ function isItemActive(pathname: string, item: ShellNavItem) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+type BottomTab = { label: string; href: string; icon?: ReactNode; active: boolean; anchor: boolean };
+
+/** Destino de una pestaña que apunta a la pantalla actual: su ancla, o el principio de la página si no tiene. */
+const PAGE_TOP_HASH = "#contenido-principal";
+
+function itemTabs(groups: ShellNavGroup[], pathname: string, hash: string): BottomTab[] {
+  return groups
+    .flatMap((group) => group.items)
+    .filter((item) => item.tabLabel)
+    .map((item) => {
+      const [path, fragment] = item.href.split("#");
+      if (path !== pathname) {
+        return { label: item.tabLabel as string, href: item.href, icon: item.icon, active: isItemActive(pathname, item), anchor: false };
+      }
+      const target = fragment ? `#${fragment}` : PAGE_TOP_HASH;
+      const active = hash === target || (!fragment && hash === "");
+      return { label: item.tabLabel as string, href: target, icon: item.icon, active, anchor: true };
+    });
+}
+
+function groupTabs(groups: ShellNavGroup[], pathname: string): BottomTab[] {
+  return groups
+    .filter((group) => group.shortLabel)
+    .map((group) => ({
+      label: group.shortLabel as string,
+      href: group.items[0].href,
+      icon: group.items[0].icon,
+      active: group.items.some((item) => isItemActive(pathname, item)),
+      anchor: false,
+    }));
+}
+
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  window.addEventListener("popstate", onChange);
+  return () => {
+    window.removeEventListener("hashchange", onChange);
+    window.removeEventListener("popstate", onChange);
+  };
+}
+
+/** El menú único es largo (ADR-080) y cada página lo monta de nuevo: deja a la vista la entrada activa. */
+function revealActiveItem(scrollBox: HTMLElement | null) {
+  const current = scrollBox?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!scrollBox || !current) return;
+  const box = scrollBox.getBoundingClientRect();
+  const item = current.getBoundingClientRect();
+  if (item.top >= box.top && item.bottom <= box.bottom) return;
+  scrollBox.scrollTop += item.top - box.top - (box.height - item.height) / 2;
+}
+
 /** Grupos visibles: oculta los ítems de módulos opcionales apagados y los grupos que quedan vacíos. */
 function useVisibleGroups(allGroups: ShellNavGroup[]) {
   const enabledModules = useEnabledModules();
@@ -80,20 +136,15 @@ function useVisibleGroups(allGroups: ShellNavGroup[]) {
 }
 
 /**
- * Barra inferior móvil (ADR-056): cuatro pestañas fijas al alcance del pulgar y «Más», que abre el
- * menú completo. Cada pestaña lleva al primer ítem visible de su grupo y se marca activa si cualquier
- * ítem del grupo lo está. Se oculta desde `lg`, donde ya hay sidebar.
+ * Barra inferior móvil (ADR-056): hasta cuatro pestañas fijas al alcance del pulgar y «Más», que abre el menú
+ * completo. En el centro de control cada pestaña lleva al primer ítem visible de su grupo y se marca activa si
+ * cualquier ítem del grupo lo está; en el portal son secciones de la misma página (ADR-080). Se oculta desde
+ * `lg`, donde ya hay sidebar.
  */
 function BottomNav({ groups, pathname, onMore }: { groups: ShellNavGroup[]; pathname: string; onMore: () => void }) {
-  const tabs = groups
-    .filter((group) => group.shortLabel)
-    .slice(0, 4)
-    .map((group) => ({
-      label: group.shortLabel as string,
-      href: group.items[0].href,
-      icon: group.items[0].icon,
-      active: group.items.some((item) => isItemActive(pathname, item)),
-    }));
+  const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => "");
+  const fromItems = itemTabs(groups, pathname, hash);
+  const tabs = (fromItems.length ? fromItems : groupTabs(groups, pathname)).slice(0, 4);
   if (tabs.length === 0) return null;
   const tabStyles = "relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold leading-none transition-colors";
   return (
@@ -102,18 +153,14 @@ function BottomNav({ groups, pathname, onMore }: { groups: ShellNavGroup[]; path
       data-bottom-nav=""
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_12px_rgba(11,35,56,0.08)] backdrop-blur lg:hidden"
     >
-      <ul className="mx-auto grid max-w-xl grid-cols-5">
+      <ul className="mx-auto grid max-w-xl auto-cols-fr grid-flow-col">
         {tabs.map((tab) => (
           <li className="min-w-0" key={tab.href}>
-            <Link
-              aria-current={tab.active ? "page" : undefined}
-              className={cn(tabStyles, tab.active ? "text-primary" : "text-muted-foreground hover:text-foreground")}
-              href={tab.href}
-            >
+            <BottomTabLink className={cn(tabStyles, tab.active ? "text-primary" : "text-muted-foreground hover:text-foreground")} tab={tab}>
               {tab.active ? <span aria-hidden className="absolute inset-x-4 top-0 h-0.5 rounded-b-full bg-primary" /> : null}
               <span aria-hidden className="[&>svg]:size-5">{tab.icon}</span>
               <span className="max-w-full truncate">{tab.label}</span>
-            </Link>
+            </BottomTabLink>
           </li>
         ))}
         <li className="min-w-0">
@@ -126,6 +173,22 @@ function BottomNav({ groups, pathname, onMore }: { groups: ShellNavGroup[]; path
         </li>
       </ul>
     </nav>
+  );
+}
+
+/** Las anclas de la misma página usan el enlace nativo: desplaza, conserva la búsqueda y avisa `hashchange`. */
+function BottomTabLink({ tab, className, children }: { tab: BottomTab; className: string; children: ReactNode }) {
+  if (tab.anchor) {
+    return (
+      <a aria-current={tab.active ? "location" : undefined} className={className} href={tab.href}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link aria-current={tab.active ? "page" : undefined} className={className} href={tab.href}>
+      {children}
+    </Link>
   );
 }
 
@@ -186,6 +249,7 @@ export function ShellChrome({
   navGroups,
   user,
   topExtra,
+  screenSearch = true,
   children,
 }: {
   brandName: string;
@@ -193,20 +257,28 @@ export function ShellChrome({
   navGroups: ShellNavGroup[];
   user: { name: string; role: string };
   topExtra?: ReactNode;
+  /** `false` donde la página trae su propia búsqueda de registros (portal del cliente). */
+  screenSearch?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const visibleGroups = useVisibleGroups(navGroups);
-  const hasBottomNav = visibleGroups.some((group) => group.shortLabel);
-  // La búsqueda de registros solo existe para el menú operativo del tenant (el mismo que tiene barra
-  // inferior, es decir, roles con vista operativa); en las demás vistas solo se buscan pantallas.
+  const hasRecordSearch = visibleGroups.some((group) => group.shortLabel);
+  const hasBottomNav = hasRecordSearch || visibleGroups.some((group) => group.items.some((item) => item.tabLabel));
+  // La búsqueda de registros solo existe para el menú operativo del tenant (el de los grupos con pestaña, es
+  // decir, roles con vista operativa); en las demás vistas solo se buscan pantallas.
   const tenantSlug = /^\/t\/([^/]+)/.exec(pathname)?.[1] ?? null;
-  const searchEndpoint = hasBottomNav && tenantSlug ? `/api/t/${encodeURIComponent(tenantSlug)}/search` : null;
+  const searchEndpoint = hasRecordSearch && tenantSlug ? `/api/t/${encodeURIComponent(tenantSlug)}/search` : null;
   const drawerRef = useRef<HTMLDivElement | null>(null);
   // Quien abrió el menú (botón de menú o «Más» de la barra inferior): ahí vuelve el foco al cerrarlo.
   const openerRef = useRef<HTMLElement | null>(null);
+  const sidebarScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    revealActiveItem(sidebarScrollRef.current);
+  }, [pathname]);
 
   const toggleCollapsed = useCallback(() => {
     toggleSidebarCollapsed();
@@ -270,7 +342,7 @@ export function ShellChrome({
             </div>
           ) : null}
         </div>
-        <div className="flex-1 overflow-y-auto px-3 pb-4">
+        <div className="flex-1 overflow-y-auto px-3 pb-4" ref={sidebarScrollRef}>
           <NavLinks collapsed={collapsed} groups={navGroups} pathname={pathname} />
         </div>
         <div className={cn("border-t border-nav-border px-3 py-3", collapsed && "px-2")}>
@@ -316,7 +388,7 @@ export function ShellChrome({
                 <X aria-hidden className="size-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-3 pb-6">
+            <div className="flex-1 overflow-y-auto px-3 pb-6" ref={revealActiveItem}>
               <NavLinks collapsed={false} groups={navGroups} onNavigate={closeMobile} pathname={pathname} />
             </div>
           </div>
@@ -338,7 +410,7 @@ export function ShellChrome({
             <p className="min-w-0 truncate text-sm font-bold text-foreground sm:hidden">{brandName}</p>
             <p className="hidden text-xs font-semibold uppercase tracking-[0.16em] text-faint-foreground sm:block">{brandContext}</p>
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
-              <GlobalSearch endpoint={searchEndpoint} groups={visibleGroups} />
+              {screenSearch ? <GlobalSearch endpoint={searchEndpoint} groups={visibleGroups} /> : null}
               <OfflineQueueBadge />
               {topExtra}
               <div className="hidden text-right sm:block">

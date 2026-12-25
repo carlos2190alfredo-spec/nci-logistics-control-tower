@@ -1,7 +1,7 @@
 import { escapeLikePattern } from "@/lib/server/like";
 import Link from "next/link";
 import { MessageSquare } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -23,7 +23,6 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
 import type { StatusTone } from "@/lib/ui/status";
 import type { Prisma } from "@/generated/prisma";
@@ -70,7 +69,7 @@ export default async function TenantFeedbackPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant } = await requireTenantRole(tenantSlug, [
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
   ]);
   const pg = parsePagination(await searchParams, {
@@ -151,17 +150,11 @@ export default async function TenantFeedbackPage({
   }
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
             { label: "Feedback" },
           ]}
           description={`${total} reporte(s) de feedback. ${openCount} abierto(s).`}
@@ -285,6 +278,6 @@ export default async function TenantFeedbackPage({
           </Card>
         </div>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

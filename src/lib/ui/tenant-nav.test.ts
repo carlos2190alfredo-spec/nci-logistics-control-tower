@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { TenantRole } from "@/generated/prisma";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
@@ -44,9 +46,34 @@ describe("getTenantNavGroups (ADR-038)", () => {
     expect(trips && "exact" in trips ? trips.exact : false).toBe(true);
   });
 
-  it("la navegación tiene una sola estructura: Hoy · Viajes · Clientes · Flota y conductores · Dinero · Configuración", () => {
-    const titles = getTenantNavGroups("acme", "TENANT_OWNER").map((group) => group.title);
-    expect(titles).toEqual(["Hoy", "Viajes", "Clientes", "Flota y conductores", "Dinero", "Configuración"]);
+  it("la navegación tiene una sola estructura: las seis secciones operativas y después las de administración", () => {
+    const titles = (role: TenantRole) => getTenantNavGroups("acme", role).map((group) => group.title);
+    const operational = ["Hoy", "Viajes", "Clientes", "Flota y conductores", "Dinero", "Configuración"];
+    expect(titles("TENANT_OWNER")).toEqual([...operational, "Administración", "Inteligencia"]);
+    expect(titles("TENANT_ADMIN")).toEqual([...operational, "Administración", "Inteligencia"]);
+    expect(titles("OPERATIONS_MANAGER")).toContain("Inteligencia");
+    for (const role of ["OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"] as const) {
+      expect(titles(role), role).not.toContain("Administración");
+    }
+    for (const role of ["DISPATCHER", "SAFETY_MANAGER", "DRIVER"] as const) expect(titles(role), role).not.toContain("Inteligencia");
+  });
+
+  // El menú no autoriza nada: aquí se comprueba que ofrece cada pantalla de administración exactamente a los
+  // roles que su página ya admite en el servidor (ADR-080).
+  it("cada enlace de administración coincide con los roles que exige su página", () => {
+    const roles: TenantRole[] = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"];
+    const adminLinks = new Set(
+      roles.flatMap((role) => getTenantNavGroups("acme", role).flatMap((group) => group.items.map((item) => item.href))).filter((href) => href.startsWith("/t/acme/admin")),
+    );
+    expect(adminLinks.size).toBeGreaterThanOrEqual(10);
+    for (const href of adminLinks) {
+      const file = path.resolve(__dirname, "../../app/t/[tenantSlug]", `.${href.slice("/t/acme".length)}`, "page.tsx");
+      const guard = /requireTenantRole\(tenantSlug,\s*\[([^\]]*)\]/.exec(readFileSync(file, "utf8"));
+      expect(guard, href).not.toBeNull();
+      const allowed = [...guard![1].matchAll(/"([A-Z_]+)"/g)].map((match) => match[1]);
+      const offered = roles.filter((role) => getTenantNavGroups("acme", role).some((group) => group.items.some((item) => item.href === href)));
+      expect(offered.sort(), href).toEqual(allowed.sort());
+    }
   });
 
   it("no queda ningún grupo vacío para el conductor", () => {

@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("integraciones sin proveedor (INT-09)", () => {
   it("no aparecen en ningún menú", () => {
-    expect(hrefs(getTenantAdminNavGroups("acme")).filter((href) => href.includes("integrations"))).toEqual([]);
+    expect(hrefs(getTenantAdminNavGroups("acme", "TENANT_OWNER")).filter((href) => href.includes("integrations"))).toEqual([]);
     expect(hrefs(getPlatformNavGroups()).filter((href) => href.includes("integrations"))).toEqual([]);
     expect(getPlatformNavGroups().filter((group) => group.items.length === 0)).toEqual([]);
   });

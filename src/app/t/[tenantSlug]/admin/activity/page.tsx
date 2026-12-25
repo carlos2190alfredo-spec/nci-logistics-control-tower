@@ -1,5 +1,5 @@
 import { ClipboardList } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -14,7 +14,6 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import type { StatusTone } from "@/lib/ui/status";
 import { formatDateShort } from "@/lib/utils";
 
@@ -40,7 +39,7 @@ export default async function TenantActivityPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant } = await requireTenantRole(tenantSlug, [
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN",
   ]);
   const db = getDb();
@@ -58,21 +57,16 @@ export default async function TenantActivityPage({
   const actorMap = new Map(actors.map((a) => [a.id, a.name]));
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
-            { label: "Actividad" },
+            { label: "Administración", href: `/t/${tenantSlug}/admin` },
+            { label: "Auditoría" },
           ]}
           description="Registro de auditoría de acciones en el tenant."
-          title="Actividad"
+          title="Auditoría"
         />
 
         <Card>
@@ -121,6 +115,6 @@ export default async function TenantActivityPage({
           </div>
         </Card>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

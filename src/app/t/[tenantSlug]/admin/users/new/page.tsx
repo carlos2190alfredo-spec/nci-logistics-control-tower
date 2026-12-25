@@ -1,6 +1,6 @@
 import { RoleOptions, ROLE_HELP } from "@/components/tenant/role-options";
 import { UserPlus } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -11,7 +11,6 @@ import {
   ServerForm,
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { createTenantUserAction } from "@/lib/server/tenant-user-actions";
 
 export const dynamic = "force-dynamic";
@@ -23,21 +22,16 @@ export default async function NewTenantUserPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
   const boundAction = createTenantUserAction.bind(null, tenantSlug);
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
+            { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Usuarios", href: `/t/${tenantSlug}/admin/users` },
             { label: "Nuevo" },
           ]}
@@ -64,6 +58,6 @@ export default async function NewTenantUserPage({
           </ServerForm>
         </Card>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

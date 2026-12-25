@@ -10,7 +10,7 @@ import {
   Truck,
   Zap,
 } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -22,9 +22,7 @@ import {
 import Link from "next/link";
 import { CopilotTool } from "@/components/admin/copilot-tool";
 import { isExternalAiAllowed } from "@/lib/ai/external-consent";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { requireTenantRole } from "@/lib/server/auth";
-import { tenantRoleLabel } from "@/lib/ui/status";
 import { getCopilotStatusAction } from "@/lib/server/copilot-actions";
 import { formatDateShort } from "@/lib/utils";
 import {
@@ -48,20 +46,13 @@ export default async function OperationsCopilotPage({
   ]);
 
   const status = await getCopilotStatusAction(tenantSlug);
-  const navGroups = getTenantAdminNavGroups(tenantSlug);
 
   return (
-    <AppShell
-      brandContext="Administración"
-      brandName={tenant.name}
-      navGroups={navGroups}
-      user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
-            { label: tenant.name },
-            { label: "Administración" },
+            { label: tenant.name, href: `/t/${tenantSlug}` },
             { label: "Copiloto IA" },
           ]}
           description="Asistente operativo con análisis inteligente. Las sugerencias son informativas — las decisiones son suyas."
@@ -200,7 +191,7 @@ export default async function OperationsCopilotPage({
           </div>
         </Card>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }
 

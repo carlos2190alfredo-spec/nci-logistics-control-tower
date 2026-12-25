@@ -10,8 +10,11 @@ import {
   Phone,
   PlusCircle,
   Route,
+  Search,
   TriangleAlert,
 } from "lucide-react";
+import Form from "next/form";
+import Link from "next/link";
 import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 import { ManifestProgress } from "@/components/brand/manifest-progress";
 import { AppShell } from "@/components/shell/app-shell";
@@ -38,6 +41,7 @@ import {
   TimelineItem,
   ServerForm,
 } from "@/components/ui";
+import { buttonStyles } from "@/components/ui/button-styles";
 import { isLocalEnv } from "@/lib/app-env";
 import { createServiceRequestAction } from "@/lib/server/actions";
 import { customerRequestAction } from "@/lib/server/request-actions";
@@ -47,6 +51,8 @@ import { customerNextStep, ETA_EDITABLE_TRIP_STATUSES } from "@/lib/domain/state
 import { parsePagination } from "@/lib/pagination/parse";
 import { requireCustomerMembership } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { normalizeSearchQuery, SEARCH_MAX_LENGTH, SEARCH_MIN_LENGTH } from "@/lib/server/global-search";
+import { portalListFilters } from "@/lib/server/portal-search";
 import {
   customerRoleLabel,
   incidentStatusLabel,
@@ -73,6 +79,7 @@ function documentLabel(filename: string) {
 /** Tamaño de página de cada lista del portal. Todas se recorren enteras (ADR-065). */
 const PORTAL_PAGE_SIZE = { solicitudes: 10, servicios: 10, incidencias: 8, documentos: 9 } as const;
 type PortalList = keyof typeof PORTAL_PAGE_SIZE;
+const NO_MATCH_HINT = "Pruebe con otra referencia o quite la búsqueda.";
 
 /** Acciones del cliente sobre su solicitud segun el estado (ADR-035). */
 function CustomerRequestActions({
@@ -168,11 +175,11 @@ export default async function CustomerPortalPage({
     await requireCustomerMembership(tenantSlug);
   const db = getDb();
   const own = { tenantId: tenant.id, customerAccountId: customerAccount.id };
-  // Las solicitudes que registra operaciones (ya convertidas en viaje) salen en "Servicios": no deben
-  // desplazar de esta lista las que el cliente tiene que atender (p. ej. "informacion requerida").
-  const requestWhere = { ...own, NOT: { status: "CONVERTED" as const, source: { not: "PORTAL" as const } } };
-  const incidentWhere = { ...own, visibleToCustomer: true };
-  const documentWhere = { ...own, visibility: "CUSTOMER_VISIBLE" as const };
+  // Búsqueda (ADR-080): filtra las cuatro listas; las cifras de arriba y «Avance autorizado» siguen completas.
+  const rawQuery = typeof sp.q === "string" ? sp.q.trim() : "";
+  const query = normalizeSearchQuery(rawQuery);
+  const everything = portalListFilters(own, null);
+  const matching = portalListFilters(own, query);
   const tripInclude = {
     events: {
       where: { visibleToCustomer: true },
@@ -181,13 +188,15 @@ export default async function CustomerPortalPage({
     },
     proof: true,
   };
-  const [serviceTypes, requestCount, tripCount, incidentCount, documentCount, activeCount, completedCount] =
+  const [serviceTypes, requestCount, tripCount, incidentMatches, documentMatches, incidentCount, documentCount, activeCount, completedCount] =
     await Promise.all([
       db.serviceType.findMany({ where: { tenantId: tenant.id, active: true }, orderBy: { name: "asc" } }),
-      db.serviceRequest.count({ where: requestWhere }),
-      db.trip.count({ where: own }),
-      db.incident.count({ where: incidentWhere }),
-      db.document.count({ where: documentWhere }),
+      db.serviceRequest.count({ where: matching.requests }),
+      db.trip.count({ where: matching.trips }),
+      db.incident.count({ where: matching.incidents }),
+      db.document.count({ where: matching.documents }),
+      db.incident.count({ where: everything.incidents }),
+      db.document.count({ where: everything.documents }),
       db.trip.count({ where: { ...own, status: { notIn: ["CLOSED", "CANCELLED"] } } }),
       db.trip.count({ where: { ...own, status: "CLOSED" } }),
     ]);
@@ -195,8 +204,8 @@ export default async function CustomerPortalPage({
   const totals: Record<PortalList, number> = {
     solicitudes: requestCount,
     servicios: tripCount,
-    incidencias: incidentCount,
-    documentos: documentCount,
+    incidencias: incidentMatches,
+    documentos: documentMatches,
   };
   const pageOf = (list: PortalList) => {
     const pageSize = PORTAL_PAGE_SIZE[list];
@@ -213,26 +222,26 @@ export default async function CustomerPortalPage({
 
   const [requests, trips, incidents, documents, activeTrip] = await Promise.all([
     db.serviceRequest.findMany({
-      where: requestWhere,
+      where: matching.requests,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: pages.solicitudes.skip,
       take: pages.solicitudes.take,
     }),
     db.trip.findMany({
-      where: own,
+      where: matching.trips,
       include: tripInclude,
       orderBy: [{ scheduledAt: "desc" }, { id: "desc" }],
       skip: pages.servicios.skip,
       take: pages.servicios.take,
     }),
     db.incident.findMany({
-      where: incidentWhere,
+      where: matching.incidents,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: pages.incidencias.skip,
       take: pages.incidencias.take,
     }),
     db.document.findMany({
-      where: documentWhere,
+      where: matching.documents,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: pages.documentos.skip,
       take: pages.documentos.take,
@@ -250,12 +259,12 @@ export default async function CustomerPortalPage({
       <div className="mt-4">
         <Pagination
           buildUrl={(target) => {
-            const query = new URLSearchParams();
+            const params = new URLSearchParams(query ? { q: query } : undefined);
             for (const key of Object.keys(PORTAL_PAGE_SIZE) as PortalList[]) {
               const value = key === list ? target : pages[key].page;
-              if (value > 1) query.set(key, String(value));
+              if (value > 1) params.set(key, String(value));
             }
-            const search = query.toString();
+            const search = params.toString();
             return `${basePath}${search ? `?${search}` : ""}#${list}`;
           }}
           hasNext={info.page < info.totalPages}
@@ -274,36 +283,37 @@ export default async function CustomerPortalPage({
   // los ejemplos van como placeholder.
   const demoValue = (value: string) => (isLocalEnv() ? value : undefined);
 
+  // Cada sección es un ancla de esta página. `tabLabel` la pone en la barra inferior del teléfono (ADR-080), donde
+  // caben cuatro: quien puede pedir servicios ve «Solicitar»; quien solo consulta, «Incidencias».
+  const canRequest = membership.role === "CUSTOMER_ADMIN";
   const navGroups: ShellNavGroup[] = [
     {
-      items: [{ label: "Inicio", href: basePath, icon: <Home />, exact: true }],
+      items: [{ label: "Inicio", href: basePath, icon: <Home />, exact: true, tabLabel: "Inicio" }],
     },
     {
       title: "Servicios",
       items: [
-        {
-          label: "Solicitar servicio",
-          href: `${basePath}#solicitar`,
-          icon: <PlusCircle />,
-        },
-        {
-          label: "Mis servicios",
-          href: `${basePath}#servicios`,
-          icon: <Route />,
-        },
+        ...(canRequest
+          ? [{ label: "Solicitar servicio", href: `${basePath}#solicitar`, icon: <PlusCircle />, tabLabel: "Solicitar" }]
+          : []),
+        { label: "Mis servicios", href: `${basePath}#servicios`, icon: <Route />, tabLabel: "Servicios" },
         {
           label: "Incidencias",
           href: `${basePath}#incidencias`,
           icon: <TriangleAlert />,
+          tabLabel: canRequest ? undefined : "Incidencias",
         },
-        {
-          label: "Documentos",
-          href: `${basePath}#documentos`,
-          icon: <FileText />,
-        },
+        { label: "Documentos", href: `${basePath}#documentos`, icon: <FileText />, tabLabel: "Documentos" },
       ],
     },
   ];
+  const searchResults = [
+    { id: "solicitudes", label: "Solicitudes", total: totals.solicitudes },
+    { id: "servicios", label: "Servicios", total: totals.servicios },
+    { id: "incidencias", label: "Incidencias", total: totals.incidencias },
+    { id: "documentos", label: "Documentos", total: totals.documentos },
+  ];
+  const foundNothing = Boolean(query) && searchResults.every((result) => result.total === 0);
 
   return (
     <TenantBrandingProvider branding={tenant.branding}>
@@ -311,6 +321,7 @@ export default async function CustomerPortalPage({
         brandContext="Portal de servicios"
         brandName={tenant.name}
         navGroups={navGroups}
+        screenSearch={false}
         user={{
           name: customerAccount.name,
           role: customerRoleLabel[membership.role],
@@ -322,6 +333,57 @@ export default async function CustomerPortalPage({
             description="Consulte sus servicios, solicite transporte y descargue sus documentos."
             title={`${tenant.name} - Portal Cliente`}
           />
+
+          <search className="grid gap-3">
+            <Form action={basePath} className="flex max-w-2xl gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  aria-label="Buscar en sus solicitudes, servicios, incidencias y documentos"
+                  className="min-h-11 w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-3 text-base text-foreground shadow-xs transition-colors duration-150 placeholder:text-faint-foreground hover:border-border-strong focus:border-primary sm:text-sm"
+                  defaultValue={rawQuery}
+                  enterKeyHint="search"
+                  key={rawQuery}
+                  maxLength={SEARCH_MAX_LENGTH}
+                  minLength={SEARCH_MIN_LENGTH}
+                  name="q"
+                  placeholder="Referencia, ciudad o contenedor"
+                  required
+                  type="search"
+                />
+              </div>
+              <button className={buttonStyles({ className: "min-h-11 shrink-0", variant: "secondary" })} type="submit">
+                Buscar
+              </button>
+            </Form>
+            {query ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" data-testid="portal-search-summary">
+                <p className="w-full text-muted-foreground sm:w-auto" role="status">
+                  {foundNothing ? "Sin coincidencias para " : "Resultados para "}
+                  <span className="break-all font-semibold text-foreground">«{query}»</span>
+                </p>
+                {searchResults
+                  .filter((result) => result.total > 0)
+                  .map((result) => (
+                    <a
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+                      href={`#${result.id}`}
+                      key={result.id}
+                    >
+                      {result.label}
+                      <span className="tabular-nums text-primary">{result.total}</span>
+                    </a>
+                  ))}
+                <Link className="inline-flex min-h-9 items-center font-semibold text-primary hover:text-primary-hover" href={basePath}>
+                  Quitar búsqueda
+                </Link>
+              </div>
+            ) : rawQuery ? (
+              <p className="text-sm text-muted-foreground" role="status">
+                Escriba entre {SEARCH_MIN_LENGTH} y {SEARCH_MAX_LENGTH} caracteres para buscar.
+              </p>
+            ) : null}
+          </search>
 
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <MetricCard
@@ -361,7 +423,7 @@ export default async function CustomerPortalPage({
           </div>
 
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-            {membership.role === "CUSTOMER_ADMIN" ? (
+            {canRequest ? (
             <Card className="scroll-mt-20" id="solicitar">
               <CardHeader
                 description="Complete los datos y su transportista confirmará el servicio."
@@ -611,9 +673,9 @@ export default async function CustomerPortalPage({
                   ) : (
                     <EmptyState
                       compact
-                      description="Cree su primera solicitud desde este portal."
+                      description={query ? NO_MATCH_HINT : "Cree su primera solicitud desde este portal."}
                       icon={<Inbox />}
-                      title="Sin solicitudes"
+                      title={query ? "Ninguna solicitud coincide" : "Sin solicitudes"}
                     />
                   )}
                 </div>
@@ -685,9 +747,9 @@ export default async function CustomerPortalPage({
                   ))
                 ) : (
                   <EmptyState
-                    description="Cuando su transportista confirme una solicitud, el servicio aparecerá aquí."
+                    description={query ? NO_MATCH_HINT : "Cuando su transportista confirme una solicitud, el servicio aparecerá aquí."}
                     icon={<Route />}
-                    title="Sin servicios registrados"
+                    title={query ? "Ningún servicio coincide" : "Sin servicios registrados"}
                   />
                 )}
               </div>
@@ -728,9 +790,9 @@ export default async function CustomerPortalPage({
                   ) : (
                     <EmptyState
                       compact
-                      description="Su operación no registra novedades."
+                      description={query ? NO_MATCH_HINT : "Su operación no registra novedades."}
                       icon={<CheckCircle2 />}
-                      title="Sin incidencias visibles"
+                      title={query ? "Ninguna incidencia coincide" : "Sin incidencias visibles"}
                     />
                   )}
                 </div>
@@ -758,9 +820,9 @@ export default async function CustomerPortalPage({
                   ) : (
                     <EmptyState
                       compact
-                      description="Los documentos de sus servicios cerrados aparecerán aquí."
+                      description={query ? NO_MATCH_HINT : "Los documentos de sus servicios cerrados aparecerán aquí."}
                       icon={<FileText />}
-                      title="Sin documentos autorizados"
+                      title={query ? "Ningún documento coincide" : "Sin documentos autorizados"}
                     />
                   )}
                 </div>
