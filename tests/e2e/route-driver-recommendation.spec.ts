@@ -72,8 +72,10 @@ test.describe.serial("Route Estimation & Driver Recommendation", () => {
   test("operations insights shows metrics cards", async ({ page }) => {
     await login(page, ...users.operations);
     await page.goto("/t/panatruck-demo/admin/operations-insights");
-    await expect(page.getByText("Sin conductor", { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("Sin ETA", { exact: true }).filter({ visible: true })).toBeVisible();
-    await expect(page.getByText("Viajes activos", { exact: true }).filter({ visible: true })).toBeVisible();
+    // Solo el contenido: el menú (ADR-080) también tiene «Viajes activos».
+    const content = page.locator("#contenido-principal");
+    await expect(content.getByText("Sin conductor", { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 10_000 });
+    await expect(content.getByText("Sin ETA", { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(content.getByText("Viajes activos", { exact: true }).filter({ visible: true })).toBeVisible();
   });
 });

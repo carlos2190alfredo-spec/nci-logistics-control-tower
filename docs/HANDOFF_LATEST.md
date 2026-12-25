@@ -1,5 +1,16 @@
 # HANDOFF LATEST
 
+## 2026-12-25 — Menú único, búsqueda y barra móvil del portal, y `.env.example` (rama `claude/demo-navegacion-portal`)
+
+- Sin migración, sin variables, sin costos, sin tocar la nube. PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño. Al fusionar no hay nada que ejecutar.
+- **ADR-080.** Pantalla nueva de administración: añadir su entrada en `tenant-admin-nav.tsx` con los mismos roles que su `requireTenantRole`; `tenant-nav.test.ts` compara ambas. Las páginas usan `TenantShell`.
+- Búsqueda del portal: toda lista nueva del cliente debe salir de `portalListFilters` (empresa y cliente desde la membresía).
+- `.env.example` trae una clave MFA de demostración pública que la app rechaza fuera de `APP_ENV=local`. En la nube se sigue generando una propia; quien tenga un `.env.local` propio no cambia nada.
+- Para la E2E local hay que exportar `DATABASE_URL`: `global-setup.ts` no lee `.env.local` (ya pasaba; anotado en `BACKLOG.md`).
+- Con `next dev` en 390 px, el botón flotante de Next tapa «Inicio» de la barra inferior; en el build no existe. La suite completa se corre con `E2E_SERVER=start`.
+
+---
+
 ## 2026-12-24 — Auditoría en la misma transacción, purga de `mfa_challenges` y prueba intermitente (rama `claude/pendientes-tecnicos`)
 
 - Sin migración, sin variables, sin costos, sin tocar la nube. PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño.

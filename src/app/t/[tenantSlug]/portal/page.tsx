@@ -347,7 +347,7 @@ export default async function CustomerPortalPage({
                   maxLength={SEARCH_MAX_LENGTH}
                   minLength={SEARCH_MIN_LENGTH}
                   name="q"
-                  placeholder="Referencia, ciudad o contenedor"
+                  placeholder="Referencia o ciudad"
                   required
                   type="search"
                 />
