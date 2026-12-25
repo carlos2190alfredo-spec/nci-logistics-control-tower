@@ -4,11 +4,13 @@ import argon2 from "argon2";
 import { config } from "dotenv";
 import { PrismaClient, type CustomerRole } from "../../src/generated/prisma";
 import { login } from "./helpers/auth";
+import { gotoSettled } from "./helpers/streaming";
 import { createThrowawayTenant, destroyThrowawayTenant, type ThrowawayTenant } from "./helpers/tenant-factory";
 
 /**
  * ADR-080: búsqueda y barra inferior del portal del cliente. Dos empresas descartables y dos clientes en la primera,
- * todos con viajes hacia el mismo destino. Los locators usan `:visible` por la copia oculta del streaming de Next.
+ * todos con viajes hacia el mismo destino. Los locators usan `:visible` por la copia oculta del streaming de Next, y se
+ * espera a que termine: mientras queda esa copia, un enlace a `#servicios` puede apuntar a ella y no desplazar.
  */
 
 config({ path: ".env.local" });
@@ -74,7 +76,7 @@ const bottomNav = (page: Page) => page.getByRole("navigation", { name: "Navegaci
 test("PSEARCH-001 la búsqueda solo devuelve lo del cliente de la sesión, escriba lo que escriba en la URL", async ({ page }) => {
   test.setTimeout(120_000);
   await login(page, emails.admin, secret);
-  await page.goto(`/t/${tenant.slug}/portal`);
+  await gotoSettled(page, `/t/${tenant.slug}/portal`);
   await search(page).fill("compartido");
   await page.getByRole("button", { name: "Buscar", exact: true }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/portal\?q=compartido$/);
@@ -90,18 +92,18 @@ test("PSEARCH-001 la búsqueda solo devuelve lo del cliente de la sesión, escri
 
   // La referencia exacta del vecino y la de otra empresa no dan nada, ni forzando identificadores en la URL.
   for (const query of ["ZZ-VECINO-001", "ZZ-AJENO-001"]) {
-    await page.goto(`/t/${tenant.slug}/portal?q=${query}&customerAccountId=${neighborId}&tenantId=${other.id}`);
+    await gotoSettled(page, `/t/${tenant.slug}/portal?q=${query}&customerAccountId=${neighborId}&tenantId=${other.id}`);
     await expect(page.getByTestId("portal-search-summary").filter({ visible: true })).toContainText("Sin coincidencias");
     await expect(trips(page)).toContainText("Ningún servicio coincide");
   }
 
   // En el portal de otra empresa no hay membresía: no se entra.
-  await page.goto(`/t/${other.slug}/portal?q=ZZ-AJENO-001`);
+  await gotoSettled(page, `/t/${other.slug}/portal?q=ZZ-AJENO-001`);
   await expect(page).not.toHaveURL(/\/portal/);
   await expect(page.locator("body")).not.toContainText("ZZ-AJENO-001");
 
   // «Quitar búsqueda» devuelve las listas completas y deja el campo vacío.
-  await page.goto(`/t/${tenant.slug}/portal?q=ZZ-VECINO-001`);
+  await gotoSettled(page, `/t/${tenant.slug}/portal?q=ZZ-VECINO-001`);
   await page.getByRole("link", { name: "Quitar búsqueda" }).filter({ visible: true }).click();
   await expect(trips(page)).toContainText("ZZ-PROPIO-012");
   await expect(search(page)).toHaveValue("");
@@ -111,7 +113,7 @@ test("PSEARCH-002 en el teléfono, la barra inferior lleva a cada sección y ofr
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, emails.admin, secret);
-  await page.goto(`/t/${tenant.slug}/portal?q=compartido`);
+  await gotoSettled(page, `/t/${tenant.slug}/portal?q=compartido`);
   const nav = bottomNav(page);
   await expect(nav.getByRole("listitem")).toHaveText(["Inicio", "Solicitar", "Servicios", "Documentos", "Más"]);
   await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "location");
@@ -135,7 +137,7 @@ test("PSEARCH-002 en el teléfono, la barra inferior lleva a cada sección y ofr
   // Quien solo consulta no ve «Solicitar» ni el formulario.
   await page.context().clearCookies();
   await login(page, emails.viewer, secret);
-  await page.goto(`/t/${tenant.slug}/portal`);
+  await gotoSettled(page, `/t/${tenant.slug}/portal`);
   await expect(bottomNav(page).getByRole("listitem")).toHaveText(["Inicio", "Servicios", "Incidencias", "Documentos", "Más"]);
   await expect(page.locator("#solicitar")).toHaveCount(0);
   await bottomNav(page).getByRole("button", { name: "Más" }).click();
