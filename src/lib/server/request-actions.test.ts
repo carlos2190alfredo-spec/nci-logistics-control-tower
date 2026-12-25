@@ -110,8 +110,9 @@ beforeEach(() => {
     events.push("create");
     return { id: "trip-1", ...data };
   });
-  vi.mocked(audit).mockImplementation(async () => {
-    if (inTransaction) throw new Error("audit() usado DENTRO de la transaccion");
+  // La constancia va en la misma transaccion (con `tx`): fuera de ella, un fallo dejaria el cambio sin rastro.
+  vi.mocked(audit).mockImplementation(async (_input, client) => {
+    if (!inTransaction || client !== (tx as unknown)) throw new Error("audit() usado FUERA de la transaccion");
   });
   vi.mocked(sendLocalNotification).mockImplementation(async () => {
     if (inTransaction) throw new Error("notificacion enviada DENTRO de la transaccion");
@@ -189,7 +190,7 @@ describe("confirmRequestAsTripAction", () => {
     expect(tx.trip.create.mock.calls[0][0].data.reference).toBe("ACME-TR-0014");
   });
 
-  it("audita y notifica DESPUES de la transaccion, con los mismos textos de siempre", async () => {
+  it("audita DENTRO de la transaccion y notifica despues, con los mismos textos de siempre", async () => {
     lastTripNumber = 12;
     await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
 

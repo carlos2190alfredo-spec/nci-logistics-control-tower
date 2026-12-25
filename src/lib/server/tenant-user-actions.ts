@@ -147,49 +147,44 @@ export async function createTenantUserAction(
       data: { name: parsed.name, email: normalizedEmail, passwordHash, emailVerified: false },
     });
     await tx.tenantMembership.create({ data: { tenantId: tenant.id, userId: account.id, role } });
+    // La constancia entra con la cuenta: queda registrada aunque el correo de abajo falle o la función se corte.
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "user.create",
+      entity: "User",
+      entityId: account.id,
+      after: { name: parsed.name, email: normalizedEmail, role, newAccount: true },
+    }, tx);
     return account;
   });
   if (!created) redirect(`${usersPath(tenantSlug)}?error=account_exists`);
   const account = created;
-  const isNewUser = true;
-
-  // La auditoria va ANTES del correo: la cuenta ya existe y debe quedar registrada
-  // aunque el envio falle o la funcion se corte por tiempo.
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "user.create",
-    entity: "User",
-    entityId: account.id,
-    after: { name: parsed.name, email: normalizedEmail, role, newAccount: isNewUser },
-  });
 
   let welcomeFailed = false;
-  if (isNewUser) {
-    const result = await sendMemberWelcomeMail({
+  const result = await sendMemberWelcomeMail({
+    tenantId: tenant.id,
+    tenantName: tenant.name,
+    userId: account.id,
+    to: normalizedEmail,
+    userName: parsed.name,
+    roleLabel: tenantRoleLabel[role] ?? role,
+    invitedBy: user.name,
+  });
+  if (!result.ok) {
+    // La cuenta ya esta creada: no se aborta. Queda en log, auditoria y en el
+    // parametro `warning` del listado. Recuperable con "Recuperar contraseña".
+    welcomeFailed = true;
+    await audit({
       tenantId: tenant.id,
-      tenantName: tenant.name,
-      userId: account.id,
-      to: normalizedEmail,
-      userName: parsed.name,
-      roleLabel: tenantRoleLabel[role] ?? role,
-      invitedBy: user.name,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "user.welcome_email_failed",
+      entity: "User",
+      entityId: account.id,
+      after: { errorCode: result.code },
     });
-    if (!result.ok) {
-      // La cuenta ya esta creada: no se aborta. Queda en log, auditoria y en el
-      // parametro `warning` del listado. Recuperable con "Recuperar contraseña".
-      welcomeFailed = true;
-      await audit({
-        tenantId: tenant.id,
-        actorId: user.id,
-        actorRole: membership.role,
-        action: "user.welcome_email_failed",
-        entity: "User",
-        entityId: account.id,
-        after: { errorCode: result.code },
-      });
-    }
   }
 
   revalidatePath(usersPath(tenantSlug));
@@ -220,9 +215,8 @@ export async function updateTenantUserAction(
   const db = getDb();
   const found = await db.tenantMembership.findFirst({ where: { id: membershipId, tenantId: tenant.id }, select: { id: true } });
   if (!found) return actionError("El usuario no existe en su empresa.");
-  let changed;
   try {
-    changed = await db.$transaction(async (tx) => {
+    await db.$transaction(async (tx) => {
       // Bloquea los propietarios activos: dos cambios simultaneos no pueden dejar
       // al tenant sin propietario (cada uno vera al otro ya aplicado).
       const owners = await tx.$queryRaw<{ id: string }[]>`
@@ -263,7 +257,16 @@ export async function updateTenantUserAction(
         where: { id: membershipId },
         data: { role, active: parsed.active },
       });
-      return { target, nameUpdated: canRename };
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "user.update",
+        entity: "TenantMembership",
+        entityId: membershipId,
+        before: { name: target.user.name, role: target.role, active: target.active },
+        after: { ...parsed, nameUpdated: canRename },
+      }, tx);
     });
   } catch (error) {
     if (error instanceof MembershipRuleError) {
@@ -279,17 +282,6 @@ export async function updateTenantUserAction(
     }
     throw error;
   }
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "user.update",
-    entity: "TenantMembership",
-    entityId: membershipId,
-    before: { name: changed.target.user.name, role: changed.target.role, active: changed.target.active },
-    after: { ...parsed, nameUpdated: changed.nameUpdated },
-  });
 
   revalidatePath(usersPath(tenantSlug));
   redirect(usersPath(tenantSlug));
@@ -328,6 +320,16 @@ export async function toggleMembershipAction(_previous: ActionResult, formData: 
         where: { id: membershipId },
         data: { active: !current.active },
       });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: current.active ? "user.deactivate" : "user.activate",
+        entity: "TenantMembership",
+        entityId: membershipId,
+        before: { active: current.active },
+        after: { active: !current.active },
+      }, tx);
       return current;
     });
   } catch (error) {
@@ -345,17 +347,6 @@ export async function toggleMembershipAction(_previous: ActionResult, formData: 
   }
 
   if (!target) return actionError("El usuario no existe en su empresa.");
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: target.active ? "user.deactivate" : "user.activate",
-    entity: "TenantMembership",
-    entityId: membershipId,
-    before: { active: target.active },
-    after: { active: !target.active },
-  });
 
   revalidatePath(usersPath(tenantSlug));
   return idleActionResult;
@@ -383,32 +374,32 @@ export async function createDriverAction(tenantSlug: string, formData: FormData)
   const parsed = result.data;
 
   const db = getDb();
-  let driver;
   try {
-    driver = await db.driver.create({
-      data: {
+    await db.$transaction(async (tx) => {
+      const driver = await tx.driver.create({
+        data: {
+          tenantId: tenant.id,
+          name: parsed.name,
+          code: parsed.code,
+          license: parsed.license,
+          phone: parsed.phone || null,
+          status: "AVAILABLE",
+        },
+      });
+      await audit({
         tenantId: tenant.id,
-        name: parsed.name,
-        code: parsed.code,
-        license: parsed.license,
-        phone: parsed.phone || null,
-        status: "AVAILABLE",
-      },
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "driver.create",
+        entity: "Driver",
+        entityId: driver.id,
+        after: parsed,
+      }, tx);
     });
   } catch (error) {
     if (isUniqueViolation(error)) redirect(`/t/${tenantSlug}/admin/drivers/new?error=codigo`);
     throw error;
   }
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "driver.create",
-    entity: "Driver",
-    entityId: driver.id,
-    after: parsed,
-  });
 
   revalidatePath(`/t/${tenantSlug}/admin/drivers`);
   redirect(`/t/${tenantSlug}/admin/drivers`);
@@ -454,6 +445,16 @@ export async function updateDriverAction(
       where: { id: driverId, tenantId: tenant.id },
       data: { name: parsed.name, license: parsed.license, phone: parsed.phone || null, status: parsed.status },
     });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "driver.update",
+      entity: "Driver",
+      entityId: driverId,
+      before: { name: existing.name, license: existing.license, status: existing.status },
+      after: parsed,
+    }, tx);
     return false;
   });
   if (busy) {
@@ -463,17 +464,6 @@ export async function updateDriverAction(
       values: { name: parsed.name, license: parsed.license, phone: parsed.phone ?? "", status: parsed.status },
     });
   }
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "driver.update",
-    entity: "Driver",
-    entityId: driverId,
-    before: { name: existing.name, license: existing.license, status: existing.status },
-    after: parsed,
-  });
 
   revalidatePath(`/t/${tenantSlug}/admin/drivers`);
   redirect(`/t/${tenantSlug}/admin/drivers`);

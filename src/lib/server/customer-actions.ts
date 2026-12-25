@@ -35,7 +35,7 @@ export async function createCustomerAction(
       await assertWithinPlanLimit(tx, { tenantId: tenant.id, resource: "customers", adding: 1 });
       const existing = await tx.customerAccount.findMany({ where: { tenantId: tenant.id }, select: { code: true } });
       const code = input.code ?? nextCodeFromExisting(existing.map((row) => row.code), CUSTOMER_CODE_PREFIX);
-      return tx.customerAccount.create({
+      const customer = await tx.customerAccount.create({
         data: {
           tenantId: tenant.id,
           code,
@@ -48,17 +48,18 @@ export async function createCustomerAction(
           internalNotes: input.internalNotes ?? null,
         },
       });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "customer.create",
+        entity: "CustomerAccount",
+        entityId: customer.id,
+        after: { code: customer.code, name: customer.name },
+      }, tx);
+      return customer;
     }, TX_OPTIONS);
 
-    await audit({
-      tenantId: tenant.id,
-      actorId: user.id,
-      actorRole: membership.role,
-      action: "customer.create",
-      entity: "CustomerAccount",
-      entityId: created.id,
-      after: { code: created.code, name: created.name },
-    });
     revalidatePath(`/t/${tenantSlug}`, "layout");
     return actionOk(`Cliente «${created.name}» creado con el código ${created.code}.`);
   } catch (error) {
@@ -81,29 +82,33 @@ export async function updateCustomerAction(
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const input = parsed.data;
 
-  const result = await getDb().customerAccount.updateMany({
-    where: { id: customerId, tenantId: tenant.id },
-    data: {
-      name: input.name,
-      taxId: input.taxId ?? null,
-      contactName: input.contactName ?? null,
-      contactEmail: input.contactEmail ?? null,
-      contactPhone: input.contactPhone ?? null,
-      address: input.address ?? null,
-      internalNotes: input.internalNotes ?? null,
-    },
+  const updated = await getDb().$transaction(async (tx) => {
+    const result = await tx.customerAccount.updateMany({
+      where: { id: customerId, tenantId: tenant.id },
+      data: {
+        name: input.name,
+        taxId: input.taxId ?? null,
+        contactName: input.contactName ?? null,
+        contactEmail: input.contactEmail ?? null,
+        contactPhone: input.contactPhone ?? null,
+        address: input.address ?? null,
+        internalNotes: input.internalNotes ?? null,
+      },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "customer.update",
+      entity: "CustomerAccount",
+      entityId: customerId,
+      after: { name: input.name },
+    }, tx);
+    return true;
   });
-  if (result.count === 0) return actionError("El cliente no existe en su empresa.");
+  if (!updated) return actionError("El cliente no existe en su empresa.");
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "customer.update",
-    entity: "CustomerAccount",
-    entityId: customerId,
-    after: { name: input.name },
-  });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   return actionOk("Cambios guardados.");
 }
@@ -126,10 +131,23 @@ export async function setCustomerActiveAction(tenantSlug: string, customerId: st
         select: { id: true, active: true },
       });
       if (!customer) return "cliente-no-existe";
-      if (customer.active === active) return active ? "cliente-reactivado" : "cliente-desactivado";
+      const record = () =>
+        audit({
+          tenantId: tenant.id,
+          actorId: user.id,
+          actorRole: membership.role,
+          action: active ? "customer.reactivate" : "customer.deactivate",
+          entity: "CustomerAccount",
+          entityId: customerId,
+        }, tx);
+      if (customer.active === active) {
+        await record();
+        return active ? "cliente-reactivado" : "cliente-desactivado";
+      }
       if (active) {
         await assertWithinPlanLimit(tx, { tenantId: tenant.id, resource: "customers", adding: 1 });
         await tx.customerAccount.updateMany({ where: { id: customerId, tenantId: tenant.id }, data: { active: true } });
+        await record();
         return "cliente-reactivado";
       }
       await tx.customerAccount.updateMany({ where: { id: customerId, tenantId: tenant.id }, data: { active: false } });
@@ -137,6 +155,7 @@ export async function setCustomerActiveAction(tenantSlug: string, customerId: st
         where: { tenantId: tenant.id, customerAccountId: customerId, active: true },
         data: { active: false },
       });
+      await record();
       return "cliente-desactivado";
     }, TX_OPTIONS);
   } catch (error) {
@@ -144,16 +163,6 @@ export async function setCustomerActiveAction(tenantSlug: string, customerId: st
     throw error;
   }
 
-  if (notice !== "cliente-no-existe") {
-    await audit({
-      tenantId: tenant.id,
-      actorId: user.id,
-      actorRole: membership.role,
-      action: active ? "customer.reactivate" : "customer.deactivate",
-      entity: "CustomerAccount",
-      entityId: customerId,
-    });
-  }
   revalidatePath(`/t/${tenantSlug}`, "layout");
   redirect(notice === "cliente-no-existe" ? `/t/${tenantSlug}/customers?aviso=${notice}` : `${base}?aviso=${notice}`);
 }

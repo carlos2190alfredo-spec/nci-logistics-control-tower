@@ -83,27 +83,28 @@ export async function createInvitation(
   const tokenHash = hashToken(token);
   const expiresAt = new Date(Date.now() + INVITATION_TTL_HOURS * 3600000);
 
-  await db.userInvitation.upsert({
-    where: { tenantId_email: { tenantId: tenant.id, email: normalizedEmail } },
-    update: { tokenHash, expiresAt, role, usedAt: null, invitedById: user.id },
-    create: {
+  // La invitación y su constancia se confirman juntas, ANTES del correo.
+  await db.$transaction(async (tx) => {
+    await tx.userInvitation.upsert({
+      where: { tenantId_email: { tenantId: tenant.id, email: normalizedEmail } },
+      update: { tokenHash, expiresAt, role, usedAt: null, invitedById: user.id },
+      create: {
+        tenantId: tenant.id,
+        email: normalizedEmail,
+        role,
+        tokenHash,
+        expiresAt,
+        invitedById: user.id,
+      },
+    });
+    await audit({
       tenantId: tenant.id,
-      email: normalizedEmail,
-      role,
-      tokenHash,
-      expiresAt,
-      invitedById: user.id,
-    },
-  });
-
-  // La auditoria va ANTES del correo: la invitacion ya esta confirmada.
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "invitation.create",
-    entity: "UserInvitation",
-    after: { email: normalizedEmail, role },
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "invitation.create",
+      entity: "UserInvitation",
+      after: { email: normalizedEmail, role },
+    }, tx);
   });
 
   let mailFailureCode: string | null = null;
@@ -194,16 +195,17 @@ export async function revokeInvitation(tenantSlug: string, invitationId: string)
     return { ok: false, message: "Invitación no encontrada o ya utilizada." };
   }
 
-  await db.userInvitation.delete({ where: { id: invitationId } });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "invitation.revoke",
-    entity: "UserInvitation",
-    entityId: invitationId,
-    after: { email: invitation.email },
+  await db.$transaction(async (tx) => {
+    await tx.userInvitation.delete({ where: { id: invitationId } });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "invitation.revoke",
+      entity: "UserInvitation",
+      entityId: invitationId,
+      after: { email: invitation.email },
+    }, tx);
   });
 
   return { ok: true };

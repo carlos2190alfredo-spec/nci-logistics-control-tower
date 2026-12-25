@@ -25,8 +25,10 @@ export async function linkDriverUserAction(tenantSlug: string, driverId: string,
   if (!driver) redirect(`/t/${tenantSlug}/admin/drivers`);
 
   if (raw === "") {
-    await db.driver.updateMany({ where: { id: driverId, tenantId: tenant.id }, data: { userId: null } });
-    await audit({ tenantId: tenant.id, actorId: user.id, actorRole: membership.role, action: "driver.unlink_user", entity: "Driver", entityId: driverId });
+    await db.$transaction(async (tx) => {
+      await tx.driver.updateMany({ where: { id: driverId, tenantId: tenant.id }, data: { userId: null } });
+      await audit({ tenantId: tenant.id, actorId: user.id, actorRole: membership.role, action: "driver.unlink_user", entity: "Driver", entityId: driverId }, tx);
+    });
     revalidatePath(`/t/${tenantSlug}`, "layout");
     redirect(`${back}?aviso=desvinculado`);
   }
@@ -41,16 +43,18 @@ export async function linkDriverUserAction(tenantSlug: string, driverId: string,
   if (!driverMembership || alreadyLinked) redirect(`${back}?aviso=usuario-no-valido`);
 
   try {
-    await db.driver.updateMany({ where: { id: driverId, tenantId: tenant.id }, data: { userId: driverMembership.userId } });
+    await db.$transaction(async (tx) => {
+      await tx.driver.updateMany({ where: { id: driverId, tenantId: tenant.id }, data: { userId: driverMembership.userId } });
+      await audit({
+        tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+        action: "driver.link_user", entity: "Driver", entityId: driverId, after: { userId: driverMembership.userId },
+      }, tx);
+    });
   } catch (error) {
     // DB-07: otra pestaña vinculó esta cuenta a otra ficha entre la comprobación y el guardado.
     if (!isUniqueViolation(error)) throw error;
     redirect(`${back}?aviso=usuario-no-valido`);
   }
-  await audit({
-    tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-    action: "driver.link_user", entity: "Driver", entityId: driverId, after: { userId: driverMembership.userId },
-  });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   redirect(`${back}?aviso=vinculado`);
 }

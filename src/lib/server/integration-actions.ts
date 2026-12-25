@@ -25,81 +25,67 @@ export async function saveIntegrationConfigAction(
   const identity = await requireRecentIdentity();
   if (identity) return identity;
 
-  const db = getDb();
-
-  let connector = await db.integrationConnector.findFirst({
-    where: { type: connectorType as IntegrationConnectorType },
-  });
-  if (!connector) {
-    connector = await db.integrationConnector.create({
-      data: {
-        type: connectorType as IntegrationConnectorType,
-        name: catalogEntry.name,
-        description: catalogEntry.description,
-        version: catalogEntry.version,
-      },
-    });
-  }
-
-  let integration = await db.tenantIntegration.findFirst({
-    where: { tenantId: tenant.id, connectorId: connector.id },
-  });
-  if (!integration) {
-    integration = await db.tenantIntegration.create({
-      data: {
-        tenantId: tenant.id,
-        connectorId: connector.id,
-        status: "CONFIGURING",
-      },
-    });
-  }
-
   const configValues: Record<string, string> = {};
   for (const field of catalogEntry.configSchema) {
     const val = formData.get(`config_${field.key}`)?.toString()?.trim() ?? "";
     if (val) configValues[field.key] = val;
   }
-
-  await db.tenantIntegration.update({
-    where: { id: integration.id },
-    data: { config: configValues, status: "CONFIGURING" },
+  const credentials = catalogEntry.credentialKeys.flatMap((key) => {
+    const value = formData.get(`cred_${key}`)?.toString()?.trim() ?? "";
+    return value ? [{ key, ...encryptCredential(value) }] : [];
   });
 
-  for (const credKey of catalogEntry.credentialKeys) {
-    const credValue = formData.get(`cred_${credKey}`)?.toString()?.trim() ?? "";
-    if (!credValue) continue;
-
-    const encrypted = encryptCredential(credValue);
-    await db.integrationCredential.upsert({
-      where: {
-        tenantIntegrationId_key: {
-          tenantIntegrationId: integration.id,
-          key: credKey,
-        },
-      },
-      update: {
-        encryptedValue: encrypted.encryptedValue,
-        iv: encrypted.iv,
-        authTag: encrypted.authTag,
-      },
-      create: {
-        tenantIntegrationId: integration.id,
-        key: credKey,
-        encryptedValue: encrypted.encryptedValue,
-        iv: encrypted.iv,
-        authTag: encrypted.authTag,
-      },
+  // Configuración, credenciales y constancia: o entra todo o nada.
+  await getDb().$transaction(async (tx) => {
+    let connector = await tx.integrationConnector.findFirst({
+      where: { type: connectorType as IntegrationConnectorType },
     });
-  }
+    if (!connector) {
+      connector = await tx.integrationConnector.create({
+        data: {
+          type: connectorType as IntegrationConnectorType,
+          name: catalogEntry.name,
+          description: catalogEntry.description,
+          version: catalogEntry.version,
+        },
+      });
+    }
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "integration.configure",
-    entity: "TenantIntegration",
-    entityId: integration.id,
-    after: { connectorType, configKeys: Object.keys(configValues) },
+    let integration = await tx.tenantIntegration.findFirst({
+      where: { tenantId: tenant.id, connectorId: connector.id },
+    });
+    if (!integration) {
+      integration = await tx.tenantIntegration.create({
+        data: {
+          tenantId: tenant.id,
+          connectorId: connector.id,
+          status: "CONFIGURING",
+        },
+      });
+    }
+
+    await tx.tenantIntegration.update({
+      where: { id: integration.id },
+      data: { config: configValues, status: "CONFIGURING" },
+    });
+
+    for (const { key, encryptedValue, iv, authTag } of credentials) {
+      await tx.integrationCredential.upsert({
+        where: { tenantIntegrationId_key: { tenantIntegrationId: integration.id, key } },
+        update: { encryptedValue, iv, authTag },
+        create: { tenantIntegrationId: integration.id, key, encryptedValue, iv, authTag },
+      });
+    }
+
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "integration.configure",
+      entity: "TenantIntegration",
+      entityId: integration.id,
+      after: { connectorType, configKeys: Object.keys(configValues) },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/integrations`);
@@ -126,20 +112,21 @@ export async function toggleIntegrationAction(_previous: ActionResult, formData:
   }
   const newStatus = newEnabled ? "ENABLED" : "DISABLED";
 
-  await db.tenantIntegration.update({
-    where: { id: integrationId },
-    data: { enabled: newEnabled, status: newStatus },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: newEnabled ? "integration.enable" : "integration.disable",
-    entity: "TenantIntegration",
-    entityId: integrationId,
-    before: { enabled: integration.enabled },
-    after: { enabled: newEnabled },
+  await db.$transaction(async (tx) => {
+    await tx.tenantIntegration.update({
+      where: { id: integrationId },
+      data: { enabled: newEnabled, status: newStatus },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: newEnabled ? "integration.enable" : "integration.disable",
+      entity: "TenantIntegration",
+      entityId: integrationId,
+      before: { enabled: integration.enabled },
+      after: { enabled: newEnabled },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/integrations`);
@@ -158,24 +145,25 @@ export async function testIntegrationAction(formData: FormData) {
   });
   assertConnectorAvailable(integration.connector.type);
 
-  await db.integrationEvent.create({
-    data: {
-      tenantIntegrationId: integration.id,
-      eventType: "connection_test",
-      direction: "OUTBOUND",
-      payload: { type: "test", connectorType: integration.connector.type },
-      status: "SIMULATED",
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "integration.test",
-    entity: "TenantIntegration",
-    entityId: integrationId,
-    after: { result: "simulated_ok", connectorType: integration.connector.type },
+  await db.$transaction(async (tx) => {
+    await tx.integrationEvent.create({
+      data: {
+        tenantIntegrationId: integration.id,
+        eventType: "connection_test",
+        direction: "OUTBOUND",
+        payload: { type: "test", connectorType: integration.connector.type },
+        status: "SIMULATED",
+      },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "integration.test",
+      entity: "TenantIntegration",
+      entityId: integrationId,
+      after: { result: "simulated_ok", connectorType: integration.connector.type },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/admin/integrations`);

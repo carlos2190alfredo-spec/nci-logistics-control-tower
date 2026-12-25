@@ -101,6 +101,16 @@ export async function rescheduleTripAction(
         visibleToCustomer: true,
       },
     });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "trip.reschedule",
+      entity: "Trip",
+      entityId: trip.id,
+      before: { scheduledAt: trip.scheduledAt.toISOString() },
+      after: { scheduledAt: scheduledAt.toISOString(), reason },
+    }, tx);
     return { kind: "ok" as const, trip };
   });
 
@@ -119,16 +129,6 @@ export async function rescheduleTripAction(
   }
 
   const { trip } = outcome;
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "trip.reschedule",
-    entity: "Trip",
-    entityId: trip.id,
-    before: { scheduledAt: trip.scheduledAt.toISOString() },
-    after: { scheduledAt: scheduledAt.toISOString(), reason },
-  });
   await sendLocalNotification({
     tenantId: tenant.id,
     customerAccountId: trip.customerAccountId,

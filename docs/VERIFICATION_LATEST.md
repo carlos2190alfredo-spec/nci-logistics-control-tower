@@ -1,5 +1,24 @@
 # VERIFICATION LATEST
 
+## 2026-12-24 — Auditoría en la transacción, purga y prueba intermitente, rama `claude/pendientes-tecnicos` (desde `main` `879588d`)
+
+Todo en local, bases `nci_tx` y `nci_tx_e2e`. La nube no se tocó.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test` | 2336 de 2336 |
+| `pnpm test:db` | 382 de 382 (10 nuevas de reversión y 1 de purga) |
+| `pnpm test:db` con `connection_limit=1`, como en la nube | 379 de 382; los 3 fallos son de `references.db.test.ts` (dos usan dos conexiones por diseño; la otra, sola, pasa) |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| La prueba guardiana con un `tx` quitado a propósito | Falla y señala la llamada |
+| `ATTACHMENT-E2E-004` reproducido fuera de la app (200 conexiones inactivas ~6 s) | 3, 2 y 16 `read ECONNRESET`; con `maxRetries: 1`, 0 |
+| E2E completa, primera corrida | 17 fallos por el `.env.local` de esta sesión (`ALLOWED_ORIGINS=""` → 403), no por el código |
+| E2E completa sin variables vacías (build de producción, TZ=UTC) | 207 en verde y 2 inestables: `PORTAL-001` y `TRK-001` no recibieron el correo a tiempo (`ETIMEDOUT` del Mailpit local) y pasaron al reintentar |
+| Esas dos suites repetidas sin reintentos | 5 de 5 |
+
+---
+
 ## 2026-12-24 — El seed respeta las entregas, rama `claude/seed-respeta-entregas` (desde `main` `b022cad`)
 
 | Verificación | Resultado |

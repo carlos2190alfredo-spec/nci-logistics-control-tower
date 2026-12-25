@@ -248,6 +248,16 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
         where: { id: receipt.id },
         data: { resultEntityId: event.id },
       });
+      await audit({
+        tenantId: ctx.tenantId,
+        actorId: ctx.userId,
+        actorRole: ctx.role,
+        action: "offline.trip.transition",
+        entity: "Trip",
+        entityId: trip.id,
+        before: { status: trip.status },
+        after: { status: nextStatus, idempotencyKey: command.idempotencyKey },
+      }, tx);
       return event.id;
     });
   } catch (error) {
@@ -289,16 +299,6 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
     throw error;
   }
 
-  await audit({
-    tenantId: ctx.tenantId,
-    actorId: ctx.userId,
-    actorRole: ctx.role,
-    action: "offline.trip.transition",
-    entity: "Trip",
-    entityId: trip.id,
-    before: { status: trip.status },
-    after: { status: nextStatus, idempotencyKey: command.idempotencyKey },
-  });
   // Correos de hito del seguimiento (ADR-043): nunca lanza ni bloquea la sincronización.
   await notifyTrackingMilestone({ tenantId: ctx.tenantId, tripId: trip.id, toStatus: nextStatus });
 
@@ -382,6 +382,15 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
         where: { id: receipt.id },
         data: { resultEntityId: incident.id },
       });
+      await audit({
+        tenantId: ctx.tenantId,
+        actorId: ctx.userId,
+        actorRole: ctx.role,
+        action: "offline.trip.incident",
+        entity: "Incident",
+        entityId: incident.id,
+        after: { idempotencyKey: command.idempotencyKey, category, ...(late ? { late: true } : {}) },
+      }, tx);
       return incident.id;
     });
   } catch (error) {
@@ -420,16 +429,6 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
   if (customerMessage && (late || !publishesCustomerMessage(ctx.role, customerMessage))) {
     await notifyCustomerMessageToReview({ tenantId: ctx.tenantId, customerAccountId: trip.customerAccountId, tripReference: trip.reference });
   }
-
-  await audit({
-    tenantId: ctx.tenantId,
-    actorId: ctx.userId,
-    actorRole: ctx.role,
-    action: "offline.trip.incident",
-    entity: "Incident",
-    entityId: incidentId,
-    after: { idempotencyKey: command.idempotencyKey, category, ...(late ? { late: true } : {}) },
-  });
 
   return {
     idempotencyKey: command.idempotencyKey,

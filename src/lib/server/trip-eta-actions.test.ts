@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = { trip: { findFirst: vi.fn(), updateMany: vi.fn() } };
+const db = {
+  trip: { findFirst: vi.fn(), updateMany: vi.fn() },
+  $transaction: vi.fn((run: (client: unknown) => unknown): unknown => run(db)),
+};
 const auth = { requireTenantRole: vi.fn() };
 
 vi.mock("@/lib/server/db", () => ({ getDb: () => db }));

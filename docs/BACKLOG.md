@@ -1,21 +1,22 @@
 # BACKLOG
 
-## Requiere decisión del dueño (2026-12-23)
+## Requiere decisión del dueño
 
-Detalle y propuesta en una línea. Nada de esto se ha implementado.
+Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho o decidido; el resto sigue abierto.
 
 ### Operación y permisos
-- **Antivirus (D2), decidido el 2026-12-23:** sigue apagado («solo fotos»). Los PDF siguen en cuarentena. COD-09 cerrado (ADR-077): sin una foto liberada no se aprueba la entrega. ~~La entrega «Evidencia enviada» de los datos de demostración no tenía foto~~: el seed ya la crea (2026-12-24). La base de demostración en la nube no cambia hasta que se vuelva a sembrar allí, con aprobación del dueño.
-- **Decidido el 2026-12-23:** reasignar en un viaje en ruta, sí (lo lleva otra sesión); ver el viaje sin señal (D9), sí (PR aparte); ubicación en vivo, para después.
+- **Antivirus (D2), decidido el 2026-12-23:** sigue apagado («solo fotos»). Los PDF siguen en cuarentena. COD-09 cerrado (ADR-077, PR #45): sin una foto liberada no se aprueba la entrega.
+- **Sembrar la demostración en la nube:** el dueño dijo «todavía no». El seed con foto y firma (PR #48 y #50) no llega allí hasta que se siembre, con su aprobación.
+- ~~Reasignar en un viaje en ruta~~ (ADR-072, PR #36) · ~~ver el viaje sin señal, D9~~ (ADR-071, PR #37) · ~~ubicación en vivo~~ (ADR-073, PR #34: fusionada, pero apagada y bloqueada hasta la revisión legal).
 - **Texto de consentimiento (D10, ADR-057):** pendiente de revisión.
 - **TENANT_ADMIN** no asigna ni aprueba evidencia, y ve el feedback aunque la matriz no lo diga igual en todas las pantallas (AUTZ-07). Propuesta: que la matriz de permisos sea la única fuente.
 - **Decidido el 2026-12-23:** el responsable de seguridad sí registra incidencias (no hace el seguimiento), ADR-070.
-- **Bloquear un equipo al vencer su servicio** (hoy solo bloquea una orden abierta). Propuesta: solo avisar.
-- **Mensaje del conductor visible al cliente sin revisión.** Propuesta: que operaciones lo apruebe.
+- ~~Bloquear un equipo al vencer su servicio~~: decidido el 2026-12-23, solo se avisa (así funciona hoy; bloquea una orden abierta).
+- ~~Mensaje del conductor visible al cliente sin revisión~~: operaciones lo aprueba (ADR-077, PR #45).
 
 ### Cuentas y planes
 - Funciones de plan que no se aplican (AUTZ-06). Propuesta: aplicarlas al vender planes distintos.
-- ~~Revalidación reciente (ADR-019) sin usar en acciones sensibles (SEG-08).~~ Hecho en ADR-078 (PR #49). Por decisión del dueño (2026-12-24) no se pide al aprobar excepciones de cumplimiento ni en las acciones de plataforma sobre empresas. Falta purgar las constancias viejas de `mfa_challenges`.
+- ~~Revalidación reciente (ADR-019) sin usar en acciones sensibles (SEG-08).~~ Hecho en ADR-078 (PR #49). Por decisión del dueño (2026-12-24) no se pide al aprobar excepciones de cumplimiento ni en las acciones de plataforma sobre empresas. Las constancias viejas de `mfa_challenges` ya se purgan (mantenimiento diario).
 - ~~Un código TOTP se puede reutilizar dentro de su ventana (SEG-07).~~ Hecho en ADR-076 (PR #46 fusionado y desplegado, migración aplicada en Neon el 2026-12-24; dato de la sesión principal).
 
 ### Datos y modelo
@@ -37,8 +38,9 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 ## Pendiente técnico
 
 - `@smithy/core` 3.29.2 sigue marcada como obsoleta (fallo al ocultar datos con un logger propio). Ningún cliente S3 del proyecto usa logger propio: sin exposición. Subirlo con el próximo salto del SDK de AWS, probando contra el almacenamiento real.
-- `ATTACHMENT-E2E-004` falló una vez con `read ECONNRESET` (carga de la máquina ~250), probablemente por reutilizar una conexión que el servidor acababa de cerrar. No se reprodujo en las repeticiones siguientes; sin corregir.
-- Las auditorías de varias acciones se escriben después de la transacción: si el proceso muere en medio, el cambio queda sin rastro.
+- ~~`ATTACHMENT-E2E-004` con `read ECONNRESET`~~: causa reproducida y corregida el 2026-12-24 (socket reutilizado justo cuando el servidor lo cierra; las pruebas de ese endpoint reintentan una vez). Otras pruebas que usan `request` después de una pausa de varios segundos tienen la misma exposición; si falla alguna, es el mismo arreglo (`maxRetries: 1`).
+- ~~Auditorías escritas después de la transacción~~ (ADR-079, 2026-12-24).
+- `.env.example` deja variables en `""` que el código lee con `??`, así que copiado tal cual rompe cosas en local: `STORAGE_REGION` (`pnpm db:seed` falla con «Region is missing») y `ALLOWED_ORIGINS` (la lista de orígenes queda vacía y los envíos del conductor responden 403). Usar `||` en `storage.ts` y `http-security.ts`, o quitar las comillas vacías del ejemplo.
 - Cumplimiento: los contadores y el orden se calculan leyendo todos los documentos de la empresa (lectura reducida). Con decenas de miles habrá que llevarlo a la base.
 - ~~Mejora del render visual de la firma en el POD PDF~~: revisado el 2026-12-24 sobre un PDF generado; la firma sale completa en su recuadro y el dibujo no se cambió. Se quitó el punto doble del pie («a. m..»).
 - `actions.ts` demasiado grande (solo refactor; no se recomienda ahora).
@@ -57,9 +59,8 @@ Detalle y propuesta en una línea. Nada de esto se ha implementado.
 - Cargar reglas regulatorias reales (`ComplianceRule`) con fuente y vigencia
   (**tarea de datos, no de código** — modelo, semáforo y aviso de validación
   humana ya cargados desde el spec).
-- Mantenimiento preventivo de flota: aviso por fecha hecho (ADR-045); código de activo validado contra la flota (ADR-048, 2026-12-04). Pendiente
-  el aviso por km (hecho, ADR-053, 2026-12-05; falta que se registren odómetros) y el bloqueo de equipo
-  por vencimiento (hoy solo bloquea una orden abierta).
+- ~~Mantenimiento preventivo de flota~~: aviso por fecha (ADR-045), código de activo validado contra la flota (ADR-048)
+  y aviso por km (ADR-053; falta que se registren odómetros). Al vencer solo se avisa (decisión del 2026-12-23).
 - Conectar una integración real reemplazando su provider `Disabled*`.
 - ~~Rentabilidad por equipo/conductor~~ (2026-12-04 — ADR-046) y ~~filtro por fechas~~ (2026-12-04 — ADR-047).
 

@@ -89,49 +89,51 @@ export async function calculateRouteEstimateAction(_previous: ActionResult, form
 
   const result = await provider.estimate(request);
 
-  const estimate = await db.tripRouteEstimate.create({
-    data: {
-      tenantId: tenant.id,
-      tripId: trip.id,
-      provider: result.provider,
-      status: result.status === "ESTIMATED" ? "ESTIMATED" : result.status === "FAILED" ? "FAILED" : "NOT_REQUESTED",
-      distanceMeters: result.distanceMeters,
-      durationSeconds: result.durationSeconds,
-      trafficDurationSeconds: result.trafficDurationSeconds,
-      staticDurationSeconds: result.staticDurationSeconds,
-      routeSummary: result.routeSummary,
-      polylineEncoded: result.polylineEncoded,
-      providerRequestHash: result.providerRequestHash,
-      errorCode: result.errorCode,
-      safeErrorMessage: result.safeErrorMessage,
-      calculatedAt: new Date(),
-      expiresAt: new Date(Date.now() + 3600_000),
-    },
-  });
-
-  if (result.legs.length > 0) {
-    await db.tripStopEstimate.createMany({
-      data: result.legs.map((leg) => ({
+  await db.$transaction(async (tx) => {
+    const estimate = await tx.tripRouteEstimate.create({
+      data: {
         tenantId: tenant.id,
         tripId: trip.id,
-        stopId: leg.stopId,
-        estimatedArrivalAt: leg.estimatedArrivalAt,
-        legDistanceMeters: leg.distanceMeters,
-        legDurationSeconds: leg.durationSeconds,
-        legTrafficDurationSeconds: leg.trafficDurationSeconds,
-        sequence: leg.sequence,
-      })),
+        provider: result.provider,
+        status: result.status === "ESTIMATED" ? "ESTIMATED" : result.status === "FAILED" ? "FAILED" : "NOT_REQUESTED",
+        distanceMeters: result.distanceMeters,
+        durationSeconds: result.durationSeconds,
+        trafficDurationSeconds: result.trafficDurationSeconds,
+        staticDurationSeconds: result.staticDurationSeconds,
+        routeSummary: result.routeSummary,
+        polylineEncoded: result.polylineEncoded,
+        providerRequestHash: result.providerRequestHash,
+        errorCode: result.errorCode,
+        safeErrorMessage: result.safeErrorMessage,
+        calculatedAt: new Date(),
+        expiresAt: new Date(Date.now() + 3600_000),
+      },
     });
-  }
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "route.estimate.calculated",
-    entity: "TripRouteEstimate",
-    entityId: estimate.id,
-    after: { provider: result.provider, status: result.status, distanceMeters: result.distanceMeters },
+    if (result.legs.length > 0) {
+      await tx.tripStopEstimate.createMany({
+        data: result.legs.map((leg) => ({
+          tenantId: tenant.id,
+          tripId: trip.id,
+          stopId: leg.stopId,
+          estimatedArrivalAt: leg.estimatedArrivalAt,
+          legDistanceMeters: leg.distanceMeters,
+          legDurationSeconds: leg.durationSeconds,
+          legTrafficDurationSeconds: leg.trafficDurationSeconds,
+          sequence: leg.sequence,
+        })),
+      });
+    }
+
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "route.estimate.calculated",
+      entity: "TripRouteEstimate",
+      entityId: estimate.id,
+      after: { provider: result.provider, status: result.status, distanceMeters: result.distanceMeters },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}`);
@@ -207,16 +209,15 @@ export async function saveTripStopsAction(formData: FormData) {
         timeWindowEnd: s.timeWindowEnd ? new Date(s.timeWindowEnd) : undefined,
       })),
     });
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "trip.stops.saved",
-    entity: "Trip",
-    entityId: trip.id,
-    after: { stopCount: stops.length },
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "trip.stops.saved",
+      entity: "Trip",
+      entityId: trip.id,
+      after: { stopCount: stops.length },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}`);

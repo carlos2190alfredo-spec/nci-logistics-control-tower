@@ -1,17 +1,29 @@
 # HANDOFF LATEST
 
+## 2026-12-24 — Auditoría en la misma transacción, purga de `mfa_challenges` y prueba intermitente (rama `claude/pendientes-tecnicos`)
+
+- Sin migración, sin variables, sin costos, sin tocar la nube. PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño.
+- **ADR-079.** Acción nueva que cambie datos: `audit(entrada, tx)` dentro de su `$transaction`, usando solo `tx` ahí dentro. `src/lib/server/audit-transaction.test.ts` falla si no.
+- Cambia el comportamiento ante fallos: si `audit_logs` no se puede escribir, no se puede cambiar nada ni iniciar sesión. Los cortes propios (cerrar sesión, retirar consentimientos…) sí se aplican.
+- Pruebas que simulan `@/lib/server/audit`: el módulo falso necesita también `auditAccessCut` si el código bajo prueba lo usa, y la base falsa necesita `$transaction`.
+- El mantenimiento diario devuelve ahora también `prune.mfaChallenges`.
+- `ATTACHMENT-E2E-004`: el servidor Node cierra las conexiones inactivas a los ~6 s y Playwright las reutiliza; reproducido fuera de la app y corregido con `maxRetries: 1`.
+- Visto de paso, sin tocar: `.env.example` copiado tal cual deja `STORAGE_REGION` y `ALLOWED_ORIGINS` en `""`; falla el seed y los envíos del conductor responden 403. Para la suite E2E local, borrar las líneas `VARIABLE=""` del `.env.local` (anotado en `BACKLOG.md`).
+
+---
+
 ## 2026-12-24 — El seed respeta las entregas hechas en ensayos (rama `claude/seed-respeta-entregas`)
 
-- Sin migración, sin variables, sin costos. PR sin fusionar.
+- Sin migración, sin variables, sin costos. PR #50 fusionado (`879588d`).
 - Un viaje demo con entrega registrada por una persona conserva su estado al volver a sembrar (`keepsDemoTripStatus` en `scripts/lib/demo-evidence.ts`). Lo demás sigue igual: la entrega pendiente del propio seed y los viajes cerrados se reponen.
-- Antes de sembrar la nube hay que usar esta versión del seed (fusionarla o sembrar desde esta rama).
+- Antes de sembrar la nube hay que usar esta versión del seed (ya está en `main`).
 - Nube: solo se hizo una revisión de lectura, con aprobación del dueño. No se ha sembrado.
 
 ---
 
 ## 2026-12-24 — Confirmar identidad antes de acciones delicadas (ADR-078, SEG-08), rama `feat/seg-08-revalidacion`
 
-- PR #49: el dueño aprobó fusionarlo y lo fusiona la sesión principal (dato de ella). **Sin migración, sin variables, sin costos, sin tocar la nube.** Al fusionar no hay nada que ejecutar.
+- PR #49 fusionado (`25abf66`). **Sin migración, sin variables, sin costos, sin tocar la nube.** Al fusionar no hay nada que ejecutar.
 - Tras desplegar, las sesiones ya abiertas no tienen constancia: la primera acción delicada pedirá confirmar una vez.
 - Acción delicada nueva: llamar a `requireRecentIdentity()` después de autorizar y añadirla a `src/lib/server/recent-identity.test.ts` (CI) y a `tests/db/recent-identity.db.test.ts`.
 - Pruebas E2E: recién hecho el `login` no sale la ventana; para verla se envejecen las filas de `mfa_challenges` (`tests/e2e/recent-identity.spec.ts`).
@@ -22,7 +34,7 @@
 
 ## 2026-12-24 — Datos de demostración para la entrega completa (rama `claude/demo-entrega-completa`)
 
-- Sin migración, sin variables nuevas, sin costos, sin tocar la nube. PR sin fusionar.
+- Sin migración, sin variables nuevas, sin costos, sin tocar la nube. PR #48 fusionado (`b022cad`).
 - `scripts/lib/demo-evidence.ts` genera la foto y la firma; la foto pasa por la validación, cuarentena, revisión y publicación de la app, siempre filtrada por empresa. Sin antivirus, solo esa imagen se libera reconstruida (ADR-054).
 - El seed ahora necesita el almacén (en CI se movió `storage:init` antes del seed). Contra una nube exporte también `MINIO_*` y `STORAGE_REGION`.
 - Repetir el seed no duplica nada ni deshace una entrega aprobada o rechazada. Para ensayar de nuevo: `pnpm db:reset`.
@@ -43,7 +55,7 @@
 
 ## 2026-12-24 — Listados paginados y pruebas E2E estables (rama `feat/paginar-listados-e2e-estables`)
 
-- Sin migración, sin variables, sin tocar la nube. PR sin fusionar.
+- Sin migración, sin variables, sin tocar la nube. PR #47 fusionado (`9ec435d`).
 - Listados de contenedores, carga peligrosa y cumplimiento: 20 por página (`?page=N`), contadores sobre toda la empresa, sin el aviso de tope de 1 000. Adenda en ADR-069.
 - Causas de las intermitencias, todas en las pruebas: (1) la firma se dibujaba bajo la cabecera fija; (2) `expect.poll` de 5 s con la subida aún en curso; (3) service worker consultado antes de registrarse; (4) auditoría leída antes de escribirse.
 - Para demostrarlo se forzó cada condición (retraso en la base local, en la petición y en el registro, y el lienzo bajo la cabecera): las pruebas anteriores fallan y las corregidas pasan.
@@ -53,9 +65,9 @@
 
 ## 2026-12-23 — Foto obligatoria para aprobar y mensajes del conductor revisados (ADR-077)
 
-- Rama `claude/pod-foto-liberada-mensaje-incidente` desde `origin/main` `49697fa`. PR sin fusionar. Sin migración, sin variables, sin costos, sin tocar la nube.
+- Rama `claude/pod-foto-liberada-mensaje-incidente` desde `origin/main` `49697fa`. PR #45 fusionado (`26e3e16`). Sin migración, sin variables, sin costos, sin tocar la nube.
 - Al fusionar: nada que ejecutar. Los mensajes ya publicados no cambian; los incidentes tardíos sin publicar (ADR-072) aparecen en «Por revisar».
-- La entrega «Evidencia enviada» sembrada por `prisma/seed.ts` no tiene foto: en la demostración, rechazarla y enviarla con foto, o usar una entrega nueva.
+- La entrega «Evidencia enviada» sembrada ya trae foto desde el PR #48; una base sembrada antes sigue sin ella hasta volver a sembrar.
 - Para revisar: propietario, administrador, operaciones y despacho. Seguridad no revisa.
 - Otras ramas abiertas también editan estos cuatro documentos: al fusionar la segunda se conservan ambas entradas.
 
@@ -82,7 +94,7 @@ Del dueño:
 - Cargar reglas regulatorias (`ComplianceRule`) y registrar odómetros.
 - Demostración: nombre de la empresa y correo del propietario; borrar el viaje TR-0011 y la tarifa de 100.00 USD del recorrido del 2026-12-05 en la base de demostración (`BACKLOG.md` la llama staging).
 
-Pendientes anotados en `BACKLOG.md`, sin implementar:
+Pendientes anotados entonces en `BACKLOG.md` (actualización 2026-12-24: ya están hechos SEG-07, SEG-08, COD-09, la revisión del mensaje del conductor, la paginación, `service-workflow.spec.ts` y el aviso de servicio vencido; la lista vigente es `BACKLOG.md`):
 - Seguridad: un código del autenticador se puede reutilizar mientras está vigente (SEG-07); revalidación en acciones sensibles (SEG-08); matriz de permisos única (AUTZ-07); funciones de plan sin aplicar (AUTZ-06).
 - Operación: exigir una foto liberada al aprobar evidencia (COD-09); aprobar el mensaje del conductor antes de que lo vea el cliente; aviso o bloqueo al vencer el servicio de un equipo.
 - Datos y producto: estado de activos como enum y documentos por UUID; facturación con rentabilidad (FIN-13); menú y portal del cliente; integraciones reales y WhatsApp.

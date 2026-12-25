@@ -3,6 +3,7 @@ import { raiseAlert, resolveAlert } from "@/lib/observability/alerts";
 import { appUrl } from "@/lib/server/app-url";
 import { audit } from "@/lib/server/audit";
 import { hashPassword, hashToken, keyedHash } from "@/lib/server/crypto";
+import type { Prisma } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
 import { describeMailError, sendMail } from "@/lib/server/mail";
@@ -30,23 +31,29 @@ export function passwordResetUrl(token: string) {
  * Invalida los tokens vigentes del usuario y crea uno nuevo (solo se guarda el
  * hash). Devuelve el token en claro para incluirlo en el correo.
  */
-async function createResetToken(userId: string, ttlMs: number, requesterIp?: string): Promise<string> {
-  const db = getDb();
+async function createResetToken(
+  userId: string,
+  ttlMs: number,
+  requesterIp?: string,
+  record?: (tx: Prisma.TransactionClient) => Promise<void>,
+): Promise<string> {
   const now = new Date();
-  await db.passwordResetToken.updateMany({
-    where: { userId, usedAt: null, revokedAt: null, expiresAt: { gt: now } },
-    data: { revokedAt: now },
-  });
-
   const token = generateToken();
   const tokenHash = hashToken(token);
-  await db.passwordResetToken.create({
-    data: {
-      userId,
-      tokenHash,
-      expiresAt: new Date(now.getTime() + ttlMs),
-      requestedIpHash: requesterIp ? keyedHash(requesterIp, "reset-ip") : null,
-    },
+  await getDb().$transaction(async (tx) => {
+    await tx.passwordResetToken.updateMany({
+      where: { userId, usedAt: null, revokedAt: null, expiresAt: { gt: now } },
+      data: { revokedAt: now },
+    });
+    await tx.passwordResetToken.create({
+      data: {
+        userId,
+        tokenHash,
+        expiresAt: new Date(now.getTime() + ttlMs),
+        requestedIpHash: requesterIp ? keyedHash(requesterIp, "reset-ip") : null,
+      },
+    });
+    await record?.(tx);
   });
   return token;
 }
@@ -103,15 +110,15 @@ export async function requestPasswordReset(email: string, requesterIp: string): 
     return null;
   }
 
-  const token = await createResetToken(user.id, TOKEN_TTL_MINUTES * 60 * 1000, requesterIp);
-
-  await audit({
-    actorId: user.id,
-    actorRole: user.platformRole ?? "USER",
-    action: "auth.password_reset_requested",
-    entity: "User",
-    entityId: user.id,
-  });
+  const token = await createResetToken(user.id, TOKEN_TTL_MINUTES * 60 * 1000, requesterIp, (tx) =>
+    audit({
+      actorId: user.id,
+      actorRole: user.platformRole ?? "USER",
+      action: "auth.password_reset_requested",
+      entity: "User",
+      entityId: user.id,
+    }, tx),
+  );
 
   return () => deliverResetEmail(user.email, token);
 }
@@ -195,26 +202,23 @@ export async function consumeResetToken(
     // CR-07: la revocación va en la MISMA transacción: si falla, ni la contraseña cambia ni el enlace se consume.
     await tx.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: now } });
     await tx.driverLocationDevice.deleteMany({ where: { userId: record.userId } });
-    return { ok: true as const, userId: record.userId };
-  });
-
-  if (outcome.ok) {
     await audit({
-      actorId: outcome.userId,
+      actorId: record.userId,
       actorRole: "USER",
       action: "auth.sessions.revoke_all",
       entity: "User",
-      entityId: outcome.userId,
+      entityId: record.userId,
       after: { reason: "password-reset" },
-    });
+    }, tx);
     await audit({
-      actorId: outcome.userId,
+      actorId: record.userId,
       actorRole: "USER",
       action: "auth.password_reset_completed",
       entity: "User",
-      entityId: outcome.userId,
-    });
-  }
+      entityId: record.userId,
+    }, tx);
+    return { ok: true as const, userId: record.userId };
+  });
 
   return outcome;
 }

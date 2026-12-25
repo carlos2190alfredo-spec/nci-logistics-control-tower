@@ -249,7 +249,7 @@ export async function createServiceRequestAction(
       async (tx) => {
         await lockTenantForCreate(tx, tenant.id);
         const reference = await nextReference(tx, { tenant, kind: "SR" });
-        return tx.serviceRequest.create({
+        const created = await tx.serviceRequest.create({
           data: {
             tenantId: tenant.id,
             customerAccountId: customerAccount.id,
@@ -286,6 +286,16 @@ export async function createServiceRequestAction(
             createdById: user.id,
           },
         });
+        await audit({
+          tenantId: tenant.id,
+          actorId: user.id,
+          actorRole: "CUSTOMER_ADMIN",
+          action: "service_request.create",
+          entity: "ServiceRequest",
+          entityId: created.id,
+          after: created,
+        }, tx);
+        return created;
       },
       // El bloqueo del tenant puede esperar a otra alta en curso (p. ej. una importacion).
       { timeout: 10_000, maxWait: 5_000 },
@@ -314,16 +324,6 @@ export async function createServiceRequestAction(
       if (isUniqueViolation(error, "clientRequestKey") || attempt >= SERVICE_REQUEST_CREATE_ATTEMPTS) throw error;
     }
   }
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: "CUSTOMER_ADMIN",
-    action: "service_request.create",
-    entity: "ServiceRequest",
-    entityId: request.id,
-    after: request,
-  });
 
   await sendLocalNotification({
     tenantId: tenant.id,
@@ -493,6 +493,16 @@ export async function assignTripAction(
         },
       },
     });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "trip.assign",
+      entity: "Trip",
+      entityId: trip.id,
+      before: trip,
+      after: updated,
+    }, tx);
     return { kind: "ok", updated, fromStatus: lockedStatus };
   });
 
@@ -513,16 +523,6 @@ export async function assignTripAction(
     );
   }
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "trip.assign",
-    entity: "Trip",
-    entityId: trip.id,
-    before: trip,
-    after: outcome.updated,
-  });
   await sendLocalNotification({
     tenantId: tenant.id,
     customerAccountId: trip.customerAccountId,
@@ -640,6 +640,16 @@ export async function transitionTripAction(
         data: { active: false },
       });
     }
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: nextStatus === "CANCELLED" ? "trip.cancel" : requiresReason ? "trip.exception" : "trip.transition",
+      entity: "Trip",
+      entityId: trip.id,
+      before: { status: trip.status },
+      after: { status: nextStatus, ...(requiresReason ? { reason } : {}) },
+    }, tx);
     return true;
   });
 
@@ -652,16 +662,6 @@ export async function transitionTripAction(
     );
   }
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: nextStatus === "CANCELLED" ? "trip.cancel" : requiresReason ? "trip.exception" : "trip.transition",
-    entity: "Trip",
-    entityId: trip.id,
-    before: { status: trip.status },
-    after: { status: nextStatus, ...(requiresReason ? { reason } : {}) },
-  });
   if (requiresReason) {
     await sendLocalNotification({
       tenantId: tenant.id,
@@ -696,28 +696,30 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
   });
   if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
 
-  const incident = await db.incident.create({
-    data: {
+  const incident = await db.$transaction(async (tx) => {
+    const created = await tx.incident.create({
+      data: {
+        tenantId: tenant.id,
+        customerAccountId: trip.customerAccountId,
+        tripId: trip.id,
+        category: String(formData.get("category") ?? "Retraso").slice(0, 64),
+        priority: "MEDIUM",
+        internalDescription: internalDescription || customerMessage || "Incidencia registrada.",
+        customerMessage: customerMessage || null,
+        // ADR-077: el mensaje del conductor no sale hasta que operaciones lo revise.
+        visibleToCustomer: publishesCustomerMessage(membership.role, customerMessage),
+      },
+    });
+    await audit({
       tenantId: tenant.id,
-      customerAccountId: trip.customerAccountId,
-      tripId: trip.id,
-      category: String(formData.get("category") ?? "Retraso").slice(0, 64),
-      priority: "MEDIUM",
-      internalDescription: internalDescription || customerMessage || "Incidencia registrada.",
-      customerMessage: customerMessage || null,
-      // ADR-077: el mensaje del conductor no sale hasta que operaciones lo revise.
-      visibleToCustomer: publishesCustomerMessage(membership.role, customerMessage),
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "incident.create",
-    entity: "Incident",
-    entityId: incident.id,
-    after: incident,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "incident.create",
+      entity: "Incident",
+      entityId: created.id,
+      after: created,
+    }, tx);
+    return created;
   });
   if (isCustomerMessagePending(incident)) {
     await notifyCustomerMessageToReview({ tenantId: tenant.id, customerAccountId: trip.customerAccountId, tripReference: trip.reference });
@@ -896,6 +898,16 @@ export async function submitProofAction(
           visibleToCustomer: true,
         },
       });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "proof.submit",
+        entity: "ProofOfDelivery",
+        entityId: proof.id,
+        before: before ?? undefined,
+        after: proof,
+      }, tx);
     });
   } catch (error) {
     if (!(error instanceof StaleStateError)) throw error;
@@ -905,16 +917,6 @@ export async function submitProofAction(
     return actionError("La evidencia o el viaje cambiaron mientras enviaba (aprobación o cancelación). Avise a operaciones.");
   }
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "proof.submit",
-    entity: "ProofOfDelivery",
-    entityId: proof.id,
-    before: before ?? undefined,
-    after: proof,
-  });
   await sendLocalNotification({
     tenantId: tenant.id,
     customerAccountId: trip.customerAccountId,
@@ -984,9 +986,8 @@ export async function approveProofAction(
     contentType: "application/pdf",
   });
 
-  let updatedProof;
   try {
-    updatedProof = await db.$transaction(async (tx) => {
+    await db.$transaction(async (tx) => {
       const claimed = await tx.proofOfDelivery.updateMany({
         // DB-11: y con los mismos datos con los que se generó el POD; un reenvío entretanto obliga a revisar de nuevo.
         where: {
@@ -1052,7 +1053,15 @@ export async function approveProofAction(
           visibleToCustomer: true,
         },
       });
-      return proof;
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "proof.approve",
+        entity: "ProofOfDelivery",
+        entityId: proof.id,
+        after: { proofId: proof.id, pdfObjectKey },
+      }, tx);
     });
   } catch (error) {
     if (error instanceof StaleStateError) {
@@ -1061,15 +1070,6 @@ export async function approveProofAction(
     throw error;
   }
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "proof.approve",
-    entity: "ProofOfDelivery",
-    entityId: updatedProof.id,
-    after: { proofId: updatedProof.id, pdfObjectKey },
-  });
   await sendLocalNotification({
     tenantId: tenant.id,
     customerAccountId: trip.customerAccountId,
@@ -1164,6 +1164,15 @@ export async function rejectProofAction(
           visibleToCustomer: false,
         },
       });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "proof.reject",
+        entity: "ProofOfDelivery",
+        entityId: trip.proof!.id,
+        after: { reason },
+      }, tx);
     });
   } catch (error) {
     if (error instanceof StaleStateError) {
@@ -1171,15 +1180,6 @@ export async function rejectProofAction(
     }
     throw error;
   }
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "proof.reject",
-    entity: "ProofOfDelivery",
-    entityId: trip.proof.id,
-    after: { reason },
-  });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   revalidatePath(`/t/${tenantSlug}/portal`);

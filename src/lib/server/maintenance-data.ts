@@ -216,7 +216,13 @@ export type FixOrderCodeResult =
  * bloqueo de una orden correcta a otro activo); el tipo de activo no cambia; y la escritura exige que el código siga
  * siendo el leído, de modo que dos correcciones concurrentes no se pisan.
  */
-export async function fixOrderCode(tenantId: string, orderId: string, wanted: string): Promise<FixOrderCodeResult> {
+export async function fixOrderCode(
+  tenantId: string,
+  orderId: string,
+  wanted: string,
+  /** Se ejecuta en la misma transacción que la corrección: si falla, la corrección se revierte. */
+  record?: (tx: Prisma.TransactionClient, change: { before: string; code: string }) => Promise<void>,
+): Promise<FixOrderCodeResult> {
   const db = getDb();
   const order = await db.maintenanceOrder.findFirst({
     where: { id: orderId, tenantId },
@@ -234,10 +240,14 @@ export async function fixOrderCode(tenantId: string, orderId: string, wanted: st
   const resolved = resolveFleetAssetCode(order.assetType, wanted, target);
   if (!resolved.ok) return { ok: false, reason: "invalid", message: resolved.message, field: true };
 
-  const updated = await db.maintenanceOrder.updateMany({
-    where: { id: order.id, tenantId, assetCode: order.assetCode },
-    data: { assetCode: resolved.code },
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.maintenanceOrder.updateMany({
+      where: { id: order.id, tenantId, assetCode: order.assetCode },
+      data: { assetCode: resolved.code },
+    });
+    if (result.count === 1) await record?.(tx, { before: order.assetCode, code: resolved.code });
+    return result.count;
   });
-  if (updated.count !== 1) return { ok: false, reason: "changed", message: "La orden cambió mientras la corregía. Recargue e intente de nuevo." };
+  if (updated !== 1) return { ok: false, reason: "changed", message: "La orden cambió mientras la corregía. Recargue e intente de nuevo." };
   return { ok: true, before: order.assetCode, code: resolved.code };
 }

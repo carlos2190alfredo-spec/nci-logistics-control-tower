@@ -79,15 +79,16 @@ export async function verifyMfaLoginAction(_: { error: string } | null, formData
       return { error: "Código de recuperación inválido o ya utilizado." };
     }
 
-    await promoteSessionToMfaVerified(session.id);
-    await audit({
-      actorId: session.userId,
-      actorRole: "USER",
-      action: "mfa.login_verified_recovery",
-      entity: "Session",
-      entityId: session.id,
-      after: { remainingCodes: result.remainingCodes },
-    });
+    await promoteSessionToMfaVerified(session.id, (tx) =>
+      audit({
+        actorId: session.userId,
+        actorRole: "USER",
+        action: "mfa.login_verified_recovery",
+        entity: "Session",
+        entityId: session.id,
+        after: { remainingCodes: result.remainingCodes },
+      }, tx),
+    );
 
     redirect(await getPostLoginRedirect(session.userId));
   }
@@ -107,14 +108,15 @@ export async function verifyMfaLoginAction(_: { error: string } | null, formData
     return { error: "Código incorrecto o ya usado. Espere el siguiente e intente de nuevo." };
   }
 
-  await promoteSessionToMfaVerified(session.id);
-  await audit({
-    actorId: session.userId,
-    actorRole: "USER",
-    action: "mfa.login_verified",
-    entity: "Session",
-    entityId: session.id,
-  });
+  await promoteSessionToMfaVerified(session.id, (tx) =>
+    audit({
+      actorId: session.userId,
+      actorRole: "USER",
+      action: "mfa.login_verified",
+      entity: "Session",
+      entityId: session.id,
+    }, tx),
+  );
 
   redirect(await getPostLoginRedirect(session.userId));
 }
@@ -280,14 +282,16 @@ export async function requireRecentMfaOrPasswordAction(_: unknown, formData: For
     };
   }
 
-  await recordIdentityVerification(user.id, session.id, "reauth");
-  await audit({
-    actorId: user.id,
-    actorRole: "USER",
-    action: "auth.identity_confirmed",
-    entity: "Session",
-    entityId: session.id,
-    after: { method: hasMfa ? "mfa" : "password" },
+  await getDb().$transaction(async (tx) => {
+    await recordIdentityVerification(user.id, session.id, "reauth", tx);
+    await audit({
+      actorId: user.id,
+      actorRole: "USER",
+      action: "auth.identity_confirmed",
+      entity: "Session",
+      entityId: session.id,
+      after: { method: hasMfa ? "mfa" : "password" },
+    }, tx);
   });
   return { ok: true as const };
 }

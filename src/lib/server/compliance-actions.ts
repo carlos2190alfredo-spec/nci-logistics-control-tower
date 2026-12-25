@@ -60,33 +60,34 @@ export async function createComplianceDocumentAction(
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
 
-  const created = await getDb().complianceDocument.create({
-    data: {
+  await getDb().$transaction(async (tx) => {
+    const created = await tx.complianceDocument.create({
+      data: {
+        tenantId: tenant.id,
+        entityType: parsed.entityType,
+        entityId: parsed.entityId,
+        documentType: parsed.documentType,
+        name: parsed.name,
+        number: parsed.number ?? null,
+        issuingAuthority: parsed.issuingAuthority ?? null,
+        holder: parsed.holder ?? null,
+        issuedAt: parseDate(parsed.issuedAt),
+        expiresAt: parseDate(parsed.expiresAt),
+        criticality: parsed.criticality,
+        blocksDispatch: parsed.blocksDispatch,
+        notes: parsed.notes ?? null,
+        status: "PENDIENTE",
+      },
+    });
+    await audit({
       tenantId: tenant.id,
-      entityType: parsed.entityType,
-      entityId: parsed.entityId,
-      documentType: parsed.documentType,
-      name: parsed.name,
-      number: parsed.number ?? null,
-      issuingAuthority: parsed.issuingAuthority ?? null,
-      holder: parsed.holder ?? null,
-      issuedAt: parseDate(parsed.issuedAt),
-      expiresAt: parseDate(parsed.expiresAt),
-      criticality: parsed.criticality,
-      blocksDispatch: parsed.blocksDispatch,
-      notes: parsed.notes ?? null,
-      status: "PENDIENTE",
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "compliance.document.create",
-    entity: "ComplianceDocument",
-    entityId: created.id,
-    after: { entityType: parsed.entityType, documentType: parsed.documentType, blocksDispatch: parsed.blocksDispatch },
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "compliance.document.create",
+      entity: "ComplianceDocument",
+      entityId: created.id,
+      after: { entityType: parsed.entityType, documentType: parsed.documentType, blocksDispatch: parsed.blocksDispatch },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/compliance`);
@@ -155,25 +156,26 @@ export async function verifyComplianceDocumentAction(
     }
   }
 
-  await db.complianceDocument.updateMany({
-    where: { id: doc.id, tenantId: tenant.id },
-    data: {
-      status: decision,
-      validationSource: validationSource ?? null,
-      verifiedById: user.id,
-      verifiedAt: now,
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "compliance.document.verify",
-    entity: "ComplianceDocument",
-    entityId: doc.id,
-    before: { status: doc.status },
-    after: { status: decision },
+  await db.$transaction(async (tx) => {
+    await tx.complianceDocument.updateMany({
+      where: { id: doc.id, tenantId: tenant.id },
+      data: {
+        status: decision,
+        validationSource: validationSource ?? null,
+        verifiedById: user.id,
+        verifiedAt: now,
+      },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "compliance.document.verify",
+      entity: "ComplianceDocument",
+      entityId: doc.id,
+      before: { status: doc.status },
+      after: { status: decision },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/compliance`);

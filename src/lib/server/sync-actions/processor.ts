@@ -141,16 +141,16 @@ async function processAction(ctx: SyncCtx, action: SyncAction): Promise<SyncActi
       const result = await entry.handler(ctx, recordToFormData(action.formData), tx);
       if (!result.ok) throw new HandlerRefused(result);
       await tx.syncActionReceipt.update({ where: receiptKey(ctx, action), data: { resultEntityId: result.entityId } });
+      await audit({
+        tenantId: ctx.tenantId,
+        actorId: ctx.userId,
+        actorRole: ctx.role,
+        entityId: result.entityId,
+        ...result.audit,
+      }, tx);
       return result;
     });
 
-    await audit({
-      tenantId: ctx.tenantId,
-      actorId: ctx.userId,
-      actorRole: ctx.role,
-      entityId: done.entityId,
-      ...done.audit,
-    });
     await done.afterCommit?.();
     return outcome(action, "ACCEPTED", { serverEntityId: done.entityId });
   } catch (error) {

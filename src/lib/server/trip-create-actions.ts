@@ -115,6 +115,24 @@ export async function createTripByOperationsAction(
             scheduledAt,
             initialNote: "Servicio programado por su transportista.",
           });
+          await audit({
+            tenantId: tenant.id,
+            actorId: user.id,
+            actorRole: membership.role,
+            action: "service_request.create",
+            entity: "ServiceRequest",
+            entityId: request.id,
+            after: { reference: requestReference, source: input.source, status: "CONVERTED", customerAccountId: customer.id },
+          }, tx);
+          await audit({
+            tenantId: tenant.id,
+            actorId: user.id,
+            actorRole: membership.role,
+            action: "trip.create",
+            entity: "Trip",
+            entityId: trip.id,
+            after: { reference: trip.reference, source: input.source, status: "CONFIRMED", scheduledAt },
+          }, tx);
           return { requestId: request.id, requestReference, tripId: trip.id, tripReference: trip.reference };
         },
         { timeout: 15_000, maxWait: 5_000 },
@@ -132,24 +150,6 @@ export async function createTripByOperationsAction(
   }
   if (!created) return actionError("Otro usuario registró un viaje al mismo tiempo. Intente de nuevo.");
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "service_request.create",
-    entity: "ServiceRequest",
-    entityId: created.requestId,
-    after: { reference: created.requestReference, source: input.source, status: "CONVERTED", customerAccountId: customer.id },
-  });
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "trip.create",
-    entity: "Trip",
-    entityId: created.tripId,
-    after: { reference: created.tripReference, source: input.source, status: "CONFIRMED", scheduledAt },
-  });
   await sendLocalNotification({
     tenantId: tenant.id,
     customerAccountId: customer.id,

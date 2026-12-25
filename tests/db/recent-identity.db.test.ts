@@ -64,6 +64,7 @@ import { idleActionResult } from "@/lib/server/action-result";
 import { loginAction, transitionTripAction } from "@/lib/server/actions";
 import { setExternalAiConsentAction, toggleAiSettingAction } from "@/lib/server/ai-actions";
 import { signIn } from "@/lib/server/auth";
+import { pruneExpiredRecords } from "@/lib/server/cron-maintenance";
 import { annulBillingMarkAction } from "@/lib/server/billing-actions";
 import { hashPassword } from "@/lib/server/crypto";
 import { createCustomerUserAction, setCustomerAccessActiveAction } from "@/lib/server/customer-user-actions";
@@ -738,5 +739,29 @@ describe("activar el segundo factor", () => {
     const setup = await setupMfaAction();
     if (!("secret" in setup) || !setup.secret) throw new Error("sin secreto");
     expect(await activateMfaAction(null, form({ code: codeFor(setup.secret) }))).toHaveProperty("recoveryCodes");
+  });
+});
+
+describe("purga de constancias viejas", () => {
+  it("borra las de hace más de un día y conserva las que todavía pueden contar", async () => {
+    const who = await member("TENANT_ADMIN");
+    const sessionId = await sessionIdOf(who.token);
+    const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3_600_000);
+    const row = (data: { createdAt: Date; expiresAt: Date; completedAt: Date | null }) =>
+      db.mfaChallenge.create({ data: { userId: who.userId, sessionId, purpose: "reauth", ...data } });
+    const oldDone = await row({ createdAt: at(30), expiresAt: at(30), completedAt: at(30) });
+    const oldPending = await row({ createdAt: at(30), expiresAt: at(29), completedAt: null });
+    const fresh = await row({ createdAt: at(0), expiresAt: at(0), completedAt: at(0) });
+    const today = await row({ createdAt: at(23), expiresAt: at(23), completedAt: at(23) });
+    // Un desafío antiguo completado hace poco sigue siendo una constancia vigente.
+    const lateDone = await row({ createdAt: at(30), expiresAt: at(30), completedAt: at(0) });
+
+    const summary = await pruneExpiredRecords();
+
+    expect(summary.mfaChallenges).toBeGreaterThanOrEqual(2);
+    const left = await db.mfaChallenge.findMany({ where: { userId: who.userId }, select: { id: true } });
+    expect(left.map((r) => r.id).sort()).toEqual([fresh.id, today.id, lateDone.id].sort());
+    expect(left.map((r) => r.id)).not.toContain(oldDone.id);
+    expect(left.map((r) => r.id)).not.toContain(oldPending.id);
   });
 });

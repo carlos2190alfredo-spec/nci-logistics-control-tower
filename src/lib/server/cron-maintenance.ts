@@ -20,7 +20,7 @@ import { pruneExpiredRateLimits } from "@/lib/server/rate-limit";
  * Vercel no tiene procesos en segundo plano, asi que lo que antes dependia de "llamado
  * ocasionalmente" vive aqui:
  *  1. Reescanear archivos que quedaron en cuarentena porque el antivirus no estaba disponible.
- *  2. Purgar buckets de rate limit y recibos offline vencidos.
+ *  2. Purgar buckets de rate limit, recibos offline, desafíos de segundo factor y demás registros vencidos.
  *  3. Ejecutar los health checks y levantar/resolver la alerta operativa.
  *  4. Reintentar los correos que no salieron.
  *  5. Avisar si el último respaldo programado correcto es demasiado viejo.
@@ -39,6 +39,12 @@ export const RESCAN_BATCH_SIZE = 25;
 export const RESCAN_TIME_BUDGET_MS = 15_000;
 
 export const HEALTH_ALERT_DEDUPE_KEY = "health.unhealthy";
+
+/**
+ * Margen antes de borrar una fila de `mfa_challenges` (ADR-078). La constancia de identidad vale
+ * `RECENT_IDENTITY_MINUTES` (15 min); pasado un día ya no decide nada. La historia queda en `audit_logs`.
+ */
+export const MFA_CHALLENGE_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 export type RescanSummary = {
   /** Archivos elegibles en total (pueden ser mas que el lote de esta corrida). */
@@ -68,6 +74,8 @@ export type PruneSummary = {
   trackingLinks?: number | null;
   /** Desafíos de llaves de acceso ya vencidos (ADR-074). */
   passkeyChallenges?: number | null;
+  /** Constancias de identidad y desafíos de segundo factor de hace más de un día (ADR-078). */
+  mfaChallenges?: number | null;
 };
 
 export type HealthTaskSummary = {
@@ -354,7 +362,8 @@ async function countOrNull(label: string, fn: () => Promise<number>): Promise<nu
 /** Purga registros con vencimiento propio que ninguna ruta limpiaba (crecen sin limite). */
 export async function pruneExpiredRecords(now: Date = new Date()): Promise<PruneSummary> {
   const db = getDb();
-  const [rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, passkeyChallenges, livePositions] = await Promise.all([
+  const mfaCutoff = new Date(now.getTime() - MFA_CHALLENGE_RETENTION_MS);
+  const [rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, passkeyChallenges, livePositions, mfaChallenges] = await Promise.all([
     countOrNull("rate_limit_buckets", () => pruneExpiredRateLimits()),
     countOrNull(
       "offline_command_receipts",
@@ -381,8 +390,22 @@ export async function pruneExpiredRecords(now: Date = new Date()): Promise<Prune
       "trip_live_positions",
       async () => (await db.tripLivePosition.deleteMany({ where: { capturedAt: { lt: liveLocationPurgeCutoff(now) } } })).count,
     ),
+    // Solo filas que ya no pueden autorizar nada: creadas, vencidas y (si se completaron) completadas antes del corte.
+    countOrNull(
+      "mfa_challenges",
+      async () =>
+        (
+          await db.mfaChallenge.deleteMany({
+            where: {
+              createdAt: { lt: mfaCutoff },
+              expiresAt: { lt: mfaCutoff },
+              OR: [{ completedAt: null }, { completedAt: { lt: mfaCutoff } }],
+            },
+          })
+        ).count,
+    ),
   ]);
-  return { rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, passkeyChallenges, livePositions };
+  return { rateLimitBuckets, offlineReceipts, syncReceipts, tripPositions, trackingLinks, passkeyChallenges, livePositions, mfaChallenges };
 }
 
 /** Ejecuta los health checks (datos frescos, sin cache) y levanta o resuelve la alerta. */

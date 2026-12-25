@@ -78,7 +78,7 @@ export async function reassignInRouteAction(
     | { kind: "conflict"; reference: string; resource: string }
     | { kind: "unavailable"; names: string }
     | { kind: "maintenance"; codes: string }
-    | { kind: "ok"; status: TripStatus };
+    | { kind: "ok" };
   const outcome: Outcome = await db.$transaction(async (tx) => {
     // Mismo orden de bloqueo que la asignación (viaje -> vehículo -> equipo -> conductor).
     const locked = await tx.$queryRaw<{ status: TripStatus; driver_id: string | null; vehicle_id: string | null; equipment_id: string | null }[]>`
@@ -126,7 +126,17 @@ export async function reassignInRouteAction(
         visibleToCustomer: false,
       },
     });
-    return { kind: "ok", status: trip.status };
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "trip.reassign_in_route",
+      entity: "Trip",
+      entityId: trip.id,
+      before: { status: trip.status, driverId: trip.driverId, vehicleId: trip.vehicleId, equipmentId: trip.equipmentId },
+      after: { status: trip.status, driverId: driver.id, vehicleId: vehicle.id, equipmentId: equipment?.id ?? null, reason },
+    }, tx);
+    return { kind: "ok" };
   });
 
   if (outcome.kind === "stale") {
@@ -142,16 +152,6 @@ export async function reassignInRouteAction(
     );
   }
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "trip.reassign_in_route",
-    entity: "Trip",
-    entityId: trip.id,
-    before: { status: trip.status, driverId: trip.driverId, vehicleId: trip.vehicleId, equipmentId: trip.equipmentId },
-    after: { status: outcome.status, driverId: driver.id, vehicleId: vehicle.id, equipmentId: equipment?.id ?? null, reason },
-  });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk(`Cambio guardado: ${trip.reference} sigue en "${tripStatusLabel[trip.status]}".${gates.unverifiedNotice}`);

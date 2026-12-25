@@ -140,6 +140,16 @@ export async function createTenantFullAction(_previous: ActionResult, formData: 
         data: { tenantId: t.id, userId: ou.id, role: "TENANT_OWNER" },
       });
 
+      // La constancia entra con el alta: queda registrada aunque el correo de abajo falle o la función se corte.
+      await audit({
+        actorId: user.id,
+        actorRole: user.platformRole,
+        action: "tenant.create",
+        entity: "Tenant",
+        entityId: t.id,
+        after: { ...parsed, ownerUserId: ou.id, ownerAccountPlan: ownerPlan.action },
+      }, tx);
+
       return { tenant: t, ownerUser: ou, ownerIsNew: isNew };
     });
   };
@@ -152,17 +162,6 @@ export async function createTenantFullAction(_previous: ActionResult, formData: 
     return actionError(message, { fieldErrors: { slug: message } });
   }
   const { tenant, ownerUser, ownerIsNew } = createdTenant;
-
-  // La auditoria va ANTES del correo: el tenant ya esta confirmado y debe quedar
-  // registrado aunque el envio falle o la funcion se corte por tiempo.
-  await audit({
-    actorId: user.id,
-    actorRole: user.platformRole,
-    action: "tenant.create",
-    entity: "Tenant",
-    entityId: tenant.id,
-    after: { ...parsed, ownerUserId: ownerUser.id, ownerAccountPlan: ownerPlan.action },
-  });
 
   const welcome = await sendOwnerWelcomeMail({
     tenantId: tenant.id,
@@ -221,29 +220,30 @@ export async function updateTenantAction(
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
 
-  const updated = await db.tenant.update({
-    where: { id: tenantId },
-    data: {
-      name: parsed.name,
-      legalName: parsed.legalName,
-      country: parsed.country ?? existing.country,
-      currency: parsed.currency ?? existing.currency,
-      contactName: parsed.contactName || null,
-      contactEmail: parsed.contactEmail || null,
-      contactPhone: parsed.contactPhone || null,
-      taxId: parsed.taxId || null,
-      internalNotes: parsed.internalNotes || null,
-    },
-  });
-
-  await audit({
-    actorId: user.id,
-    actorRole: user.platformRole,
-    action: "tenant.update",
-    entity: "Tenant",
-    entityId: tenantId,
-    before: existing,
-    after: updated,
+  await db.$transaction(async (tx) => {
+    const updated = await tx.tenant.update({
+      where: { id: tenantId },
+      data: {
+        name: parsed.name,
+        legalName: parsed.legalName,
+        country: parsed.country ?? existing.country,
+        currency: parsed.currency ?? existing.currency,
+        contactName: parsed.contactName || null,
+        contactEmail: parsed.contactEmail || null,
+        contactPhone: parsed.contactPhone || null,
+        taxId: parsed.taxId || null,
+        internalNotes: parsed.internalNotes || null,
+      },
+    });
+    await audit({
+      actorId: user.id,
+      actorRole: user.platformRole,
+      action: "tenant.update",
+      entity: "Tenant",
+      entityId: tenantId,
+      before: existing,
+      after: updated,
+    }, tx);
   });
   revalidatePath("/platform/tenants");
   redirect(`/platform/tenants/${tenantId}`);
@@ -267,22 +267,23 @@ export async function changeTenantStatusAction(_previous: ActionResult, formData
   if (!newStatus) return idleActionResult;
 
   const now = new Date();
-  const updated = await db.tenant.update({
-    where: { id: tenantId },
-    data: {
-      status: newStatus,
-      archivedAt: newStatus === "ARCHIVED" ? now : null,
-    },
-  });
-
-  await audit({
-    actorId: user.id,
-    actorRole: user.platformRole,
-    action: `tenant.${action}`,
-    entity: "Tenant",
-    entityId: tenantId,
-    before: { status: tenant.status },
-    after: { status: updated.status },
+  await db.$transaction(async (tx) => {
+    const updated = await tx.tenant.update({
+      where: { id: tenantId },
+      data: {
+        status: newStatus,
+        archivedAt: newStatus === "ARCHIVED" ? now : null,
+      },
+    });
+    await audit({
+      actorId: user.id,
+      actorRole: user.platformRole,
+      action: `tenant.${action}`,
+      entity: "Tenant",
+      entityId: tenantId,
+      before: { status: tenant.status },
+      after: { status: updated.status },
+    }, tx);
   });
   revalidatePath("/platform/tenants");
   revalidatePath(`/platform/tenants/${tenantId}`);
@@ -305,19 +306,20 @@ export async function changeTenantPlanAction(_previous: ActionResult, formData: 
   if (!newPlan) return actionError("El plan no existe.");
   if (tenant.planId === newPlan.id) return idleActionResult;
 
-  await db.tenant.update({
-    where: { id: tenantId },
-    data: { planId: newPlan.id },
-  });
-
-  await audit({
-    actorId: user.id,
-    actorRole: user.platformRole,
-    action: "tenant.change_plan",
-    entity: "Tenant",
-    entityId: tenantId,
-    before: { plan: tenant.plan.code },
-    after: { plan: planCode },
+  await db.$transaction(async (tx) => {
+    await tx.tenant.update({
+      where: { id: tenantId },
+      data: { planId: newPlan.id },
+    });
+    await audit({
+      actorId: user.id,
+      actorRole: user.platformRole,
+      action: "tenant.change_plan",
+      entity: "Tenant",
+      entityId: tenantId,
+      before: { plan: tenant.plan.code },
+      after: { plan: planCode },
+    }, tx);
   });
   revalidatePath("/platform/tenants");
   revalidatePath(`/platform/tenants/${tenantId}`);

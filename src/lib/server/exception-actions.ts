@@ -43,32 +43,33 @@ export async function approveComplianceExceptionAction(
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
 
-  const created = await getDb().complianceException.create({
-    data: {
+  await getDb().$transaction(async (tx) => {
+    const created = await tx.complianceException.create({
+      data: {
+        tenantId: tenant.id,
+        gate: parsed.gate,
+        scope: parsed.scope,
+        targetKey: parsed.targetKey,
+        justification: parsed.justification,
+        evidenceRef: parsed.evidenceRef ?? null,
+        expiresAt: parsed.expiresAt ? parseTenantLocal(parsed.expiresAt) : null,
+        approverId: user.id,
+      },
+    });
+    await audit({
       tenantId: tenant.id,
-      gate: parsed.gate,
-      scope: parsed.scope,
-      targetKey: parsed.targetKey,
-      justification: parsed.justification,
-      evidenceRef: parsed.evidenceRef ?? null,
-      expiresAt: parsed.expiresAt ? parseTenantLocal(parsed.expiresAt) : null,
-      approverId: user.id,
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "compliance.exception.approve",
-    entity: "ComplianceException",
-    entityId: created.id,
-    after: {
-      gate: parsed.gate,
-      scope: parsed.scope,
-      targetKey: parsed.targetKey,
-      expiresAt: parsed.expiresAt ?? null,
-    },
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "compliance.exception.approve",
+      entity: "ComplianceException",
+      entityId: created.id,
+      after: {
+        gate: parsed.gate,
+        scope: parsed.scope,
+        targetKey: parsed.targetKey,
+        expiresAt: parsed.expiresAt ?? null,
+      },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/compliance`);
@@ -92,18 +93,19 @@ export async function revokeComplianceExceptionAction(tenantSlug: string, _previ
   if (!existing) return actionError("La excepción no existe en su empresa.");
   if (existing.revokedAt) redirect(`/t/${tenantSlug}/compliance`);
 
-  await getDb().complianceException.update({
-    where: { id: exceptionId },
-    data: { revokedAt: new Date(), revokedById: user.id },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "compliance.exception.revoke",
-    entity: "ComplianceException",
-    entityId: exceptionId,
+  await getDb().$transaction(async (tx) => {
+    await tx.complianceException.update({
+      where: { id: exceptionId },
+      data: { revokedAt: new Date(), revokedById: user.id },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "compliance.exception.revoke",
+      entity: "ComplianceException",
+      entityId: exceptionId,
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/compliance`);

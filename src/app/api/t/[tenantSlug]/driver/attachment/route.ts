@@ -206,25 +206,32 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
     });
 
     if (result.objectKey) {
-      await db.document.create({
-        data: {
-          tenantId: tenant.id,
-          customerAccountId: (await db.trip.findUniqueOrThrow({ where: { id: trip.id }, select: { customerAccountId: true } })).customerAccountId,
-          tripId: trip.id,
-          filename,
-          mimeType,
-          sizeBytes: result.sizeBytes,
-          bucket: getStorageBucket(),
-          objectKey: result.objectKey,
-          // La evidencia nace INTERNAL: operaciones la revisa y solo submitProofAction /
-          // approveProofAction la liga a la prueba y la publican al cliente.
-          visibility: EVIDENCE_DOCUMENT_VISIBILITY,
-          uploadedById: user.id,
-          // Llegó con la evidencia ya enviada: entra en la misma revisión, marcada en la tarjeta.
-          proofId: lateProofId,
-        },
+      const objectKey = result.objectKey;
+      const tripId = trip.id;
+      const { customerAccountId } = await db.trip.findUniqueOrThrow({ where: { id: tripId }, select: { customerAccountId: true } });
+      // El documento y la constancia de una foto tardía se confirman juntos; si fallan, el recibo queda FAILED y el
+      // teléfono puede reintentar.
+      await db.$transaction(async (tx) => {
+        await tx.document.create({
+          data: {
+            tenantId: tenant.id,
+            customerAccountId,
+            tripId,
+            filename,
+            mimeType,
+            sizeBytes: result.sizeBytes,
+            bucket: getStorageBucket(),
+            objectKey,
+            // La evidencia nace INTERNAL: operaciones la revisa y solo submitProofAction /
+            // approveProofAction la liga a la prueba y la publican al cliente.
+            visibility: EVIDENCE_DOCUMENT_VISIBILITY,
+            uploadedById: user.id,
+            // Llegó con la evidencia ya enviada: entra en la misma revisión, marcada en la tarjeta.
+            proofId: lateProofId,
+          },
+        });
+        if (late) await recordLatePhoto({ tenantId: tenant.id, tripId, userId: user.id, userRole: membership.role, fileAttachmentId: result.fileAttachmentId }, tx);
       });
-      if (late) await recordLatePhoto({ tenantId: tenant.id, tripId: trip.id, userId: user.id, userRole: membership.role, fileAttachmentId: result.fileAttachmentId });
     }
 
     logger.info("attachment upload complete", {

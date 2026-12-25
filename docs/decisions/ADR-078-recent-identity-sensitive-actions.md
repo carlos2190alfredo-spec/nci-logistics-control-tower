@@ -64,7 +64,9 @@ conductores y avanza pasos del conductor, que no incluyen cancelar.
 ## Consecuencias
 - Cancelar un viaje desde la oficina puede pedir un código o contraseña si la persona entró hace más de 15 minutos.
 - Desactivar a alguien con urgencia también lo pide.
-- `mfa_challenges` guarda una fila por acceso y por confirmación; no se purgan todavía.
+- `mfa_challenges` guarda una fila por acceso y por confirmación. El mantenimiento diario borra las que llevan más
+  de 24 horas creadas, vencidas y (si se completaron) completadas (`pruneExpiredRecords`, `MFA_CHALLENGE_RETENTION_MS`).
+  La constancia solo vale 15 minutos y la historia de accesos y confirmaciones queda en `audit_logs`. No pide migración.
 - Las sesiones abiertas antes del despliegue no tienen constancia: la primera acción delicada la pedirá.
 - Una acción delicada nueva debe llamar a `requireRecentIdentity()` y añadirse a la lista de
   `src/lib/server/recent-identity.test.ts`.

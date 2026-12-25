@@ -44,22 +44,26 @@ export async function followUpIncidentAction(
   }
 
   // El estado leído va en el WHERE: si otra persona la cambió entretanto, no se pisa su nota.
-  const updated = await db.incident.updateMany({
-    where: { id: incident.id, tenantId: tenant.id, status: incident.status },
-    data: { status, resolution: note },
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.incident.updateMany({
+      where: { id: incident.id, tenantId: tenant.id, status: incident.status },
+      data: { status, resolution: note },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: status === "RESOLVED" ? "incident.resolve" : "incident.attend",
+      entity: "Incident",
+      entityId: incident.id,
+      before: { status: incident.status, note: incident.resolution },
+      after: { status, note },
+    }, tx);
+    return true;
   });
-  if (updated.count === 0) return actionError("La incidencia ya cambió de estado. Recargue la página.");
+  if (!updated) return actionError("La incidencia ya cambió de estado. Recargue la página.");
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: status === "RESOLVED" ? "incident.resolve" : "incident.attend",
-    entity: "Incident",
-    entityId: incident.id,
-    before: { status: incident.status, note: incident.resolution },
-    after: { status, note },
-  });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/portal`);
   return actionOk(`Incidencia marcada como «${incidentFollowUpLabel[status]}».`);
@@ -85,22 +89,26 @@ async function reviewCustomerMessage(access: ReviewAccess, tenantSlug: string, i
 
   const publish = message !== null;
   // La condición de «pendiente» va en el WHERE: de dos revisiones a la vez solo entra una.
-  const updated = await db.incident.updateMany({
-    where: { id: incident.id, tenantId: tenant.id, ...PENDING_CUSTOMER_MESSAGE_WHERE },
-    data: publish ? { customerMessage: message, visibleToCustomer: true } : { customerMessage: null },
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.incident.updateMany({
+      where: { id: incident.id, tenantId: tenant.id, ...PENDING_CUSTOMER_MESSAGE_WHERE },
+      data: publish ? { customerMessage: message, visibleToCustomer: true } : { customerMessage: null },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: publish ? "incident.message.approve" : "incident.message.discard",
+      entity: "Incident",
+      entityId: incident.id,
+      before: { customerMessage: incident.customerMessage, visibleToCustomer: false },
+      after: { customerMessage: message, visibleToCustomer: publish },
+    }, tx);
+    return true;
   });
-  if (updated.count === 0) return actionError(ALREADY_REVIEWED);
+  if (!updated) return actionError(ALREADY_REVIEWED);
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: publish ? "incident.message.approve" : "incident.message.discard",
-    entity: "Incident",
-    entityId: incident.id,
-    before: { customerMessage: incident.customerMessage, visibleToCustomer: false },
-    after: { customerMessage: message, visibleToCustomer: publish },
-  });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/portal`);
   return actionOk(publish ? "Mensaje publicado: el cliente ya lo ve." : "Mensaje descartado: el cliente no lo verá.");

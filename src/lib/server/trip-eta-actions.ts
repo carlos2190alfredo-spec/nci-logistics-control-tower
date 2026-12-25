@@ -41,22 +41,26 @@ export async function setTripEtaAction(
   if (eta && eta < trip.scheduledAt) return actionError("La llegada no puede ser anterior a la hora programada del viaje.");
 
   // Bloqueo optimista: si el viaje avanzó a un estado sin ETA desde la lectura, no se escribe nada.
-  const result = await db.trip.updateMany({
-    where: { id: trip.id, tenantId: tenant.id, status: { in: [...ETA_EDITABLE_TRIP_STATUSES] } },
-    data: { eta },
+  const saved = await db.$transaction(async (tx) => {
+    const result = await tx.trip.updateMany({
+      where: { id: trip.id, tenantId: tenant.id, status: { in: [...ETA_EDITABLE_TRIP_STATUSES] } },
+      data: { eta },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "trip.eta.update",
+      entity: "Trip",
+      entityId: trip.id,
+      before: { eta: trip.eta },
+      after: { eta },
+    }, tx);
+    return true;
   });
-  if (result.count === 0) return actionError("El viaje cambió de estado mientras trabajaba. No se aplicaron cambios.");
+  if (!saved) return actionError("El viaje cambió de estado mientras trabajaba. No se aplicaron cambios.");
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "trip.eta.update",
-    entity: "Trip",
-    entityId: trip.id,
-    before: { eta: trip.eta },
-    after: { eta },
-  });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/portal`);
   return actionOk(eta ? `${trip.reference}: hora de llegada guardada.` : `${trip.reference}: hora de llegada retirada.`);

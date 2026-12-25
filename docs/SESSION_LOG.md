@@ -1,5 +1,15 @@
 # SESSION LOG
 
+## 2026-12-24 — Pendientes técnicos: auditoría en la transacción, purga y prueba intermitente
+
+- Sesión derivada; rama `claude/pendientes-tecnicos` desde `origin/main` `879588d`, bases locales propias `nci_tx` y `nci_tx_e2e`. Sin tocar la nube.
+- Antes de cambiar, un inventario del código dio 155 llamadas de auditoría y solo una dentro de una transacción.
+- Decisión propia, registrada en ADR-079: los cortes sobre lo propio (cerrar sesión, retirar consentimientos…) no se revierten si la constancia falla; los de administración sí.
+- `ATTACHMENT-E2E-004` se reprodujo fuera de la app con los valores por defecto de Node: 3, 2 y 16 errores `read ECONNRESET` de 200 intentos; con un reintento, 0.
+- Se corrió `test:db` con una sola conexión, como en la nube: 3 fallos en `references.db.test.ts`; dos prueban bloqueos entre dos conexiones por diseño y la tercera, ejecutada sola, pasa.
+
+---
+
 ## 2026-12-24 — El seed respeta las entregas hechas en ensayos
 
 - Sesión derivada; rama `claude/seed-respeta-entregas` desde `main` `b022cad`.

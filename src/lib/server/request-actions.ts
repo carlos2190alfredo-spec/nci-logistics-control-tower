@@ -3,7 +3,7 @@
 import { toRecordId } from "@/lib/ids";
 import { tenantLocalDate } from "@/lib/datetime";
 import { revalidatePath } from "next/cache";
-import type { ServiceRequestStatus } from "@/generated/prisma";
+import type { Prisma, ServiceRequest, ServiceRequestStatus } from "@/generated/prisma";
 import { MIN_REASON_LENGTH } from "@/lib/domain/state-machine";
 import { canApplyRequestAction, requestTransitions, type RequestAction } from "@/lib/domain/request-state-machine";
 import { REQUEST_OPERATIONS_ROLES } from "@/lib/domain/request-roles";
@@ -77,7 +77,17 @@ export async function confirmRequestAsTripAction(
       // Referencia por MAXIMO del sufijo bajo el bloqueo del tenant (ADR-038): sin carreras ni
       // dependencia del numero de filas. Todo con `tx`; nada de `getDb()` dentro de la transaccion.
       await lockTenantForCreate(tx, tenant.id);
-      return createTripFromRequest(tx, { tenant, actorId: user.id, request });
+      const created = await createTripFromRequest(tx, { tenant, actorId: user.id, request });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "service_request.convert_to_trip",
+        entity: "Trip",
+        entityId: created.id,
+        after: created,
+      }, tx);
+      return created;
     }, TRIP_CREATION_TX_OPTIONS);
   } catch (error) {
     if (error instanceof StaleStateError) {
@@ -90,15 +100,6 @@ export async function confirmRequestAsTripAction(
     throw error;
   }
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "service_request.convert_to_trip",
-    entity: "Trip",
-    entityId: trip.id,
-    after: trip,
-  });
   await sendLocalNotification({
     tenantId: tenant.id,
     customerAccountId: request.customerAccountId,
@@ -142,19 +143,20 @@ export async function reviewRequestAction(
     requestId: toRecordId(formData.get("requestId")),
     action: decision,
     reason,
+    record: (tx, request) =>
+      audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: decision === "reject" ? "service_request.reject" : "service_request.request_info",
+        entity: "ServiceRequest",
+        entityId: request.id,
+        before: { status: request.status },
+        after: { status: requestTransitions[decision].to, reason },
+      }, tx),
   });
   if (result.status === "error") return result;
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: decision === "reject" ? "service_request.reject" : "service_request.request_info",
-    entity: "ServiceRequest",
-    entityId: result.request.id,
-    before: { status: result.request.status },
-    after: { status: requestTransitions[decision].to, reason },
-  });
   await sendLocalNotification({
     tenantId: tenant.id,
     customerAccountId: result.request.customerAccountId,
@@ -194,19 +196,20 @@ export async function customerRequestAction(
     requestId: toRecordId(formData.get("requestId")),
     action,
     reason: reason || null,
+    record: (tx, request) =>
+      audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: "CUSTOMER_ADMIN",
+        action: `service_request.customer_${action}`,
+        entity: "ServiceRequest",
+        entityId: request.id,
+        before: { status: request.status },
+        after: { status: requestTransitions[action].to, reason: reason || undefined },
+      }, tx),
   });
   if (result.status === "error") return result;
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: "CUSTOMER_ADMIN",
-    action: `service_request.customer_${action}`,
-    entity: "ServiceRequest",
-    entityId: result.request.id,
-    before: { status: result.request.status },
-    after: { status: requestTransitions[action].to, reason: reason || undefined },
-  });
   await sendLocalNotification({
     tenantId: tenant.id,
     customerAccountId: customerAccount.id,
@@ -230,6 +233,8 @@ async function applyRequestTransition(input: {
   requestId: string;
   action: RequestAction;
   reason: string | null;
+  /** Constancia del cambio, en la misma transacción: recibe la solicitud como estaba antes. */
+  record: (tx: Prisma.TransactionClient, request: ServiceRequest) => Promise<void>;
 }) {
   const db = getDb();
   const scope = {
@@ -258,14 +263,18 @@ async function applyRequestTransition(input: {
           .join("\n")
       : undefined;
 
-  const updated = await db.serviceRequest.updateMany({
-    where: { ...scope, status: { in: [...transition.from] } },
-    data: {
-      status: transition.to,
-      // El cliente ve el motivo del rechazo, la pregunta de operaciones o su propio motivo de cancelacion.
-      statusReason: input.action === "provide_info" || input.action === "submit_draft" ? null : input.reason,
-      ...(customerReply ? { customerNotes: customerReply } : {}),
-    },
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.serviceRequest.updateMany({
+      where: { ...scope, status: { in: [...transition.from] } },
+      data: {
+        status: transition.to,
+        // El cliente ve el motivo del rechazo, la pregunta de operaciones o su propio motivo de cancelacion.
+        statusReason: input.action === "provide_info" || input.action === "submit_draft" ? null : input.reason,
+        ...(customerReply ? { customerNotes: customerReply } : {}),
+      },
+    });
+    if (result.count > 0) await input.record(tx, request);
+    return result;
   });
   if (updated.count === 0) {
     const current = await db.serviceRequest.findFirst({ where: scope, select: { status: true } });

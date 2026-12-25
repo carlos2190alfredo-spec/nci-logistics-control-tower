@@ -65,28 +65,29 @@ export async function addFinancialEntryAction(
   // FIN-07: el tipo sale de la categoría; un costo no puede quedar registrado como ingreso.
   const kind = REVENUE_CATEGORIES.includes(parsed.category) ? "INGRESO" : "COSTO";
 
-  const created = await getDb().tripFinancialEntry.create({
-    data: {
+  await getDb().$transaction(async (tx) => {
+    const created = await tx.tripFinancialEntry.create({
+      data: {
+        tenantId: tenant.id,
+        tripId: trip.id,
+        kind,
+        category: parsed.category,
+        amount: parseAmount(parsed.amount)!,
+        currency: BILLING_CURRENCY,
+        billable: parsed.billable,
+        notes: parsed.notes ?? null,
+        createdById: user.id,
+      },
+    });
+    await audit({
       tenantId: tenant.id,
-      tripId: trip.id,
-      kind,
-      category: parsed.category,
-      amount: parseAmount(parsed.amount)!,
-      currency: BILLING_CURRENCY,
-      billable: parsed.billable,
-      notes: parsed.notes ?? null,
-      createdById: user.id,
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "finance.entry.create",
-    entity: "TripFinancialEntry",
-    entityId: created.id,
-    after: { kind, category: parsed.category, amount: Number(parsed.amount) },
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "finance.entry.create",
+      entity: "TripFinancialEntry",
+      entityId: created.id,
+      after: { kind, category: parsed.category, amount: Number(parsed.amount) },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/finance`);
@@ -126,22 +127,25 @@ export async function voidFinancialEntryAction(
   });
   if (!entry) return actionError("La línea no existe en su empresa.");
   // Condicional a que siga vigente: dos pestañas dejan una sola anulación (con su primer motivo).
-  const result = await db.tripFinancialEntry.updateMany({
-    where: { id: entryId, tenantId: tenant.id, voidedAt: null },
-    data: { voidedAt: new Date(), voidedById: user.id, voidReason: parsed.data.reason },
+  const voided = await db.$transaction(async (tx) => {
+    const result = await tx.tripFinancialEntry.updateMany({
+      where: { id: entryId, tenantId: tenant.id, voidedAt: null },
+      data: { voidedAt: new Date(), voidedById: user.id, voidReason: parsed.data.reason },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "finance.entry.void",
+      entity: "TripFinancialEntry",
+      entityId: entryId,
+      before: { tripId: entry.tripId, kind: entry.kind, category: entry.category, amount: Number(entry.amount) },
+      after: { reason: parsed.data.reason },
+    }, tx);
+    return true;
   });
-  if (result.count === 0) return actionError("Esa línea ya estaba anulada.");
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "finance.entry.void",
-    entity: "TripFinancialEntry",
-    entityId: entryId,
-    before: { tripId: entry.tripId, kind: entry.kind, category: entry.category, amount: Number(entry.amount) },
-    after: { reason: parsed.data.reason },
-  });
+  if (!voided) return actionError("Esa línea ya estaba anulada.");
 
   revalidatePath(`/t/${tenantSlug}/finance`);
   // El formulario de la fila desaparece: el aviso va en la URL.

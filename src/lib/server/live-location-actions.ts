@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { LIVE_LOCATION_CONSENT_VERSION } from "@/lib/domain/live-location";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { appUrl } from "@/lib/server/app-url";
-import { audit } from "@/lib/server/audit";
+import { audit, auditAccessCut } from "@/lib/server/audit";
 import { requireTenantRole } from "@/lib/server/auth";
 import {
   acceptLiveConsent,
@@ -27,13 +27,13 @@ export type DeviceCodeResult = ActionResult & { code?: string; url?: string };
 
 const asDriver = (tenantSlug: string) => requireTenantRole(tenantSlug, ["DRIVER"]);
 
-async function auditDriver(
+function driverEntry(
   context: Awaited<ReturnType<typeof asDriver>>,
   action: string,
   entity: string,
   after?: Record<string, unknown>,
 ) {
-  await audit({
+  return {
     tenantId: context.tenant.id,
     actorId: context.user.id,
     actorRole: context.membership.role,
@@ -41,7 +41,7 @@ async function auditDriver(
     entity,
     entityId: context.user.id,
     after,
-  });
+  };
 }
 
 export async function acceptLiveConsentAction(
@@ -52,10 +52,10 @@ export async function acceptLiveConsentAction(
   const context = await asDriver(tenantSlug);
   await requireModuleEnabled(context.tenant.id, "live_position");
 
-  await acceptLiveConsent(context.tenant.id, context.user.id);
-  await auditDriver(context, "live_position.consent.accept", "DriverLiveLocationConsent", {
+  const entry = driverEntry(context, "live_position.consent.accept", "DriverLiveLocationConsent", {
     textVersion: LIVE_LOCATION_CONSENT_VERSION,
   });
+  await acceptLiveConsent(context.tenant.id, context.user.id, (tx) => audit(entry, tx));
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk("Gracias. Se compartirá su ubicación solo durante un viaje en curso. Puede retirarlo cuando quiera.");
 }
@@ -69,7 +69,7 @@ export async function revokeLiveConsentAction(
   const { withdrawn, deletedPositions } = await withdrawLiveConsent(context.tenant.id, context.user.id);
   if (!withdrawn && deletedPositions === 0) return actionError("No había un consentimiento vigente.");
 
-  await auditDriver(context, "live_position.consent.revoke", "DriverLiveLocationConsent", { deletedPositions });
+  await auditAccessCut(driverEntry(context, "live_position.consent.revoke", "DriverLiveLocationConsent", { deletedPositions }));
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk("Consentimiento retirado. Se borraron sus posiciones y se anuló el código de su teléfono.");
 }
@@ -82,7 +82,7 @@ export async function pauseLiveSharingAction(
 ): Promise<ActionResult> {
   const context = await asDriver(tenantSlug);
   if (await setLiveSharingPaused(context.tenant.id, context.user.id, true)) {
-    await auditDriver(context, "live_position.sharing.pause", "DriverLiveLocationConsent");
+    await auditAccessCut(driverEntry(context, "live_position.sharing.pause", "DriverLiveLocationConsent"));
   }
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk("En pausa: no se guarda nada.");
@@ -95,9 +95,8 @@ export async function resumeLiveSharingAction(
 ): Promise<ActionResult> {
   const context = await asDriver(tenantSlug);
   await requireModuleEnabled(context.tenant.id, "live_position");
-  if (await setLiveSharingPaused(context.tenant.id, context.user.id, false)) {
-    await auditDriver(context, "live_position.sharing.resume", "DriverLiveLocationConsent");
-  }
+  const entry = driverEntry(context, "live_position.sharing.resume", "DriverLiveLocationConsent");
+  await setLiveSharingPaused(context.tenant.id, context.user.id, false, (tx) => audit(entry, tx));
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk("Compartiendo de nuevo.");
 }
@@ -118,8 +117,8 @@ export async function createDeviceCodeAction(
 
   // La URL primero: si la aplicación no la tiene configurada, el código anterior no se anula en vano.
   const url = appUrl("/api/live-location/device");
-  const code = await createDeviceCode(tenant.id, user.id);
-  await auditDriver(context, "live_position.device.create", "DriverLocationDevice");
+  const entry = driverEntry(context, "live_position.device.create", "DriverLocationDevice");
+  const code = await createDeviceCode(tenant.id, user.id, (tx) => audit(entry, tx));
   revalidatePath(`/t/${tenantSlug}/driver`);
   return { ...actionOk("Código creado. Cópielo ahora: no se vuelve a mostrar."), code, url };
 }
@@ -132,7 +131,7 @@ export async function removeDeviceCodeAction(
   const context = await asDriver(tenantSlug);
   if (!(await removeDeviceCode(context.tenant.id, context.user.id))) return actionError("No había un código activo.");
 
-  await auditDriver(context, "live_position.device.remove", "DriverLocationDevice");
+  await auditAccessCut(driverEntry(context, "live_position.device.remove", "DriverLocationDevice"));
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk("Código anulado. Ese teléfono ya no puede enviar su ubicación.");
 }

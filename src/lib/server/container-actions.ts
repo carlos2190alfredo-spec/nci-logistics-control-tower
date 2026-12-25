@@ -67,40 +67,42 @@ export async function createContainerAction(
 
   let created;
   try {
-    created = await getDb().container.create({
-      data: {
+    created = await getDb().$transaction(async (tx) => {
+      const container = await tx.container.create({
+        data: {
+          tenantId: tenant.id,
+          reference: parsed.reference,
+          operationType: parsed.operationType,
+          size: parsed.size,
+          type: parsed.type,
+          containerNumber: parsed.containerNumber ?? null,
+          shippingLine: parsed.shippingLine ?? null,
+          terminal: parsed.terminal ?? null,
+          booking: parsed.booking ?? null,
+          sealNumber: parsed.sealNumber ?? null,
+          demurrageFreeDays: parseFreeDays(parsed.demurrageFreeDays ?? "") ?? null,
+          detentionFreeDays: parseFreeDays(parsed.detentionFreeDays ?? "") ?? null,
+          returnDeadline: parseDate(parsed.returnDeadline),
+          notes: parsed.notes ?? null,
+          status: "SOLICITUD_RECIBIDA",
+        },
+      });
+      await audit({
         tenantId: tenant.id,
-        reference: parsed.reference,
-        operationType: parsed.operationType,
-        size: parsed.size,
-        type: parsed.type,
-        containerNumber: parsed.containerNumber ?? null,
-        shippingLine: parsed.shippingLine ?? null,
-        terminal: parsed.terminal ?? null,
-        booking: parsed.booking ?? null,
-        sealNumber: parsed.sealNumber ?? null,
-        demurrageFreeDays: parseFreeDays(parsed.demurrageFreeDays ?? "") ?? null,
-        detentionFreeDays: parseFreeDays(parsed.detentionFreeDays ?? "") ?? null,
-        returnDeadline: parseDate(parsed.returnDeadline),
-        notes: parsed.notes ?? null,
-        status: "SOLICITUD_RECIBIDA",
-      },
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "container.create",
+        entity: "Container",
+        entityId: container.id,
+        after: { reference: parsed.reference, operationType: parsed.operationType },
+      }, tx);
+      return container;
     });
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     const message = "Ya existe un contenedor con esa referencia.";
     return actionError(message, { fieldErrors: { reference: message } });
   }
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "container.create",
-    entity: "Container",
-    entityId: created.id,
-    after: { reference: parsed.reference, operationType: parsed.operationType },
-  });
 
   revalidatePath(`/t/${tenantSlug}/containers`);
   redirect(`/t/${tenantSlug}/containers/${created.id}`);
@@ -136,23 +138,24 @@ export async function transitionContainerAction(tenantSlug: string, _previous: A
   }
 
   const stampField = dateStampForStatus(nextStatus);
-  await getDb().container.update({
-    where: { id: parsed.containerId },
-    data: {
-      status: nextStatus,
-      ...(stampField && !container[stampField] ? { [stampField]: new Date() } : {}),
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "container.transition",
-    entity: "Container",
-    entityId: parsed.containerId,
-    before: { status: container.status },
-    after: { status: nextStatus },
+  await getDb().$transaction(async (tx) => {
+    await tx.container.update({
+      where: { id: parsed.containerId },
+      data: {
+        status: nextStatus,
+        ...(stampField && !container[stampField] ? { [stampField]: new Date() } : {}),
+      },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "container.transition",
+      entity: "Container",
+      entityId: parsed.containerId,
+      before: { status: container.status },
+      after: { status: nextStatus },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/containers/${parsed.containerId}`);
@@ -192,20 +195,21 @@ export async function setContainerReleaseAction(tenantSlug: string, _previous: A
   });
   if (!container) return actionError("El contenedor no existe en su empresa.");
 
-  await getDb().container.update({
-    where: { id: parsed.containerId },
-    data: { releaseStatus: parsed.releaseStatus },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "container.release.update",
-    entity: "Container",
-    entityId: parsed.containerId,
-    before: { releaseStatus: container.releaseStatus },
-    after: { releaseStatus: parsed.releaseStatus, reason: parsed.reason ?? null },
+  await getDb().$transaction(async (tx) => {
+    await tx.container.update({
+      where: { id: parsed.containerId },
+      data: { releaseStatus: parsed.releaseStatus },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "container.release.update",
+      entity: "Container",
+      entityId: parsed.containerId,
+      before: { releaseStatus: container.releaseStatus },
+      after: { releaseStatus: parsed.releaseStatus, reason: parsed.reason ?? null },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/containers/${parsed.containerId}`);
@@ -251,29 +255,30 @@ export async function addContainerChargeAction(
         ? (container.detentionFreeDays ?? container.freeDays)
         : null;
 
-  const created = await getDb().containerCharge.create({
-    data: {
+  await getDb().$transaction(async (tx) => {
+    const created = await tx.containerCharge.create({
+      data: {
+        tenantId: tenant.id,
+        containerId: parsed.containerId,
+        type: parsed.type,
+        freeDays: parseFreeDays(parsed.freeDays ?? "") ?? contracted ?? 0,
+        ratePerDay: parseAmount(parsed.ratePerDay),
+        currency: "USD",
+        startAt: parseDate(parsed.startAt),
+        billable: parsed.billable,
+        notes: parsed.notes ?? null,
+        status: "PROYECTADO",
+      },
+    });
+    await audit({
       tenantId: tenant.id,
-      containerId: parsed.containerId,
-      type: parsed.type,
-      freeDays: parseFreeDays(parsed.freeDays ?? "") ?? contracted ?? 0,
-      ratePerDay: parseAmount(parsed.ratePerDay),
-      currency: "USD",
-      startAt: parseDate(parsed.startAt),
-      billable: parsed.billable,
-      notes: parsed.notes ?? null,
-      status: "PROYECTADO",
-    },
-  });
-
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "container.charge.create",
-    entity: "ContainerCharge",
-    entityId: created.id,
-    after: { type: parsed.type, billable: parsed.billable },
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "container.charge.create",
+      entity: "ContainerCharge",
+      entityId: created.id,
+      after: { type: parsed.type, billable: parsed.billable },
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/containers/${parsed.containerId}`);
@@ -315,22 +320,24 @@ export async function saveContainerDatesAction(
   }
 
   const data = { ...parsed.dates, demurrageFreeDays, detentionFreeDays };
-  await db.container.updateMany({ where: { id: container.id, tenantId: tenant.id }, data });
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "container.dates.update",
-    entity: "Container",
-    entityId: container.id,
-    before: {
-      availableAt: container.availableAt,
-      gateOutAt: container.gateOutAt,
-      emptyReturnedAt: container.emptyReturnedAt,
-      demurrageFreeDays: container.demurrageFreeDays,
-      detentionFreeDays: container.detentionFreeDays,
-    },
-    after: data,
+  await db.$transaction(async (tx) => {
+    await tx.container.updateMany({ where: { id: container.id, tenantId: tenant.id }, data });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "container.dates.update",
+      entity: "Container",
+      entityId: container.id,
+      before: {
+        availableAt: container.availableAt,
+        gateOutAt: container.gateOutAt,
+        emptyReturnedAt: container.emptyReturnedAt,
+        demurrageFreeDays: container.demurrageFreeDays,
+        detentionFreeDays: container.detentionFreeDays,
+      },
+      after: data,
+    }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/containers/${container.id}`);
@@ -374,26 +381,30 @@ export async function closeContainerChargeAction(
         ? charge.container.emptyReturnedAt
         : null;
 
-  const closed = await db.containerCharge.updateMany({
-    where: { id: charge.id, tenantId: tenant.id, status: { in: ["PROYECTADO", "EN_CURSO"] } },
-    data: {
-      status: "CERRADO",
-      endAt: charge.endAt ?? clockEnd ?? now,
-      projectedAmount: computed?.amount ?? null,
-      actualAmount,
-    },
+  const closed = await db.$transaction(async (tx) => {
+    const result = await tx.containerCharge.updateMany({
+      where: { id: charge.id, tenantId: tenant.id, status: { in: ["PROYECTADO", "EN_CURSO"] } },
+      data: {
+        status: "CERRADO",
+        endAt: charge.endAt ?? clockEnd ?? now,
+        projectedAmount: computed?.amount ?? null,
+        actualAmount,
+      },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "container.charge.close",
+      entity: "ContainerCharge",
+      entityId: charge.id,
+      before: { status: charge.status },
+      after: { status: "CERRADO", actualAmount: String(actualAmount) },
+    }, tx);
+    return true;
   });
-  if (closed.count === 0) return actionError("El cargo ya estaba cerrado.");
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: membership.role,
-    action: "container.charge.close",
-    entity: "ContainerCharge",
-    entityId: charge.id,
-    before: { status: charge.status },
-    after: { status: "CERRADO", actualAmount: String(actualAmount) },
-  });
+  if (!closed) return actionError("El cargo ya estaba cerrado.");
 
   revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
   return actionOk("Cargo cerrado.");
