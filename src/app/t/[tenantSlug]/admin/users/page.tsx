@@ -1,7 +1,7 @@
 import { escapeLikePattern } from "@/lib/server/like";
 import Link from "next/link";
 import { PlusCircle, Users } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Alert,
   Card,
@@ -24,7 +24,6 @@ import { buttonStyles } from "@/components/ui/button-styles";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { tenantUserNotice } from "@/lib/ui/tenant-user-notices";
 import { toggleMembershipAction } from "@/lib/server/tenant-user-actions";
@@ -42,7 +41,7 @@ export default async function TenantUsersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
   const rawParams = await searchParams;
   const notice = tenantUserNotice({ error: rawParams.error, warning: rawParams.warning });
   const pg = parsePagination(rawParams, {
@@ -82,17 +81,12 @@ export default async function TenantUsersPage({
   const basePath = `/t/${tenantSlug}/admin/users`;
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
+            { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Usuarios" },
           ]}
           description={`${total} miembro(s) del tenant.`}
@@ -203,6 +197,6 @@ export default async function TenantUsersPage({
           </div>
         </Card>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

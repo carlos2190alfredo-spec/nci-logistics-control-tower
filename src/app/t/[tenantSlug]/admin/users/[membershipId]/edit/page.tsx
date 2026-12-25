@@ -1,7 +1,7 @@
 import { isUuid } from "@/lib/ids";
 import { Edit } from "lucide-react";
 import { notFound } from "next/navigation";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -13,7 +13,6 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { updateTenantUserAction } from "@/lib/server/tenant-user-actions";
 
 export const dynamic = "force-dynamic";
@@ -38,17 +37,12 @@ export default async function EditTenantUserPage({
   const boundAction = updateTenantUserAction.bind(null, tenantSlug, membershipId);
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={viewer.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
+            { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Usuarios", href: `/t/${tenantSlug}/admin/users` },
             { label: membership.user.name },
           ]}
@@ -89,6 +83,6 @@ export default async function EditTenantUserPage({
           </ServerForm>
         </Card>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

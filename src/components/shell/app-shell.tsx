@@ -14,6 +14,7 @@ export function AppShell({
   user,
   supportMode = false,
   topExtra,
+  screenSearch,
 }: {
   children: ReactNode;
   brandName: string;
@@ -22,6 +23,7 @@ export function AppShell({
   user: { name: string; role: string };
   supportMode?: boolean;
   topExtra?: ReactNode;
+  screenSearch?: boolean;
 }) {
   return (
     <div className="min-h-screen bg-background">
@@ -37,7 +39,7 @@ export function AppShell({
           Modo soporte de NCI Automation activo. Toda acción queda auditada.
         </div>
       ) : null}
-      <ShellChrome brandContext={brandContext} brandName={brandName} navGroups={navGroups} topExtra={topExtra} user={user}>
+      <ShellChrome brandContext={brandContext} brandName={brandName} navGroups={navGroups} screenSearch={screenSearch} topExtra={topExtra} user={user}>
         {children}
       </ShellChrome>
     </div>

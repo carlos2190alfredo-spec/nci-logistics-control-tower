@@ -1,6 +1,6 @@
 import { escapeLikePattern } from "@/lib/server/like";
 import { Brain, Sparkles } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -21,7 +21,6 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
 import {
   changeRecommendationStatusAction,
@@ -122,17 +121,11 @@ export default async function TenantRecommendationsPage({
   const isOwner = membership.role === "TENANT_OWNER";
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
             { label: "Recomendaciones" },
           ]}
           description="Recomendaciones generadas por el motor de reglas deterministas."
@@ -371,6 +364,6 @@ export default async function TenantRecommendationsPage({
           </div>
         </div>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

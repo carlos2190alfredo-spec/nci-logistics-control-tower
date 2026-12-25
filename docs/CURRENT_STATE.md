@@ -1,6 +1,8 @@
 # CURRENT STATE
 
-Fecha: 2026-12-24
+Fecha: 2026-12-25
+
+> **En PR sin fusionar (rama `claude/demo-navegacion-portal`, sin migración, sin tocar la nube) — ADR-080:** un solo menú para el centro de control y la administración (cada rol ve solo lo que ya podía abrir; no cambian permisos); el portal del cliente tiene búsqueda en el servidor y barra inferior en el teléfono; `.env.example` copiado tal cual ya no rompe el seed ni los envíos del conductor.
 
 > **En PR sin fusionar (rama `claude/pendientes-tecnicos`, sin migración, sin tocar la nube) — ADR-079:** el cambio y su constancia en la auditoría se confirman juntos: si la constancia no se puede escribir, el cambio se revierte (salvo los cortes que la persona hace sobre lo suyo, como cerrar sesión). El mantenimiento diario borra las filas de `mfa_challenges` de hace más de un día (ADR-078). Corregida la prueba intermitente `ATTACHMENT-E2E-004` (solo cambia la prueba).
 

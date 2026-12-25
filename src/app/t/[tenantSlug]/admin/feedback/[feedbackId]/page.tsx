@@ -1,7 +1,7 @@
 import { isUuid } from "@/lib/ids";
 import { MessageSquare } from "lucide-react";
 import { notFound } from "next/navigation";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import {
   changeFeedbackStatusAction,
   addFeedbackCommentAction,
@@ -53,7 +52,7 @@ export default async function TenantFeedbackDetailPage({
 }) {
   const { tenantSlug, feedbackId } = await params;
   if (!isUuid(feedbackId)) notFound();
-  const { user, tenant } = await requireTenantRole(tenantSlug, [
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
   ]);
   const db = getDb();
@@ -75,17 +74,11 @@ export default async function TenantFeedbackDetailPage({
   const statusBadge = feedbackStatusBadge[feedback.status] ?? { label: feedback.status, tone: "neutral" as const };
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
             { label: "Feedback", href: `/t/${tenantSlug}/admin/feedback` },
             { label: feedback.title },
           ]}
@@ -178,6 +171,6 @@ export default async function TenantFeedbackDetailPage({
           </Card>
         </div>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

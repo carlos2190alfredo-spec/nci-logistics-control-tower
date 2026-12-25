@@ -24,7 +24,8 @@ El seed necesita el almacén levantado: guarda una foto ficticia y una firma inv
 
 1. Entrar como `operaciones@panatruck.local`, abrir en Viajes `PANATRUCK-DEMO-TR-0007`, mirar la foto y pulsar
    «Aprobar evidencia y generar POD».
-2. Entrar como `cliente@clienteportuario.local` y descargar el PDF de entrega de ese viaje en el portal.
+2. Entrar como `cliente@clienteportuario.local`, buscar `TR-0007` en el portal y descargar el PDF de entrega de ese viaje.
+   En el teléfono, la barra inferior lleva a Solicitar, Servicios y Documentos.
 
 `PANATRUCK-DEMO-TR-0008` ya está cerrado, con foto y PDF (su cliente no tiene usuario de portal). Repetir el seed no
 duplica nada ni deshace una aprobación. Los viajes de demostración vuelven a su estado inicial, salvo aquellos en los que

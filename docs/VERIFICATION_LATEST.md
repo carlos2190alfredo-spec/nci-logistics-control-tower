@@ -1,5 +1,26 @@
 # VERIFICATION LATEST
 
+## 2026-12-25 — Menú único, portal y `.env.example`, rama `claude/demo-navegacion-portal` (desde `main` `11f489e`)
+
+Todo en local, bases `nci_nav` y `nci_nav_e2e`. La nube no se tocó.
+
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit`, `lint` | Sin errores |
+| `pnpm test` | 2346 de 2346 |
+| `pnpm test:db` | 391 de 391 (9 nuevas de aislamiento de la búsqueda entre empresas y entre clientes) |
+| `security:check`, `security:audit`, `pnpm build` | Correctos (10 avisos aceptados, 0 sin excepción) |
+| `.env.example` copiado tal cual (solo cambia el nombre de la base): migrar, sembrar, `storage:init` | Correctos |
+| Con esa misma copia, E2E de envíos del conductor, archivos y las nuevas (`next dev`) | 27 de 28; `PSEARCH-002` falló porque el botón flotante de Next tapa «Inicio»; pasa sobre el build |
+| E2E completa sin variables vacías (build de producción, TZ=UTC) | 211 en verde, 1 inestable (`TENANT-ADMIN-E2E-003`, pasó al reintentar; 6 de 6 repetida sin reintentos) y 1 fallo: `route-driver-recommendation` encontraba «Viajes activos» también en el menú |
+| Esa suite con el selector acotado al contenido | 7 de 7 (la suite completa no se repitió en local) |
+| CI del PR #52 en `999b235` | Todo en verde; en el navegador 212 pasan y `PSEARCH-002` falló una vez y pasó al reintentar |
+| Causa: toque antes de que React retire la copia oculta del streaming (sonda contra el build) | Sin esperar, 2 de 25 no desplazan; esperando, 50 de 50 desplazan |
+| `portal-search` esperando al streaming, repetida 4 veces sin reintentos | 8 de 8 |
+| Navegador a 1440 y 390 px, ocho cuentas, antes y después | Sin desbordes; en la consola solo el aviso previo de la pantalla del conductor (`getServerSnapshot`) |
+
+---
+
 ## 2026-12-24 — Auditoría en la transacción, purga y prueba intermitente, rama `claude/pendientes-tecnicos` (desde `main` `879588d`)
 
 Todo en local, bases `nci_tx` y `nci_tx_e2e`. La nube no se tocó.

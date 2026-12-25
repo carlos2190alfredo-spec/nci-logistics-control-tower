@@ -1,7 +1,7 @@
 import { isUuid } from "@/lib/ids";
 import { Calendar, Clock, Plus } from "lucide-react";
 import { notFound } from "next/navigation";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -22,10 +22,8 @@ import {
   ConfirmSubmit,
   ActionForm,
 } from "@/components/ui";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { tenantRoleLabel } from "@/lib/ui/status";
 import {
   saveDriverScheduleAction,
   addAvailabilityExceptionAction,
@@ -86,19 +84,13 @@ export default async function DriverSchedulePage({
   const scheduleMap = new Map(schedules.map((s) => [s.dayOfWeek, s]));
 
   const basePath = `/t/${tenantSlug}/admin`;
-  const navGroups = getTenantAdminNavGroups(tenantSlug);
 
   return (
-    <AppShell
-      brandContext="Administración"
-      brandName={tenant.name}
-      navGroups={navGroups}
-      user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
-            { label: tenant.name },
+            { label: tenant.name, href: `/t/${tenantSlug}` },
             { label: "Conductores", href: `${basePath}/drivers` },
             { label: driver.name },
             { label: "Horario" },
@@ -284,6 +276,6 @@ export default async function DriverSchedulePage({
           </div>
         </Card>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

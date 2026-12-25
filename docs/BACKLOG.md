@@ -24,7 +24,7 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 - Unir facturación y rentabilidad (FIN-13).
 
 ### Producto
-- Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.
+- ~~Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.~~ (ADR-080).
 - Integraciones reales y WhatsApp.
 - ~~WebAuthn/FIDO2 como segundo factor adicional (MFA-VULN-008)~~ (ADR-074).
 - Revisión legal de la IA externa (D7) y de los consentimientos.
@@ -40,7 +40,9 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 - `@smithy/core` 3.29.2 sigue marcada como obsoleta (fallo al ocultar datos con un logger propio). Ningún cliente S3 del proyecto usa logger propio: sin exposición. Subirlo con el próximo salto del SDK de AWS, probando contra el almacenamiento real.
 - ~~`ATTACHMENT-E2E-004` con `read ECONNRESET`~~: causa reproducida y corregida el 2026-12-24 (socket reutilizado justo cuando el servidor lo cierra; las pruebas de ese endpoint reintentan una vez). Otras pruebas que usan `request` después de una pausa de varios segundos tienen la misma exposición; si falla alguna, es el mismo arreglo (`maxRetries: 1`).
 - ~~Auditorías escritas después de la transacción~~ (ADR-079, 2026-12-24).
-- `.env.example` deja variables en `""` que el código lee con `??`, así que copiado tal cual rompe cosas en local: `STORAGE_REGION` (`pnpm db:seed` falla con «Region is missing») y `ALLOWED_ORIGINS` (la lista de orígenes queda vacía y los envíos del conductor responden 403). Usar `||` en `storage.ts` y `http-security.ts`, o quitar las comillas vacías del ejemplo.
+- ~~`.env.example` copiado tal cual rompe el seed y los envíos del conductor~~ (ADR-080, 2026-12-25).
+- Las suites E2E y su `global-setup.ts` esperan `DATABASE_URL` exportada: con solo `.env.local` el arranque falla. Cargar `.env.local` en `global-setup.ts`.
+- La pantalla del conductor avisa en la consola de desarrollo «The result of getServerSnapshot should be cached».
 - Cumplimiento: los contadores y el orden se calculan leyendo todos los documentos de la empresa (lectura reducida). Con decenas de miles habrá que llevarlo a la base.
 - ~~Mejora del render visual de la firma en el POD PDF~~: revisado el 2026-12-24 sobre un PDF generado; la firma sale completa en su recuadro y el dibujo no se cambió. Se quitó el punto doble del pie («a. m..»).
 - `actions.ts` demasiado grande (solo refactor; no se recomienda ahora).

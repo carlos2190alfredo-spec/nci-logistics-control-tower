@@ -1,7 +1,7 @@
 import { RoleOptions, ROLE_HELP } from "@/components/tenant/role-options";
 import { redirect } from "next/navigation";
 import { Mail } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Alert,
   Card,
@@ -21,7 +21,6 @@ import {
 } from "@/components/ui";
 import type { ActionResult } from "@/lib/server/action-result";
 import { requireTenantRole } from "@/lib/server/auth";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { createInvitation, listPendingInvitations } from "@/lib/server/invitation-actions";
 import { formatDay } from "@/lib/utils";
 
@@ -60,7 +59,7 @@ export default async function TenantInvitationsPage({
   const { tenantSlug } = await params;
   const { notice } = await searchParams;
   const noticeData = notice ? NOTICES[notice] : undefined;
-  const { user, tenant } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
 
   const invitations = await listPendingInvitations(tenantSlug);
 
@@ -76,17 +75,12 @@ export default async function TenantInvitationsPage({
   }
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
+            { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Invitaciones" },
           ]}
           description="Invita usuarios al tenant via correo electrónico."
@@ -145,6 +139,6 @@ export default async function TenantInvitationsPage({
           </Card>
         </div>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

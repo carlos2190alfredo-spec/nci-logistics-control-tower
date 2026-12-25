@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Link2 } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -12,7 +12,6 @@ import {
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { CONNECTOR_CATALOG, INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import { saveIntegrationConfigAction } from "@/lib/server/integration-actions";
 import type { IntegrationConnectorType } from "@/generated/prisma";
@@ -47,7 +46,7 @@ export default async function ConfigureIntegrationPage({
   if (!catalogEntry) notFound();
 
   // Guardar es solo del propietario (AUTZ-04): la pantalla del formulario también.
-  const { user, tenant } = await requireTenantPermission(tenantSlug, "tenant.integrations.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.integrations.manage");
   // Sin ningún proveedor real la sección no existe (INT-09).
   if (!INTEGRATIONS_AVAILABLE) notFound();
   const db = getDb();
@@ -75,17 +74,12 @@ export default async function ConfigureIntegrationPage({
   const currentStatus = integration?.status ?? "DISABLED";
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
+            { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Integraciones", href: `/t/${tenantSlug}/admin/integrations` },
             { label: catalogEntry.name },
           ]}
@@ -216,6 +210,6 @@ export default async function ConfigureIntegrationPage({
           </div>
         </div>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

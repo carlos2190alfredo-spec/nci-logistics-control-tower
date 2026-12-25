@@ -5,7 +5,8 @@ import { logger } from "@/lib/server/logger";
  * (Playwright y `pnpm dev`). En producción se debe fijar `ALLOWED_ORIGINS`.
  */
 function parseAllowlist() {
-  const raw = process.env.ALLOWED_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000";
+  // Vacía cuenta como sin definir: `.env.example` la trae en "" y una lista vacía respondía 403 a todo envío.
+  const raw = process.env.ALLOWED_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000";
   return raw
     .split(",")
     .map((value) => value.trim())

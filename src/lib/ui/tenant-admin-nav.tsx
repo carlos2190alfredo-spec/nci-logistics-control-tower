@@ -1,53 +1,43 @@
+import { Bot, Brain, ClipboardList, Gauge, LayoutDashboard, Link2, Mail, MessageSquare, Shield, Users } from "lucide-react";
+import type { ShellNavGroup, ShellNavItem } from "@/components/shell/shell-chrome";
+import type { TenantRole } from "@/generated/prisma";
 import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
-import {
-  ArrowLeft,
-  Bot,
-  Brain,
-  ClipboardList,
-  Gauge,
-  LayoutDashboard,
-  Link2,
-  Mail,
-  MessageSquare,
-  Shield,
-  Truck,
-  Users,
-} from "lucide-react";
 
-export function getTenantAdminNavGroups(tenantSlug: string) {
+// Cada lista repite la que exige su página en el servidor (`requireTenantRole`); `tenant-nav.test.ts` las compara.
+// El menú no concede nada: quien autoriza sigue siendo la página (ADR-080).
+const ACCOUNT_ADMINS: readonly TenantRole[] = ["TENANT_OWNER", "TENANT_ADMIN"];
+const INTELLIGENCE_ROLES: readonly TenantRole[] = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"];
+
+/**
+ * Secciones de administración del menú único del tenant (ADR-080): solo salen las que el rol ya puede abrir.
+ * «Conductores» no se repite aquí: está en «Flota y conductores».
+ */
+export function getTenantAdminNavGroups(tenantSlug: string, role: TenantRole): ShellNavGroup[] {
   const base = `/t/${tenantSlug}/admin`;
+  const only = (roles: readonly TenantRole[], ...items: ShellNavItem[]) => (roles.includes(role) ? items : []);
+
   return [
     {
-      // Una sola salida clara hacia el menú operativo (ADR-056): administración tiene su propio menú.
-      items: [
-        { label: "Volver al centro de control", href: `/t/${tenantSlug}`, icon: <ArrowLeft />, exact: true },
-        { label: "Resumen", href: base, icon: <LayoutDashboard />, exact: true },
-      ],
-    },
-    {
-      title: "Personas",
-      items: [
+      title: "Administración",
+      items: only(
+        ACCOUNT_ADMINS,
+        { label: "Panel de administración", href: base, icon: <LayoutDashboard />, exact: true },
         { label: "Usuarios", href: `${base}/users`, icon: <Users /> },
-        { label: "Conductores", href: `${base}/drivers`, icon: <Truck /> },
         { label: "Invitaciones", href: `${base}/invitations`, icon: <Mail /> },
-      ],
-    },
-    {
-      title: "Configuración",
-      items: [
+        { label: "Seguridad de la empresa", href: `${base}/security`, icon: <Shield /> },
+        { label: "Auditoría", href: `${base}/activity`, icon: <ClipboardList /> },
         ...(INTEGRATIONS_AVAILABLE ? [{ label: "Integraciones", href: `${base}/integrations`, icon: <Link2 /> }] : []),
-        { label: "Seguridad", href: `${base}/security`, icon: <Shield /> },
-      ],
+      ),
     },
     {
       title: "Inteligencia",
-      items: [
+      items: only(
+        INTELLIGENCE_ROLES,
         { label: "Copiloto IA", href: `${base}/operations-copilot`, icon: <Bot /> },
         { label: "Operaciones IA", href: `${base}/operations-insights`, icon: <Gauge /> },
-        { label: "Feedback", href: `${base}/feedback`, icon: <MessageSquare /> },
         { label: "Recomendaciones", href: `${base}/recommendations`, icon: <Brain /> },
-        { label: "Actividad", href: `${base}/activity`, icon: <ClipboardList /> },
-      ],
+        { label: "Feedback", href: `${base}/feedback`, icon: <MessageSquare /> },
+      ),
     },
-  ];
+  ].filter((group) => group.items.length > 0);
 }

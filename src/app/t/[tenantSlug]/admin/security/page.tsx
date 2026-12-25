@@ -1,5 +1,5 @@
 import { KeyRound, Lock, ShieldCheck } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -15,7 +15,6 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +26,7 @@ export default async function TenantSecurityPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant } = await requireTenantRole(tenantSlug, [
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER",
     "TENANT_ADMIN",
   ]);
@@ -74,17 +73,12 @@ export default async function TenantSecurityPage({
   const mfaPercent = totalMembers > 0 ? Math.round((mfaCount / totalMembers) * 100) : 0;
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
+            { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Seguridad" },
           ]}
           description="Resumen de seguridad, MFA y registros de auditoría del tenant."
@@ -177,6 +171,6 @@ export default async function TenantSecurityPage({
           </Card>
         </div>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

@@ -40,7 +40,8 @@ export function getStorageClient() {
     // Cualquier endpoint S3 con path-style: MinIO en local, Supabase Storage en staging.
     // Fuera de local no hay valores por defecto (ADR-036).
     s3Client = new S3Client({
-      region: process.env.STORAGE_REGION ?? "local",
+      // Vacía cuenta como sin definir: el SDK de S3 rechaza una región "".
+      region: process.env.STORAGE_REGION || "local",
       endpoint: envOrLocalDefault("MINIO_ENDPOINT", "http://localhost:9000"),
       forcePathStyle: true,
       credentials: {

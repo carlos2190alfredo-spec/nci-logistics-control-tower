@@ -7,8 +7,11 @@ const TOTP_ISSUER = "NCI Logistics Control Tower";
 const RECOVERY_CODE_COUNT = 10;
 const RECOVERY_CODE_BYTES = 10;
 
-/** SHA-256 de claves que estuvieron escritas en el repositorio público (flujos de CI): fuera de `local` no sirven. */
-const PUBLISHED_KEY_DIGESTS = new Set(["c0007f974e6c0a50853472237d15db14b938132c0939ddd47cbcfecea8190579"]);
+/** SHA-256 de claves escritas en el repositorio público (flujos de CI antiguos y `.env.example`): fuera de `local` no sirven. */
+const PUBLISHED_KEY_DIGESTS = new Set([
+  "c0007f974e6c0a50853472237d15db14b938132c0939ddd47cbcfecea8190579",
+  "4884fdaafea47c29fea7159d0daddd9c085d6200e1359e85bb81736af6b7c837",
+]);
 
 export function getEncryptionKey(): Buffer {
   const hex = process.env.MFA_ENCRYPTION_KEY;

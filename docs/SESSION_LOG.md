@@ -1,5 +1,13 @@
 # SESSION LOG
 
+## 2026-12-25 — Menú único, portal y `.env.example` (ADR-080)
+
+- Sesión derivada; rama `claude/demo-navegacion-portal` desde `origin/main` `11f489e`, bases locales nuevas `nci_nav` y `nci_nav_e2e`. Sin tocar la nube.
+- Verificado en el navegador a 1440 y 390 px con ocho cuentas ficticias (propietario, administrador, operaciones, despacho, seguridad, conductor y dos de cliente), con capturas de antes y después fuera del repositorio.
+- Decisiones propias, en ADR-080: quitar la paleta «Buscar» en el portal y usar una clave MFA pública de demostración en `.env.example`.
+
+---
+
 ## 2026-12-24 — Pendientes técnicos: auditoría en la transacción, purga y prueba intermitente
 
 - Sesión derivada; rama `claude/pendientes-tecnicos` desde `origin/main` `879588d`, bases locales propias `nci_tx` y `nci_tx_e2e`. Sin tocar la nube.

@@ -7,7 +7,7 @@ import {
   Truck,
   Users,
 } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
   CardHeader,
@@ -16,10 +16,8 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { tenantRoleLabel } from "@/lib/ui/status";
 
 export const metadata = { title: "Operaciones IA" };
 
@@ -158,18 +156,11 @@ export default async function OperationsInsightsPage({
     });
   }
 
-  const navGroups = getTenantAdminNavGroups(tenantSlug);
-
   return (
-    <AppShell
-      brandContext="Administración"
-      brandName={tenant.name}
-      navGroups={navGroups}
-      user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
-          breadcrumbs={[{ label: tenant.name }, { label: "Administración" }, { label: "Operaciones IA" }]}
+          breadcrumbs={[{ label: tenant.name, href: `/t/${tenantSlug}` }, { label: "Operaciones IA" }]}
           description="Insights operativos generados automáticamente para optimizar la asignación de recursos."
           title="Operaciones e Inteligencia"
         />
@@ -299,6 +290,6 @@ export default async function OperationsInsightsPage({
           </div>
         </Card>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

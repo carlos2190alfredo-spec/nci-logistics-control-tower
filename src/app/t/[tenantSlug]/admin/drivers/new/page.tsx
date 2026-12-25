@@ -1,5 +1,5 @@
 import { UserPlus } from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Alert,
   Card,
@@ -10,7 +10,6 @@ import {
 } from "@/components/ui";
 import { OfflineForm } from "@/components/offline/offline-form";
 import { requireTenantRole } from "@/lib/server/auth";
-import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 import { createDriverAction } from "@/lib/server/tenant-user-actions";
 
 export const dynamic = "force-dynamic";
@@ -31,23 +30,17 @@ export default async function NewDriverPage({
   const { tenantSlug } = await params;
   const { error } = await searchParams;
   const errorMessage = typeof error === "string" ? DRIVER_ERRORS[error] : undefined;
-  const { user, tenant } = await requireTenantRole(tenantSlug, [
+  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
     "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
   ]);
   const boundAction = createDriverAction.bind(null, tenantSlug);
 
   return (
-    <AppShell
-      brandContext={tenant.name}
-      brandName="Administración"
-      navGroups={getTenantAdminNavGroups(tenantSlug)}
-      user={{ name: user.name, role: "Administrador" }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Admin", href: `/t/${tenantSlug}/admin` },
             { label: "Conductores", href: `/t/${tenantSlug}/admin/drivers` },
             { label: "Nuevo" },
           ]}
@@ -79,6 +72,6 @@ export default async function NewDriverPage({
           </OfflineForm>
         </Card>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }
