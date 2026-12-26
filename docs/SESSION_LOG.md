@@ -1,5 +1,16 @@
 # SESSION LOG
 
+## 2026-12-25 — Un solo cobro para facturación y rentabilidad (ADR-081)
+
+- Sesión derivada; rama `claude/unir-cobros-fin13` desde `origin/main` `2db844c`, base local propia `nci_cobros`. Sin tocar la nube.
+- La máquina estaba con carga de varios cientos. Por indicación de la sesión principal no se corrieron en local lint, tipos, unitarias, build ni pruebas de navegador: las corre GitHub CI.
+- Revisión independiente de solo lectura: nada grave; cuatro puntos corregidos (viajes sin base en «por facturar», aviso de anulación, «Cobro» de un viaje cancelado y pasos para corregir marcas antiguas).
+- La vista previa de Vercel falló en el primer commit por un error de tipos en `billing-data.ts`; corregido en `c7f881a`.
+- `main` con el PR #54 unido en la rama sin rebase (solo chocaban los documentos).
+- Con la carga por debajo de 40: migración aplicada en `nci_cobros` sin diferencias con el esquema y `test:db` 407 de 407. CI en verde en `af60fe7`, incluida la E2E completa.
+
+---
+
 ## 2026-12-25 — Ensayo de la demostración en local
 
 - Sesión derivada; rama `claude/ensayo-demo-local` desde `origin/main` `8809e41`, base local `nci_ensayo`, build de producción en el puerto 3100.

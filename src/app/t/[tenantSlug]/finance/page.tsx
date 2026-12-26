@@ -57,7 +57,7 @@ export default async function FinancePage({
   const period = resolvePeriod(periodInputFrom(await searchParams));
   const periodQuery = new URLSearchParams(periodSearchParams(period)).toString();
   const withPeriod = (path: string) => (periodQuery ? `${path}?${periodQuery}` : path);
-  const { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment, truncated } = await getTenantProfitability(tenant.id, period);
+  const { total, toBill, trips, byClient, byRoute, byDriver, byVehicle, byEquipment, truncated } = await getTenantProfitability(tenant.id, period);
   const canManage = hasPermission(membership.role, "tenant.finance.manage");
   const recentTrips = await getDb().trip.findMany({
     where: { tenantId: tenant.id },
@@ -79,7 +79,7 @@ export default async function FinancePage({
             { label: tenant.name, href: `/t/${tenantSlug}` },
             { label: "Rentabilidad" },
           ]}
-          description="Ingresos, costos y margen por servicio."
+          description="Ingresos, costos y margen por servicio. Los ingresos son lo que se cobra al cliente, sin ITBMS; un viaje cerrado sin facturar ya cuenta con su tarifa."
           title="Rentabilidad"
         />
 
@@ -116,6 +116,9 @@ export default async function FinancePage({
           <Card>
             <CardHeader icon={<TrendingUp />} title="Ingresos" />
             <p className="mt-2 text-3xl font-bold text-foreground">{money(total.revenue)}</p>
+            {toBill > 0 ? (
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="profit-to-bill">Incluye {money(toBill)} por facturar.</p>
+            ) : null}
           </Card>
           <Card>
             <CardHeader icon={<TrendingDown />} title="Costos" />
@@ -186,14 +189,21 @@ export default async function FinancePage({
                 </TableHead>
                 <TableBody>
                   {trips.map((t) => (
-                    <TableRow key={t.tripId}>
+                    <TableRow data-testid={`profit-trip-${t.reference}`} key={t.tripId}>
                       <TableCell className="font-mono font-semibold text-foreground">
                         <Link className="underline" href={`/t/${tenantSlug}/finance/lines?viaje=${t.tripId}`} title="Ver las líneas de este viaje">
                           {t.reference}
                         </Link>
                       </TableCell>
                       <TableCell>{t.customerName}</TableCell>
-                      <TableCell numeric>{money(t.summary.revenue)}</TableCell>
+                      <TableCell numeric>
+                        {money(t.summary.revenue)}
+                        {t.toBill > 0 ? (
+                          <span className="mt-1 block">
+                            <StatusBadge label="Por facturar" tone="warning" />
+                          </span>
+                        ) : null}
+                      </TableCell>
                       <TableCell numeric>{money(t.summary.cost)}</TableCell>
                       <TableCell numeric>
                         <StatusBadge label={money(t.summary.margin)} tone={t.summary.margin >= 0 ? "success" : "danger"} />
@@ -208,7 +218,7 @@ export default async function FinancePage({
                 description={
                   period.key === "todo"
                     ? "Registre ingresos y costos por viaje para ver la rentabilidad."
-                    : "Ningún viaje programado en este periodo tiene líneas financieras. Pruebe con otro periodo."
+                    : "Ningún viaje programado en este periodo tiene líneas financieras ni tarifa por facturar. Pruebe con otro periodo."
                 }
                 icon={<DollarSign />}
                 title="Sin datos financieros"

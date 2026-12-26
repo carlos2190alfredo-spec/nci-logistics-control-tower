@@ -126,6 +126,11 @@ export default async function FinanceLinesPage({
                           {line.kind === "INGRESO" ? "Ingreso" : "Costo"} ·{" "}
                           {financialCategoryLabel[line.category]}
                         </span>
+                        {line.automatic ? (
+                          <span className="block text-xs text-muted-foreground">
+                            Creada al marcar el viaje como facturado
+                          </span>
+                        ) : null}
                         {line.notes ? (
                           <span className="block text-xs text-muted-foreground">
                             {line.notes}
@@ -150,6 +155,16 @@ export default async function FinanceLinesPage({
                               {line.voidReason} · {line.voidedByName} ·{" "}
                               {formatDate(line.voidedAt)}
                             </span>
+                          </>
+                        ) : line.lockedByMark ? (
+                          <>
+                            <StatusBadge label="Facturada" tone="success" />
+                            <Link
+                              className="mt-1 block text-xs font-semibold text-primary underline"
+                              href={`${base}/finance/billing`}
+                            >
+                              Para cambiarla, anule la marca
+                            </Link>
                           </>
                         ) : canManage ? (
                           <VoidLineForm

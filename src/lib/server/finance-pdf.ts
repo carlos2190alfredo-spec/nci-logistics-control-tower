@@ -8,6 +8,8 @@ import { pdfDate } from "@/lib/server/pdf-date";
 export type FinancePdfInput = {
   tenant: Tenant & { branding: TenantBranding | null };
   total: ProfitabilitySummary;
+  /** Parte de los ingresos que está por facturar (ADR-081). */
+  toBill: number;
   trips: TripProfitability[];
   byClient: GroupProfitability[];
   byRoute: GroupProfitability[];
@@ -63,6 +65,10 @@ export async function generateFinancePdf(input: FinancePdfInput): Promise<Buffer
   doc.fillColor("#ffffff").fontSize(10).text("Margen", 325, cardY + 8);
   doc.fontSize(14).text(`${money(input.total.margin)}   (${input.total.marginPct}%)`, 325, cardY + 30);
   doc.fillColor("#0f172a").moveDown(4);
+  if (input.toBill > 0) {
+    doc.fontSize(9).fillColor("#475569").text(`Los ingresos incluyen ${money(input.toBill)} por facturar (viajes cerrados sin marcar).`, 48, cardY + 66);
+    doc.fillColor("#0f172a").moveDown(0.5);
+  }
 
   // Aviso de confidencialidad.
   const y = doc.y;

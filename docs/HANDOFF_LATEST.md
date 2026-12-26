@@ -1,5 +1,16 @@
 # HANDOFF LATEST
 
+## 2026-12-25 — Un solo cobro para facturación y rentabilidad (rama `claude/unir-cobros-fin13`, ADR-081)
+
+- PR #55 con la CI en verde, **sin fusionar**: falta revisión y aprobación del dueño.
+- Límite conocido: el tablero carga todos los viajes pendientes que tienen líneas de ingreso para sumar sus totales.
+- **Con migración aditiva** (`20261225200000_billing_line_from_rate_card`). **Migrar Neon antes de fusionar**; pasos en `docs/MERGE_PLAN_ADR081.md`. Nada ejecutado en la nube.
+- Después de fusionar, con aprobación del dueño: `pnpm billing:backfill` (solo lista) y, visto el resultado, `--apply`.
+- La regla del cobro está en `tripCharge` e `isBillableIncome` (`src/lib/finance/billing.ts`); el filtro equivalente para la base es `BILLABLE_INCOME_WHERE` (`billing-data.ts`). Quien cambie una, cambia las dos.
+- Código nuevo que cree o anule ingresos de un viaje: bloquear la fila del viaje y comprobar la marca en la misma transacción.
+- Cambia lo que se ve: una línea de ingreso «no facturable» o de «Impuesto» ya no suma en Ingresos; los CSV tienen columnas nuevas (facturación: «Tarifa base», «Recargos»; rentabilidad: «Cobro», «Por facturar»).
+
+---
 ## 2026-12-25 — Ensayo de la demostración en local (rama `claude/ensayo-demo-local`)
 
 - Sin migración, sin variables, sin costos, sin tocar la nube. PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño.
@@ -12,6 +23,9 @@
   - La asignación muestra solo códigos; la app del conductor no muestra instrucciones ni contacto del sitio.
   - Las empresas ya creadas conservan el pie «Tecnologia…» sin tilde (el valor por defecto de la columna necesita migración; las nuevas y el seed ya salen bien).
   - En administración quedan códigos técnicos de acciones y entidades de auditoría, y la palabra «tenant»; en plataforma, «TRIAL» y códigos de servicios.
+
+---
+
 
 ## 2026-12-25 — Tres pendientes técnicos (rama `claude/cierre-pendientes-s1`)
 

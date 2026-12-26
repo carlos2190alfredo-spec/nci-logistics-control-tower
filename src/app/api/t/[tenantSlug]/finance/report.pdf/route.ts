@@ -47,7 +47,7 @@ export async function GET(
   if (period.error) return new NextResponse(period.error.replace("; se muestra todo el historial.", "."), { status: 400 });
 
   const db = getDb();
-  const [{ total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment, truncated }, tenantWithBranding] = await Promise.all([
+  const [{ total, toBill, trips, byClient, byRoute, byDriver, byVehicle, byEquipment, truncated }, tenantWithBranding] = await Promise.all([
     getTenantProfitability(tenant.id, period, { maxLines: MAX_DOWNLOAD_LINES }),
     db.tenant.findUniqueOrThrow({ where: { id: tenant.id }, include: { branding: true } }),
   ]);
@@ -58,6 +58,7 @@ export async function GET(
   const pdf = await generateFinancePdf({
     tenant: tenantWithBranding,
     total,
+    toBill,
     trips,
     byClient,
     byRoute,

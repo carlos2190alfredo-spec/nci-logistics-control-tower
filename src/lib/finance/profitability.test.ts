@@ -30,13 +30,16 @@ describe("profitability", () => {
     expect(r.byCategory.COMBUSTIBLE).toBe(150);
   });
 
-  it("separa ingreso facturable de no facturable", () => {
+  it("no es ingreso lo que no se cobra ni el impuesto; el costo cuenta siempre", () => {
     const r = summarizeProfitability([
       line({ kind: "INGRESO", category: "TARIFA_BASE", amount: 500, billable: true }),
       line({ kind: "INGRESO", category: "REEMBOLSABLE", amount: 100, billable: false }),
+      line({ kind: "INGRESO", category: "IMPUESTO", amount: 35, billable: true }),
+      line({ kind: "COSTO", category: "PEAJE", amount: 20, billable: false }),
     ]);
-    expect(r.revenue).toBe(600);
-    expect(r.billableRevenue).toBe(500);
+    expect(r.revenue).toBe(500);
+    expect(r.cost).toBe(20);
+    expect(r.byCategory.IMPUESTO).toBe(35);
   });
 
   it("margen -100% cuando solo hay costos", () => {
