@@ -76,6 +76,36 @@ describe("getTenantNavGroups (ADR-038)", () => {
     }
   });
 
+  // AUTZ-07: el menú completo de cada rol. Si cambia, cambió quién ve qué.
+  const OPERATIONS_START = ["Resumen", "Solicitudes", "Incidencias", "Viajes activos"];
+  const ACCOUNT = ["Panel de administración", "Usuarios", "Invitaciones", "Seguridad de la empresa", "Auditoría"];
+  const INTELLIGENCE = ["Copiloto IA", "Operaciones IA", "Recomendaciones", "Feedback"];
+  const CATALOG_SETTINGS = ["Lugares", "Tipos de servicio", "Actividad"];
+  const ADMIN_MENU = [
+    ...OPERATIONS_START, "Ubicación en vivo", "Contenedores", "Combustible / Hazmat", "Historial",
+    "Clientes", "Portal cliente", "Flota", "Conductores", "Mantenimiento", "Cumplimiento",
+    "Rentabilidad", "Tarifas y facturación", ...CATALOG_SETTINGS, "Configuración", ...ACCOUNT, ...INTELLIGENCE,
+  ];
+  it.each<[TenantRole, string[]]>([
+    ["TENANT_OWNER", [...ADMIN_MENU.slice(0, 4), "Nuevo viaje", ...ADMIN_MENU.slice(4, 14), "App del conductor", ...ADMIN_MENU.slice(14)]],
+    ["TENANT_ADMIN", ADMIN_MENU],
+    ["OPERATIONS_MANAGER", [
+      ...OPERATIONS_START, "Nuevo viaje", "Ubicación en vivo", "Contenedores", "Combustible / Hazmat", "Historial",
+      "Clientes", "Portal cliente", "Flota", "Conductores", "Mantenimiento", "Cumplimiento", ...CATALOG_SETTINGS, ...INTELLIGENCE,
+    ]],
+    ["DISPATCHER", [
+      ...OPERATIONS_START, "Nuevo viaje", "Contenedores", "Combustible / Hazmat", "Historial",
+      "Clientes", "Portal cliente", "Flota", "App del conductor", ...CATALOG_SETTINGS,
+    ]],
+    ["SAFETY_MANAGER", [
+      ...OPERATIONS_START, "Contenedores", "Combustible / Hazmat", "Historial",
+      "Clientes", "Portal cliente", "Flota", "Mantenimiento", "Cumplimiento", ...CATALOG_SETTINGS,
+    ]],
+    ["DRIVER", ["App del conductor"]],
+  ])("menú completo de %s", (role, expected) => {
+    expect(labels(role)).toEqual(expected);
+  });
+
   it("no queda ningún grupo vacío para el conductor", () => {
     for (const group of getTenantNavGroups("acme", "DRIVER")) expect(group.items.length).toBeGreaterThan(0);
   });
