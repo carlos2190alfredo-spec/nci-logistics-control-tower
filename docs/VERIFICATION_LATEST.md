@@ -1,5 +1,17 @@
 # VERIFICATION LATEST
 
+## 2026-12-26 — PR #58 fusionado y migrado en Neon (sesión principal)
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR (lint/tipos/pruebas/build, auditoría de dependencias, Playwright E2E, Vercel) | En verde |
+| Respaldo de Neon antes de migrar (`scheduled-2026-12-26_13-41-27`) | Verificado |
+| `db:deploy --status` | Solo `20261226000000_plan_features` pendiente |
+| Migración en Neon | Aplicada; 0 tablas sin RLS |
+| Lectura posterior | 2 empresas, 20 filas `grant.*`, Starter con reportes PDF apagados |
+| Production: `/login`, liveness, `health?scope=core` | 200 |
+| Production con sesión iniciada | No se probó |
+
 ## 2026-12-26 — Funciones según el plan, rama `claude/planes-autz06` (ADR-084)
 
 Base local `nci_planes` (5433), `APP_ENV=local`. La nube no se tocó.

@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-26 — Fusiones de cobros, permisos y planes (sesión principal)
+
+- Con aprobación del dueño: respaldos de Neon, migraciones `20261225200000`, `20261225210000` y `20261226000000`, y fusión de #55, #56, #57 y #58.
+- `billing:backfill` en la nube solo en modo lista: 0 marcas.
+
 ## 2026-12-26 — Funciones según el plan (ADR-084)
 
 - Sesión derivada; rama `claude/planes-autz06` desde `claude/permisos-autz07-c23b28` (PR #57, fusionado durante la sesión y traído de `origin/main`), base local nueva `nci_planes`. Sin tocar la nube.

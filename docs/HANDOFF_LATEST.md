@@ -1,5 +1,11 @@
 # HANDOFF LATEST
 
+## 2026-12-26 — PR #58 en Production (dato de la sesión principal)
+
+- #58 fusionado (`30e88c7`) con las cinco comprobaciones en verde, después de respaldar Neon y aplicar `20261226000000_plan_features`. Sustituye el «PR sin fusionar» y «aplicarla antes de desplegar» de la entrada de ADR-084.
+- Las 2 empresas que ya existían conservan todas las funciones aunque se les cambie de plan. Para enseñar los límites de un plan hace falta una empresa nueva que no sea de demostración.
+- Pendiente: probar Production con sesión iniciada (dueño) y decidir si se siembran los datos de demostración en la nube (no se ha hecho).
+
 ## 2026-12-26 — PR #57 en Production (dato de la sesión principal)
 
 - #57 fusionado (`27d36ec`) con las cinco comprobaciones en verde, sin migración.
