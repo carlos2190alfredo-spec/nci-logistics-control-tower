@@ -64,10 +64,7 @@ export function PendingActionsPanel({ className }: { className?: string }) {
             <ul className="grid gap-2">
               {group.records.map((record) => (
                 <li className="rounded-md bg-surface/70 p-2 text-sm text-foreground" key={record.localCommandId}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-medium">{describe(record)}</p>
-                    <span className="text-[11px] font-mono text-faint-foreground">#{record.localCommandId.slice(0, 6)}</span>
-                  </div>
+                  <p className="font-medium">{describe(record)}</p>
                   {record.lastErrorCode ? (
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {errorMessage[record.lastErrorCode] ?? "Error temporal."}

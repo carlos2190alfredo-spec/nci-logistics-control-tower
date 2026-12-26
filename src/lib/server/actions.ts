@@ -342,14 +342,6 @@ export async function createServiceRequestAction(
     subject: `Solicitud ${request.reference} enviada`,
     body: `${customerAccount.name} envió una solicitud ${request.priority} para ${request.origin} -> ${request.destination}.`,
   });
-  await sendLocalNotification({
-    tenantId: tenant.id,
-    customerAccountId: customerAccount.id,
-    channel: "MOCK_WHATSAPP",
-    recipient: parsed.contactPhone,
-    subject: `Solicitud ${request.reference}`,
-    body: `Recibimos tu solicitud ${request.reference}.`,
-  });
 
   revalidatePath(`/t/${tenantSlug}/portal`);
   return actionOk(
@@ -1114,14 +1106,6 @@ export async function approveProofAction(
     recipient: tenant.branding?.supportMail ?? "",
     subject: `POD generado ${trip.reference}`,
     body: `La evidencia de ${trip.reference} fue aprobada y el POD está disponible.`,
-  });
-  await sendLocalNotification({
-    tenantId: tenant.id,
-    customerAccountId: trip.customerAccountId,
-    channel: "MOCK_WHATSAPP",
-    recipient: trip.customerAccount.name,
-    subject: `POD disponible ${trip.reference}`,
-    body: `La prueba de entrega ${trip.reference} está disponible en el portal.`,
   });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/portal`);

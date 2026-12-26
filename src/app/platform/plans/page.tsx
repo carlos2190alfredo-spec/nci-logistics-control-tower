@@ -51,7 +51,7 @@ export default async function PlatformPlansPage() {
                 <tr>
                   <TableHeaderCell>Plan</TableHeaderCell>
                   <TableHeaderCell>Código</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Max usuarios</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Máx. usuarios</TableHeaderCell>
                   <TableHeaderCell className="text-right">Max conductores</TableHeaderCell>
                   <TableHeaderCell className="text-right">Max vehículos</TableHeaderCell>
                   <TableHeaderCell className="text-right">Max clientes</TableHeaderCell>

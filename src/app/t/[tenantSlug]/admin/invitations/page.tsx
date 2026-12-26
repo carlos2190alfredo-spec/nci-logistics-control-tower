@@ -131,7 +131,7 @@ export default async function TenantInvitationsPage({
           </Card>
 
           <Card>
-            <CardHeader description="Envia una invitación a un nuevo usuario." icon={<Mail />} title="Nueva invitación" />
+            <CardHeader description="Envía una invitación a un nuevo usuario." icon={<Mail />} title="Nueva invitación" />
             {/* La clave cambia con cada invitación nueva: el formulario vuelve a quedar en blanco. */}
             <ServerForm action={handleInvite} className="mt-4 grid gap-3.5" key={invitations[0]?.id ?? "sin-invitaciones"}>
               <Field label="Correo electrónico" name="email" placeholder="usuario@ejemplo.com" type="email" />
