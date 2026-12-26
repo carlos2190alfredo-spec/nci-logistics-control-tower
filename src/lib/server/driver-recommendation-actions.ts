@@ -157,7 +157,6 @@ export async function generateDriverRecommendationAction(_previous: ActionResult
       driverId: d.id,
       incidentsLast30d: driverIncidentMap.get(d.id) ?? 0,
       tripsToday,
-      lastPwaSyncAt: null,
     };
   });
 
@@ -215,7 +214,7 @@ export async function generateDriverRecommendationAction(_previous: ActionResult
           explanation: s.isEligible
             ? s.reasons.join(". ")
             : s.disqualificationReason ?? "No elegible",
-          riskLevel: result.riskLevel,
+          riskLevel: s.riskLevel,
           reasonsJson: s.reasons,
           warningsJson: s.warnings,
           generatedBy: "RULES_ENGINE" as const,

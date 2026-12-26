@@ -43,7 +43,6 @@ export interface DriverStats {
   driverId: string;
   incidentsLast30d: number;
   tripsToday: number;
-  lastPwaSyncAt?: Date | null;
 }
 
 export interface RecommendationInput {
@@ -63,6 +62,8 @@ export interface RecommendationInput {
   now?: Date;
 }
 
+export type RiskLevel = "LOW" | "MEDIUM" | "HIGH";
+
 export interface ScoredDriver {
   driverId: string;
   driverName: string;
@@ -72,6 +73,8 @@ export interface ScoredDriver {
   reasons: string[];
   warnings: string[];
   disqualificationReason?: string;
+  /** Riesgo de elegir a este conductor; descartado = alto. */
+  riskLevel: RiskLevel;
 }
 
 export interface RecommendationResult {
@@ -245,18 +248,6 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
         score -= 5;
         warnings.push(`Alta carga: ${stats.tripsToday} viajes hoy`);
       }
-
-      if (stats.lastPwaSyncAt) {
-        const syncAgeMs = Date.now() - stats.lastPwaSyncAt.getTime();
-        const ONE_HOUR = 3600_000;
-        if (syncAgeMs < ONE_HOUR) {
-          score += 5;
-          reasons.push("PWA sincronizada recientemente");
-        } else if (syncAgeMs > 24 * ONE_HOUR) {
-          score -= 10;
-          warnings.push("PWA sin sincronización en 24h+");
-        }
-      }
     }
 
     const isEligible = !disqualificationReason;
@@ -270,6 +261,7 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
       reasons,
       warnings,
       disqualificationReason,
+      riskLevel: driverRisk(score, warnings.length, isEligible),
     };
   });
 
@@ -281,12 +273,7 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
   const recommended = eligible[0] ?? null;
   const alternatives = eligible.slice(1);
 
-  let riskLevel: "LOW" | "MEDIUM" | "HIGH" = "LOW";
-  if (!recommended) {
-    riskLevel = "HIGH";
-  } else if (recommended.warnings.length > 2 || recommended.score < 30) {
-    riskLevel = "MEDIUM";
-  }
+  const riskLevel: RiskLevel = recommended?.riskLevel ?? "HIGH";
 
   let explanation: string;
   if (!recommended) {
@@ -306,6 +293,11 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
     riskLevel,
     generatedBy: "RULES_ENGINE",
   };
+}
+
+function driverRisk(score: number, warningCount: number, isEligible: boolean): RiskLevel {
+  if (!isEligible) return "HIGH";
+  return warningCount > 2 || score < 30 ? "MEDIUM" : "LOW";
 }
 
 function isTimeInRange(time: string, start: string, end: string): boolean {

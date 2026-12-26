@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-26 — Restos de la auditoría (sesión principal)
+
+- Un subagente comprobó en el código qué hallazgos seguían abiertos; se corrigieron los que no pedían decisión ni migración.
+- Base local temporal `nci_testdb` creada y borrada. La nube no se tocó.
+
 ## 2026-12-26 — Ensayo local de la demostración (subagente)
 
 - Guion recorrido con cada rol en local; base `nci_ensayo_main` (5433), conservada con dos empresas de ensayo. Sin cambios de código y sin tocar la nube.

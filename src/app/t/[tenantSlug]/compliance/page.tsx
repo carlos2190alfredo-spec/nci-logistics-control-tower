@@ -74,13 +74,11 @@ export default async function CompliancePage({
 
   const canManage = hasPermission(membership.role, "tenant.compliance.manage");
   const canApproveExceptions = hasPermission(membership.role, "tenant.exceptions.approve");
+  // Todas las vigentes, sin tope: la que no sale en pantalla no se puede revocar (DB-15).
   const exceptions = await getDb().complianceException.findMany({
-    where: { tenantId: tenant.id, revokedAt: null },
+    where: { tenantId: tenant.id, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     orderBy: [{ approvedAt: "desc" }],
-    take: 51,
   });
-  const moreExceptions = exceptions.length > 50;
-  if (moreExceptions) exceptions.pop();
   const overview = await getCompliancePage(tenant.id, parsePagination(await searchParams).page);
   const canVerify = hasPermission(membership.role, "tenant.compliance.verify");
   const decisionsFor = (doc: (typeof overview.rows)[number]) => {
@@ -333,7 +331,6 @@ export default async function CompliancePage({
             title="Excepciones vigentes"
           />
           <div className="mt-4 overflow-x-auto">
-            {moreExceptions ? <p className="mb-2 text-sm text-muted-foreground">Se muestran las 50 excepciones más recientes.</p> : null}
             {exceptions.length ? (
               <DataTable caption="Excepciones aprobadas">
                 <TableHead>

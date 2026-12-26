@@ -58,3 +58,7 @@ La aceptacion de recomendacion asigna el conductor al viaje. El override requier
 - Motor determinista, sin llamadas externas, testeable con unit tests
 - Se puede migrar a IA externa en fase futura sin cambiar la interfaz
 - `generatedBy: "RULES_ENGINE"` permite distinguir origen en el futuro
+
+## Adenda 2026-12-26
+
+Se quitan los dos criterios de sincronización de la PWA: no hay dato que los alimente y nunca se aplicaron. El nivel de riesgo se calcula por conductor (descartado = alto) con las mismas reglas.

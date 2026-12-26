@@ -1,5 +1,17 @@
 # VERIFICATION LATEST
 
+## 2026-12-26 — Restos de la auditoría (rama `fix/pendientes-auditoria`)
+
+Local, base temporal en 5433, sin antivirus (como el trabajo de la CI). La nube no se tocó.
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm typecheck`, `pnpm lint` | Correctos |
+| `pnpm test` | 2610/2610 |
+| `pnpm db:seed` + `pnpm test:db` | 422/422 |
+| Build y E2E | No se corrieron en local; los corre la CI del PR |
+| Pantallas y PDF cambiados | No vistos |
+
 ## 2026-12-26 — Ensayo local de la demostración, `main` `30e88c7`
 
 Base local `nci_ensayo_main` (5433), build de producción. La nube no se tocó. Ensayo hecho por un subagente; la sesión principal contrastó con el código las frases de la guía y los pasos de la evidencia.

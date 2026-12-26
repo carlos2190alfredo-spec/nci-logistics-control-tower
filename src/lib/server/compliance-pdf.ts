@@ -2,6 +2,7 @@ import PDFDocument from "pdfkit/js/pdfkit.standalone";
 import type { Tenant, TenantBranding } from "@/generated/prisma";
 import type { ComplianceDocumentRow } from "@/lib/server/compliance-data";
 import type { EvaluatedDocument } from "@/lib/compliance/summary";
+import { pdfDate } from "@/lib/server/pdf-date";
 import {
   complianceEntityLabel,
   complianceLightLabel,
@@ -62,7 +63,7 @@ export async function generateCompliancePdf(input: CompliancePdfInput): Promise<
   doc.fontSize(9).fillColor("#64748b").text("Tecnología desarrollada por NCI Automation");
   doc.moveDown(0.5);
   doc.fontSize(16).fillColor("#0f172a").text("Reporte de cumplimiento");
-  doc.fontSize(9).fillColor("#64748b").text(`Generado: ${input.generatedAt.toISOString().slice(0, 16).replace("T", " ")}`);
+  doc.fontSize(9).fillColor("#64748b").text(`Generado: ${pdfDate(input.generatedAt)}`);
   doc.moveDown();
 
   // Semáforo global.

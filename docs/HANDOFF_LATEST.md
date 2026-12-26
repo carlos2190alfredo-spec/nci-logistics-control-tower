@@ -1,5 +1,11 @@
 # HANDOFF LATEST
 
+## 2026-12-26 — Restos de la auditoría (rama `fix/pendientes-auditoria`)
+
+- FIN-08, UI-11, COD-14, DB-15 (excepciones) y DB-09 (`test:db` en la CI). Sin migración ni variables. Sin comprobar en pantalla.
+- Revisión del código: no queda ningún hallazgo P0 o P1 abierto. Esperan decisión del dueño: crear paradas de ruta (COD-21), facturar cargos de contenedor (FIN-05), qué da el modo soporte (AUTZ-05), primera hora de entrega al reenviar (COD-10) y la regla de días de demora (FIN-04).
+- Sin hacer porque piden migración: DB-08 y el índice de DB-10. SEG-07: desactivar MFA aunque el rol lo exija se dejó igual (es la forma de cambiar de teléfono).
+
 ## 2026-12-26 — Ensayo local de la demostración (`main` `30e88c7`)
 
 - El guion se completa; guía ajustada. Ningún fallo grave.
