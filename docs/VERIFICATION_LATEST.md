@@ -12,6 +12,23 @@ La máquina estaba muy cargada: en local solo se corrió la base de datos. La nu
 | CI del PR 56, primeras dos corridas (`47cbbbe`, `d3f345e`) | Lint, tipos, unitarias y build en verde; navegador 222 en verde y 1 fallo (`FIX-001`): el campo de archivo seguía `required` en pantalla y no dejaba enviar solo con la foto. Corregido después |
 | Revisión a mano en el navegador | No hecha |
 
+## 2026-12-25 — Un solo cobro para facturación y rentabilidad, rama `claude/unir-cobros-fin13` (desde `main` `2db844c`)
+
+La nube no se tocó.
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm install --frozen-lockfile` y cliente de Prisma generado | Sin errores |
+| `pnpm db:deploy` en `nci_cobros` (incluye `20261225200000_billing_line_from_rate_card`) | Aplicada; 0 tablas sin RLS y 0 privilegios de anon/authenticated |
+| `prisma migrate diff` de la base contra `schema.prisma` | Sin diferencias |
+| `pnpm storage:init`, `pnpm db:seed` | Correctos |
+| `pnpm test:db` (con `main` del PR #54 unido; incluye las 8 de `billing-unified`) | 407 de 407, 48 archivos |
+| `tsc`, `lint`, `pnpm test`, build y E2E en local | **No se ejecutaron** (carga de la máquina); las corre GitHub CI |
+| GitHub CI, commit `080be0e` | Vercel falló: error de tipos en `billing-data.ts` (filtro sin tipo); corregido en `c7f881a` |
+| GitHub CI, commit `af60fe7`: lint, tipos, unitarias y build | Correctos; `pnpm test` 2359 de 2359 |
+| GitHub CI, commit `af60fe7`: E2E completa (incluye `BILL-003`) | 220 de 220 |
+| GitHub CI, commit `af60fe7`: auditoría de dependencias y vista previa de Vercel | Correctas |
+
 ---
 
 ## 2026-12-25 — Ensayo de la demostración, rama `claude/ensayo-demo-local` (desde `main` `8809e41`)

@@ -1294,6 +1294,8 @@ model TripFinancialEntry {
   voidedAt   DateTime?          @map("voided_at")
   voidedById String?            @map("voided_by_id") @db.Uuid
   voidReason String?            @map("void_reason") @db.VarChar(300)
+  /// La creo la marca «facturado» a partir de la tarifa (ADR-081): anular la marca la anula.
+  fromRateCard Boolean          @default(false) @map("from_rate_card")
   tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   trip       Trip               @relation(fields: [tripId], references: [id], onDelete: Cascade)
 

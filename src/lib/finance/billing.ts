@@ -43,6 +43,65 @@ export function itbmsMinor(amountMinor: number, basisPoints: number = ITBMS_BASI
   return Math.floor((amountMinor * basisPoints + 5_000) / 10_000);
 }
 
+/** Categoría de la línea que hace de base del cobro (ADR-081). */
+export const BASE_CATEGORY = "TARIFA_BASE";
+/** El ITBMS que se cobra es del fisco: no es ingreso de la empresa. */
+export const TAX_CATEGORY = "IMPUESTO";
+
+/** Línea financiera tal como la necesita el cobro; el monto va en centavos. */
+export type ChargeLine = {
+  kind: "INGRESO" | "COSTO";
+  category: string;
+  amountMinor: number;
+  billable: boolean;
+  voidedAt?: Date | null;
+};
+
+/** Lo que se cobra al cliente y cuenta como ingreso: vigente, facturable y sin impuesto. */
+export function isBillableIncome(line: { kind: string; category: string; billable: boolean; voidedAt?: Date | null }): boolean {
+  return !line.voidedAt && line.kind === "INGRESO" && line.billable && line.category !== TAX_CATEGORY;
+}
+
+/** Monto de una línea (`Decimal(14,2)` de la base) en centavos. */
+export function amountToMinor(amount: { toString(): string } | number): number {
+  return Math.round(Number(amount) * 100);
+}
+
+export type TripCharge = {
+  /** Líneas «Tarifa base» del viaje o, si no hay, la tarifa; `null` = no hay ninguna de las dos. */
+  baseMinor: number | null;
+  /** Demás ingresos facturables (recargos, esperas, servicios…). */
+  extrasMinor: number;
+  /** Lo que se cobra, sin impuesto; `null` mientras falte la base. */
+  totalMinor: number | null;
+  /** La base sale de la tarifa: todavía no hay una línea que la registre. */
+  fromRate: boolean;
+};
+
+/**
+ * Cuánto se cobra por un viaje (ADR-081). Es la única regla: la usan el tablero, sus totales, el CSV, la marca de
+ * «facturado» y la rentabilidad. La línea «Tarifa base» manda sobre la tarifa; los demás ingresos se suman.
+ */
+export function tripCharge(lines: readonly ChargeLine[], rateMinor: number | null): TripCharge {
+  let lineBaseMinor = 0;
+  let hasBaseLine = false;
+  let extrasMinor = 0;
+  for (const line of lines) {
+    if (!isBillableIncome(line)) continue;
+    if (line.category === BASE_CATEGORY) {
+      hasBaseLine = true;
+      lineBaseMinor += line.amountMinor;
+    } else extrasMinor += line.amountMinor;
+  }
+  const baseMinor = hasBaseLine ? lineBaseMinor : rateMinor;
+  return {
+    baseMinor,
+    extrasMinor,
+    totalMinor: baseMinor === null ? null : baseMinor + extrasMinor,
+    fromRate: !hasBaseLine && rateMinor !== null,
+  };
+}
+
 export type BillingRate = { customerAccountId: string; serviceTypeId: string; amountMinor: number; currency: string; active: boolean };
 export type BillingTrip = {
   id: string;
@@ -51,20 +110,22 @@ export type BillingTrip = {
   serviceTypeId: string;
   closedAt: Date | null;
   status: string;
+  /** Líneas financieras del viaje; sin ellas el cobro es la tarifa. */
+  lines?: readonly ChargeLine[];
 };
 
 export type BillingBoard<T extends BillingTrip> = {
-  /** Viajes cerrados con tarifa activa y sin marca de facturado. */
-  ready: Array<T & { amountMinor: number; currency: string; itbmsMinor: number; totalMinor: number }>;
-  /** Viajes cerrados sin tarifa activa: hay que definirla para poder facturarlos. */
-  missingRate: T[];
+  /** Viajes cerrados sin marca y con base (tarifa activa o línea «Tarifa base»). `amountMinor` no lleva impuesto. */
+  ready: Array<T & { amountMinor: number; baseMinor: number; extrasMinor: number; currency: string; itbmsMinor: number; totalMinor: number }>;
+  /** Viajes cerrados sin base: hay que definir la tarifa para poder facturarlos. */
+  missingRate: Array<T & { extrasMinor: number }>;
   /** Cantidad ya marcada como facturada. */
   billedCount: number;
 };
 
 /**
  * Clasifica los viajes. Solo cuentan los CLOSED (cierre = evidencia aprobada). Una tarifa
- * inactiva se trata como inexistente. El monto sale de la tarifa vigente; al marcar como
+ * inactiva se trata como inexistente. El monto lo decide `tripCharge`; al marcar como
  * facturado se congela una copia en la marca.
  */
 export function buildBillingBoard<T extends BillingTrip>(
@@ -75,7 +136,7 @@ export function buildBillingBoard<T extends BillingTrip>(
   const rateByKey = new Map<string, BillingRate>();
   for (const rate of rates) if (rate.active) rateByKey.set(`${rate.customerAccountId}:${rate.serviceTypeId}`, rate);
   const ready: BillingBoard<T>["ready"] = [];
-  const missingRate: T[] = [];
+  const missingRate: BillingBoard<T>["missingRate"] = [];
   let billedCount = 0;
   for (const trip of trips) {
     if (trip.status !== "CLOSED") continue;
@@ -84,12 +145,21 @@ export function buildBillingBoard<T extends BillingTrip>(
       continue;
     }
     const rate = rateByKey.get(`${trip.customerAccountId}:${trip.serviceTypeId}`);
-    if (!rate) {
-      missingRate.push(trip);
+    const charge = tripCharge(trip.lines ?? [], rate?.amountMinor ?? null);
+    if (charge.totalMinor === null || charge.baseMinor === null) {
+      missingRate.push({ ...trip, extrasMinor: charge.extrasMinor });
       continue;
     }
-    const tax = itbmsMinor(rate.amountMinor);
-    ready.push({ ...trip, amountMinor: rate.amountMinor, currency: rate.currency, itbmsMinor: tax, totalMinor: rate.amountMinor + tax });
+    const tax = itbmsMinor(charge.totalMinor);
+    ready.push({
+      ...trip,
+      amountMinor: charge.totalMinor,
+      baseMinor: charge.baseMinor,
+      extrasMinor: charge.extrasMinor,
+      currency: rate?.currency ?? BILLING_CURRENCY,
+      itbmsMinor: tax,
+      totalMinor: charge.totalMinor + tax,
+    });
   }
   ready.sort((a, b) => (a.closedAt?.getTime() ?? 0) - (b.closedAt?.getTime() ?? 0) || a.reference.localeCompare(b.reference));
   return { ready, missingRate, billedCount };
