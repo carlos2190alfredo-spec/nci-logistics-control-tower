@@ -123,7 +123,7 @@ test("ENSAYO-003 Configuración usa el menú de la empresa y no muestra claves t
   const sidebar = page.locator("aside:visible nav").first();
   await expect(sidebar.getByRole("link", { name: "Usuarios" })).toBeVisible();
   await expect(sidebar.getByRole("link", { name: "Viajes activos" })).toBeVisible();
-  await expect(page.getByText("Portal del cliente: Activa").filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("Portal del cliente: Incluida").filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/module\./)).toHaveCount(0);
 });
 
@@ -133,7 +133,7 @@ test("ENSAYO-004 «Cambiar plan» muestra el plan actual y los módulos por su n
   await page.goto(`/platform/tenants/${tenant.id}`);
   await waitForStreamSettled(page);
   await expect(page.locator("select[name='planCode']:visible")).toHaveValue("PROFESSIONAL");
-  await expect(page.getByText("Contenedores: No").filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("Módulo Contenedores: Apagado").filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/module\./)).toHaveCount(0);
 });
 

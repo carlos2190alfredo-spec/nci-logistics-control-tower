@@ -1,5 +1,13 @@
 # SESSION LOG
 
+## 2026-12-26 — Funciones según el plan (ADR-084)
+
+- Sesión derivada; rama `claude/planes-autz06` desde `claude/permisos-autz07-c23b28` (PR #57, fusionado durante la sesión y traído de `origin/main`), base local nueva `nci_planes`. Sin tocar la nube.
+- Aplicación en servidor, menú, módulos y pantallas; migración solo de datos; pruebas unitarias, de base y de navegador.
+- Las pruebas de base de seguimiento y ubicación creaban empresas Starter; pasan a Professional.
+- El arreglo de `security:check` se tomó de la rama del #57 (`0a4995f`), no se duplicó.
+- Hubo que abrir Docker Desktop; eso también reinició los contenedores de otro proyecto, que se dejaron como estaban.
+
 ## 2026-12-25 — Arreglos del ensayo para la demostración (ADR-082)
 
 - Sesión derivada; rama `claude/arreglos-demo` desde `origin/main` `f658e03`. Sin tocar la nube.

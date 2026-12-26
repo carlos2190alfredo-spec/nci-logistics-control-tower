@@ -91,8 +91,9 @@ beforeEach(async () => {
 
 beforeAll(async () => {
   await sweepStaleTestTenants(db);
-  tenant = await createTestTenant(db);
-  other = await createTestTenant(db);
+  // Seguimiento y ubicación no están en Starter (AUTZ-06): estas empresas necesitan un plan que los incluya.
+  tenant = await createTestTenant(db, { planCode: "PROFESSIONAL" });
+  other = await createTestTenant(db, { planCode: "PROFESSIONAL" });
   basics = await createBasics(db, tenant.id);
   // Sin equipo obligatorio: las pruebas cambian conductor y vehículo.
   await db.serviceType.updateMany({ where: { tenantId: tenant.id }, data: { requiresEquipment: false } });

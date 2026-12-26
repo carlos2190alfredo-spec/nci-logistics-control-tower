@@ -25,6 +25,7 @@ import {
 import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { hasPlanFeature } from "@/lib/server/plan-features";
+import { getPlanUsage } from "@/lib/server/plan-limits";
 import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
 import { parsePagination } from "@/lib/pagination/parse";
 import {
@@ -68,6 +69,8 @@ export default async function CompliancePage({
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.view");
   await requireModuleEnabled(tenant.id, "compliance");
   const pdfIncluded = await hasPlanFeature(tenant.id, "reports");
+  // Los documentos solo avisan al llegar al tope del plan (AUTZ-06): nunca se bloquea una carga.
+  const planUsage = await getPlanUsage(getDb(), tenant.id);
 
   const canManage = hasPermission(membership.role, "tenant.compliance.manage");
   const canApproveExceptions = hasPermission(membership.role, "tenant.exceptions.approve");
@@ -129,6 +132,13 @@ export default async function CompliancePage({
           }
           title="Cumplimiento y documentos"
         />
+
+        {planUsage.usage.documents >= planUsage.plan.maxDocuments ? (
+          <p className="text-sm text-warning-strong" data-testid="document-limit-warning">
+            Alcanzó el número de documentos de su plan ({planUsage.plan.maxDocuments}). Puede seguir cargando documentos; para
+            ampliar el plan, escriba a NCI Automation.
+          </p>
+        ) : null}
 
         {/* Aviso obligatorio de validación humana */}
         <div className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-foreground">
