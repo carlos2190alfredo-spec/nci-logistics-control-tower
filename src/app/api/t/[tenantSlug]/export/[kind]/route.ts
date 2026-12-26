@@ -33,6 +33,8 @@ const MAX_EXPORT_ROWS = 5000;
 const tooMany = () =>
   new NextResponse(`Hay más de ${MAX_EXPORT_ROWS} registros y el archivo saldría incompleto. Pida a soporte una extracción completa.`, { status: 422 });
 
+const billingStateLabel = { FACTURADO: "Facturado", POR_FACTURAR: "Por facturar", SIN_TARIFA: "Sin tarifa", CANCELADO: "No se cobra" } as const;
+
 const EXPORTABLE = ["trips", "incidents", "containers", "hazmat", "finance", "billing"] as const;
 type ExportKind = (typeof EXPORTABLE)[number];
 
@@ -181,6 +183,8 @@ export async function GET(
       { header: "Costos", value: (t) => t.summary.cost },
       { header: "Margen", value: (t) => t.summary.margin },
       { header: "Margen %", value: (t) => t.summary.marginPct },
+      { header: "Cobro", value: (t) => (t.billing ? billingStateLabel[t.billing] : "Sin cerrar") },
+      { header: "Por facturar", value: (t) => t.toBill },
     ];
     csv = toCsv(trips, columns);
     filename = `${tenant.slug}-rentabilidad.csv`;
@@ -197,6 +201,8 @@ export async function GET(
       { header: "Origen", value: (t) => t.origin },
       { header: "Destino", value: (t) => t.destination },
       { header: "Moneda", value: (t) => t.currency },
+      { header: "Tarifa base", value: (t) => minorToPlain(t.baseMinor) },
+      { header: "Recargos", value: (t) => minorToPlain(t.extrasMinor) },
       { header: "Monto", value: (t) => minorToPlain(t.amountMinor) },
       { header: "ITBMS 7% (referencial)", value: (t) => minorToPlain(itbmsMinor(t.amountMinor)) },
       { header: "Total referencial", value: (t) => minorToPlain(t.totalMinor) },

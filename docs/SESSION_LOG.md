@@ -1,5 +1,13 @@
 # SESSION LOG
 
+## 2026-12-25 — Un solo cobro para facturación y rentabilidad (ADR-081)
+
+- Sesión derivada; rama `claude/unir-cobros-fin13` desde `origin/main` `2db844c`, base local propia `nci_cobros`. Sin tocar la nube.
+- La máquina estaba con carga de varios cientos. Por indicación de la sesión principal no se corrieron en local lint, tipos, unitarias, build ni pruebas de navegador: las corre GitHub CI.
+- Revisión independiente de solo lectura: nada grave; cuatro puntos corregidos (viajes sin base en «por facturar», aviso de anulación, «Cobro» de un viaje cancelado y pasos para corregir marcas antiguas).
+
+---
+
 ## 2026-12-25 — Tres pendientes técnicos
 
 - Sesión derivada; rama `claude/cierre-pendientes-s1` desde `origin/main` `8809e41`, base local propia `nci_s1`. Sin tocar la nube.

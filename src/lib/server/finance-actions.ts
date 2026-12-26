@@ -5,8 +5,9 @@ import { choice, optionalText } from "@/lib/server/form-schemas";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { Prisma } from "@/generated/prisma";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
-import { BILLING_CURRENCY } from "@/lib/finance/billing";
+import { BILLING_CURRENCY, isBillableIncome } from "@/lib/finance/billing";
 import { REVENUE_CATEGORIES } from "@/lib/ui/finance";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
@@ -26,6 +27,7 @@ const CATEGORIES = [
 ] as const;
 
 const MANAGE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN"] as const;
+
 
 const schema = z.object({
   tripId: z.string().uuid("Seleccione el viaje.").optional(),
@@ -65,7 +67,10 @@ export async function addFinancialEntryAction(
   // FIN-07: el tipo sale de la categoría; un costo no puede quedar registrado como ingreso.
   const kind = REVENUE_CATEGORIES.includes(parsed.category) ? "INGRESO" : "COSTO";
 
-  await getDb().$transaction(async (tx) => {
+  const billableIncome = isBillableIncome({ kind, category: parsed.category, billable: parsed.billable });
+  const saved = await getDb().$transaction(async (tx) => {
+    // Un viaje facturado ya tiene su monto congelado: lo que lo cambiaría exige anular antes la marca (ADR-081).
+    if (billableIncome && (await lockBilledTrip(tx, tenant.id, trip.id))) return false;
     const created = await tx.tripFinancialEntry.create({
       data: {
         tenantId: tenant.id,
@@ -88,10 +93,21 @@ export async function addFinancialEntryAction(
       entityId: created.id,
       after: { kind, category: parsed.category, amount: Number(parsed.amount) },
     }, tx);
+    return true;
   });
+  if (!saved) return actionError(BILLED_TRIP_MESSAGE);
 
   revalidatePath(`/t/${tenantSlug}/finance`);
   return actionOk("Línea registrada.");
+}
+
+const BILLED_TRIP_MESSAGE =
+  "Este viaje está marcado como facturado y su monto quedó congelado. Para cambiar lo que se cobra, anule primero la marca en «Tarifas y facturación» y vuelva a marcarlo.";
+
+/** Bloquea la fila del viaje hasta el final de la transacción y dice si ya está marcado como facturado. */
+async function lockBilledTrip(tx: Prisma.TransactionClient, tenantId: string, tripId: string): Promise<boolean> {
+  await tx.$queryRaw`SELECT id FROM trips WHERE id = ${tripId}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE`;
+  return (await tx.tripBillingMark.count({ where: { tenantId, tripId } })) > 0;
 }
 
 const voidSchema = z.object({
@@ -123,11 +139,12 @@ export async function voidFinancialEntryAction(
   const db = getDb();
   const entry = await db.tripFinancialEntry.findFirst({
     where: { id: entryId, tenantId: tenant.id },
-    select: { tripId: true, kind: true, category: true, amount: true },
+    select: { tripId: true, kind: true, category: true, amount: true, billable: true },
   });
   if (!entry) return actionError("La línea no existe en su empresa.");
   // Condicional a que siga vigente: dos pestañas dejan una sola anulación (con su primer motivo).
   const voided = await db.$transaction(async (tx) => {
+    if (isBillableIncome({ ...entry, voidedAt: null }) && (await lockBilledTrip(tx, tenant.id, entry.tripId))) return "billed";
     const result = await tx.tripFinancialEntry.updateMany({
       where: { id: entryId, tenantId: tenant.id, voidedAt: null },
       data: { voidedAt: new Date(), voidedById: user.id, voidReason: parsed.data.reason },
@@ -145,6 +162,7 @@ export async function voidFinancialEntryAction(
     }, tx);
     return true;
   });
+  if (voided === "billed") return actionError(BILLED_TRIP_MESSAGE);
   if (!voided) return actionError("Esa línea ya estaba anulada.");
 
   revalidatePath(`/t/${tenantSlug}/finance`);

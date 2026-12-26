@@ -21,7 +21,7 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 
 ### Datos y modelo
 - Estado de activos como enum y documentos de cumplimiento enlazados por UUID: piden migración.
-- Unir facturación y rentabilidad (FIN-13).
+- ~~Unir facturación y rentabilidad (FIN-13).~~ (ADR-081; en PR, falta migrar la nube).
 
 ### Producto
 - ~~Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.~~ (ADR-080).

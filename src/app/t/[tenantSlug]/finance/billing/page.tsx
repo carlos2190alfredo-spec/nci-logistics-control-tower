@@ -88,7 +88,7 @@ export default async function BillingPage({
         <PageNotice code={sp.aviso} messages={billingNotices} />
 
         <Alert tone="info">
-          Los montos son en {BILLING_CURRENCY}. El ITBMS ({ITBMS_BASIS_POINTS / 100} %) se muestra aparte y es solo referencial: confirme con su contador si aplica a cada servicio.
+          Se cobra la tarifa del cliente (o la línea «Tarifa base» del viaje) más los recargos facturables registrados en Rentabilidad. Los montos son en {BILLING_CURRENCY}. El ITBMS ({ITBMS_BASIS_POINTS / 100} %) se muestra aparte y es solo referencial: confirme con su contador si aplica a cada servicio.
         </Alert>
 
         <Card>
@@ -121,7 +121,14 @@ export default async function BillingPage({
                       <span className="block text-xs text-muted-foreground">{trip.serviceName}</span>
                     </TableCell>
                     <TableCell>{formatDateShort(trip.closedAt)}</TableCell>
-                    <TableCell align="right" className="tabular-nums">{formatMinor(trip.amountMinor)}</TableCell>
+                    <TableCell align="right" className="tabular-nums">
+                      {formatMinor(trip.amountMinor)}
+                      {trip.extrasMinor > 0 ? (
+                        <span className="block text-xs text-muted-foreground">
+                          Base {formatMinor(trip.baseMinor)} + recargos {formatMinor(trip.extrasMinor)}
+                        </span>
+                      ) : null}
+                    </TableCell>
                     <TableCell align="right" className="tabular-nums text-muted-foreground">{formatMinor(trip.itbmsMinor)}</TableCell>
                     {canManage ? (
                       <TableCell>
@@ -156,6 +163,7 @@ export default async function BillingPage({
                   <span className="font-mono text-xs font-semibold">{trip.reference}</span>
                   <span className="text-muted-foreground">{trip.customerName} · {trip.serviceName}</span>
                   <StatusBadge label="Sin tarifa" tone="warning" />
+                  {trip.extrasMinor > 0 ? <span className="text-xs text-muted-foreground">Recargos registrados: {formatMinor(trip.extrasMinor)} {BILLING_CURRENCY}</span> : null}
                 </li>
               ))}
             </ul>

@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-25
 
+> **En PR sin fusionar (rama `claude/unir-cobros-fin13`, con una migración, sin tocar la nube) — ADR-081 (FIN-13):** facturación y rentabilidad calculan el mismo cobro: la tarifa (o la línea «Tarifa base») más los recargos facturables, sin ITBMS. Un viaje cerrado sin marcar cuenta como ingreso «por facturar»; marcar crea la línea base y congela el total; un viaje facturado no admite cambios de ingresos sin anular la marca. **Migrar Neon antes de fusionar** (`docs/MERGE_PLAN_ADR081.md`); el script `pnpm billing:backfill` no se ha ejecutado en la nube.
+
 > **En PR sin fusionar (rama `claude/cierre-pendientes-s1`, sin migración, sin tocar la nube):** tres pendientes técnicos. Las pruebas de navegador cargan `.env.local` si `DATABASE_URL` no está exportada; la pantalla del conductor deja de avisar por `getServerSnapshot`; las cifras de Cumplimiento (pantalla y panel de inicio) se cuentan en la base con las mismas reglas (adenda de ADR-069).
 
 > **En PR sin fusionar (rama `claude/demo-navegacion-portal`, sin migración, sin tocar la nube) — ADR-080:** un solo menú para el centro de control y la administración (cada rol ve solo lo que ya podía abrir; no cambian permisos); el portal del cliente tiene búsqueda en el servidor y barra inferior en el teléfono; `.env.example` copiado tal cual ya no rompe el seed ni los envíos del conductor.

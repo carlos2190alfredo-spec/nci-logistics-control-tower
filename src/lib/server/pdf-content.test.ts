@@ -10,7 +10,7 @@ import { generateProofOfDeliveryPdf } from "./pod-pdf";
 // 2026-12-01T02:30Z es 30 de noviembre, 9:30 p. m. en Panamá: si el documento usa UTC, cambia hasta el día.
 const LATE = new Date("2026-12-01T02:30:00.000Z");
 
-const summary = { revenue: 10, cost: 4, margin: 6, marginPct: 60, billableRevenue: 10, nonBillableCost: 0, byCategory: {} as never };
+const summary = { revenue: 10, cost: 4, margin: 6, marginPct: 60, nonBillableCost: 0, byCategory: {} as never };
 
 describe("prueba de entrega (COD-10)", () => {
   it("muestra hora de Panamá, estados en español y ningún evento interno", async () => {
@@ -92,11 +92,12 @@ describe("firma guardada dañada", () => {
 
 describe("reporte financiero (FIN-08, FIN-13)", () => {
   it("fecha en hora de Panamá y declara lo que recorta", async () => {
-    const trips = Array.from({ length: 31 }, (_, i) => ({ tripId: `t${i}`, reference: `TR-${i}`, customerId: "c", customerCode: "C1", customerName: "Cliente", route: "A → B", driverId: "", driverName: "", driverCode: "", vehicleCode: "", equipmentCode: "", summary }));
+    const trips = Array.from({ length: 31 }, (_, i) => ({ tripId: `t${i}`, reference: `TR-${i}`, customerId: "c", customerCode: "C1", customerName: "Cliente", route: "A → B", driverId: "", driverName: "", driverCode: "", vehicleCode: "", equipmentCode: "", summary, billing: null, toBill: 0 }));
     const groups = Array.from({ length: 9 }, (_, i) => ({ key: `k${i}`, label: `Grupo ${i}`, count: 1, summary }));
     const pdf = await generateFinancePdf({
       tenant: { name: "Empresa", branding: null } as never,
       total: summary,
+      toBill: 0,
       trips,
       byClient: groups,
       byRoute: [],

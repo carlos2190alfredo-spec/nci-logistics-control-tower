@@ -1,3 +1,5 @@
+import { BASE_CATEGORY, isBillableIncome, minorToPlain } from "@/lib/finance/billing";
+import { BILLABLE_INCOME_WHERE } from "@/lib/server/billing-data";
 import { getDb } from "@/lib/server/db";
 import {
   maintenanceCostByAsset,
@@ -24,6 +26,13 @@ export type TripProfitability = {
   vehicleCode: string;
   equipmentCode: string;
   summary: ProfitabilitySummary;
+  /**
+   * `POR_FACTURAR` = cerrado, sin marca y con base (está en «Listos para facturar»); `SIN_TARIFA` = cerrado al que
+   * le falta la base; `null` = todavía sin cerrar.
+   */
+  billing: "FACTURADO" | "POR_FACTURAR" | "SIN_TARIFA" | "CANCELADO" | null;
+  /** Parte de los ingresos que está por facturar (ADR-081). */
+  toBill: number;
 };
 
 export type GroupProfitability = {
@@ -35,6 +44,8 @@ export type GroupProfitability = {
 
 export type TenantProfitability = {
   total: ProfitabilitySummary;
+  /** Parte de `total.revenue` que está por facturar: viajes cerrados sin marca (ADR-081). */
+  toBill: number;
   trips: TripProfitability[];
   byClient: GroupProfitability[];
   byRoute: GroupProfitability[];
@@ -97,9 +108,29 @@ function instantFilter(range: ProfitabilityRange | undefined) {
   return { ...(range.from ? { gte: range.from } : {}), ...(range.toExclusive ? { lt: range.toExclusive } : {}) };
 }
 
+const TRIP_SELECT = {
+  reference: true,
+  status: true,
+  origin: true,
+  destination: true,
+  customerAccountId: true,
+  serviceTypeId: true,
+  customerAccount: { select: { name: true, code: true } },
+  driverId: true,
+  driver: { select: { name: true, code: true } },
+  vehicle: { select: { code: true } },
+  equipment: { select: { code: true } },
+  billingMark: { select: { id: true } },
+} as const;
+
 /**
  * Rentabilidad del tenant: agrega las líneas financieras por viaje y calcula
  * total, por cliente y por ruta, de forma determinista (montos del tenant).
+ *
+ * Los ingresos son lo que se cobra (ADR-081): facturables y sin impuesto; los de un viaje cancelado no cuentan.
+ * Un viaje cerrado sin marca ni línea «Tarifa base» suma además su tarifa vigente, «por facturar», sin escribir nada:
+ * así la cifra es la misma que en «Listos para facturar» y la que quedará al marcarlo. Esas tarifas cuentan para el
+ * tope de líneas como las demás.
  *
  * `period` (ADR-047) acota los viajes por su fecha programada y el mantenimiento por su fecha de finalización;
  * sin periodo no hay límite. Siempre acotado por `tenantId`.
@@ -112,21 +143,6 @@ export async function getTenantProfitability(
   const range = instantFilter(period);
   const maxLines = Math.max(1, Math.floor(options.maxLines ?? MAX_PROFITABILITY_LINES));
   const pageSize = Math.max(1, Math.floor(options.pageSize ?? PROFITABILITY_PAGE_SIZE));
-  const lineInclude = {
-    trip: {
-      select: {
-        reference: true,
-        origin: true,
-        destination: true,
-        customerAccountId: true,
-        customerAccount: { select: { name: true, code: true } },
-        driverId: true,
-        driver: { select: { name: true, code: true } },
-        vehicle: { select: { code: true } },
-        equipment: { select: { code: true } },
-      },
-    },
-  } as const;
   // Lectura por páginas «id mayor que el último» (no un cursor: sobrevive a que la fila desaparezca) hasta `maxLines`;
   // se pide una línea de más para saber si hubo recorte sin adivinar. Sin instantánea entre páginas: líneas que se
   // inserten durante la lectura pueden quedar fuera de esa consulta. Siempre acotado por `tenantId`.
@@ -136,7 +152,7 @@ export async function getTenantProfitability(
       where: { tenantId, voidedAt: null, ...(range ? { trip: { scheduledAt: range } } : {}), ...(afterId ? { id: { gt: afterId } } : {}) },
       orderBy: { id: "asc" },
       take,
-      include: lineInclude,
+      include: { trip: { select: TRIP_SELECT } },
     });
   }
   let truncated = false;
@@ -153,6 +169,45 @@ export async function getTenantProfitability(
     if (page.length < take) break;
     cursorId = page[page.length - 1].id;
   }
+
+  // Viajes cerrados sin marca ni línea base: su tarifa vigente está por facturar.
+  const rates = await getDb().rateCard.findMany({
+    where: { tenantId, active: true },
+    select: { customerAccountId: true, serviceTypeId: true, amountMinor: true },
+  });
+  const rateByPair = new Map(rates.map((r) => [`${r.customerAccountId}:${r.serviceTypeId}`, r.amountMinor]));
+  const unbilled: Awaited<ReturnType<typeof readUnbilled>> = [];
+  async function readUnbilled(take: number, afterId: string | null) {
+    return getDb().trip.findMany({
+      where: {
+        tenantId,
+        status: "CLOSED",
+        billingMark: { is: null },
+        OR: rates.map(({ customerAccountId, serviceTypeId }) => ({ customerAccountId, serviceTypeId })),
+        NOT: { financialEntries: { some: { tenantId, ...BILLABLE_INCOME_WHERE, category: BASE_CATEGORY } } },
+        ...(range ? { scheduledAt: range } : {}),
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+      orderBy: { id: "asc" },
+      take,
+      select: { id: true, ...TRIP_SELECT },
+    });
+  }
+  const room = maxLines - entries.length;
+  let afterTripId: string | null = null;
+  while (rates.length > 0 && !truncated) {
+    const take = Math.min(pageSize, room + 1 - unbilled.length);
+    const page = await readUnbilled(take, afterTripId);
+    unbilled.push(...page);
+    if (unbilled.length > room) {
+      unbilled.length = room;
+      truncated = true;
+      break;
+    }
+    if (page.length < take) break;
+    afterTripId = page[page.length - 1].id;
+  }
+
   // Mantenimiento completado con costo, sumado en la base de datos por activo (sin tope de filas: no se trunca) y
   // siempre acotado al tenant. Los códigos de la flota sirven para marcar costos cuyo código no existe en ella.
   const [maintenanceSums, fleetVehicles, fleetEquipment] = await Promise.all([
@@ -173,69 +228,64 @@ export async function getTenantProfitability(
   const vehicleCodes = new Set(fleetVehicles.map((v) => normalizeAssetCode(v.code)));
   const equipmentCodes = new Set(fleetEquipment.map((e) => normalizeAssetCode(e.code)));
 
-  const byTrip = new Map<
-    string,
-    {
-      reference: string;
-      customerId: string;
-      customerCode: string;
-      customerName: string;
-      route: string;
-      driverId: string;
-      driverName: string;
-      driverCode: string;
-      vehicleCode: string;
-      equipmentCode: string;
-      lines: typeof entries;
-    }
-  >();
+  type TripInfo = (typeof entries)[number]["trip"];
+  type Line = Parameters<typeof summarizeProfitability>[0][number];
+  const byTrip = new Map<string, { trip: TripInfo; lines: Line[] }>();
+  function addLine(tripId: string, trip: TripInfo, line: Line) {
+    const cur = byTrip.get(tripId) ?? { trip, lines: [] };
+    cur.lines.push(line);
+    byTrip.set(tripId, cur);
+  }
   for (const e of entries) {
-    const cur = byTrip.get(e.tripId) ?? {
-      reference: e.trip.reference,
-      customerId: e.trip.customerAccountId,
-      customerCode: e.trip.customerAccount?.code ?? "",
-      customerName: e.trip.customerAccount?.name ?? "",
-      route: `${e.trip.origin} → ${e.trip.destination}`,
-      driverId: e.trip.driverId ?? "",
-      driverName: e.trip.driver?.name ?? "",
-      driverCode: e.trip.driver?.code ?? "",
-      vehicleCode: e.trip.vehicle?.code ?? "",
-      equipmentCode: e.trip.equipment?.code ?? "",
-      lines: [] as typeof entries,
-    };
-    cur.lines.push(e);
-    byTrip.set(e.tripId, cur);
+    // Un viaje cancelado no se cobra; lo que se gastó en él sí cuenta.
+    if (e.kind === "INGRESO" && e.trip.status === "CANCELLED") continue;
+    addLine(e.tripId, e.trip, { kind: e.kind, category: e.category, amount: Number(e.amount), billable: e.billable });
+  }
+  for (const { id, ...trip } of unbilled) {
+    // Si entre las dos lecturas apareció su línea base, no se suma dos veces.
+    if (byTrip.get(id)?.lines.some((l) => l.category === BASE_CATEGORY && isBillableIncome({ ...l, billable: l.billable !== false }))) continue;
+    const rate = rateByPair.get(`${trip.customerAccountId}:${trip.serviceTypeId}`)!;
+    addLine(id, trip, { kind: "INGRESO", category: BASE_CATEGORY, amount: Number(minorToPlain(rate)), billable: true });
   }
 
   const trips: TripProfitability[] = [];
-  for (const [tripId, data] of byTrip) {
-    const summary = summarizeProfitability(
-      data.lines.map((l) => ({
-        kind: l.kind,
-        category: l.category,
-        amount: Number(l.amount),
-        billable: l.billable,
-      })),
-    );
+  for (const [tripId, { trip, lines }] of byTrip) {
+    const summary = summarizeProfitability(lines);
+    // La misma condición que «Listos para facturar»: tarifa activa o línea «Tarifa base».
+    const hasBase =
+      rateByPair.has(`${trip.customerAccountId}:${trip.serviceTypeId}`) ||
+      lines.some((l) => l.category === BASE_CATEGORY && isBillableIncome({ ...l, billable: l.billable !== false }));
+    const billing = trip.billingMark
+      ? "FACTURADO"
+      : trip.status === "CANCELLED"
+        ? "CANCELADO"
+        : trip.status !== "CLOSED"
+          ? null
+          : hasBase
+            ? "POR_FACTURAR"
+            : "SIN_TARIFA";
     trips.push({
       tripId,
-      reference: data.reference,
-      customerId: data.customerId,
-      customerCode: data.customerCode,
-      customerName: data.customerName,
-      route: data.route,
-      driverId: data.driverId,
-      driverName: data.driverName,
-      driverCode: data.driverCode,
-      vehicleCode: data.vehicleCode,
-      equipmentCode: data.equipmentCode,
+      reference: trip.reference,
+      customerId: trip.customerAccountId,
+      customerCode: trip.customerAccount?.code ?? "",
+      customerName: trip.customerAccount?.name ?? "",
+      route: `${trip.origin} → ${trip.destination}`,
+      driverId: trip.driverId ?? "",
+      driverName: trip.driver?.name ?? "",
+      driverCode: trip.driver?.code ?? "",
+      vehicleCode: trip.vehicle?.code ?? "",
+      equipmentCode: trip.equipment?.code ?? "",
       summary,
+      billing,
+      toBill: billing === "POR_FACTURAR" ? summary.revenue : 0,
     });
   }
 
   // Desempate por referencia: el orden de los viajes con el mismo margen no depende del orden de lectura.
   trips.sort((a, b) => b.summary.margin - a.summary.margin || a.reference.localeCompare(b.reference));
   const total = aggregateProfitability(trips.map((t) => t.summary));
+  const toBill = Math.round(trips.reduce((sum, t) => sum + t.toBill * 100, 0)) / 100;
   // Por cliente y por conductor se agrupa por id (dos pueden llamarse igual).
   const byClient = disambiguate(
     groupBy(trips, (t) => ({ key: t.customerId, label: t.customerName || "Sin cliente" })),
@@ -260,7 +310,7 @@ export async function getTenantProfitability(
     equipmentCodes,
   );
 
-  return { total, trips, byClient, byRoute, byDriver, byVehicle, byEquipment, truncated };
+  return { total, toBill, trips, byClient, byRoute, byDriver, byVehicle, byEquipment, truncated };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -276,7 +326,7 @@ export async function getFinancialLines(tenantId: string, options: { tripId?: st
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: options.skip,
       take: options.take,
-      include: { trip: { select: { reference: true } } },
+      include: { trip: { select: { reference: true, billingMark: { select: { id: true } } } } },
     }),
     db.tripFinancialEntry.count({ where }),
   ]);
@@ -292,6 +342,9 @@ export async function getFinancialLines(tenantId: string, options: { tripId?: st
     category: row.category,
     amount: Number(row.amount),
     notes: row.notes,
+    automatic: row.fromRateCard,
+    /** El viaje está facturado y la línea forma parte de lo cobrado: no se anula sin anular antes la marca. */
+    lockedByMark: row.trip.billingMark !== null && isBillableIncome(row),
     createdAt: row.createdAt,
     voidedAt: row.voidedAt,
     voidReason: row.voidReason,

@@ -1,5 +1,17 @@
 # VERIFICATION LATEST
 
+## 2026-12-25 — Un solo cobro para facturación y rentabilidad, rama `claude/unir-cobros-fin13` (desde `main` `2db844c`)
+
+La nube no se tocó.
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm install --frozen-lockfile` y cliente de Prisma generado | Sin errores |
+| `tsc`, `lint`, `pnpm test`, build y E2E en local | **No se ejecutaron** (carga de la máquina); las corre GitHub CI |
+| Migración aplicada en local y `pnpm test:db` | Pendiente de que baje la carga |
+
+---
+
 ## 2026-12-25 — Tres pendientes técnicos, rama `claude/cierre-pendientes-s1` (desde `main` `8809e41`)
 
 Todo en local, base `nci_s1`. La nube no se tocó. La máquina estaba muy cargada por otros proyectos.

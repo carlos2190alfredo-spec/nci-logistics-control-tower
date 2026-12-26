@@ -6,6 +6,8 @@ import {
   itbmsMinor,
   minorToPlain,
   parseMoneyToMinor,
+  tripCharge,
+  type ChargeLine,
   type BillingRate,
   type BillingTrip,
 } from "@/lib/finance/billing";
@@ -90,5 +92,47 @@ describe("tablero «Listo para facturar» (ADR-042)", () => {
       new Set(),
     );
     expect(board.ready.map((t) => t.id)).toEqual(["a", "b", "z"]);
+  });
+});
+
+const income = (category: string, amountMinor: number, over: Partial<ChargeLine> = {}): ChargeLine => ({ kind: "INGRESO", category, amountMinor, billable: true, ...over });
+
+describe("tripCharge: lo que se cobra por un viaje (ADR-081)", () => {
+  it("sin líneas es la tarifa; sin tarifa ni línea base no hay cobro", () => {
+    expect(tripCharge([], 50000)).toEqual({ baseMinor: 50000, extrasMinor: 0, totalMinor: 50000, fromRate: true });
+    expect(tripCharge([], null)).toEqual({ baseMinor: null, extrasMinor: 0, totalMinor: null, fromRate: false });
+    expect(tripCharge([income("RECARGO", 700)], null)).toEqual({ baseMinor: null, extrasMinor: 700, totalMinor: null, fromRate: false });
+  });
+
+  it("los recargos y demás ingresos facturables se suman a la tarifa", () => {
+    const lines = [income("RECARGO", 1500), income("ESPERA_FACTURABLE", 250), income("AJUSTE", 1)];
+    expect(tripCharge(lines, 50000)).toEqual({ baseMinor: 50000, extrasMinor: 1751, totalMinor: 51751, fromRate: true });
+  });
+
+  it("la línea «Tarifa base» vigente manda sobre la tarifa, con o sin tarifa", () => {
+    const lines = [income("TARIFA_BASE", 42000), income("RECARGO", 1000)];
+    expect(tripCharge(lines, 50000)).toEqual({ baseMinor: 42000, extrasMinor: 1000, totalMinor: 43000, fromRate: false });
+    expect(tripCharge(lines, null)).toMatchObject({ totalMinor: 43000 });
+  });
+
+  it("no cuentan impuesto, costos, no facturables ni anuladas", () => {
+    const lines = [
+      income("IMPUESTO", 3500),
+      income("REEMBOLSABLE", 900, { billable: false }),
+      income("TARIFA_BASE", 1, { voidedAt: new Date() }),
+      income("TARIFA_BASE", 2, { billable: false }),
+      { kind: "COSTO", category: "PEAJE", amountMinor: 800, billable: true } as const,
+    ];
+    expect(tripCharge(lines, 50000)).toEqual({ baseMinor: 50000, extrasMinor: 0, totalMinor: 50000, fromRate: true });
+  });
+
+  it("el tablero usa la misma regla: recargos sumados e ITBMS sobre el total", () => {
+    const board = buildBillingBoard(
+      [trip({ id: "a", lines: [income("RECARGO", 10000)] }), trip({ id: "b", serviceTypeId: "s2", lines: [income("TARIFA_BASE", 3000)] })],
+      [rate()],
+      new Set(),
+    );
+    expect(board.ready.map((r) => [r.id, r.amountMinor, r.itbmsMinor, r.totalMinor])).toEqual([["a", 60000, 4200, 64200], ["b", 3000, 210, 3210]]);
+    expect(board.missingRate).toEqual([]);
   });
 });
