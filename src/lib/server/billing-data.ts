@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
 import {
   BASE_CATEGORY,
@@ -98,7 +99,7 @@ export async function getBillingBoard(tenantId: string, options: { page?: number
 
   const pageCount = Math.max(1, Math.ceil(readyCount / pageSize));
   const page = Math.min(Math.max(1, Math.floor(options.page ?? 1)), pageCount);
-  const hasBase = [
+  const hasBase: Prisma.TripWhereInput[] = [
     ...[...rateByPair.values()].map(({ customerAccountId, serviceTypeId }) => ({ customerAccountId, serviceTypeId })),
     { financialEntries: { some: { ...billable, category: BASE_CATEGORY } } },
   ];
