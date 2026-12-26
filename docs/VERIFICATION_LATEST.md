@@ -1,5 +1,21 @@
 # VERIFICATION LATEST
 
+## 2026-12-25 — Matriz de permisos única, rama `claude/permisos-autz07-c23b28` (ADR-083)
+
+Base local `nci_permisos` (5433), `APP_ENV=local`. La nube no se tocó.
+
+| Verificación | Resultado |
+|---|---|
+| Pruebas de roles contra el código **sin cambiar** (commit `8381f96`) | Pasan: entrada a páginas, API y acciones, cambios de estado, menú y tarjeta del viaje |
+| Lista vieja de cada guarda contra los roles de su permiso nuevo (guion temporal, antes de los cambios aprobados) | 144 guardas, 0 diferencias |
+| `lint` y tipos | Correctos |
+| `pnpm test` | 2590 de 2590 (165 archivos) |
+| `pnpm test:db` | 412 de 412 (49 archivos) |
+| `pnpm build` | Correcto |
+| Pruebas de navegador contra el build (14 archivos de lo tocado) | 57 de 57 |
+| Navegador a mano: gerente de operaciones en «Recomendaciones» | Sin botón de activar ni de generar, con la nota; sin errores en la consola |
+| Suite completa de navegador, `security:check` | No ejecutados en local: los corre la CI del PR |
+
 ## 2026-12-25 — Arreglos del ensayo, rama `claude/arreglos-demo` (desde `main` `f658e03`)
 
 La máquina estaba muy cargada: en local solo se corrió la base de datos. La nube no se tocó.

@@ -52,4 +52,4 @@ Gestionada por `getTenantAdminNavGroups(tenantSlug)` en `src/lib/ui/tenant-admin
 
 ## Modelo de permisos
 
-15 permisos granulares en `src/lib/server/tenant-permissions.ts` mapeados a 6 roles de tenant.
+Los permisos y sus roles están en `src/lib/domain/tenant-permissions.ts`, la única fuente (ADR-083).
