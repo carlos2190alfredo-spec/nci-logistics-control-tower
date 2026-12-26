@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { normalizeFleetCode } from "@/lib/fleet/asset-code";
+import { assetLabel } from "@/lib/fleet/asset-label";
 import { summarizeCargo } from "@/lib/domain/cargo-summary";
 import { ArrowRight, Ban, Brain, CalendarClock, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Route, TriangleAlert, Truck, User } from "lucide-react";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
@@ -37,6 +38,7 @@ import { canReportIncidents } from "@/lib/domain/incident-followup";
 import {
   complianceLightLabel,
   complianceLightTone,
+  tripComplianceLight,
   type ComplianceLight,
 } from "@/lib/ui/compliance";
 
@@ -60,6 +62,9 @@ export type OperationsTrip = Prisma.TripGetPayload<{
 }>;
 
 type Resource = { id: string; code: string };
+type Vehicle = Resource & { type: string; plate: string };
+type Equipment = Resource & { type: string };
+type Driver = Resource & { name: string };
 
 /** Verbo de la accion de excepcion, en vez del nombre del estado destino. */
 const exceptionActionLabel: Partial<Record<TripStatus, string>> = {
@@ -81,15 +86,16 @@ export function TripOperationsCard({
   drivers,
   index = 0,
   eligibilityLight,
+  complianceEnabled = false,
   blockedAssets,
   highlighted = false,
 }: {
   trip: OperationsTrip;
   tenantSlug: string;
   role: TenantRole;
-  vehicles: Resource[];
-  equipment: Resource[];
-  drivers: Resource[];
+  vehicles: Vehicle[];
+  equipment: Equipment[];
+  drivers: Driver[];
   /**
    * Set de activos bloqueados por mantenimiento con formato
    * `VEHICULO:CODIGO` o `EQUIPO:CODIGO`. Sus opciones se marcan como
@@ -98,6 +104,8 @@ export function TripOperationsCard({
   blockedAssets?: Set<string>;
   index?: number;
   eligibilityLight?: ComplianceLight;
+  /** Módulo Cumplimiento encendido: decide si el aviso enlaza a su pantalla. */
+  complianceEnabled?: boolean;
   /** Resalta la tarjeta (p. ej. el viaje recien creado desde "Nuevo viaje"); se calcula en el servidor. */
   highlighted?: boolean;
 }) {
@@ -129,6 +137,10 @@ export function TripOperationsCard({
   const approvalBlock =
     trip.proof?.status === "SUBMITTED" ? proofApprovalBlock(trip.proof.id, trip.documents, trip.fileAttachments) : null;
   const requiresEquipment = trip.serviceType?.requiresEquipment ?? true;
+  const complianceLight = tripComplianceLight(eligibilityLight, complianceEnabled);
+  const complianceBadge = complianceLight ? (
+    <StatusBadge label={`Cumplimiento: ${complianceLightLabel[complianceLight]}`} tone={complianceLightTone[complianceLight]} />
+  ) : null;
   const cargo = summarizeCargo(trip.serviceRequest?.cargoDetails);
 
   return (
@@ -154,18 +166,13 @@ export function TripOperationsCard({
               Fase: {tripStateLayers(trip.status).phase}
             </span>
           ) : null}
-          {eligibilityLight && eligibilityLight !== "VERDE" ? (
-            <Link
-              className="inline-flex"
-              href={`/t/${tenantSlug}/compliance`}
-              title="Ver cumplimiento"
-            >
-              <StatusBadge
-                label={`Cumplimiento: ${complianceLightLabel[eligibilityLight]}`}
-                tone={complianceLightTone[eligibilityLight]}
-              />
+          {complianceBadge && complianceEnabled ? (
+            <Link className="inline-flex" href={`/t/${tenantSlug}/compliance`} title="Ver cumplimiento">
+              {complianceBadge}
             </Link>
-          ) : null}
+          ) : (
+            complianceBadge
+          )}
         </div>
         <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
           <User aria-hidden className="size-3.5 shrink-0" />
@@ -201,12 +208,14 @@ export function TripOperationsCard({
           </div>
           <div className="flex justify-between gap-2 sm:block">
             <dt className="text-muted-foreground">Vehículo</dt>
-            <dd className="font-medium text-foreground">{trip.vehicle?.code ?? "Sin unidad"}</dd>
+            <dd className="font-medium text-foreground">
+              {trip.vehicle ? assetLabel(trip.vehicle.code, trip.vehicle.type, trip.vehicle.plate) : "Sin unidad"}
+            </dd>
           </div>
           <div className="flex justify-between gap-2 sm:block">
             <dt className="text-muted-foreground">Equipo</dt>
             <dd className="font-medium text-foreground">
-              {trip.equipment?.code ?? (requiresEquipment ? "Sin asignar" : "No necesario")}
+              {trip.equipment ? assetLabel(trip.equipment.code, trip.equipment.type) : requiresEquipment ? "Sin asignar" : "No necesario"}
             </dd>
           </div>
         </dl>
@@ -253,7 +262,7 @@ export function TripOperationsCard({
                   const isBlocked = blockedAssets?.has(`VEHICULO:${normalizeFleetCode(vehicle.code)}`) ?? false;
                   return (
                     <option disabled={isBlocked} key={vehicle.id} value={vehicle.id}>
-                      {vehicle.code}
+                      {assetLabel(vehicle.code, vehicle.type, vehicle.plate)}
                       {isBlocked ? " · en mantenimiento" : ""}
                     </option>
                   );
@@ -265,7 +274,7 @@ export function TripOperationsCard({
                   const isBlocked = blockedAssets?.has(`EQUIPO:${normalizeFleetCode(item.code)}`) ?? false;
                   return (
                     <option disabled={isBlocked} key={item.id} value={item.id}>
-                      {item.code}
+                      {assetLabel(item.code, item.type)}
                       {isBlocked ? " · en mantenimiento" : ""}
                     </option>
                   );
@@ -274,7 +283,7 @@ export function TripOperationsCard({
               <SelectField defaultValue={trip.driverId ?? ""} label="Conductor" name="driverId">
                 {drivers.map((driver) => (
                   <option key={driver.id} value={driver.id}>
-                    {driver.code}
+                    {assetLabel(driver.code, driver.name)}
                   </option>
                 ))}
               </SelectField>
@@ -294,7 +303,7 @@ export function TripOperationsCard({
                     const isBlocked = blockedAssets?.has(`VEHICULO:${normalizeFleetCode(vehicle.code)}`) ?? false;
                     return (
                       <option disabled={isBlocked} key={vehicle.id} value={vehicle.id}>
-                        {vehicle.code}
+                        {assetLabel(vehicle.code, vehicle.type, vehicle.plate)}
                         {isBlocked ? " · en mantenimiento" : ""}
                       </option>
                     );
@@ -306,7 +315,7 @@ export function TripOperationsCard({
                     const isBlocked = blockedAssets?.has(`EQUIPO:${normalizeFleetCode(item.code)}`) ?? false;
                     return (
                       <option disabled={isBlocked} key={item.id} value={item.id}>
-                        {item.code}
+                        {assetLabel(item.code, item.type)}
                         {isBlocked ? " · en mantenimiento" : ""}
                       </option>
                     );
@@ -315,7 +324,7 @@ export function TripOperationsCard({
                 <SelectField defaultValue={trip.driverId ?? ""} label="Conductor" name="driverId">
                   {drivers.map((driver) => (
                     <option key={driver.id} value={driver.id}>
-                      {driver.code}
+                      {assetLabel(driver.code, driver.name)}
                     </option>
                   ))}
                 </SelectField>

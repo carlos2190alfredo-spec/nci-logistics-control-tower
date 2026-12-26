@@ -58,7 +58,7 @@ export default async function PlatformRecommendationsPage() {
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[{ label: "Plataforma", href: "/platform" }, { label: "Recomendaciones IA" }]}
-          description="Recomendaciones generadas por el motor de reglas para todos los tenants."
+          description="Recomendaciones generadas por el motor de reglas para todas las empresas."
           title="Recomendaciones IA"
         />
 
@@ -78,7 +78,7 @@ export default async function PlatformRecommendationsPage() {
             <DataTable caption="Recomendaciones IA">
               <TableHead>
                 <tr>
-                  <TableHeaderCell>Tenant</TableHeaderCell>
+                  <TableHeaderCell>Empresa</TableHeaderCell>
                   <TableHeaderCell>Tipo</TableHeaderCell>
                   <TableHeaderCell>Prioridad</TableHeaderCell>
                   <TableHeaderCell>Título</TableHeaderCell>
@@ -91,7 +91,7 @@ export default async function PlatformRecommendationsPage() {
                 {recommendations.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center text-faint-foreground py-8">
-                      No hay recomendaciones generadas aún. Activa el motor IA para un tenant desde su configuración.
+                      No hay recomendaciones generadas aún. Activa el motor IA para una empresa desde su configuración.
                     </TableCell>
                   </TableRow>
                 ) : (

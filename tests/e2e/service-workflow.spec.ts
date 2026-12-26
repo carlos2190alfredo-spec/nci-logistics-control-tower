@@ -174,7 +174,8 @@ test.describe.serial("E2E-FLOW logistics service workflow", () => {
     // El listado de conductores puede tener uno de offline-testing (Juan
     // Offline) que ordena alfabéticamente antes que DR-1. Seleccionamos DR-1
     // explícitamente para que el flujo termine con el conductor esperado.
-    await operationsTripCard.locator('select[name="driverId"]').selectOption({ label: "DR-1" });
+    const dr1 = await db.driver.findFirstOrThrow({ where: { tenantId: trip.tenantId, code: "DR-1" } });
+    await operationsTripCard.locator('select[name="driverId"]').selectOption(dr1.id);
     await operationsTripCard.getByRole("button", { name: "Asignar" }).click();
     await page.waitForLoadState("networkidle");
     await expect.poll(async () => {

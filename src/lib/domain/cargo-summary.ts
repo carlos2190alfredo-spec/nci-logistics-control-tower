@@ -18,14 +18,18 @@ function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
+/** Contacto en sitio que escribieron el portal o «Nuevo viaje». */
+export function cargoContact(cargoDetails: unknown): { name: string | null; phone: string | null } {
+  const contact = record(record(cargoDetails)?.contact);
+  return { name: text(contact?.name, 60), phone: text(contact?.phone, 30) };
+}
+
 export function summarizeCargo(cargoDetails: unknown): CargoSummary | null {
   const root = record(cargoDetails);
   if (!root) return null;
-  const contact = record(root.contact);
   const container = record(root.container);
 
-  const contactName = text(contact?.name, 60);
-  const contactPhone = text(contact?.phone, 30);
+  const { name: contactName, phone: contactPhone } = cargoContact(root);
   const containerParts = [text(container?.number, 20), text(container?.size, 10), text(container?.type, 30)].filter(Boolean);
 
   const summary: CargoSummary = {

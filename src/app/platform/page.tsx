@@ -60,20 +60,20 @@ export default async function PlatformPage() {
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[{ label: "NCI Automation" }, { label: "Plataforma" }]}
-          description="Administración general de tenants, planes y soporte de NCI Automation."
+          description="Administración general de empresas, planes y soporte de NCI Automation."
           title="Panel de Plataforma"
         />
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard hint="Empresas logisticas registradas" icon={<Building2 />} label="Tenants" tone="primary" value={totalTenants} />
+          <MetricCard hint="Empresas logisticas registradas" icon={<Building2 />} label="Empresas" tone="primary" value={totalTenants} />
           <MetricCard
             hint={suspended > 0 ? `${suspended} fuera de servicio` : "Toda la base operativa"}
             icon={<CheckCircle2 />}
-            label="Tenants activos"
+            label="Empresas activas"
             tone="success"
             value={active}
           />
-          <MetricCard hint="Membresias en todos los tenants" icon={<Users />} label="Usuarios" value={members} />
+          <MetricCard hint="Membresias en todas las empresas" icon={<Users />} label="Usuarios" value={members} />
           <MetricCard hint="Histórico en la plataforma" icon={<Route />} label="Viajes procesados" value={trips} />
         </div>
 
@@ -82,13 +82,13 @@ export default async function PlatformPage() {
             <CardHeader
               description="Estado, plan y volumen operativo por empresa."
               icon={<Building2 />}
-              title="Tenants recientes"
+              title="Empresas recientes"
             />
             <div className="mt-4">
-              <DataTable caption="Listado de tenants registrados en la plataforma">
+              <DataTable caption="Listado de empresas registradas en la plataforma">
                 <TableHead>
                   <tr>
-                    <TableHeaderCell>Tenant</TableHeaderCell>
+                    <TableHeaderCell>Empresa</TableHeaderCell>
                     <TableHeaderCell>Estado</TableHeaderCell>
                     <TableHeaderCell>Plan</TableHeaderCell>
                     <TableHeaderCell className="text-right">Usuarios</TableHeaderCell>
@@ -111,7 +111,7 @@ export default async function PlatformPage() {
                       <TableCell>
                         <StatusBadge label={tenantStatusLabel[tenant.status]} tone={tenantStatusTone[tenant.status]} />
                       </TableCell>
-                      <TableCell>{tenant.plan.code}</TableCell>
+                      <TableCell>{tenant.plan.name}</TableCell>
                       <TableCell className="text-right" numeric>
                         {tenant._count.memberships}
                       </TableCell>
@@ -149,24 +149,24 @@ export default async function PlatformPage() {
               <CardHeader
                 description="Alta de una nueva empresa logística con su plan."
                 icon={<PlusCircle />}
-                title="Crear tenant"
+                title="Crear empresa"
               />
               <div className="mt-4">
                 <Link className={buttonStyles({ variant: "primary" })} href="/platform/tenants/new">
                   <PlusCircle aria-hidden className="size-4" />
-                  Crear nuevo tenant
+                  Crear nueva empresa
                 </Link>
               </div>
             </Card>
 
             <Card className="scroll-mt-20" id="soporte">
               <CardHeader
-                description="Acceso temporal al espacio de un tenant para asistencia."
+                description="Acceso temporal al espacio de una empresa para asistencia."
                 icon={<LifeBuoy />}
                 title="Modo soporte auditado"
               />
               <ActionForm action={startSupportSessionAction} className="mt-4 grid gap-3.5">
-                <SelectField label="Tenant" name="tenantId">
+                <SelectField label="Empresa" name="tenantId">
                   {tenants.map((tenant) => (
                     <option key={tenant.id} value={tenant.id}>
                       {tenant.name}

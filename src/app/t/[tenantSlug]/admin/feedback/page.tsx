@@ -198,9 +198,9 @@ export default async function TenantFeedbackPage({
             />
 
             <Card>
-              <CardHeader description="Feedback enviado desde este tenant." icon={<MessageSquare />} title="Historial" />
+              <CardHeader description="Feedback enviado desde esta empresa." icon={<MessageSquare />} title="Historial" />
               <div className="mt-4">
-                <DataTable caption="Feedback del tenant">
+                <DataTable caption="Feedback de la empresa">
                   <TableHead>
                     <tr>
                       <TableHeaderCell>Tipo</TableHeaderCell>

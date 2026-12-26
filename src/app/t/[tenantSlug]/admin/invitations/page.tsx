@@ -44,7 +44,7 @@ const NOTICES: Record<string, { tone: "success" | "warning" | "danger"; text: st
   },
   role_not_allowed: { tone: "danger", text: "Rol no permitido para invitación." },
   invalid_email: { tone: "danger", text: "Correo inválido." },
-  already_member: { tone: "danger", text: "El usuario ya es miembro de este tenant." },
+  already_member: { tone: "danger", text: "El usuario ya es miembro de esta empresa." },
   already_pending: { tone: "danger", text: "Ya existe una invitación pendiente para este correo." },
   rate_limited: { tone: "danger", text: "Se alcanzó el límite de correos de alta por hora. Intente de nuevo más tarde." },
 };
@@ -83,7 +83,7 @@ export default async function TenantInvitationsPage({
             { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Invitaciones" },
           ]}
-          description="Invita usuarios al tenant via correo electrónico."
+          description="Invita usuarios a la empresa por correo electrónico."
           title="Invitaciones"
         />
 

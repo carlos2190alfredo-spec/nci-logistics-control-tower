@@ -1,5 +1,12 @@
 # SESSION LOG
 
+## 2026-12-25 — Arreglos del ensayo para la demostración (ADR-082)
+
+- Sesión derivada; rama `claude/arreglos-demo` desde `origin/main` `f658e03`. Sin tocar la nube.
+- Los cinco arreglos aprobados por el dueño; guía de la demostración actualizada.
+- Por la carga de la máquina no se corrió en local `build`, `lint`, tipos, unitarias ni navegador: se dejaron a la CI. `test:db` se corrió con la carga por debajo de 40, base propia `nci_arreglos`.
+- El portal para el equipo quedó fuera: el dueño usará una cuenta de cliente.
+
 ## 2026-12-25 — Un solo cobro para facturación y rentabilidad (ADR-081)
 
 - Sesión derivada; rama `claude/unir-cobros-fin13` desde `origin/main` `2db844c`, base local propia `nci_cobros`. Sin tocar la nube.

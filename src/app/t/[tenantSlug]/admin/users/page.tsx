@@ -89,8 +89,8 @@ export default async function TenantUsersPage({
             { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Usuarios" },
           ]}
-          description={`${total} miembro(s) del tenant.`}
-          title="Usuarios del Tenant"
+          description={`${total} miembro(s) de la empresa.`}
+          title="Usuarios de la empresa"
         />
 
         {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
@@ -128,9 +128,9 @@ export default async function TenantUsersPage({
         </div>
 
         <Card>
-          <CardHeader description="Miembros con acceso al tenant y sus roles." icon={<Users />} title="Miembros" />
+          <CardHeader description="Miembros con acceso a la empresa y sus roles." icon={<Users />} title="Miembros" />
           <div className="mt-4">
-            <DataTable caption="Miembros del tenant">
+            <DataTable caption="Miembros de la empresa">
               <TableHead>
                 <tr>
                   <TableHeaderCell>Nombre</TableHeaderCell>

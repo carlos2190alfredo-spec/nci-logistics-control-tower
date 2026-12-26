@@ -1,5 +1,13 @@
 # HANDOFF LATEST
 
+## 2026-12-25 — Arreglos del ensayo para la demostración (rama `claude/arreglos-demo`)
+
+- PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño. Sin variables ni costos; no se tocó la nube.
+- **Al fusionar:** hay una migración aditiva, `20261225210000_footer_text_accent` (valor por defecto y filas con el texto por defecto exacto). Aplicarla en Neon necesita aprobación del dueño. El código funciona con o sin ella. Va fechada después de la del PR #55.
+- El PR #55 también edita `prisma/schema.prisma` y los documentos de cierre: al unir, conservar las dos entradas.
+- Regla nueva: una acción o entidad de auditoría necesita su nombre en `src/lib/ui/audit-labels.ts`.
+- Pendiente de decisión del dueño: guardar o no contacto e instrucciones del sitio en la copia sin señal del conductor (hoy no, ADR-071).
+
 ## 2026-12-25 — Un solo cobro para facturación y rentabilidad (rama `claude/unir-cobros-fin13`, ADR-081)
 
 - PR #55 con la CI en verde, **sin fusionar**: falta revisión y aprobación del dueño.

@@ -14,6 +14,8 @@ import { LiveLocationConsentCard } from "@/components/offline/live-location-cons
 import { LiveLocationDevice } from "@/components/offline/live-location-device";
 import { LiveLocationSharing } from "@/components/offline/live-location-sharing";
 import { TripNavigationLinks } from "@/components/offline/trip-navigation-links";
+import { TripSiteInfo } from "@/components/trips/trip-site-info";
+import { tripSiteEntries } from "@/lib/domain/site-info";
 import { hasActiveConsent } from "@/lib/domain/driver-position";
 import { formatPositionAge } from "@/lib/domain/live-location";
 import { getDriverLiveState } from "@/lib/server/live-location";
@@ -59,6 +61,14 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
       serviceType: { select: { requiresEquipment: true } },
       customerAccount: true,
       proof: true,
+      // Contacto e instrucciones del sitio (ADR-082). El `where` de arriba ya limita al conductor y a la empresa.
+      serviceRequest: { select: { cargoDetails: true, customerNotes: true } },
+      stops: {
+        where: { tenantId: tenant.id },
+        orderBy: { sequence: "asc" },
+        select: { label: true, addressText: true, contactName: true, contactPhone: true, instructions: true },
+      },
+      fileAttachments: { where: { rejectedAt: { not: null } }, select: { id: true } },
       events: { orderBy: { createdAt: "desc" }, take: 5 },
     },
     orderBy: { scheduledAt: "asc" },
@@ -162,9 +172,10 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
           {trips.length ? (
             trips.map((trip, index) => {
               const next = nextStatuses(trip.status, membership.role);
-              const showEvidence = evidenceStatuses.includes(trip.status);
               const proofRejected = trip.proof?.status === "REJECTED";
               const proofWaiting = trip.proof?.status === "SUBMITTED" && trip.status === "EVIDENCE_SUBMITTED";
+              // Enviada y en revisión: el formulario se oculta. Si operaciones la rechaza, vuelve.
+              const showEvidence = evidenceStatuses.includes(trip.status) && !proofWaiting;
 
               return (
                 <Card
@@ -200,6 +211,8 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                     </div>
                   </div>
 
+                  <TripSiteInfo entries={tripSiteEntries(trip.serviceRequest, trip.stops)} testId={`driver-site-info-${trip.id}`} />
+
                   {navigationOn ? (
                     <TripNavigationLinks destination={trip.destination} origin={trip.origin} places={navigationPlaces} />
                   ) : null}
@@ -234,6 +247,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                       ownerKey={ownerKey}
                       proofRejected={proofRejected ?? false}
                       rejectionReason={trip.proof?.rejectionReason}
+                      rejectedFileIds={trip.fileAttachments.map((file) => file.id)}
                     />
                   ) : null}
 

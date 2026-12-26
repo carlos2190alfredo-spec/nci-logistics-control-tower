@@ -39,13 +39,13 @@ export type MembershipChange = {
 
 const MESSAGES: Record<MembershipDenialCode, string> = {
   ACTOR_NOT_ALLOWED:
-    "No tiene permiso para administrar usuarios de este tenant.",
+    "No tiene permiso para administrar usuarios de esta empresa.",
   ROLE_NOT_GRANTABLE:
     "Solo un propietario puede otorgar el rol de propietario.",
   OWNER_PROTECTED:
     "Solo un propietario puede modificar, degradar o desactivar a otro propietario.",
   SELF_CHANGE: "No puede cambiar su propio rol ni desactivar su propia cuenta.",
-  LAST_OWNER: "El tenant debe conservar al menos un propietario activo.",
+  LAST_OWNER: "La empresa debe conservar al menos un propietario activo.",
 };
 
 /** Roles que un `TENANT_ADMIN` puede otorgar (todos salvo propietario). */

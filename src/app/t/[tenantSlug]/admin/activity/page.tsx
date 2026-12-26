@@ -14,6 +14,7 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { auditActionLabel, auditEntityLabel } from "@/lib/ui/audit-labels";
 import { actorRoleLabel, type StatusTone } from "@/lib/ui/status";
 import { formatDateShort } from "@/lib/utils";
 
@@ -65,7 +66,7 @@ export default async function TenantActivityPage({
             { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Auditoría" },
           ]}
-          description="Registro de auditoría de acciones en el tenant."
+          description="Registro de auditoría de acciones en la empresa."
           title="Auditoría"
         />
 
@@ -97,9 +98,9 @@ export default async function TenantActivityPage({
                   logs.map((log) => (
                     <TableRow key={log.id}>
                       <TableCell>
-                        <StatusBadge label={log.action} tone={getActionTone(log.action)} />
+                        <StatusBadge label={auditActionLabel(log.action)} tone={getActionTone(log.action)} />
                       </TableCell>
-                      <TableCell className="text-sm">{log.entity ?? "—"}</TableCell>
+                      <TableCell className="text-sm">{auditEntityLabel(log.entity)}</TableCell>
                       <TableCell className="font-semibold">
                         {log.actorId ? (actorMap.get(log.actorId) ?? "Desconocido") : "Sistema"}
                       </TableCell>

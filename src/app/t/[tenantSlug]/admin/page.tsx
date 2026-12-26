@@ -67,7 +67,7 @@ export default async function TenantAdminPage({
   const steps: OnboardingStep[] = [
     {
       label: "Agregar usuarios",
-      description: "Registra al menos un usuario adicional al tenant.",
+      description: "Registra al menos un usuario adicional a la empresa.",
       href: `${base}/users/new`,
       done: memberCount > 1,
     },
@@ -93,7 +93,7 @@ export default async function TenantAdminPage({
     },
     {
       label: "Crear primer viaje",
-      description: "El tenant debe tener al menos un viaje registrado.",
+      description: "La empresa debe tener al menos un viaje registrado.",
       href: `/t/${tenantSlug}`,
       done: tripCount > 0,
     },
@@ -107,7 +107,7 @@ export default async function TenantAdminPage({
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[{ label: tenant.name, href: `/t/${tenantSlug}` }, { label: "Administración" }]}
-          description="Panel de administración del tenant."
+          description="Panel de administración de la empresa."
           title={`Administración — ${tenant.name}`}
         />
 
@@ -163,7 +163,7 @@ export default async function TenantAdminPage({
               title="Configuración completa"
             />
             <p className="mt-2 text-sm text-faint-foreground">
-              El tenant está configurado y listo para operar. Usa el menú lateral para
+              La empresa está configurada y lista para operar. Usa el menú lateral para
               gestionar usuarios, conductores, integraciones y recomendaciones.
             </p>
           </Card>
@@ -215,7 +215,7 @@ export default async function TenantAdminPage({
           </Card>
 
           <Card>
-            <CardHeader description="Estado del tenant." icon={<Brain />} title="Inteligencia" />
+            <CardHeader description="Estado de la empresa." icon={<Brain />} title="Inteligencia" />
             <dl className="mt-3 grid gap-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-faint-foreground">Motor IA</dt>

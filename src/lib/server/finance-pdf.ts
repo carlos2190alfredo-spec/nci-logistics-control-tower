@@ -77,7 +77,7 @@ export async function generateFinancePdf(input: FinancePdfInput): Promise<Buffer
     .fillColor("#475569")
     .fontSize(9)
     .text(
-      "Confidencial — datos comerciales. Restringido a Propietario/Administrador del tenant. Distribución no autorizada prohibida.",
+      "Confidencial — datos comerciales. Restringido a Propietario/Administrador de la empresa. Distribución no autorizada prohibida.",
       52,
       y + 8,
       { width: 502 },

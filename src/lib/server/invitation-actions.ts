@@ -60,7 +60,7 @@ export async function createInvitation(
     where: { tenantId: tenant.id, user: { email: normalizedEmail }, active: true },
   });
   if (existingMember) {
-    return { ok: false, code: "ALREADY_MEMBER", message: "El usuario ya es miembro de este tenant." };
+    return { ok: false, code: "ALREADY_MEMBER", message: "El usuario ya es miembro de esta empresa." };
   }
 
   const existingInvitation = await db.userInvitation.findUnique({

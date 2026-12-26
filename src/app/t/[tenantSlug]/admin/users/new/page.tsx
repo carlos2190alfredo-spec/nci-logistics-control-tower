@@ -35,7 +35,7 @@ export default async function NewTenantUserPage({
             { label: "Usuarios", href: `/t/${tenantSlug}/admin/users` },
             { label: "Nuevo" },
           ]}
-          description="Crear un nuevo usuario con acceso al tenant."
+          description="Crear un nuevo usuario con acceso a la empresa."
           title="Crear usuario"
         />
 

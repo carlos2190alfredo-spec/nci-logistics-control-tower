@@ -113,7 +113,7 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
       recommended: null,
       alternatives: [],
       disqualified: [],
-      explanation: "No hay conductores disponibles en este tenant.",
+      explanation: "No hay conductores disponibles en esta empresa.",
       riskLevel: "HIGH",
       generatedBy: "RULES_ENGINE",
     };

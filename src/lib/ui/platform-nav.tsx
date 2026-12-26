@@ -25,8 +25,8 @@ export function getPlatformNavGroups() {
     {
       title: "Gestión",
       items: [
-        { label: "Tenants", href: "/platform/tenants", icon: <Building2 /> },
-        { label: "Crear tenant", href: "/platform/tenants/new", icon: <PlusCircle /> },
+        { label: "Empresas", href: "/platform/tenants", icon: <Building2 /> },
+        { label: "Crear empresa", href: "/platform/tenants/new", icon: <PlusCircle /> },
         { label: "Planes", href: "/platform/plans", icon: <Settings /> },
         { label: "Soporte auditado", href: "/platform#soporte", icon: <LifeBuoy /> },
       ],

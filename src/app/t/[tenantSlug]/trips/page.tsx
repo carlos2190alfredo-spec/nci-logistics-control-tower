@@ -153,6 +153,7 @@ export default async function TenantTripsPage({
               <div className="grid gap-2" key={trip.id}>
                 <TripOperationsCard
                   blockedAssets={blockedAssets}
+                  complianceEnabled={enabledModules.includes("compliance")}
                   drivers={drivers}
                   eligibilityLight={eligibility.get(trip.id)}
                   equipment={equipment}

@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { TenantRole, Trip, TripStatus } from "@/generated/prisma";
+import type { Prisma, TenantRole, Trip, TripStatus } from "@/generated/prisma";
 import {
   ASSIGNABLE_TRIP_STATUSES,
   EVIDENCE_SUBMITTABLE_STATUSES,
@@ -729,6 +729,21 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
   redirect(`/t/${tenantSlug}`);
 }
 
+/** Claves de las fotos capturadas que cumplen la regla de ADR-077: imagen de ESTE viaje, liberada y sin rechazo. */
+async function releasedCapturedPhotoKeys(
+  client: Pick<Prisma.TransactionClient, "fileAttachment">,
+  tenantId: string,
+  tripId: string,
+  attachmentIds: string[],
+): Promise<string[]> {
+  if (!attachmentIds.length) return [];
+  const files = await client.fileAttachment.findMany({
+    where: { id: { in: attachmentIds }, tenantId, tripId, status: "AVAILABLE", rejectedAt: null, mimeType: { startsWith: "image/" } },
+    select: { objectKey: true },
+  });
+  return files.map((file) => file.objectKey).filter((key): key is string => Boolean(key));
+}
+
 export async function submitProofAction(
   tenantSlug: string,
   _previous: ActionResult,
@@ -740,7 +755,11 @@ export async function submitProofAction(
   const observation = String(formData.get("observation") ?? "");
   const signatureData = String(formData.get("signatureData") ?? "");
   const evidenceFile = formData.get("evidenceFile");
-  const availablePhotoIdsRaw = String(formData.get("availablePhotoIds") ?? "");
+  const availablePhotoIds = String(formData.get("availablePhotoIds") ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .map(toRecordId);
   const db = getDb();
   const trip = await db.trip.findFirst({ where: { id: tripId, tenantId: tenant.id }, include: { proof: true } });
   if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
@@ -756,17 +775,31 @@ export async function submitProofAction(
   if (!isValidSignaturePng(signatureData) || !(await signatureHasInk(signatureData))) {
     return actionError("El receptor debe firmar en el recuadro antes de enviar la evidencia.");
   }
-  if (!(evidenceFile instanceof File) || evidenceFile.size === 0) {
-    return actionError("Adjunte una fotografía o documento de evidencia.");
+  // El archivo es opcional solo si la entrega se queda con alguna foto capturada que ya se pueda abrir (ADR-082).
+  let validated: Awaited<ReturnType<typeof validateUploadedFile>> | null = null;
+  if (evidenceFile instanceof File && evidenceFile.size > 0) {
+    try {
+      validated = await validateUploadedFile(evidenceFile);
+    } catch (error) {
+      if (error instanceof UploadRejectedError) return actionError(error.message);
+      throw error;
+    }
+  } else {
+    const keys = await releasedCapturedPhotoKeys(db, tenant.id, trip.id, availablePhotoIds);
+    const usable = keys.length
+      ? await db.document.count({
+          where: {
+            tenantId: tenant.id,
+            tripId: trip.id,
+            objectKey: { in: keys },
+            OR: [{ proofId: null }, ...(trip.proof ? [{ proofId: trip.proof.id }] : [])],
+          },
+        })
+      : 0;
+    if (!usable) {
+      return actionError("Adjunte una fotografía o documento de evidencia, o capture una foto y espere a que diga «Listo».");
+    }
   }
-  let validated;
-  try {
-    validated = await validateUploadedFile(evidenceFile);
-  } catch (error) {
-    if (error instanceof UploadRejectedError) return actionError(error.message);
-    throw error;
-  }
-  const { filename, buffer, mimeType } = validated;
 
   // DB-11: enviar, aprobar y rechazar toman las filas en el mismo orden (prueba y después viaje). Una aprobación
   // en curso termina primero y aquí se ve; nada se sobrescribe sobre una evidencia ya aprobada.
@@ -797,50 +830,49 @@ export async function submitProofAction(
   if (!saved) return actionError("La evidencia o el viaje cambiaron mientras enviaba. Recargue la página.");
   const { proof, before } = saved;
 
-  const targetKey = `tenants/${tenant.slug}/trips/${trip.reference}/evidence/${Date.now()}-${randomUUID().slice(0, 8)}-${filename}`;
-  const pipelineResult = await processUploadThroughPipeline({
-    tenantId: tenant.id,
-    tripId: trip.id,
-    proofId: proof.id,
-    uploadedById: user.id,
-    filename,
-    mimeType,
-    buffer,
-    targetKey,
-  });
-
-  if (pipelineResult.verdict === "INFECTED") {
-    logger.warn("infected evidence file rejected", {
+  if (validated) {
+    const { filename, buffer, mimeType } = validated;
+    const targetKey = `tenants/${tenant.slug}/trips/${trip.reference}/evidence/${Date.now()}-${randomUUID().slice(0, 8)}-${filename}`;
+    const pipelineResult = await processUploadThroughPipeline({
       tenantId: tenant.id,
       tripId: trip.id,
-      fileAttachmentId: pipelineResult.fileAttachmentId,
+      proofId: proof.id,
+      uploadedById: user.id,
+      filename,
+      mimeType,
+      buffer,
+      targetKey,
     });
-    return actionError("El archivo fue bloqueado por el antivirus. Capture otra fotografía.");
-  }
-  if (pipelineResult.objectKey) {
-    await db.document.create({
-      data: {
+
+    if (pipelineResult.verdict === "INFECTED") {
+      logger.warn("infected evidence file rejected", {
         tenantId: tenant.id,
-        customerAccountId: trip.customerAccountId,
         tripId: trip.id,
-        proofId: proof.id,
-        filename,
-        mimeType: mimeType,
-        sizeBytes: pipelineResult.sizeBytes,
-        bucket: getStorageBucket(),
-        objectKey: pipelineResult.objectKey,
-        // La evidencia del conductor no es visible al cliente hasta que operaciones
-        // la apruebe (approveProofAction la publica junto con el POD).
-        visibility: EVIDENCE_DOCUMENT_VISIBILITY,
-        uploadedById: user.id,
-      },
-    });
+        fileAttachmentId: pipelineResult.fileAttachmentId,
+      });
+      return actionError("El archivo fue bloqueado por el antivirus. Capture otra fotografía.");
+    }
+    if (pipelineResult.objectKey) {
+      await db.document.create({
+        data: {
+          tenantId: tenant.id,
+          customerAccountId: trip.customerAccountId,
+          tripId: trip.id,
+          proofId: proof.id,
+          filename,
+          mimeType: mimeType,
+          sizeBytes: pipelineResult.sizeBytes,
+          bucket: getStorageBucket(),
+          objectKey: pipelineResult.objectKey,
+          // La evidencia del conductor no es visible al cliente hasta que operaciones
+          // la apruebe (approveProofAction la publica junto con el POD).
+          visibility: EVIDENCE_DOCUMENT_VISIBILITY,
+          uploadedById: user.id,
+        },
+      });
+    }
   }
 
-  const availablePhotoIds = availablePhotoIdsRaw
-    .split(",")
-    .map((id) => id.trim())
-    .filter(Boolean);
   if (availablePhotoIds.length > 0) {
     const validAttachments = await db.fileAttachment.findMany({
       where: {
@@ -887,6 +919,14 @@ export async function submitProofAction(
         },
       });
       if (claimed.count === 0 || moved.count === 0) throw new StaleStateError();
+      if (!validated) {
+        // Sin archivo, la foto tiene que haber quedado ligada: operaciones pudo rechazarla entretanto.
+        const keys = await releasedCapturedPhotoKeys(tx, tenant.id, trip.id, availablePhotoIds);
+        const linked = await tx.document.count({
+          where: { tenantId: tenant.id, tripId: trip.id, proofId: proof.id, objectKey: { in: keys } },
+        });
+        if (!linked) throw new StaleStateError();
+      }
       await tx.tripEvent.create({
         data: {
           tenantId: tenant.id,
