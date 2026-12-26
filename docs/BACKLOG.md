@@ -41,9 +41,9 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 - ~~`ATTACHMENT-E2E-004` con `read ECONNRESET`~~: causa reproducida y corregida el 2026-12-24 (socket reutilizado justo cuando el servidor lo cierra; las pruebas de ese endpoint reintentan una vez). Otras pruebas que usan `request` después de una pausa de varios segundos tienen la misma exposición; si falla alguna, es el mismo arreglo (`maxRetries: 1`).
 - ~~Auditorías escritas después de la transacción~~ (ADR-079, 2026-12-24).
 - ~~`.env.example` copiado tal cual rompe el seed y los envíos del conductor~~ (ADR-080, 2026-12-25).
-- Las suites E2E y su `global-setup.ts` esperan `DATABASE_URL` exportada: con solo `.env.local` el arranque falla. Cargar `.env.local` en `global-setup.ts`.
-- La pantalla del conductor avisa en la consola de desarrollo «The result of getServerSnapshot should be cached».
-- Cumplimiento: los contadores y el orden se calculan leyendo todos los documentos de la empresa (lectura reducida). Con decenas de miles habrá que llevarlo a la base.
+- ~~Las suites E2E exigen `DATABASE_URL` exportada~~ (2026-12-25): sin ella, `global-setup.ts` carga `.env.local`.
+- ~~Aviso «getServerSnapshot should be cached» en la pantalla del conductor~~ (2026-12-25).
+- ~~Cumplimiento: contadores leyendo todos los documentos~~ (2026-12-25, adenda de ADR-069): se cuentan en la base, sin migración. El PDF y el semáforo por viaje siguen leyendo los documentos completos.
 - ~~Mejora del render visual de la firma en el POD PDF~~: revisado el 2026-12-24 sobre un PDF generado; la firma sale completa en su recuadro y el dibujo no se cambió. Se quitó el punto doble del pie («a. m..»).
 - `actions.ts` demasiado grande (solo refactor; no se recomienda ahora).
 

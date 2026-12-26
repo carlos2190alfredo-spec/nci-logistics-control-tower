@@ -33,7 +33,7 @@ import { RequestCard } from "@/components/tenant/request-card";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { canReviewCustomerMessage } from "@/lib/domain/incident-followup";
 import { getTenantOverview, getTenantPendingMessageCount } from "@/lib/server/tenant-dashboard-data";
-import { getComplianceOverview } from "@/lib/server/compliance-data";
+import { getComplianceTotals } from "@/lib/server/compliance-data";
 import { getContainerCounts } from "@/lib/server/container-data";
 import { getServicesDue } from "@/lib/server/maintenance-data";
 import { getHazmatCounts } from "@/lib/server/hazmat-data";
@@ -84,7 +84,7 @@ export default async function TenantControlTowerPage({
   // Servicios de flota por vencer: solo si el módulo está encendido y el rol puede abrir /maintenance (la fila enlaza allí).
   const hasServiceAlerts = enabledModules.includes("maintenance") && hasPermission(membership.role, "tenant.maintenance.view");
   const [compliance, containers, hazmat, servicesDue] = await Promise.all([
-    hasCompliance ? getComplianceOverview(tenant.id) : null,
+    hasCompliance ? getComplianceTotals(tenant.id) : null,
     hasContainers ? getContainerCounts(tenant.id) : null,
     hasHazmat ? getHazmatCounts(tenant.id) : null,
     hasServiceAlerts ? getServicesDue(tenant.id) : null,

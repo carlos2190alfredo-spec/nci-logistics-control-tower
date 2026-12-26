@@ -18,6 +18,8 @@ let inFlight = false;
 /** Se pidió releer mientras se leía: sin esto, un paso recién encolado podía no aparecer. */
 let stale = false;
 const listeners = new Set<Listener>();
+/** React exige la misma referencia en cada lectura del snapshot de servidor. */
+const SERVER_SNAPSHOT: LocalCommandRecord[] = [];
 
 function notify() {
   for (const listener of listeners) listener();
@@ -77,7 +79,7 @@ export function getSnapshot(): LocalCommandRecord[] {
 }
 
 export function getServerSnapshot(): LocalCommandRecord[] {
-  return [];
+  return SERVER_SNAPSHOT;
 }
 
 export function getActiveOwner(): QueueOwner | null {

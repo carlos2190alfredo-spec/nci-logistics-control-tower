@@ -1,5 +1,14 @@
 # SESSION LOG
 
+## 2026-12-25 — Tres pendientes técnicos
+
+- Sesión derivada; rama `claude/cierre-pendientes-s1` desde `origin/main` `8809e41`, base local propia `nci_s1`. Sin tocar la nube.
+- Los dos primeros fallos se reprodujeron antes de corregirlos (arranque sin `DATABASE_URL` y aviso en la consola del conductor).
+- Con 50 000 documentos la primera versión de la página aún tardaba 1 s por la consulta de «Reemplazado»; se reescribió y se volvió a medir.
+- Una prueba temporal mía borró filas de `nci_s1` al limpiar con un argumento equivocado; la base se recreó. Ninguna otra base se tocó.
+
+---
+
 ## 2026-12-25 — Menú único, portal y `.env.example` (ADR-080)
 
 - Sesión derivada; rama `claude/demo-navegacion-portal` desde `origin/main` `11f489e`, bases locales nuevas `nci_nav` y `nci_nav_e2e`. Sin tocar la nube.

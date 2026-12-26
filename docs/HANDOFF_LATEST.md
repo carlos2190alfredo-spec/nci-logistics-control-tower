@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-25 — Tres pendientes técnicos (rama `claude/cierre-pendientes-s1`)
+
+- Sin migración, sin variables, sin costos, sin tocar la nube. PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño. Al fusionar no hay nada que ejecutar.
+- Cumplimiento: la regla del estado efectivo está dos veces (TypeScript y SQL en `getComplianceTotals`). Quien la cambie, cambia las dos; `tests/db/compliance-totals.db.test.ts` las compara.
+- Ya no hace falta exportar `DATABASE_URL` para las pruebas de navegador.
+- Visto de paso, sin tocar: `next dev` añade un bloque a `AGENTS.md` en cada arranque (hay que descartarlo antes de commitear).
+
+---
+
 ## 2026-12-25 — Menú único, búsqueda y barra móvil del portal, y `.env.example` (rama `claude/demo-navegacion-portal`)
 
 - Sin migración, sin variables, sin costos, sin tocar la nube. PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño. Al fusionar no hay nada que ejecutar.
