@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-26
 
+> **Ensayo local de la demostración, 2026-12-26 (`main` `30e88c7`, build de producción):** el guion se completa de principio a fin, sin fallos que impidan la demostración; quedan detalles menores de texto y la guía se ajustó. No se probó en la nube, con teléfono y cámara reales, ni la importación por CSV.
+
 > **Production, 2026-12-26 (dato de la sesión principal, con aprobación del dueño):** PR #55 (`0d30829`), #56 (`b953e0d`), #57 (`27d36ec`) y #58 (`30e88c7`) fusionados. Respaldo de Neon verificado y migración `20261226000000_plan_features` aplicada antes de fusionar el #58: 2 empresas, 20 filas `grant.*` nuevas, Starter sin reportes PDF y 0 tablas sin RLS. Vercel en verde; `/login`, liveness y `health?scope=core` en 200. Sustituye los «En PR sin fusionar» de ADR-083 y ADR-084. **No se probó con sesión iniciada en Production.**
 
 > **PR #57 fusionado en `main` (`27d36ec`, sin migración) — ADR-083. Dato de la sesión principal, 2026-12-26:** las cinco comprobaciones en verde, Vercel en verde y `/login`, liveness y `health?scope=core` en 200; sin prueba con sesión en Production. Sustituye el «En PR sin fusionar» de la matriz de permisos.

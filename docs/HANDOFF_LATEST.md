@@ -1,5 +1,12 @@
 # HANDOFF LATEST
 
+## 2026-12-26 — Ensayo local de la demostración (`main` `30e88c7`)
+
+- El guion se completa; guía ajustada. Ningún fallo grave.
+- La foto y la firma solo aparecen desde «Entrega en curso»; entre el paso 5 y el 6 hay unas seis confirmaciones y «En origen» preselecciona «Espera en origen». La guía ya lo explica.
+- Menores, sin corregir: la cola sin señal muestra un código interno; Actividad dice «Incidencia offline» aunque hubiera señal y «WhatsApp simulado»; el aviso de «sin viajes» sugiere al administrador acciones que no tiene; las listas de Asignar cortan valores a 1440 px; textos como «1 servicios», «1 solicitudes», «Envia», «apareceran» y «Max usuarios»; en Starter, Ctrl+K lista Contenedores y Hazmat sin candado.
+- Corregir los menores necesita un PR de código; no se ha decidido.
+
 ## 2026-12-26 — PR #58 en Production (dato de la sesión principal)
 
 - #58 fusionado (`30e88c7`) con las cinco comprobaciones en verde, después de respaldar Neon y aplicar `20261226000000_plan_features`. Sustituye el «PR sin fusionar» y «aplicarla antes de desplegar» de la entrada de ADR-084.

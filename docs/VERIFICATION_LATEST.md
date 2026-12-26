@@ -1,5 +1,18 @@
 # VERIFICATION LATEST
 
+## 2026-12-26 — Ensayo local de la demostración, `main` `30e88c7`
+
+Base local `nci_ensayo_main` (5433), build de producción. La nube no se tocó. Ensayo hecho por un subagente; la sesión principal contrastó con el código las frases de la guía y los pasos de la evidencia.
+
+| Verificación | Resultado |
+|---|---|
+| Guion de la demostración, pasos 1 a 8 y 10, con cada rol | Correctos (foto cargada por archivo, señal simulada) |
+| Paso 9, descargar POD | El clic inició la descarga; el archivo guardado no se vio. El PDF se revisó desde el almacenamiento local |
+| Administrador asigna y aprueba; gerente de operaciones no registra la entrega | Correcto |
+| Professional: Rentabilidad, Contenedores y los dos PDF | Correcto |
+| Starter: funciones excluidas con candado; PDF 403 y exportaciones excluidas 404 | Correcto |
+| Importar CSV, teléfono y cámara reales, nube | No probado |
+
 ## 2026-12-26 — PR #58 fusionado y migrado en Neon (sesión principal)
 
 | Verificación | Resultado |
