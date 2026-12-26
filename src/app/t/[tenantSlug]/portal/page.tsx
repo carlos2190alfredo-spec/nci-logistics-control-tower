@@ -50,6 +50,8 @@ import type { ServiceRequest } from "@/generated/prisma";
 import { customerNextStep, ETA_EDITABLE_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { parsePagination } from "@/lib/pagination/parse";
 import { requireCustomerMembership } from "@/lib/server/auth";
+import { hasPlanFeature } from "@/lib/server/plan-features";
+import { PlanNotIncludedNotice } from "@/components/tenant/plan-not-included";
 import { getDb } from "@/lib/server/db";
 import { normalizeSearchQuery, SEARCH_MAX_LENGTH, SEARCH_MIN_LENGTH } from "@/lib/server/global-search";
 import { portalListFilters } from "@/lib/server/portal-search";
@@ -175,6 +177,47 @@ export default async function CustomerPortalPage({
     await requireCustomerMembership(tenantSlug);
   const db = getDb();
   const own = { tenantId: tenant.id, customerAccountId: customerAccount.id };
+  if (!(await hasPlanFeature(tenant.id, "portal"))) {
+    // Sin portal en el plan (AUTZ-06): se dice aquí mismo. Los documentos ya emitidos se pueden seguir descargando,
+    // porque el comprobante de entrega nunca se bloquea.
+    const delivered = await db.document.findMany({
+      where: portalListFilters(own, null).documents,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 50,
+    });
+    return (
+      <TenantBrandingProvider branding={tenant.branding}>
+        <AppShell
+          brandContext="Portal de servicios"
+          brandName={tenant.name}
+          navGroups={[]}
+          screenSearch={false}
+          user={{ name: customerAccount.name, role: customerRoleLabel[membership.role] }}
+        >
+          <div className="anim-page grid gap-6">
+            <PlanNotIncludedNotice title="Portal del cliente" />
+            {delivered.length ? (
+              <Card>
+                <CardHeader icon={<FileText />} title="Sus documentos" />
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {delivered.map((document) => (
+                    <DocumentCard
+                      createdAt={document.createdAt}
+                      filename={document.filename}
+                      href={`/api/t/${tenantSlug}/documents/${document.id}`}
+                      key={document.id}
+                      label={documentLabel(document.filename)}
+                      mimeType={document.mimeType}
+                    />
+                  ))}
+                </div>
+              </Card>
+            ) : null}
+          </div>
+        </AppShell>
+      </TenantBrandingProvider>
+    );
+  }
   // Búsqueda (ADR-080): filtra las cuatro listas; las cifras de arriba y «Avance autorizado» siguen completas.
   const rawQuery = typeof sp.q === "string" ? sp.q.trim() : "";
   const query = normalizeSearchQuery(rawQuery);

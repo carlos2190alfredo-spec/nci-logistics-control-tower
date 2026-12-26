@@ -82,12 +82,6 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  for (const key of ["portal", "driver_app", "notifications", "reports", "branding", "integrations"]) {
-    await db.tenantFeature.create({
-      data: { tenantId: tenant.id, key, enabled: true },
-    });
-  }
-
   const passwordHash = await hashPassword(password);
 
   const demoOwner = await db.user.create({

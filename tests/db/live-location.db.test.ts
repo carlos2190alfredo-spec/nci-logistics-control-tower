@@ -87,8 +87,9 @@ async function member(tenantId: string, label: string) {
 
 beforeAll(async () => {
   await sweepStaleTestTenants(db);
-  a = await createTestTenant(db);
-  b = await createTestTenant(db);
+  // Seguimiento y ubicación no están en Starter (AUTZ-06): estas empresas necesitan un plan que los incluya.
+  a = await createTestTenant(db, { planCode: "PROFESSIONAL" });
+  b = await createTestTenant(db, { planCode: "PROFESSIONAL" });
   basicsA = await createBasics(db, a.id);
   basicsB = await createBasics(db, b.id);
   const inA = await member(a.id, "vivo-a");

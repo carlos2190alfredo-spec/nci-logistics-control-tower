@@ -94,6 +94,7 @@ describe("planDrift", () => {
     maxCustomers: 6,
     maxDocuments: 250,
     integrationsEnabled: false,
+    reportsEnabled: false,
   };
 
   it("no informa diferencias cuando la fila coincide (integrationsEnabled ausente = false)", () => {
@@ -104,5 +105,12 @@ describe("planDrift", () => {
     expect(
       planDrift(starter, { ...row, maxUsers: 99, integrationsEnabled: true }),
     ).toEqual(["maxUsers", "integrationsEnabled"]);
+  });
+
+  it("Starter sin reportes PDF; el resto de planes los incluye (ausente = true)", () => {
+    expect(planDrift(starter, { ...row, reportsEnabled: true })).toEqual(["reportsEnabled"]);
+    for (const plan of TENANT_PLANS.filter((item) => item.code !== "STARTER")) {
+      expect(plan.reportsEnabled ?? true, plan.code).toBe(true);
+    }
   });
 });

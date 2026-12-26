@@ -23,7 +23,8 @@ import {
   ActionForm,
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
-import { requireModuleEnabled } from "@/lib/server/modules";
+import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
+import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { getContainerDetail } from "@/lib/server/container-data";
 import {
   addContainerChargeAction,
@@ -62,6 +63,9 @@ export default async function ContainerDetailPage({
   const { tenantSlug, containerId } = await params;
   if (!isUuid(containerId)) notFound();
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.view");
+  if (await isModuleNotInPlan(tenant.id, "containers")) {
+    return <PlanNotIncludedScreen role={membership.role} tenant={tenant} title="Contenedores" userName={user.name} />;
+  }
   await requireModuleEnabled(tenant.id, "containers");
 
   const container = await getContainerDetail(tenant.id, containerId);

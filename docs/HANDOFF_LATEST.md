@@ -1,5 +1,19 @@
 # HANDOFF LATEST
 
+## 2026-12-26 — PR #57 en Production (dato de la sesión principal)
+
+- #57 fusionado (`27d36ec`) con las cinco comprobaciones en verde, sin migración.
+- Vercel en verde; `/login`, liveness y `health?scope=core` en 200. **Sin prueba con sesión en Production.**
+
+## 2026-12-26 — Funciones según el plan (rama `claude/planes-autz06`, ADR-084)
+
+- PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño. El PR #57, del que partió, ya está en `main` (`27d36ec`). Sin variables ni costos; no se tocó la nube.
+- **Migración `20261226000000_plan_features` (solo datos): aplicarla en Neon antes de desplegar.** Sin ella, una empresa actual en Starter pierde funciones. Aplicarla necesita aprobación del dueño.
+- **Para una función nueva que dependa del plan:** añadirla en `src/lib/server/plan-features.ts` y comprobarla en servidor y pantalla. No leer las filas `TenantFeature` de funciones: ya no se consultan.
+- Excepciones: empresa de demostración o fila `grant.<función>`. No se quitan al cambiar de plan.
+- Una empresa creada después de la migración queda con las reglas de su plan.
+- Quedan sin uso las copias `TenantFeature` antiguas y la columna `branding_enabled`.
+
 ## 2026-12-25 — PR #55 y #56 en Production (sesión principal, con aprobación del dueño)
 
 - Respaldo de Neon verificado; aplicadas `20261225200000_billing_line_from_rate_card` y `20261225210000_footer_text_accent`.

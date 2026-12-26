@@ -3,7 +3,7 @@ import { GenericOfflineProvider } from "@/components/offline/generic-offline-pro
 import { SupportSessionBanner } from "@/components/support/support-session-banner";
 import { TenantModulesProvider } from "@/components/shell/tenant-modules";
 import { requireTenantAccess } from "@/lib/server/auth";
-import { getEnabledModules } from "@/lib/server/modules";
+import { getModuleAccess } from "@/lib/server/modules";
 import { getActiveSupportSession } from "@/lib/server/support-data";
 
 /**
@@ -23,13 +23,13 @@ type Props = {
 export default async function TenantLayout(props: Props) {
   const { tenantSlug } = await props.params;
   const { user, tenant } = await requireTenantAccess(tenantSlug);
-  const [support, enabledModules] = await Promise.all([getActiveSupportSession(tenant.id), getEnabledModules(tenant.id)]);
+  const [support, modules] = await Promise.all([getActiveSupportSession(tenant.id), getModuleAccess(tenant.id)]);
 
   return (
     <GenericOfflineProvider
       owner={{ userId: user.id, tenantId: tenant.id, tenantSlug: tenant.slug }}
     >
-      <TenantModulesProvider enabled={enabledModules}>
+      <TenantModulesProvider enabled={modules.enabled} notInPlan={modules.notInPlan}>
         {support ? <SupportSessionBanner support={support} /> : null}
         {props.children}
       </TenantModulesProvider>

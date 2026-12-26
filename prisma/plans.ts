@@ -21,6 +21,8 @@ export type TenantPlanDefinition = {
   maxCustomers: number;
   maxDocuments: number;
   integrationsEnabled?: boolean;
+  /** Reportes PDF. El resto de funciones por plan vive en `src/lib/server/plan-features.ts` (AUTZ-06). */
+  reportsEnabled?: boolean;
 };
 
 export const TENANT_PLANS: readonly TenantPlanDefinition[] = [
@@ -41,6 +43,7 @@ export const TENANT_PLANS: readonly TenantPlanDefinition[] = [
     maxVehicles: 10,
     maxCustomers: 6,
     maxDocuments: 250,
+    reportsEnabled: false,
   },
   {
     code: "PROFESSIONAL",
@@ -72,6 +75,7 @@ const COMPARED_FIELDS = [
   "maxCustomers",
   "maxDocuments",
   "integrationsEnabled",
+  "reportsEnabled",
 ] as const;
 
 /**
@@ -86,7 +90,9 @@ export function planDrift(
     const expected =
       field === "integrationsEnabled"
         ? (definition.integrationsEnabled ?? false)
-        : definition[field];
+        : field === "reportsEnabled"
+          ? (definition.reportsEnabled ?? true)
+          : definition[field];
     return row[field] !== expected;
   });
 }

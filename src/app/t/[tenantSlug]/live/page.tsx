@@ -9,7 +9,8 @@ import {
 } from "@/lib/domain/live-location";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getLiveBoard, LIVE_TRAIL_POINTS, type LiveBoardPoint, type LiveBoardRow } from "@/lib/server/live-location";
-import { requireModuleEnabled } from "@/lib/server/modules";
+import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
+import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel, tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
@@ -75,6 +76,9 @@ function TripLocationCard({ row, now }: { row: LiveBoardRow; now: Date }) {
 export default async function LiveLocationPage({ params }: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await params;
   const { tenant, user, membership } = await requireTenantPermission(tenantSlug, "tenant.livePosition.view");
+  if (await isModuleNotInPlan(tenant.id, "live_position")) {
+    return <PlanNotIncludedScreen role={membership.role} tenant={tenant} title="Ubicación en vivo" userName={user.name} />;
+  }
   await requireModuleEnabled(tenant.id, "live_position");
 
   const now = new Date();

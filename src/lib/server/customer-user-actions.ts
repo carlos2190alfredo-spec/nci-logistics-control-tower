@@ -17,6 +17,7 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { lockTenantForCreate } from "@/lib/server/trip-creation";
 import { consumeOnboardingMailQuota, sendCustomerWelcomeMail } from "@/lib/server/welcome-mail";
+import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 
 /**
  * Acceso de usuarios externos al portal de un cliente (ADR-038). Solo roles con MFA (`tenant.customers.portal`).
@@ -40,6 +41,7 @@ export async function createCustomerUserAction(tenantSlug: string, _previous: Ac
     select: { id: true, name: true, tenantId: true },
   });
   if (!account) return actionError("El cliente no existe o está inactivo.");
+  if (!(await hasPlanFeature(tenant.id, "portal"))) return actionError(planFeatureMessage("portal"));
 
   // Cupo de correos de alta del tenant (compartido con altas de usuarios): evita usar la plataforma como relay.
   if (!(await consumeOnboardingMailQuota(tenant.id))) {

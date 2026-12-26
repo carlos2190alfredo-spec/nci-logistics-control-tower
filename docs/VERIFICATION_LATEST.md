@@ -1,6 +1,25 @@
 # VERIFICATION LATEST
 
+## 2026-12-26 — Funciones según el plan, rama `claude/planes-autz06` (ADR-084)
+
+Base local `nci_planes` (5433), `APP_ENV=local`. La nube no se tocó.
+
+| Verificación | Resultado |
+|---|---|
+| `lint` y tipos | Correctos |
+| `pnpm test` | 2610 de 2610 (166 archivos) |
+| `pnpm security:check` | Todas pasan |
+| Migración `20261226000000_plan_features` en `nci_planes` (`db:deploy`) | Aplicada; 0 tablas sin RLS |
+| `pnpm test:db` | 422 de 422 (50 archivos; 10 nuevas en `plan-features.db.test.ts`) |
+| Primera corrida de `test:db` con los planes aplicados | 17 fallos en 3 archivos de seguimiento y ubicación, que usaban empresas Starter; pasan a Professional |
+| `pnpm build` | Correcto |
+| Pruebas de navegador contra el build (11 archivos de lo tocado, con `plan-features.spec.ts` nuevo) | 56 de 56 |
+| Capturas revisadas a 1440 y 390 px | Menú con candado, «no incluido en su plan», Configuración y app del conductor sin errores visibles |
+| Suite completa de navegador | No ejecutada en local; la corre la CI del PR |
+
 ## 2026-12-25 — Matriz de permisos única, rama `claude/permisos-autz07-c23b28` (ADR-083)
+
+2026-12-26, dato de la sesión principal: PR #57 fusionado (`27d36ec`) con las cinco comprobaciones en verde; Vercel en verde y `/login`, liveness y `health?scope=core` en 200; sin prueba con sesión en Production.
 
 Base local `nci_permisos` (5433), `APP_ENV=local`. La nube no se tocó.
 

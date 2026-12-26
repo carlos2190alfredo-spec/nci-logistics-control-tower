@@ -47,6 +47,10 @@ const NOTICES: Record<string, { tone: "success" | "warning" | "danger"; text: st
   already_member: { tone: "danger", text: "El usuario ya es miembro de esta empresa." },
   already_pending: { tone: "danger", text: "Ya existe una invitación pendiente para este correo." },
   rate_limited: { tone: "danger", text: "Se alcanzó el límite de correos de alta por hora. Intente de nuevo más tarde." },
+  plan_limit: {
+    tone: "danger",
+    text: "Su plan no admite más usuarios (las invitaciones pendientes también ocupan cupo). Desactive un usuario o solicite ampliar el plan a NCI Automation.",
+  },
 };
 
 export default async function TenantInvitationsPage({

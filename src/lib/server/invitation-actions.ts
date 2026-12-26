@@ -11,6 +11,7 @@ import { describeMailError, trySendMail } from "@/lib/server/mail";
 import { invitationEmail } from "@/lib/server/email-templates";
 import { logger } from "@/lib/server/logger";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
+import { assertWithinPlanLimit, PlanLimitError } from "@/lib/server/plan-limits";
 import { canGrantRole } from "@/lib/server/membership-rules";
 import { INVITATION_TTL_HOURS, isInvitableRole } from "@/lib/server/invitation-rules";
 import { consumeOnboardingMailQuota } from "@/lib/server/welcome-mail";
@@ -28,7 +29,8 @@ export type InvitationErrorCode =
   | "ALREADY_MEMBER"
   | "ALREADY_PENDING"
   | "RATE_LIMITED"
-  | "REAUTH_REQUIRED";
+  | "REAUTH_REQUIRED"
+  | "PLAN_LIMIT";
 
 export async function createInvitation(
   tenantSlug: string,
@@ -67,6 +69,20 @@ export async function createInvitation(
     return { ok: false, code: "ALREADY_PENDING", message: "Ya existe una invitación pendiente para este correo." };
   }
 
+  // AUTZ-06: sin cupo no se invita (una invitación ya enviada se puede aceptar siempre). Se comprueba antes de gastar
+  // el cupo de correos y otra vez dentro de la transacción que la guarda, que es la que decide ante dos envíos.
+  const assertSeat = (tx: Parameters<typeof assertWithinPlanLimit>[0]) =>
+    assertWithinPlanLimit(tx, { tenantId: tenant.id, resource: "users", adding: 1, ignoreInvitationEmail: normalizedEmail });
+  const planLimit = (error: unknown) => {
+    if (!(error instanceof PlanLimitError)) throw error;
+    return { ok: false as const, code: "PLAN_LIMIT" as const, message: error.message };
+  };
+  try {
+    await db.$transaction(assertSeat);
+  } catch (error) {
+    return planLimit(error);
+  }
+
   // Cada invitacion es un correo saliente desde el dominio de la plataforma: se limita por tenant.
   if (!(await consumeOnboardingMailQuota(tenant.id))) {
     return {
@@ -81,7 +97,8 @@ export async function createInvitation(
   const expiresAt = new Date(Date.now() + INVITATION_TTL_HOURS * 3600000);
 
   // La invitación y su constancia se confirman juntas, ANTES del correo.
-  await db.$transaction(async (tx) => {
+  const save = () => db.$transaction(async (tx) => {
+    await assertSeat(tx);
     await tx.userInvitation.upsert({
       where: { tenantId_email: { tenantId: tenant.id, email: normalizedEmail } },
       update: { tokenHash, expiresAt, role, usedAt: null, invitedById: user.id },
@@ -103,6 +120,11 @@ export async function createInvitation(
       after: { email: normalizedEmail, role },
     }, tx);
   });
+  try {
+    await save();
+  } catch (error) {
+    return planLimit(error);
+  }
 
   let mailFailureCode: string | null = null;
   try {

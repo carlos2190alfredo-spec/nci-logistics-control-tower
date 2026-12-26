@@ -57,6 +57,7 @@ import { clientIpFromHeaders } from "@/lib/server/http-security";
 import { enforceRateLimit, isRateLimited } from "@/lib/server/rate-limit";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
+import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 import { generateProofOfDeliveryPdf } from "@/lib/server/pod-pdf";
 import {
   getStorageBucket,
@@ -205,6 +206,7 @@ export async function createServiceRequestAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, customerAccount } = await requireCustomerMembership(tenantSlug, ["CUSTOMER_ADMIN"]);
+  if (!(await hasPlanFeature(tenant.id, "portal"))) return actionError(planFeatureMessage("portal"));
   const db = getDb();
   // El FK de ServiceRequest solo apunta a service_types.id: un UUID ajeno pasaria.
   // El tipo de servicio debe ser un tipo activo de ESTE tenant. Se lee antes de validar porque
@@ -963,7 +965,7 @@ export async function submitProofAction(
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   revalidatePath(`/t/${tenantSlug}/portal`);
-  return actionOk("Evidencia y firma enviadas. Operaciones la revisara.");
+  return actionOk("Evidencia y firma enviadas. Operaciones la revisará.");
 }
 
 export async function approveProofAction(

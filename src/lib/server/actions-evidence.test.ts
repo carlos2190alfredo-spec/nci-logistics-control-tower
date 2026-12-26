@@ -36,10 +36,15 @@ const auth = {
   signIn: vi.fn(),
   requiresMfaForRole: vi.fn(),
 };
+const planFeatures = { hasPlanFeature: vi.fn(async (_tenantId: string, _feature: string) => true) };
 const mfa = { userHasMfaActive: vi.fn() };
 const rateLimit = { enforceRateLimit: vi.fn() };
 
 vi.mock("@/lib/server/db", () => ({ getDb: () => db }));
+vi.mock("@/lib/server/plan-features", () => ({
+  hasPlanFeature: (tenantId: string, feature: string) => planFeatures.hasPlanFeature(tenantId, feature),
+  planFeatureMessage: (feature: string) => `${feature}: no incluido en su plan.`,
+}));
 vi.mock("@/lib/server/auth", () => ({
   requireTenantMembership: (...a: unknown[]) =>
     auth.requireTenantMembership(...a),
@@ -319,7 +324,7 @@ describe("evidence visibility (AT-05)", () => {
 
     const result = await sendWithoutFile({ availablePhotoIds: "fa-offline" });
 
-    expect(result.status).toBe("success");
+    expect(result).toMatchObject({ status: "success", message: "Evidencia y firma enviadas. Operaciones la revisará." });
     // Solo cuentan imágenes de ESTE viaje y empresa, liberadas y que operaciones no haya rechazado.
     expect(db.fileAttachment.findMany.mock.calls[0][0].where).toMatchObject({
       tenantId: TENANT.id,
@@ -544,6 +549,16 @@ describe("createServiceRequestAction (AT-07)", () => {
       meta: { target: columns },
     });
   }
+
+  it("sin portal en el plan no se crea la solicitud (AUTZ-06)", async () => {
+    planFeatures.hasPlanFeature.mockResolvedValueOnce(false);
+    await expect(createServiceRequestAction("acme", IDLE, form(fields))).resolves.toMatchObject({
+      status: "error",
+      message: "portal: no incluido en su plan.",
+    });
+    expect(planFeatures.hasPlanFeature).toHaveBeenCalledWith(TENANT.id, "portal");
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
 
   it("rechaza un serviceTypeId que no es un tipo activo de este tenant, sin crear nada", async () => {
     db.serviceType.findFirst.mockResolvedValue(null);

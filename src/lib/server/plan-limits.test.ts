@@ -31,13 +31,25 @@ const STARTER = {
   maxCustomers: 6,
   maxDocuments: 250,
   portalEnabled: true,
+  driverAppEnabled: true,
+  notificationsEnabled: true,
+  reportsEnabled: false,
   integrationsEnabled: false,
 };
 
 type Counts = Partial<Record<PlanResource, number>>;
 
 /** Base de datos falsa: registra el orden de las operaciones y los filtros de cada conteo. */
-function fakeDb(options: { counts?: Counts; plan?: typeof STARTER | null; tenantMissing?: boolean } = {}) {
+function fakeDb(
+  options: {
+    counts?: Counts;
+    plan?: typeof STARTER | null;
+    tenantMissing?: boolean;
+    isDemo?: boolean;
+    grants?: string[];
+    pendingInvitations?: number;
+  } = {},
+) {
   const calls: string[] = [];
   const counts: Record<PlanResource, number> = {
     users: 0,
@@ -58,9 +70,20 @@ function fakeDb(options: { counts?: Counts; plan?: typeof STARTER | null; tenant
       return [{ id: TENANT_ID }];
     }),
     tenant: {
-      findUnique: vi.fn(async (_args: unknown) => {
-        calls.push("plan");
-        return options.tenantMissing ? null : { plan: options.plan ?? STARTER };
+      findUnique: vi.fn(async (args: { select: { isDemo?: boolean } }) => {
+        calls.push(args.select.isDemo ? "acceso" : "plan");
+        if (options.tenantMissing) return null;
+        return {
+          plan: options.plan ?? STARTER,
+          isDemo: options.isDemo ?? false,
+          features: (options.grants ?? []).map((key) => ({ key, enabled: true })),
+        };
+      }),
+    },
+    userInvitation: {
+      count: vi.fn(async (_args: { where: Record<string, unknown> }) => {
+        calls.push("count:invitations");
+        return options.pendingInvitations ?? 0;
       }),
     },
     tenantMembership: { count: count("users") },
@@ -196,15 +219,15 @@ describe("PlanLimitError", () => {
 });
 
 describe("getPlanUsage: una sola definicion de 'usado'", () => {
-  it("clientes = solo activos; vehiculos = todos menos los INACTIVE; el resto, todas las filas", async () => {
+  it("clientes y usuarios = solo activos; vehiculos y conductores = todos menos los INACTIVE; documentos, todos", async () => {
     const { db, raw } = fakeDb({ counts: { users: 7, drivers: 3, vehicles: 9, customers: 4, documents: 120 } });
     const result = await getPlanUsage(db, TENANT_ID);
 
     expect(result.usage).toEqual({ users: 7, drivers: 3, vehicles: 9, customers: 4, documents: 120 });
     expect(raw.customerAccount.count).toHaveBeenCalledWith({ where: { tenantId: TENANT_ID, active: true } });
     expect(raw.vehicle.count).toHaveBeenCalledWith({ where: { tenantId: TENANT_ID, status: { not: "INACTIVE" } } });
-    expect(raw.tenantMembership.count).toHaveBeenCalledWith({ where: { tenantId: TENANT_ID } });
-    expect(raw.driver.count).toHaveBeenCalledWith({ where: { tenantId: TENANT_ID } });
+    expect(raw.tenantMembership.count).toHaveBeenCalledWith({ where: { tenantId: TENANT_ID, active: true } });
+    expect(raw.driver.count).toHaveBeenCalledWith({ where: { tenantId: TENANT_ID, status: { not: "INACTIVE" } } });
     expect(raw.document.count).toHaveBeenCalledWith({ where: { tenantId: TENANT_ID } });
   });
 
@@ -364,8 +387,52 @@ describe("assertWithinPlanLimit", () => {
     },
   );
 
-  it.each(["users", "drivers", "documents", "equipment", ""])(
-    "solo se aplican limites a vehiculos y clientes: '%s' falla sin tocar la base de datos",
+  it("usuarios: cuentan los activos más las invitaciones que aún se pueden aceptar (AUTZ-06)", async () => {
+    const fits = fakeDb({ counts: { users: 10 }, pendingInvitations: 1 });
+    await expect(assertWithinPlanLimit(fits.tx, { tenantId: TENANT_ID, resource: "users", adding: 1 })).resolves.toBeUndefined();
+
+    const full = fakeDb({ counts: { users: 10 }, pendingInvitations: 2 });
+    const error = await assertWithinPlanLimit(full.tx, { tenantId: TENANT_ID, resource: "users", adding: 1 }).catch((e) => e);
+    expect(error).toMatchObject({ resource: "users", max: 12, used: 12, pending: 2 });
+    expect(error.message).toBe(
+      "Su plan Starter permite hasta 12 usuarios y ya tiene 12 registrados (contando 2 invitaciones pendientes). Para agregar más, solicite ampliar el plan a NCI Automation.",
+    );
+    expect(full.raw.userInvitation.count).toHaveBeenCalledWith({
+      where: { tenantId: TENANT_ID, usedAt: null, expiresAt: { gt: expect.any(Date) } },
+    });
+  });
+
+  it("al volver a invitar un correo, su invitación anterior no ocupa un segundo cupo", async () => {
+    const { tx, raw } = fakeDb();
+    await assertWithinPlanLimit(tx, { tenantId: TENANT_ID, resource: "users", adding: 1, ignoreInvitationEmail: "a@b.test" });
+    expect(raw.userInvitation.count.mock.calls[0][0].where).toMatchObject({ email: { not: "a@b.test" } });
+  });
+
+  it("conductores: se aplica el tope, contando los que no están inactivos", async () => {
+    const { tx } = fakeDb({ counts: { drivers: 10 } });
+    await expect(assertWithinPlanLimit(tx, { tenantId: TENANT_ID, resource: "drivers", adding: 1 })).rejects.toMatchObject({
+      resource: "drivers",
+      max: 10,
+      used: 10,
+    });
+  });
+
+  it.each([
+    ["demostración", { isDemo: true }],
+    ["concesión", { grants: ["grant.users", "grant.drivers"] }],
+  ])("con %s no se aplican los topes de usuarios ni conductores, pero sí los de vehículos y clientes", async (_name, extra) => {
+    for (const resource of ["users", "drivers"] as const) {
+      const { tx } = fakeDb({ ...extra, counts: { users: 500, drivers: 500 } });
+      await expect(assertWithinPlanLimit(tx, { tenantId: TENANT_ID, resource, adding: 1 })).resolves.toBeUndefined();
+    }
+    for (const resource of ["vehicles", "customers"] as const) {
+      const { tx } = fakeDb({ ...extra, counts: { vehicles: 500, customers: 500 } });
+      await expect(assertWithinPlanLimit(tx, { tenantId: TENANT_ID, resource, adding: 1 })).rejects.toBeInstanceOf(PlanLimitError);
+    }
+  });
+
+  it.each(["documents", "equipment", ""])(
+    "los documentos solo avisan: '%s' falla sin tocar la base de datos",
     async (resource) => {
       const { tx, calls } = fakeDb();
       await expect(

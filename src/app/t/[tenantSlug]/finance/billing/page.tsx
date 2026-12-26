@@ -26,7 +26,8 @@ import { annulBillingMarkAction, markTripBilledAction, saveRateCardAction, setRa
 import { getBilledTrips, getBillingBoard, getRateCards } from "@/lib/server/billing-data";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { requireModuleEnabled } from "@/lib/server/modules";
+import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
+import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { billingNotices } from "@/lib/ui/billing-notices";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -51,6 +52,9 @@ export default async function BillingPage({
   const { tenantSlug } = await params;
   const sp = await searchParams;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.finance.view");
+  if (await isModuleNotInPlan(tenant.id, "finance")) {
+    return <PlanNotIncludedScreen role={membership.role} tenant={tenant} title="Tarifas y facturación" userName={user.name} />;
+  }
   await requireModuleEnabled(tenant.id, "finance");
   const canManage = hasPermission(membership.role, "tenant.finance.manage");
   const db = getDb();

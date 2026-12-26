@@ -1,6 +1,10 @@
 # CURRENT STATE
 
-Fecha: 2026-12-25
+Fecha: 2026-12-26
+
+> **PR #57 fusionado en `main` (`27d36ec`, sin migración) — ADR-083. Dato de la sesión principal, 2026-12-26:** las cinco comprobaciones en verde, Vercel en verde y `/login`, liveness y `health?scope=core` en 200; sin prueba con sesión en Production. Sustituye el «En PR sin fusionar» de la matriz de permisos.
+
+> **En PR sin fusionar (rama `claude/planes-autz06`, con migración solo de datos, sin tocar la nube) — ADR-084 (AUTZ-06):** las funciones se aplican según el plan actual. Starter no incluye reportes PDF, rentabilidad, contenedores, carga peligrosa ni seguimiento/ubicación; con el tope lleno no se crean usuarios ni conductores (los documentos solo avisan). Las empresas existentes (por la migración `20261226000000_plan_features`) y las de demostración conservan todo. **Aplicar la migración antes de desplegar el código.**
 
 > **Production, 2026-12-25 (dato de la sesión principal, con aprobación del dueño):** respaldo de Neon verificado; migraciones `20261225200000` y `20261225210000` aplicadas; PR #55 (`0d30829`) y #56 (`b953e0d`) fusionados; Vercel en verde y `/login`, liveness y `health?scope=core` en 200; `billing:backfill` en modo lista dio 0 marcas. **No se probó con sesión iniciada en Production.**
 

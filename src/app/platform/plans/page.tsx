@@ -16,6 +16,7 @@ import {
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
+import { PLAN_FEATURE_LABEL, PLAN_FEATURES, planIncludes } from "@/lib/server/plan-features";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Planes", robots: { index: false } };
@@ -55,8 +56,7 @@ export default async function PlatformPlansPage() {
                   <TableHeaderCell className="text-right">Max vehículos</TableHeaderCell>
                   <TableHeaderCell className="text-right">Max clientes</TableHeaderCell>
                   <TableHeaderCell className="text-right">Max documentos</TableHeaderCell>
-                  <TableHeaderCell>Portal</TableHeaderCell>
-                  <TableHeaderCell>Driver app</TableHeaderCell>
+                  <TableHeaderCell>No incluye</TableHeaderCell>
                   {INTEGRATIONS_AVAILABLE ? <TableHeaderCell>Integraciones</TableHeaderCell> : null}
                   <TableHeaderCell className="text-right">Empresas</TableHeaderCell>
                 </tr>
@@ -71,12 +71,7 @@ export default async function PlatformPlansPage() {
                     <TableCell className="text-right" numeric>{p.maxVehicles}</TableCell>
                     <TableCell className="text-right" numeric>{p.maxCustomers}</TableCell>
                     <TableCell className="text-right" numeric>{p.maxDocuments}</TableCell>
-                    <TableCell>
-                      <StatusBadge label={p.portalEnabled ? "Sí" : "No"} tone={p.portalEnabled ? "success" : "neutral"} />
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge label={p.driverAppEnabled ? "Sí" : "No"} tone={p.driverAppEnabled ? "success" : "neutral"} />
-                    </TableCell>
+                    <TableCell>{PLAN_FEATURES.filter((feature) => !planIncludes(p, feature)).map((feature) => PLAN_FEATURE_LABEL[feature]).join(", ") || "Nada"}</TableCell>
                     {INTEGRATIONS_AVAILABLE ? (
                       <TableCell>
                         <StatusBadge label={p.integrationsEnabled ? "Sí" : "No"} tone={p.integrationsEnabled ? "success" : "neutral"} />

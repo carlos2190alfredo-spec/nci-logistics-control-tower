@@ -108,8 +108,9 @@ const ctx = () => ({
 
 beforeAll(async () => {
   await sweepStaleTestTenants(db);
-  a = await createTestTenant(db);
-  b = await createTestTenant(db);
+  // Seguimiento y ubicación no están en Starter (AUTZ-06): estas empresas necesitan un plan que los incluya.
+  a = await createTestTenant(db, { planCode: "PROFESSIONAL" });
+  b = await createTestTenant(db, { planCode: "PROFESSIONAL" });
   basicsA = await createBasics(db, a.id);
   driverUser = await createTestUser(db, "driver");
   userIds.push(driverUser.id);

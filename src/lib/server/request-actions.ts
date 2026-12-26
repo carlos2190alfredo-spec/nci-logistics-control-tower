@@ -14,6 +14,7 @@ import { getDb } from "@/lib/server/db";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { createTripFromRequest, lockTenantForCreate } from "@/lib/server/trip-creation";
 import { sendLocalNotification } from "@/lib/providers/notifications";
+import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 
 /**
  * Ciclo de vida de solicitudes de servicio (ADR-035).
@@ -182,6 +183,7 @@ export async function customerRequestAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, customerAccount } = await requireCustomerMembership(tenantSlug, ["CUSTOMER_ADMIN"]);
+  if (!(await hasPlanFeature(tenant.id, "portal"))) return actionError(planFeatureMessage("portal"));
   const action = String(formData.get("decision") ?? "") as RequestAction;
   if (!["cancel", "submit_draft", "provide_info"].includes(action)) return actionError("Seleccione una acción válida.");
   const reason = readReason(formData);
