@@ -290,7 +290,7 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
 
   let explanation: string;
   if (!recommended) {
-    explanation = `No se encontro conductor elegible. ${disqualified.length} conductor(es) descartado(s).`;
+    explanation = `No se encontró conductor elegible. ${disqualified.length} conductor(es) descartado(s).`;
   } else {
     explanation = `${recommended.driverName} (${recommended.driverCode}) recomendado con score ${recommended.score}. ${recommended.reasons.join(". ")}.`;
     if (recommended.warnings.length > 0) {

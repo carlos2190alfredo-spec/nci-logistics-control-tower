@@ -37,3 +37,9 @@ cual rompía el seed y los envíos del conductor.
 - Operaciones ve ahora en el menú cuatro pantallas de IA que ya podía abrir escribiendo la dirección.
 - AUTZ-07 (matriz única de permisos) sigue pendiente de decisión del dueño.
 - La búsqueda usa `ILIKE` dentro de la empresa y el cliente, sin índice nuevo.
+
+## Adenda (2026-12-25, ensayo de la demostración)
+
+- «Configuración» armaba su propio menú, con enlaces a anclas que ya no existen, y quedó fuera de la decisión 1. Ahora usa
+  `TenantShell`. No cambian permisos: la página sigue exigiendo propietario o administrador.
+- Las funciones de la empresa se muestran por nombre (`featureDisplayName`), no por clave (`module.containers`).

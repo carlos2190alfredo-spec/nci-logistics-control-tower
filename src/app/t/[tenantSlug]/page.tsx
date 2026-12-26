@@ -273,7 +273,7 @@ export default async function TenantControlTowerPage({
               ) : (
                 <EmptyState
                   className="mt-4"
-                  description="Cuando exista un servicio en curso, su avance se mostrara aquí."
+                  description="Cuando exista un servicio en curso, su avance se mostrará aquí."
                   icon={<MapPin />}
                   title="Sin viajes en seguimiento"
                 />

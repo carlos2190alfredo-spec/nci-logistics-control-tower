@@ -2,7 +2,9 @@
 
 Fecha: 2026-12-25
 
-> **En PR sin fusionar (rama `claude/cierre-pendientes-s1`, sin migración, sin tocar la nube):** tres pendientes técnicos. Las pruebas de navegador cargan `.env.local` si `DATABASE_URL` no está exportada; la pantalla del conductor deja de avisar por `getServerSnapshot`; las cifras de Cumplimiento (pantalla y panel de inicio) se cuentan en la base con las mismas reglas (adenda de ADR-069).
+> **En PR sin fusionar (rama `claude/ensayo-demo-local`, sin migración, sin tocar la nube) — ensayo de la demostración:** se recorrió `DEMO_EMPRESA_GUIDE.md` en local con cada rol. Se corrigió: las fotos de «Capturar foto» se quedaban en «Pendiente» y no se unían a la entrega; «Cambiar plan» venía marcado en «Demo»; «Configuración» tenía otro menú y mostraba claves `module.*`; la activación de MFA se salía de la pantalla en teléfono; en Seguridad la columna MFA salía cortada; el aviso «sin conexión» no se quitaba; y varios textos sin tilde o con códigos de rol. La guía queda ajustada a las pantallas. Sin corregir, por ser decisiones: ver `HANDOFF_LATEST.md`.
+
+> **Fusionado (PR #53, `2db844c`; rama `claude/cierre-pendientes-s1`, sin migración):** tres pendientes técnicos. Las pruebas de navegador cargan `.env.local` si `DATABASE_URL` no está exportada; la pantalla del conductor deja de avisar por `getServerSnapshot`; las cifras de Cumplimiento (pantalla y panel de inicio) se cuentan en la base con las mismas reglas (adenda de ADR-069).
 
 > **En PR sin fusionar (rama `claude/demo-navegacion-portal`, sin migración, sin tocar la nube) — ADR-080:** un solo menú para el centro de control y la administración (cada rol ve solo lo que ya podía abrir; no cambian permisos); el portal del cliente tiene búsqueda en el servidor y barra inferior en el teléfono; `.env.example` copiado tal cual ya no rompe el seed ni los envíos del conductor.
 

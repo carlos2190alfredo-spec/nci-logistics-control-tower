@@ -15,6 +15,7 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { actorRoleLabel } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -91,7 +92,7 @@ export default async function TenantSecurityPage({
           <MetricCard icon={<Lock />} label="Eventos de auditoría" value={auditCount} />
         </div>
 
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <Card>
             <CardHeader
               description="Estado de autenticación multifactor por usuario."
@@ -115,7 +116,7 @@ export default async function TenantSecurityPage({
                       <TableRow key={m.id}>
                         <TableCell className="font-semibold">{m.user.name}</TableCell>
                         <TableCell className="text-xs">{m.user.email}</TableCell>
-                        <TableCell><code className="text-xs">{m.role}</code></TableCell>
+                        <TableCell><span className="text-xs">{actorRoleLabel(m.role)}</span></TableCell>
                         <TableCell>
                           <StatusBadge
                             label={hasMfa ? "Activo" : "Sin configurar"}
@@ -158,7 +159,7 @@ export default async function TenantSecurityPage({
                       <TableRow key={a.id}>
                         <TableCell className="font-semibold text-xs">{a.action}</TableCell>
                         <TableCell className="text-xs">{a.entity}</TableCell>
-                        <TableCell><code className="text-xs">{a.actorRole ?? "—"}</code></TableCell>
+                        <TableCell><span className="text-xs">{actorRoleLabel(a.actorRole)}</span></TableCell>
                         <TableCell className="text-xs">
                           {formatDate(a.createdAt)}
                         </TableCell>

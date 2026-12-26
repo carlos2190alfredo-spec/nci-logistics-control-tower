@@ -1,41 +1,17 @@
 import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
-import {
-  Activity,
-  Gauge,
-  History,
-  Inbox,
-  LayoutDashboard,
-  Monitor,
-  Palette,
-  Route,
-  Settings,
-  Smartphone,
-  ToggleRight,
-  TriangleAlert,
-} from "lucide-react";
-import { AppShell } from "@/components/shell/app-shell";
-import type { ShellNavGroup } from "@/components/shell/shell-chrome";
+import { Gauge, Palette, ToggleRight } from "lucide-react";
+import { TenantShell } from "@/components/shell/tenant-shell";
 import { Badge, Card, CardHeader, Field, PageHeader, ServerForm, SubmitButton } from "@/components/ui";
 import { updateSupportMailAction } from "@/lib/server/settings-actions";
 import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 import { requireTenantRole } from "@/lib/server/auth";
 import { ModulesCard } from "@/components/tenant/modules-card";
 import { getDb } from "@/lib/server/db";
-import { OPTIONAL_MODULE_KEYS } from "@/lib/modules";
+import { featureDisplayName, moduleFeatureKey, OPTIONAL_MODULE_KEYS } from "@/lib/modules";
 import { isModuleLocked, resolveAvailableModules } from "@/lib/server/modules";
-import { tenantRoleLabel } from "@/lib/ui/status";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Configuración" };
-
-const featureLabel: Record<string, string> = {
-  portal: "Portal del cliente",
-  driver_app: "PWA del conductor",
-  notifications: "Notificaciones",
-  reports: "Reportes",
-  branding: "Branding propio",
-  integrations: "Integraciones",
-};
 
 function UsageBar({ label, used, max }: { label: string; used: number; max: number }) {
   const percent = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0;
@@ -86,41 +62,14 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
     },
   });
   const basePath = `/t/${tenantSlug}`;
-
-  const navGroups: ShellNavGroup[] = [
-    {
-      title: "Operación",
-      items: [
-        { label: "Centro de control", href: basePath, icon: <LayoutDashboard />, exact: true },
-        { label: "Solicitudes", href: `${basePath}#solicitudes`, icon: <Inbox /> },
-        { label: "Viajes activos", href: `${basePath}#viajes`, icon: <Route /> },
-        { label: "Incidencias", href: `${basePath}#incidencias`, icon: <TriangleAlert /> },
-        { label: "Actividad", href: `${basePath}#actividad`, icon: <Activity /> },
-        { label: "Historial", href: `${basePath}#historial`, icon: <History /> },
-      ],
-    },
-    {
-      title: "Experiencias",
-      items: [
-        { label: "Portal cliente", href: `${basePath}/portal`, icon: <Monitor /> },
-        ...(["DRIVER", "TENANT_OWNER", "DISPATCHER"].includes(membership.role)
-          ? [{ label: "App del conductor", href: `${basePath}/driver`, icon: <Smartphone /> }]
-          : []),
-      ],
-    },
-    {
-      title: "Administración",
-      items: [{ label: "Configuración", href: `${basePath}/settings`, icon: <Settings />, exact: true }],
-    },
-  ];
+  // Los módulos opcionales tienen su propia tarjeta («Módulos»); aquí solo van las funciones del plan.
+  const moduleKeys = new Set<string>(OPTIONAL_MODULE_KEYS.map(moduleFeatureKey));
+  const planFeatures = fullTenant.features.filter(
+    (feature) => !moduleKeys.has(feature.key) && (INTEGRATIONS_AVAILABLE || feature.key !== "integrations"),
+  );
 
   return (
-    <AppShell
-      brandContext="Configuración"
-      brandName={tenant.name}
-      navGroups={navGroups}
-      user={{ name: user.name, role: tenantRoleLabel[membership.role] }}
-    >
+    <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[{ label: tenant.name, href: basePath }, { label: "Configuración" }]}
@@ -191,11 +140,11 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
             />
 
             <Card>
-              <CardHeader description="Módulos habilitados según el plan contratado." icon={<ToggleRight />} title="Funciones" />
+              <CardHeader description="Funciones incluidas en el plan contratado." icon={<ToggleRight />} title="Funciones" />
               <div className="mt-4 flex flex-wrap gap-2">
-                {fullTenant.features.filter((feature) => INTEGRATIONS_AVAILABLE || feature.key !== "integrations").map((feature) => (
+                {planFeatures.map((feature) => (
                   <Badge key={feature.id} tone={feature.enabled ? "success" : "neutral"}>
-                    {featureLabel[feature.key] ?? feature.key}: {feature.enabled ? "Activa" : "Inactiva"}
+                    {featureDisplayName(feature.key)}: {feature.enabled ? "Activa" : "Inactiva"}
                   </Badge>
                 ))}
               </div>
@@ -203,6 +152,6 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
           </div>
         </div>
       </div>
-    </AppShell>
+    </TenantShell>
   );
 }

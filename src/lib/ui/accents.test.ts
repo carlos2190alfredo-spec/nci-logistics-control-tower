@@ -11,6 +11,8 @@ const WRONG = [
   "segun el plan", "Modulos?( y| habilitados| desactivado)", "header: \"(Vehiculo|Operacion|Devolucion|Descripcion)", "\\? \"Si\" : \"No\"",
   "no (es|son) (una URL )?valid[ao]s?", "Sin firma valida", "estan (completos|desactivadas|inactivos|disponibles|sincronizando)",
   "Se creara", "se le enviara", "el correo no esta",
+  "se cerraran", "Perdio su", "se mostrara", "aparecera aquí", "esta revisando",
+  "Accesos rapidos", "recomendaciones automaticas", "generadas aun", "se encontro", "Tecnologia desarrollada",
 ];
 const PATTERN = new RegExp(`(?<![\\p{L}_])(?:${WRONG.join("|")})(?![\\p{L}_])`, "u");
 
