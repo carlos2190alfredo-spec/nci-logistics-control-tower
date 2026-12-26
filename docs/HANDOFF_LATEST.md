@@ -2,6 +2,8 @@
 
 ## 2026-12-25 — Un solo cobro para facturación y rentabilidad (rama `claude/unir-cobros-fin13`, ADR-081)
 
+- PR #55 con la CI en verde, **sin fusionar**: falta revisión y aprobación del dueño.
+- Límite conocido: el tablero carga todos los viajes pendientes que tienen líneas de ingreso para sumar sus totales.
 - **Con migración aditiva** (`20261225200000_billing_line_from_rate_card`). **Migrar Neon antes de fusionar**; pasos en `docs/MERGE_PLAN_ADR081.md`. Nada ejecutado en la nube.
 - Después de fusionar, con aprobación del dueño: `pnpm billing:backfill` (solo lista) y, visto el resultado, `--apply`.
 - La regla del cobro está en `tripCharge` e `isBillableIncome` (`src/lib/finance/billing.ts`); el filtro equivalente para la base es `BILLABLE_INCOME_WHERE` (`billing-data.ts`). Quien cambie una, cambia las dos.

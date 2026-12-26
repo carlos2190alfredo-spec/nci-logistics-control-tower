@@ -7,8 +7,15 @@ La nube no se tocó.
 | Verificación | Resultado |
 |---|---|
 | `pnpm install --frozen-lockfile` y cliente de Prisma generado | Sin errores |
+| `pnpm db:deploy` en `nci_cobros` (incluye `20261225200000_billing_line_from_rate_card`) | Aplicada; 0 tablas sin RLS y 0 privilegios de anon/authenticated |
+| `prisma migrate diff` de la base contra `schema.prisma` | Sin diferencias |
+| `pnpm storage:init`, `pnpm db:seed` | Correctos |
+| `pnpm test:db` (con `main` del PR #54 unido; incluye las 8 de `billing-unified`) | 407 de 407, 48 archivos |
 | `tsc`, `lint`, `pnpm test`, build y E2E en local | **No se ejecutaron** (carga de la máquina); las corre GitHub CI |
-| Migración aplicada en local y `pnpm test:db` | Pendiente de que baje la carga |
+| GitHub CI, commit `080be0e` | Vercel falló: error de tipos en `billing-data.ts` (filtro sin tipo); corregido en `c7f881a` |
+| GitHub CI, commit `af60fe7`: lint, tipos, unitarias y build | Correctos; `pnpm test` 2359 de 2359 |
+| GitHub CI, commit `af60fe7`: E2E completa (incluye `BILL-003`) | 220 de 220 |
+| GitHub CI, commit `af60fe7`: auditoría de dependencias y vista previa de Vercel | Correctas |
 
 ---
 
