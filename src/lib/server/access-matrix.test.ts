@@ -190,12 +190,12 @@ const schedule = () => import("@/lib/server/driver-schedule-actions");
 const users = () => import("@/lib/server/tenant-user-actions");
 
 const ACTIONS: Entry[] = [
-  ["assignTripAction", "OMD", bound(trips, "assignTripAction")],
+  ["assignTripAction", "OAMD", bound(trips, "assignTripAction")],
   ["transitionTripAction", "OAMDSR", bound(trips, "transitionTripAction")],
   ["reportIncidentAction", "OAMDSR", bound(trips, "reportIncidentAction")],
-  ["submitProofAction", "OMDR", bound(trips, "submitProofAction")],
-  ["approveProofAction", "OM", bound(trips, "approveProofAction")],
-  ["rejectProofAction", "OM", bound(trips, "rejectProofAction")],
+  ["submitProofAction", "ODR", bound(trips, "submitProofAction")],
+  ["approveProofAction", "OAM", bound(trips, "approveProofAction")],
+  ["rejectProofAction", "OAM", bound(trips, "rejectProofAction")],
   ["setTripEtaAction", "OMD", bound(() => import("@/lib/server/trip-eta-actions"), "setTripEtaAction")],
   ["rescheduleTripAction", "OAMD", bound(() => import("@/lib/server/reschedule-actions"), "rescheduleTripAction")],
   ["reassignInRouteAction", "OAMD", bound(() => import("@/lib/server/reassign-actions"), "reassignInRouteAction")],

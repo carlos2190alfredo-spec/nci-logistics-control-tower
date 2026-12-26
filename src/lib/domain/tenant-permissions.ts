@@ -37,7 +37,7 @@ const PERMISSION_MAP = {
   // Crear viajes desde operaciones (pedidos por teléfono, WhatsApp o correo; ADR-038).
   "tenant.trips.create": [OWNER, OPS, DISPATCH],
   "tenant.trips.schedule": [OWNER, DISPATCH],
-  "tenant.trips.assign": [OWNER, OPS, DISPATCH],
+  "tenant.trips.assign": [OWNER, ADMIN, OPS, DISPATCH],
   "tenant.trips.reassignInRoute": [OWNER, ADMIN, OPS, DISPATCH],
   "tenant.trips.reschedule": [OWNER, ADMIN, OPS, DISPATCH],
   "tenant.trips.eta": [OWNER, OPS, DISPATCH],
@@ -57,8 +57,9 @@ const PERMISSION_MAP = {
 
   // --- Entrega y evidencia ---
   "tenant.evidence.markPending": [OWNER, OPS, DRIVER],
-  "tenant.evidence.submit": [OWNER, OPS, DISPATCH, DRIVER],
-  "tenant.evidence.approve": [OWNER, OPS],
+  // Registrar la entrega es del conductor (o del despacho desde su misma pantalla); quien la aprueba no la registra.
+  "tenant.evidence.submit": [OWNER, DISPATCH, DRIVER],
+  "tenant.evidence.approve": [OWNER, ADMIN, OPS],
   // Fotos, archivos y firma de la entrega (ADR-059): datos de terceros; solo mando operativo.
   "tenant.evidence.view": [OWNER, ADMIN, OPS],
 

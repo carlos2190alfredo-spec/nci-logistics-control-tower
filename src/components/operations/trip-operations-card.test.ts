@@ -68,7 +68,7 @@ function offered(status: TripStatus, text: string) {
 
 describe("tarjeta del viaje por rol", () => {
   it.each<[TripStatus, string, string]>([
-    ["SCHEDULED", ">Asignar<", "OMD"],
+    ["SCHEDULED", ">Asignar<", "OAMD"],
     ["SCHEDULED", "Calcular estimación", "OAMD"],
     ["SCHEDULED", "Generar recomendación", "OAMD"],
     ["SCHEDULED", "Guardar hora de llegada", "OMD"],
@@ -78,8 +78,8 @@ describe("tarjeta del viaje por rol", () => {
     ["IN_TRANSIT", "Guardar el cambio", "OAMD"],
     ["SCHEDULED", "Cancelar o registrar excepción", "OAMD"],
     ["SCHEDULED", "Registrar incidencia", "OAMDS"],
-    ["EVIDENCE_SUBMITTED", "Aprobar evidencia y generar POD", "OM"],
-    ["EVIDENCE_SUBMITTED", "Rechazar evidencia", "OM"],
+    ["EVIDENCE_SUBMITTED", "Aprobar evidencia y generar POD", "OAM"],
+    ["EVIDENCE_SUBMITTED", "Rechazar evidencia", "OAM"],
     ["EVIDENCE_SUBMITTED", "Ver foto", "OAM"],
   ])("%s: «%s» → %s", (status, text, expected) => {
     expect(offered(status, text)).toBe(expected);
