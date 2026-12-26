@@ -331,7 +331,7 @@ export default async function TenantControlTowerPage({
               <div className="mt-4 grid gap-3">
                 {requests.length ? (
                   requests.slice(0, 3).map((r, i) => (
-                    <RequestCard index={i} key={r.id} request={r} tenantSlug={tenantSlug} />
+                    <RequestCard index={i} key={r.id} request={r} tenantSlug={tenantSlug} role={membership.role} />
                   ))
                 ) : (
                   <EmptyState compact icon={<Inbox />} title="Sin solicitudes pendientes" />

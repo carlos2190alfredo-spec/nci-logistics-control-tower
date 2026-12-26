@@ -3,20 +3,24 @@ import { requestStatusLabel, requestStatusTone } from "@/lib/ui/status";
 import { formatDateShort } from "@/lib/utils";
 import { confirmRequestAsTripAction, reviewRequestAction } from "@/lib/server/request-actions";
 import { availableRequestActions } from "@/lib/domain/request-state-machine";
-import type { ServiceRequest, CustomerAccount, ServiceType } from "@/generated/prisma";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
+import type { ServiceRequest, CustomerAccount, ServiceType, TenantRole } from "@/generated/prisma";
 
 type Request = ServiceRequest & { customerAccount: CustomerAccount; serviceType: ServiceType };
 
 export function RequestCard({
   request,
   tenantSlug,
+  role,
   index,
 }: {
   request: Request;
   tenantSlug: string;
+  role: TenantRole;
   index?: number;
 }) {
-  const actions = availableRequestActions(request.status, "OPERATIONS");
+  // Quien no puede resolver solicitudes las ve sin botones (AUTZ-07).
+  const actions = hasPermission(role, "tenant.requests.manage") ? availableRequestActions(request.status, "OPERATIONS") : [];
   const canConvert = actions.includes("convert");
   const reviewActions = actions.filter((action) => action === "request_info" || action === "reject");
 

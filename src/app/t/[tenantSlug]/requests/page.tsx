@@ -50,7 +50,7 @@ export default async function TenantRequestsPage({
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {requests.length ? (
               requests.map((request, i) => (
-                <RequestCard index={i} key={request.id} request={request} tenantSlug={tenantSlug} />
+                <RequestCard index={i} key={request.id} request={request} tenantSlug={tenantSlug} role={membership.role} />
               ))
             ) : (
               <div className="col-span-full">

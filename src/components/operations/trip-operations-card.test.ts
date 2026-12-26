@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { TenantRole, TripStatus } from "@/generated/prisma";
 import { GenericOfflineProvider } from "@/components/offline/generic-offline-provider";
 import { TripOperationsCard, type OperationsTrip } from "@/components/operations/trip-operations-card";
+import { RequestCard } from "@/components/tenant/request-card";
 
 /**
  * AUTZ-07: qué formularios ofrece la tarjeta del viaje a cada rol.
@@ -67,9 +68,9 @@ function offered(status: TripStatus, text: string) {
 
 describe("tarjeta del viaje por rol", () => {
   it.each<[TripStatus, string, string]>([
-    ["SCHEDULED", ">Asignar<", "OAMDS"],
-    ["SCHEDULED", "Calcular estimación", "OAMDS"],
-    ["SCHEDULED", "Generar recomendación", "OAMDS"],
+    ["SCHEDULED", ">Asignar<", "OMD"],
+    ["SCHEDULED", "Calcular estimación", "OAMD"],
+    ["SCHEDULED", "Generar recomendación", "OAMD"],
     ["SCHEDULED", "Guardar hora de llegada", "OMD"],
     ["SCHEDULED", "Guardar la fecha nueva", "OAMD"],
     ["CONFIRMED", "Guardar la fecha nueva", "OAMD"],
@@ -77,10 +78,33 @@ describe("tarjeta del viaje por rol", () => {
     ["IN_TRANSIT", "Guardar el cambio", "OAMD"],
     ["SCHEDULED", "Cancelar o registrar excepción", "OAMD"],
     ["SCHEDULED", "Registrar incidencia", "OAMDS"],
-    ["EVIDENCE_SUBMITTED", "Aprobar evidencia y generar POD", "OAMDS"],
-    ["EVIDENCE_SUBMITTED", "Rechazar evidencia", "OAMDS"],
+    ["EVIDENCE_SUBMITTED", "Aprobar evidencia y generar POD", "OM"],
+    ["EVIDENCE_SUBMITTED", "Rechazar evidencia", "OM"],
     ["EVIDENCE_SUBMITTED", "Ver foto", "OAM"],
   ])("%s: «%s» → %s", (status, text, expected) => {
     expect(offered(status, text)).toBe(expected);
+  });
+});
+
+describe("tarjeta de la solicitud por rol", () => {
+  const request = {
+    id: "5a000000-0000-4000-8000-000000000001",
+    reference: "ACME-SOL-0001",
+    status: "REQUESTED",
+    origin: "Origen",
+    destination: "Destino",
+    requestedDate: new Date("2026-12-26T13:00:00Z"),
+    priority: "NORMAL",
+    statusReason: null,
+    customerNotes: null,
+    customerAccount: { name: "Cliente" },
+    serviceType: { name: "Carga" },
+  } as unknown as Parameters<typeof RequestCard>[0]["request"];
+
+  it.each(["Confirmar y convertir", "Pedir información o rechazar"])("«%s» → OMD", (text) => {
+    const offeredTo = Object.keys(ROLES).filter((code) =>
+      renderToStaticMarkup(createElement(RequestCard, { request, tenantSlug: "acme", role: ROLES[code]! })).includes(text),
+    );
+    expect(offeredTo.join("")).toBe("OMD");
   });
 });

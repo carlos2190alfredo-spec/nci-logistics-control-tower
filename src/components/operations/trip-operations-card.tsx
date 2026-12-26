@@ -111,7 +111,11 @@ export function TripOperationsCard({
 }) {
   const next = nextStatuses(trip.status, role);
   const exceptions = exceptionStatuses(trip.status, role);
-  const canAssign = ASSIGNABLE_TRIP_STATUSES.includes(trip.status);
+  // Cada formulario sale solo a quien su acción acepta (AUTZ-07); quien autoriza sigue siendo el servidor.
+  const canAssign = ASSIGNABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.assign");
+  const canEstimateRoute = hasPermission(role, "tenant.routes.manage");
+  const canSuggestDriver = hasPermission(role, "tenant.driverSuggestions.manage");
+  const canApproveEvidence = hasPermission(role, "tenant.evidence.approve");
   const canReassignInRoute =
     IN_ROUTE_REASSIGNABLE_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.reassignInRoute");
   const assignmentSpans = trip.assignments.map((row) => ({ createdAt: row.createdAt, driverUserId: row.driver.userId }));
@@ -475,7 +479,7 @@ export function TripOperationsCard({
           ) : (
             <p className="text-sm text-muted-foreground">Sin estimación de ruta todavía.</p>
           )}
-          {trip.stops && trip.stops.length >= 2 ? (
+          {canEstimateRoute && trip.stops && trip.stops.length >= 2 ? (
             <ActionForm action={calculateRouteEstimateAction} className="mt-3">
               <input name="tenantSlug" type="hidden" value={tenantSlug} />
               <input name="tripId" type="hidden" value={trip.id} />
@@ -519,13 +523,17 @@ export function TripOperationsCard({
                 ))}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Genere una recomendación para asistir en la asignación de conductor.</p>
+            <p className="text-sm text-muted-foreground">
+              {canSuggestDriver ? "Genere una recomendación para asistir en la asignación de conductor." : "Sin recomendación todavía."}
+            </p>
           )}
-          <ActionForm action={generateDriverRecommendationAction} className="mt-3">
-            <input name="tenantSlug" type="hidden" value={tenantSlug} />
-            <input name="tripId" type="hidden" value={trip.id} />
-            <SubmitButton variant="secondary">Generar recomendación</SubmitButton>
-          </ActionForm>
+          {canSuggestDriver ? (
+            <ActionForm action={generateDriverRecommendationAction} className="mt-3">
+              <input name="tenantSlug" type="hidden" value={tenantSlug} />
+              <input name="tripId" type="hidden" value={trip.id} />
+              <SubmitButton variant="secondary">Generar recomendación</SubmitButton>
+            </ActionForm>
+          ) : null}
         </Collapsible>
 
         {canReportIncidents(role) ? (
@@ -605,7 +613,7 @@ export function TripOperationsCard({
                 </p>
               </div>
             ) : null}
-            {trip.proof.status === "SUBMITTED" ? (
+            {trip.proof.status === "SUBMITTED" && canApproveEvidence ? (
               <>
                 {/* Texto fijo y no `Alert`: no debe interrumpir al lector en cada visita. */}
                 {approvalBlock ? (

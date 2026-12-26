@@ -118,6 +118,7 @@ export default async function TenantRecommendationsPage({
   const aiEnabled = aiSetting?.enabled ?? false;
   const externalConsent = readExternalAiConsent(aiSetting?.config);
   const isOwner = hasPermission(membership.role, "tenant.ai.externalConsent");
+  const canManageAi = hasPermission(membership.role, "tenant.ai.manage");
 
   return (
     <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
@@ -280,12 +281,16 @@ export default async function TenantRecommendationsPage({
                   recomendaciones, alertas y sugerencias. Activarlo NO envía datos a ningún tercero: el envío a un
                   proveedor de IA externo es un permiso aparte, más abajo.
                 </p>
-                <ServerForm action={toggleAiSettingAction} className="mt-2 grid gap-3">
-                  <input type="hidden" name="tenantSlug" value={tenantSlug} />
-                  <SubmitButton>
-                    {aiEnabled ? "Desactivar motor IA" : "Activar motor IA"}
-                  </SubmitButton>
-                </ServerForm>
+                {canManageAi ? (
+                  <ServerForm action={toggleAiSettingAction} className="mt-2 grid gap-3">
+                    <input type="hidden" name="tenantSlug" value={tenantSlug} />
+                    <SubmitButton>
+                      {aiEnabled ? "Desactivar motor IA" : "Activar motor IA"}
+                    </SubmitButton>
+                  </ServerForm>
+                ) : (
+                  <p className="text-xs text-faint-foreground">Lo activa o desactiva un propietario o administrador.</p>
+                )}
               </div>
             </Card>
 
@@ -345,7 +350,7 @@ export default async function TenantRecommendationsPage({
               </div>
             </Card>
 
-            {aiEnabled && (
+            {aiEnabled && canManageAi && (
               <Card>
                 <CardHeader description="Ejecutar análisis manual." icon={<Brain />} title="Generar recomendaciones" />
                 <div className="mt-4 grid gap-3">
