@@ -5,7 +5,6 @@ import { choice, optionalText } from "@/lib/server/form-schemas";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { Prisma } from "@/generated/prisma";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
 import { BILLING_CURRENCY, isBillableIncome } from "@/lib/finance/billing";
 import { REVENUE_CATEGORIES } from "@/lib/ui/finance";
@@ -13,6 +12,7 @@ import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
+import { BILLED_TRIP_MESSAGE, lockBilledTrip } from "@/lib/server/billed-trip";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
@@ -98,15 +98,6 @@ export async function addFinancialEntryAction(
 
   revalidatePath(`/t/${tenantSlug}/finance`);
   return actionOk("Línea registrada.");
-}
-
-const BILLED_TRIP_MESSAGE =
-  "Este viaje está marcado como facturado y su monto quedó congelado. Para cambiar lo que se cobra, anule primero la marca en «Tarifas y facturación» y vuelva a marcarlo.";
-
-/** Bloquea la fila del viaje hasta el final de la transacción y dice si ya está marcado como facturado. */
-async function lockBilledTrip(tx: Prisma.TransactionClient, tenantId: string, tripId: string): Promise<boolean> {
-  await tx.$queryRaw`SELECT id FROM trips WHERE id = ${tripId}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE`;
-  return (await tx.tripBillingMark.count({ where: { tenantId, tripId } })) > 0;
 }
 
 const voidSchema = z.object({

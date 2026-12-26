@@ -23,12 +23,14 @@ import {
   ActionForm,
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
-import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
+import { isModuleEnabled, isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
+import { getDb } from "@/lib/server/db";
 import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { getContainerDetail } from "@/lib/server/container-data";
 import {
   addContainerChargeAction,
   closeContainerChargeAction,
+  transferContainerChargeAction,
   saveContainerDatesAction,
   setContainerReleaseAction,
   transitionContainerAction,
@@ -72,6 +74,10 @@ export default async function ContainerDetailPage({
   if (!container) notFound();
 
   const canManage = hasPermission(membership.role, "tenant.containers.manage");
+  const canTransfer = hasPermission(membership.role, "tenant.finance.manage") && (await isModuleEnabled(tenant.id, "finance"));
+  const linkedTrip = canTransfer && container.tripId
+    ? await getDb().trip.findFirst({ where: { id: container.tripId, tenantId: tenant.id }, select: { reference: true } })
+    : null;
   const nextStates = nextContainerStatuses(container.status);
   const now = new Date();
   const day = (date: Date | null) => (date ? eventDay(date) : "");
@@ -242,7 +248,36 @@ export default async function ContainerDetailPage({
                                   ) : null}
                                 </>
                               ) : (
-                                `${ch.currency} ${money(Number(ch.actualAmount ?? 0))} · cerrado`
+                                <>
+                                  <span className="block">
+                                    {`${ch.currency} ${money(Number(ch.actualAmount ?? 0))} · ${ch.status === "CONCILIADO" ? "en las cuentas del viaje" : "cerrado"}`}
+                                  </span>
+                                  {canTransfer && ch.status === "CERRADO" && Number(ch.actualAmount ?? 0) > 0 ? (
+                                    <ServerForm action={transferContainerChargeAction.bind(null, tenantSlug)} className="mt-1 flex flex-wrap items-center gap-1.5">
+                                      <input name="chargeId" type="hidden" value={ch.id} />
+                                      <input
+                                        aria-label="Referencia del viaje"
+                                        className="w-28 rounded-md border border-border bg-surface px-2 py-1 text-xs"
+                                        defaultValue={linkedTrip?.reference ?? ""}
+                                        name="tripReference"
+                                        placeholder="Viaje (ref.)"
+                                        required
+                                      />
+                                      <select
+                                        aria-label="Cobrar o pagar"
+                                        className="rounded-md border border-border bg-surface px-2 py-1 text-xs"
+                                        defaultValue={ch.billable ? "COBRO" : "PAGO"}
+                                        name="side"
+                                      >
+                                        <option value="COBRO">Lo cobro al cliente</option>
+                                        <option value="PAGO">Lo pago yo</option>
+                                      </select>
+                                      <button className="rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium hover:bg-muted" type="submit">
+                                        Pasar al viaje
+                                      </button>
+                                    </ServerForm>
+                                  ) : null}
+                                </>
                               )}
                             </TableCell>
                           </TableRow>

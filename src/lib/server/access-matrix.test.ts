@@ -257,6 +257,7 @@ const ACTIONS: Entry[] = [
   ["addContainerChargeAction", "OAMD", bound(containers, "addContainerChargeAction")],
   ["saveContainerDatesAction", "OAMD", bound(containers, "saveContainerDatesAction")],
   ["closeContainerChargeAction", "OAMD", bound(containers, "closeContainerChargeAction")],
+  ["transferContainerChargeAction", "OA", bound(containers, "transferContainerChargeAction")],
   ["createHazmatShipmentAction", "OAMS", bound(hazmat, "createHazmatShipmentAction")],
   ["refreshHazmatComplianceAction", "OAMS", bound(hazmat, "refreshHazmatComplianceAction")],
   ["approveHazmatDispatchAction", "OAS", bound(hazmat, "approveHazmatDispatchAction")],

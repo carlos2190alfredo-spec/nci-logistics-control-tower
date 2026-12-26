@@ -1,5 +1,15 @@
 # VERIFICATION LATEST
 
+## 2026-12-26 — Botón «Pasar al viaje» (FIN-05, misma rama)
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm typecheck`, `pnpm lint` | Correctos (antes de ampliar la prueba de navegador) |
+| `pnpm test` | 2611/2612; la que falló superó el tiempo por la carga y pasó al repetirla sola |
+| `pnpm db:seed` + `pnpm test:db` | 425/425 |
+| E2E `CONT-001` en local | No se pudo: la computadora estaba saturada y el acceso superó el tiempo. La corre la CI |
+| Pantalla | No vista |
+
 ## 2026-12-26 — Restos de la auditoría (rama `fix/pendientes-auditoria`)
 
 Local, base temporal en 5433, sin antivirus (como el trabajo de la CI). La nube no se tocó.

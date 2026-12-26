@@ -11,6 +11,11 @@ import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
+import { BILLED_TRIP_MESSAGE, lockBilledTrip } from "@/lib/server/billed-trip";
+import { CHARGE_SIDES, chargeEntry } from "@/lib/containers/charge-entry";
+import { BILLING_CURRENCY, isBillableIncome } from "@/lib/finance/billing";
+import { escapeLikePattern } from "@/lib/server/like";
+import { containerChargeLabel } from "@/lib/ui/containers";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { canTransitionContainer, dateStampForStatus } from "@/lib/containers/lifecycle";
@@ -407,4 +412,91 @@ export async function closeContainerChargeAction(
 
   revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
   return actionOk("Cargo cerrado.");
+}
+
+const transferSchema = z.object({
+  chargeId: z.string().uuid(),
+  side: choice(CHARGE_SIDES, "si se cobra o se paga"),
+  tripReference: requiredText("la referencia del viaje", 1, 40),
+});
+
+/**
+ * Pasa un cargo cerrado a las cuentas de un viaje, como ingreso o como costo (FIN-05). El cargo queda «conciliado»
+ * y no se puede pasar dos veces; si se anula la línea, la corrección se registra en Finanzas.
+ */
+export async function transferContainerChargeAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.finance.manage");
+  await requireModuleEnabled(tenant.id, "containers");
+  await requireModuleEnabled(tenant.id, "finance");
+  if (!hasPermission(membership.role, "tenant.finance.manage")) return actionError("Su rol no puede registrar líneas financieras.");
+
+  const form = parseForm(transferSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const { chargeId, side, tripReference } = form.data;
+
+  const db = getDb();
+  const charge = await db.containerCharge.findFirst({
+    where: { id: chargeId, tenantId: tenant.id },
+    include: { container: { select: { id: true, reference: true, tripId: true } } },
+  });
+  if (!charge) return actionError("El cargo no existe.");
+  if (charge.status !== "CERRADO") return actionError("Solo se pasa al viaje un cargo cerrado que no se haya pasado antes.");
+  const amount = charge.actualAmount;
+  if (!amount || Number(amount) <= 0) return actionError("El cargo no tiene monto que registrar.");
+  if (charge.currency !== BILLING_CURRENCY) return actionError(`Los montos se registran en ${BILLING_CURRENCY}.`);
+
+  const trip = await db.trip.findFirst({
+    where: { tenantId: tenant.id, reference: { equals: escapeLikePattern(tripReference), mode: "insensitive" } },
+    select: { id: true, reference: true },
+  });
+  if (!trip) return actionError("El viaje no existe en su empresa.");
+
+  const { kind, category } = chargeEntry(charge.type, side);
+  const billable = kind === "INGRESO";
+  const outcome = await db.$transaction(async (tx) => {
+    if (isBillableIncome({ kind, category, billable }) && (await lockBilledTrip(tx, tenant.id, trip.id))) return "billed";
+    // Condicional a que siga cerrado: dos pestañas registran una sola línea.
+    const claimed = await tx.containerCharge.updateMany({
+      where: { id: charge.id, tenantId: tenant.id, status: "CERRADO" },
+      data: { status: "CONCILIADO" },
+    });
+    if (claimed.count === 0) return "taken";
+    const entry = await tx.tripFinancialEntry.create({
+      data: {
+        tenantId: tenant.id,
+        tripId: trip.id,
+        kind,
+        category,
+        amount,
+        currency: BILLING_CURRENCY,
+        billable,
+        notes: `Contenedor ${charge.container.reference} · ${containerChargeLabel[charge.type]}`,
+        createdById: user.id,
+      },
+    });
+    if (!charge.container.tripId) {
+      await tx.container.updateMany({ where: { id: charge.container.id, tenantId: tenant.id }, data: { tripId: trip.id } });
+    }
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "container.charge.transfer",
+      entity: "ContainerCharge",
+      entityId: charge.id,
+      before: { status: "CERRADO" },
+      after: { status: "CONCILIADO", tripId: trip.id, entryId: entry.id, kind, category, amount: Number(amount) },
+    }, tx);
+    return "saved";
+  });
+  if (outcome === "billed") return actionError(BILLED_TRIP_MESSAGE);
+  if (outcome === "taken") return actionError("Ese cargo ya se pasó al viaje.");
+
+  revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
+  revalidatePath(`/t/${tenantSlug}/finance`);
+  return actionOk(`Registrado en el viaje ${trip.reference}.`);
 }
