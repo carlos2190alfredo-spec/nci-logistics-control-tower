@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Camera, ImageIcon, Trash2, Loader2 } from "lucide-react";
+import { useOfflineContext } from "@/components/offline/offline-provider";
 import {
   MAX_RAW_IMAGE_BYTES,
   MAX_UPLOAD_BYTES,
@@ -75,6 +76,10 @@ export function EvidencePhotoCapture({
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const { photoSync, syncPhotos } = useOfflineContext();
+  // Cada pasada de subida en segundo plano puede cambiar el estado guardado: hay que volver a leerlo. Sin esto la
+  // miniatura se quedaba en «Pendiente» y la foto ya subida no se unía a la entrega.
+  const lastUpload = photoSync.lastResult;
 
   useEffect(() => {
     let cancelled = false;
@@ -91,7 +96,7 @@ export function EvidencePhotoCapture({
       // IndexedDB no disponible: la lista queda vacia y la captura sigue mostrando su error propio.
     });
     return () => { cancelled = true; };
-  }, [ownerKey, tripId, onPhotosChange, refreshKey]);
+  }, [ownerKey, tripId, onPhotosChange, refreshKey, lastUpload]);
 
   const refresh = useCallback(() => {
     setRefreshKey((k) => k + 1);
@@ -155,13 +160,15 @@ export function EvidencePhotoCapture({
 
         await storePhoto(photo);
         await refresh();
+        // Sube en el momento (sin conexión no hace nada) en vez de esperar la pasada de cada 30 s.
+        void syncPhotos();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Error al procesar la foto.");
       } finally {
         setProcessing(false);
       }
     },
-    [ownerKey, tripId, refresh],
+    [ownerKey, tripId, refresh, syncPhotos],
   );
 
   const handleRetry = useCallback(

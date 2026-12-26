@@ -10,7 +10,9 @@ import type { TenantRole, TripStatus } from "@/generated/prisma";
 import { nextStatuses } from "@/lib/domain/state-machine";
 import { DRIVER_ALLOWED_TRANSITIONS } from "@/lib/offline/protocol";
 import { effectiveNextStatus } from "@/lib/offline/effective-next-status";
-import { projectTripStatus } from "@/lib/offline/queue-order";
+import { isUnsentTransition, projectTripStatus } from "@/lib/offline/queue-order";
+
+const QUEUED_FEEDBACK = "Acción registrada. Se sincronizará cuando vuelva la conexión.";
 
 /**
  * Selector + botón de avance que:
@@ -75,6 +77,10 @@ export function OfflineTransitionButton({
   // COD-01: el valor enviado sale SIEMPRE de las opciones vigentes, no del estado guardado en el primer render.
   const nextStatus = effectiveNextStatus(selectedStatus, filtered);
 
+  // El aviso de «guardado sin conexión» se retira cuando el envío en segundo plano ya se hizo.
+  const stillUnsent = records.some((record) => isUnsentTransition(record, tripId));
+  const shownFeedback = feedback === QUEUED_FEEDBACK && !stillUnsent ? null : feedback;
+
   if (filtered.length === 0) return null;
 
   return (
@@ -104,7 +110,7 @@ export function OfflineTransitionButton({
               } else if (outcome.unauthenticated) {
                 setFeedback("Su sesión caducó. Inicie sesión para continuar.");
               } else if (!navigator.onLine || outcome.retryable > 0) {
-                setFeedback("Acción registrada. Se sincronizará cuando vuelva la conexión.");
+                setFeedback(QUEUED_FEEDBACK);
               } else if (outcome.conflicts > 0 || outcome.rejected > 0) {
                 setFeedback("La acción fue rechazada. Revise la cola de acciones.");
                 router.refresh();
@@ -138,9 +144,9 @@ export function OfflineTransitionButton({
         {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
         Confirmar acción
       </button>
-      {feedback ? (
+      {shownFeedback ? (
         <p aria-live="polite" className="text-xs text-muted-foreground">
-          {feedback}
+          {shownFeedback}
         </p>
       ) : null}
     </form>

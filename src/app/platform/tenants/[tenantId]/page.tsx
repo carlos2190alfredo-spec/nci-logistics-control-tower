@@ -34,6 +34,7 @@ import {
 import { buttonStyles } from "@/components/ui/button-styles";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { featureDisplayName } from "@/lib/modules";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { tenantRoleLabel, tenantStatusLabel, tenantStatusTone } from "@/lib/ui/status";
 import { changeTenantStatusAction, changeTenantPlanAction } from "@/lib/server/tenant-actions";
@@ -209,7 +210,7 @@ export default async function TenantDetailPage({
               <div className="mt-4 flex flex-wrap gap-2">
                 {tenant.features.map((f) => (
                   <Badge key={f.id} tone={f.enabled ? "success" : "neutral"}>
-                    {f.key}: {f.enabled ? "Sí" : "No"}
+                    {featureDisplayName(f.key)}: {f.enabled ? "Sí" : "No"}
                   </Badge>
                 ))}
               </div>
@@ -256,7 +257,8 @@ export default async function TenantDetailPage({
 
                   <ActionForm action={changeTenantPlanAction} className="grid gap-2">
                     <input name="tenantId" type="hidden" value={tenantId} />
-                    <SelectField label="Cambiar plan" name="planCode">
+                    {/* `key`: el campo no es controlado; al cambiar el plan debe volver a montarse con el nuevo valor. */}
+                    <SelectField defaultValue={tenant.plan.code} key={tenant.plan.code} label="Cambiar plan" name="planCode">
                       <option value="DEMO">Demo</option>
                       <option value="STARTER">Starter</option>
                       <option value="PROFESSIONAL">Professional</option>

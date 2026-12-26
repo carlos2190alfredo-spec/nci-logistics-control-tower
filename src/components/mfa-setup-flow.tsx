@@ -117,11 +117,11 @@ export function MfaSetupFlow(_props: { userEmail: string }) {
       <div>
         <p className="text-sm font-medium text-foreground">¿No puede escanear? Ingrese este código manualmente:</p>
         <div className="mt-2 flex items-center gap-2">
-          <code className="flex-1 rounded-lg border border-border bg-muted px-3 py-2 font-mono text-sm tracking-wider" data-testid="mfa-manual-secret">
+          <code className="min-w-0 flex-1 break-all rounded-lg border border-border bg-muted px-3 py-2 font-mono text-sm tracking-wider" data-testid="mfa-manual-secret">
             {setupData.secret}
           </code>
           <button
-            className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
             onClick={handleCopySecret}
             type="button"
           >

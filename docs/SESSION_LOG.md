@@ -8,6 +8,15 @@
 
 ---
 
+## 2026-12-25 — Ensayo de la demostración en local
+
+- Sesión derivada; rama `claude/ensayo-demo-local` desde `origin/main` `8809e41`, base local `nci_ensayo`, build de producción en el puerto 3100.
+- Recorrido de la guía con propietario, operaciones, despachador, conductor, cliente del portal y plataforma, a 1440 y 390 px; empresa creada desde cero con correos en Mailpit y MFA.
+- Corregidos los fallos claros (ver `CURRENT_STATE.md`) con pruebas unitarias y `tests/e2e/demo-rehearsal.spec.ts`; las cinco de navegador fallan sin las correcciones.
+- Guía ajustada a las pantallas y adenda en ADR-080.
+
+---
+
 ## 2026-12-25 — Tres pendientes técnicos
 
 - Sesión derivada; rama `claude/cierre-pendientes-s1` desde `origin/main` `8809e41`, base local propia `nci_s1`. Sin tocar la nube.

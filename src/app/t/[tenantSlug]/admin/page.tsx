@@ -195,7 +195,7 @@ export default async function TenantAdminPage({
           </Card>
 
           <Card>
-            <CardHeader description="Accesos rapidos." icon={<Link2 />} title="Acciones" />
+            <CardHeader description="Accesos rápidos." icon={<Link2 />} title="Acciones" />
             <div className="mt-3 grid gap-2">
               <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${base}/users/new`}>
                 Crear usuario

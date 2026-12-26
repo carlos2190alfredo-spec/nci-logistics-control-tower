@@ -141,7 +141,7 @@ export default async function OperationsInsightsPage({
   if (driversWithoutSchedule > 0) {
     insights.push({
       title: `${driversWithoutSchedule} conductor(es) sin horario configurado`,
-      description: "Configure horarios laborales para habilitar recomendaciones automaticas.",
+      description: "Configure horarios laborales para habilitar recomendaciones automáticas.",
       tone: "warning",
       icon: <Calendar />,
     });

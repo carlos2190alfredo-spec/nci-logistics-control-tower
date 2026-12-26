@@ -49,7 +49,7 @@ export default async function TenantActivityPage({
 
         <Card>
           <CardHeader
-            description="Notificaciones emitidas por la plataforma (portal, correo, WhatsApp mock)."
+            description="Notificaciones emitidas por la plataforma (portal, correo y WhatsApp simulado, que no envía mensajes)."
             icon={<Bell />}
             title="Historial de notificaciones"
           />

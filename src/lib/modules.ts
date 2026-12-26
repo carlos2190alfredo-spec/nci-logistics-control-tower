@@ -111,3 +111,17 @@ export function resolveEnabledModules(rows: ReadonlyArray<{ key: string; enabled
 export function newTenantModuleFeatureRows(): Array<{ key: string; enabled: boolean }> {
   return OPTIONAL_MODULE_KEYS.map((key) => ({ key: moduleFeatureKey(key), enabled: false }));
 }
+
+const PLAN_FEATURE_LABEL: Record<string, string> = {
+  portal: "Portal del cliente",
+  driver_app: "App del conductor",
+  notifications: "Notificaciones",
+  reports: "Reportes",
+  branding: "Branding propio",
+  integrations: "Integraciones",
+};
+
+/** Nombre visible de una fila `TenantFeature`: la pantalla nunca muestra la clave técnica (`module.containers`). */
+export function featureDisplayName(key: string): string {
+  return OPTIONAL_MODULES.find((module) => moduleFeatureKey(module.key) === key)?.label ?? PLAN_FEATURE_LABEL[key] ?? key;
+}
