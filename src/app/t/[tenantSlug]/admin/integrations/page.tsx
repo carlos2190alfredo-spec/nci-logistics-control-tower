@@ -114,7 +114,7 @@ export default async function TenantIntegrationsPage({
             { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Integraciones" },
           ]}
-          description="Configura y gestiona los conectores de integración del tenant."
+          description="Configura y gestiona los conectores de integración de la empresa."
           title="Integraciones"
         />
 

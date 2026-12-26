@@ -58,7 +58,7 @@ export default async function PlatformPlansPage() {
                   <TableHeaderCell>Portal</TableHeaderCell>
                   <TableHeaderCell>Driver app</TableHeaderCell>
                   {INTEGRATIONS_AVAILABLE ? <TableHeaderCell>Integraciones</TableHeaderCell> : null}
-                  <TableHeaderCell className="text-right">Tenants</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Empresas</TableHeaderCell>
                 </tr>
               </TableHead>
               <TableBody>

@@ -1,5 +1,18 @@
 # VERIFICATION LATEST
 
+## 2026-12-25 — Arreglos del ensayo, rama `claude/arreglos-demo` (desde `main` `f658e03`)
+
+La máquina estaba muy cargada: en local solo se corrió la base de datos. La nube no se tocó.
+
+| Verificación | Resultado |
+|---|---|
+| `prisma migrate deploy` y `db:seed` en `nci_arreglos` (incluye `20261225210000_footer_text_accent`) | Correctos |
+| `pnpm test:db` | 402 de 402 (48 archivos; 3 pruebas nuevas en `demo-fixes.db.test.ts`) |
+| `lint`, tipos, `pnpm test`, `security:check`, `pnpm build` y pruebas de navegador | No ejecutados en local: los corre la CI del PR |
+| Revisión a mano en el navegador | No hecha |
+
+---
+
 ## 2026-12-25 — Ensayo de la demostración, rama `claude/ensayo-demo-local` (desde `main` `8809e41`)
 
 Todo en local, base `nci_ensayo`, build de producción en el puerto 3100. La nube no se tocó.

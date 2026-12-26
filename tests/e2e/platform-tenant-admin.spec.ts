@@ -94,7 +94,7 @@ test.afterAll(async () => {
 test("PLATFORM-E2E-001: platform admin can access /platform/tenants", async ({ page }) => {
   await loginWithMfa(page, platformEmail, platformPass);
   await page.goto("/platform/tenants");
-  await expect(page.getByRole("heading", { name: "Gestión de Tenants", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Gestión de empresas", exact: true })).toBeVisible();
   await expect(page.getByText(tenantSlug)).toBeVisible();
 });
 
@@ -102,7 +102,7 @@ test("PLATFORM-E2E-002: platform admin sees global metrics", async ({ page }) =>
   await loginWithMfa(page, platformEmail, platformPass);
   await page.goto("/platform");
   await expect(page.getByRole("heading", { name: "Panel de Plataforma" })).toBeVisible();
-  await expect(page.getByText("Tenants activos")).toBeVisible();
+  await expect(page.getByText("Empresas activas")).toBeVisible();
   await expect(page.getByText("Viajes procesados")).toBeVisible();
 });
 
@@ -115,7 +115,7 @@ test("PLATFORM-E2E-003: platform admin sees errors page", async ({ page }) => {
 test("PLATFORM-E2E-004: platform admin sees feedback page", async ({ page }) => {
   await loginWithMfa(page, platformEmail, platformPass);
   await page.goto("/platform/feedback");
-  await expect(page.getByRole("heading", { name: "Feedback de Tenants" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Feedback de empresas" })).toBeVisible();
 });
 
 // --- TENANT ADMIN E2E ---
@@ -123,7 +123,7 @@ test("PLATFORM-E2E-004: platform admin sees feedback page", async ({ page }) => 
 test("TENANT-ADMIN-E2E-001: tenant owner sees users page", async ({ page }) => {
   await loginWithMfa(page, tenantOwnerEmail, tenantOwnerPass);
   await page.goto(`/t/${tenantSlug}/admin/users`);
-  await expect(page.getByRole("heading", { name: "Usuarios del Tenant" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Usuarios de la empresa" })).toBeVisible();
   // `visible: true`: mientras Next revela la página puede quedar una copia oculta del texto (ADR-060).
   await expect(page.getByText(tenantOwnerEmail).filter({ visible: true })).toBeVisible();
 });
@@ -197,5 +197,5 @@ test("FEEDBACK-E2E-001: tenant owner can submit feedback", async ({ page }) => {
 test("FEEDBACK-E2E-002: platform sees tenant feedback", async ({ page }) => {
   await loginWithMfa(page, platformEmail, platformPass);
   await page.goto("/platform/feedback");
-  await expect(page.getByRole("heading", { name: "Feedback de Tenants" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Feedback de empresas" })).toBeVisible();
 });

@@ -104,7 +104,7 @@ export default async function PlatformFeedbackDetailPage({
                 <p className="text-sm text-foreground whitespace-pre-wrap">{feedback.description}</p>
                 <dl className="grid gap-1 text-sm mt-2">
                   <div className="flex gap-2">
-                    <dt className="text-faint-foreground">Tenant:</dt>
+                    <dt className="text-faint-foreground">Empresa:</dt>
                     <dd className="font-semibold">{feedback.tenant.name}</dd>
                   </div>
                   <div className="flex gap-2">
@@ -188,7 +188,7 @@ export default async function PlatformFeedbackDetailPage({
             </Card>
 
             <Card>
-              <CardHeader description="Responder al tenant." icon={<MessageSquare />} title="Respuesta oficial" />
+              <CardHeader description="Responder a la empresa." icon={<MessageSquare />} title="Respuesta oficial" />
               <ActionForm action={respondToFeedbackAction} className="mt-4 grid gap-3">
                 <input type="hidden" name="feedbackId" value={feedbackId} />
                 <TextArea

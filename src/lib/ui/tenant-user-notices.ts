@@ -8,10 +8,10 @@ const ERRORS: Record<string, string> = {
   role_not_grantable: "Su rol no puede asignar ese rol. Solo un propietario concede el rol de propietario.",
   owner_protected: "Solo un propietario puede modificar a otro propietario.",
   self_change: "No puede cambiar su propio rol ni desactivarse a si mismo.",
-  last_owner: "El tenant debe conservar al menos un propietario activo.",
+  last_owner: "La empresa debe conservar al menos un propietario activo.",
   actor_not_allowed: "Su rol no permite administrar usuarios.",
   rate_limited: "Se alcanzó el límite de correos de alta por hora. Intente de nuevo más tarde.",
-  already_member: "Ese correo ya es miembro de este tenant. Use la edición para cambiar su rol.",
+  already_member: "Ese correo ya es miembro de esta empresa. Use la edición para cambiar su rol.",
   account_exists:
     "Ese correo ya tiene una cuenta. Por seguridad no se vincula desde aquí: envíe una invitación y la persona la acepta con su propia sesión.",
 };

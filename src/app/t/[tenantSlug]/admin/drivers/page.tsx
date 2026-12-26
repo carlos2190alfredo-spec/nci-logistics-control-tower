@@ -104,9 +104,9 @@ export default async function TenantDriversPage({
         </div>
 
         <Card>
-          <CardHeader description="Conductores del tenant con su estado y viajes." icon={<Truck />} title="Conductores" />
+          <CardHeader description="Conductores de la empresa con su estado y viajes." icon={<Truck />} title="Conductores" />
           <div className="mt-4">
-            <DataTable caption="Conductores del tenant">
+            <DataTable caption="Conductores de la empresa">
               <TableHead>
                 <tr>
                   <TableHeaderCell>Nombre</TableHeaderCell>

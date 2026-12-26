@@ -107,7 +107,7 @@ export default async function PlatformFeedbackPage({
         <PageHeader
           breadcrumbs={[{ label: "Plataforma", href: "/platform" }, { label: "Feedback" }]}
           description={`${total} reporte(s) de feedback.`}
-          title="Feedback de Tenants"
+          title="Feedback de empresas"
         />
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -144,20 +144,20 @@ export default async function PlatformFeedbackPage({
               ],
             },
           ]}
-          placeholder="Buscar por título, descripción o tenant..."
+          placeholder="Buscar por título, descripción o empresa..."
         />
 
         <Card>
           <CardHeader
-            description="Reportes de feedback de los tenants."
+            description="Reportes de feedback de las empresas."
             icon={<MessageSquare />}
             title="Feedback"
           />
           <div className="mt-4">
-            <DataTable caption="Feedback de tenants">
+            <DataTable caption="Feedback de empresas">
               <TableHead>
                 <tr>
-                  <TableHeaderCell>Tenant</TableHeaderCell>
+                  <TableHeaderCell>Empresa</TableHeaderCell>
                   <TableHeaderCell>Tipo</TableHeaderCell>
                   <TableHeaderCell>Título</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>

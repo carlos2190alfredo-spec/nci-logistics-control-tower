@@ -165,13 +165,13 @@ test("ENSAYO-006 al terminar, la plataforma suspende la empresa y puede reactiva
 
   await platform.goto(`/platform/tenants/${tenant.id}`);
   await waitForStreamSettled(platform);
-  await platform.getByRole("button", { name: "Suspender tenant" }).click();
+  await platform.getByRole("button", { name: "Suspender empresa" }).click();
   await platform.getByRole("button", { name: "Sí, suspender" }).click();
   await expect.poll(status, { timeout: 30_000 }).toBe("SUSPENDED");
   await owner.goto(`/t/${tenant.slug}/settings`);
   await expect(owner).not.toHaveURL(dashboard);
 
-  await platform.getByRole("button", { name: "Reactivar tenant" }).click();
+  await platform.getByRole("button", { name: "Reactivar empresa" }).click();
   await expect.poll(status, { timeout: 30_000 }).toBe("ACTIVE");
   await owner.goto(`/t/${tenant.slug}/settings`);
   await expect(owner).toHaveURL(dashboard);

@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-25
 
+> **En PR sin fusionar (rama `claude/arreglos-demo`, con migración aditiva sin aplicar en la nube) — ADR-082:** los cinco arreglos aprobados tras el ensayo. La entrega ya no exige archivo si hay una foto capturada liberada, y el formulario se oculta al enviar; con Cumplimiento apagado los viajes no muestran «Información incompleta»; la asignación muestra nombres y el conductor ve contacto e instrucciones del sitio de su viaje (no en la vista sin señal); la auditoría y la plataforma se leen en español, sin «tenant», «TRIAL» ni identificadores de servicios; el pie por defecto lleva tilde (`20261225210000_footer_text_accent`).
+
 > **En PR sin fusionar (rama `claude/ensayo-demo-local`, sin migración, sin tocar la nube) — ensayo de la demostración:** se recorrió `DEMO_EMPRESA_GUIDE.md` en local con cada rol. Se corrigió: las fotos de «Capturar foto» se quedaban en «Pendiente» y no se unían a la entrega; «Cambiar plan» venía marcado en «Demo»; «Configuración» tenía otro menú y mostraba claves `module.*`; la activación de MFA se salía de la pantalla en teléfono; en Seguridad la columna MFA salía cortada; el aviso «sin conexión» no se quitaba; y varios textos sin tilde o con códigos de rol. La guía queda ajustada a las pantallas. Sin corregir, por ser decisiones: ver `HANDOFF_LATEST.md`.
 
 > **Fusionado (PR #53, `2db844c`; rama `claude/cierre-pendientes-s1`, sin migración):** tres pendientes técnicos. Las pruebas de navegador cargan `.env.local` si `DATABASE_URL` no está exportada; la pantalla del conductor deja de avisar por `getServerSnapshot`; las cifras de Cumplimiento (pantalla y panel de inicio) se cuentan en la base con las mismas reglas (adenda de ADR-069).

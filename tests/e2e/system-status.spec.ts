@@ -101,7 +101,7 @@ test("OBS-E2E-007: system-status page shows service health table", async ({ page
   await page.goto("/platform/system-status");
   await page.waitForLoadState("networkidle");
   await expect(page.locator("h2").filter({ hasText: "Servicios" })).toBeVisible();
-  await expect(page.getByText("postgresql")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Base de datos", exact: true })).toBeVisible();
 });
 
 test("OBS-E2E-008: health response includes X-Request-ID header", async ({ request }) => {

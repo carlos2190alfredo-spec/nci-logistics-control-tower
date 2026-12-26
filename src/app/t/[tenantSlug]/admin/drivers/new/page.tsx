@@ -44,7 +44,7 @@ export default async function NewDriverPage({
             { label: "Conductores", href: `/t/${tenantSlug}/admin/drivers` },
             { label: "Nuevo" },
           ]}
-          description="Registrar un nuevo conductor en el tenant."
+          description="Registrar un nuevo conductor en la empresa."
           title="Crear conductor"
         />
 
@@ -65,7 +65,7 @@ export default async function NewDriverPage({
             offlineLabel="Crear conductor"
           >
             <Field label="Nombre completo" name="name" placeholder="Pedro Martinez" />
-            <Field help="Código único dentro del tenant." label="Código" name="code" placeholder="DRV-001" />
+            <Field help="Código único dentro de la empresa." label="Código" name="code" placeholder="DRV-001" />
             <Field label="Número de licencia" name="license" placeholder="LC-123456" />
             <Field label="Teléfono" name="phone" placeholder="+507 6000-0000" required={false} />
             <SubmitButton>Crear conductor</SubmitButton>

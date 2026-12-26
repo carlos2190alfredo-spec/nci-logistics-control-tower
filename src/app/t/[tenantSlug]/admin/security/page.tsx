@@ -15,6 +15,7 @@ import {
 } from "@/components/ui";
 import { requireTenantRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { auditActionLabel, auditEntityLabel } from "@/lib/ui/audit-labels";
 import { actorRoleLabel } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
@@ -82,7 +83,7 @@ export default async function TenantSecurityPage({
             { label: "Administración", href: `/t/${tenantSlug}/admin` },
             { label: "Seguridad" },
           ]}
-          description="Resumen de seguridad, MFA y registros de auditoría del tenant."
+          description="Resumen de seguridad, MFA y registros de auditoría de la empresa."
           title="Seguridad"
         />
 
@@ -133,7 +134,7 @@ export default async function TenantSecurityPage({
 
           <Card>
             <CardHeader
-              description="Últimos 10 eventos de auditoría del tenant."
+              description="Últimos 10 eventos de auditoría de la empresa."
               icon={<Lock />}
               title="Auditoría reciente"
             />
@@ -157,8 +158,8 @@ export default async function TenantSecurityPage({
                   ) : (
                     recentAudit.map((a) => (
                       <TableRow key={a.id}>
-                        <TableCell className="font-semibold text-xs">{a.action}</TableCell>
-                        <TableCell className="text-xs">{a.entity}</TableCell>
+                        <TableCell className="font-semibold text-xs">{auditActionLabel(a.action)}</TableCell>
+                        <TableCell className="text-xs">{auditEntityLabel(a.entity)}</TableCell>
                         <TableCell><span className="text-xs">{actorRoleLabel(a.actorRole)}</span></TableCell>
                         <TableCell className="text-xs">
                           {formatDate(a.createdAt)}

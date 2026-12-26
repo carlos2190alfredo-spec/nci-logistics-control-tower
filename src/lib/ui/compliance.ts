@@ -80,3 +80,13 @@ export const complianceLightTone: Record<ComplianceLight, StatusTone> = {
   ROJO: "danger",
   GRIS: "neutral",
 };
+
+/**
+ * Semáforo que se enseña en la tarjeta de un viaje (ADR-082). Con el módulo apagado «Información incompleta» no se
+ * muestra: no bloquea nada y no hay pantalla donde completarla. Un bloqueo real (ROJO) sí se sigue viendo.
+ */
+export function tripComplianceLight(light: ComplianceLight | undefined, moduleEnabled: boolean): ComplianceLight | null {
+  if (!light || light === "VERDE") return null;
+  if (light === "GRIS" && !moduleEnabled) return null;
+  return light;
+}

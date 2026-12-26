@@ -31,18 +31,18 @@ export default async function NewTenantPage() {
         <PageHeader
           breadcrumbs={[
             { label: "Plataforma", href: "/platform" },
-            { label: "Tenants", href: "/platform/tenants" },
+            { label: "Empresas", href: "/platform/tenants" },
             { label: "Nuevo" },
           ]}
           description="Alta de una nueva empresa logística en la plataforma."
-          title="Crear tenant"
+          title="Crear empresa"
         />
 
         <Card className="max-w-2xl">
           <CardHeader
-            description="Complete los campos para registrar un nuevo tenant."
+            description="Complete los campos para registrar una nueva empresa."
             icon={<PlusCircle />}
-            title="Datos del tenant"
+            title="Datos de la empresa"
           />
           <ServerForm action={createTenantFullAction} className="mt-4 grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -100,10 +100,10 @@ export default async function NewTenantPage() {
 
             <label className="flex items-center gap-2 text-sm text-foreground">
               <input className="size-4 rounded border-border accent-primary" name="isDemo" type="checkbox" />
-              Marcar como tenant de demostración
+              Marcar como empresa de demostración
             </label>
 
-            <SubmitButton>Crear tenant</SubmitButton>
+            <SubmitButton>Crear empresa</SubmitButton>
           </ServerForm>
         </Card>
       </div>

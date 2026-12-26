@@ -9,7 +9,7 @@ const tx = {
   tripAssignment: { updateMany: vi.fn() },
   proofOfDelivery: { updateMany: vi.fn(), findUniqueOrThrow: vi.fn(), findUnique: vi.fn(async () => null), upsert: vi.fn() },
   document: { updateMany: vi.fn(), create: vi.fn(), count: vi.fn(async () => 1), findMany: vi.fn(async () => [{ objectKey: "tenants/acme/evidence/vieja.jpg" }]) },
-  fileAttachment: { updateMany: vi.fn() },
+  fileAttachment: { updateMany: vi.fn(), findMany: vi.fn() },
   // Sin `count`: la referencia sale del maximo del sufijo bajo el bloqueo del tenant (ADR-038);
   // un `count()` accidental fallaria aqui con "is not a function".
   serviceRequest: { create: vi.fn() },
@@ -20,7 +20,7 @@ const db = {
   driver: { findFirst: vi.fn() },
   user: { findUnique: vi.fn() },
   proofOfDelivery: { upsert: vi.fn(), update: vi.fn() },
-  document: { create: vi.fn(), updateMany: vi.fn() },
+  document: { create: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
   fileAttachment: { findMany: vi.fn() },
   // Sin cambios de conductor en ruta: no hay fotos de un conductor anterior que ligar (ADR-072).
   tripAssignment: { findMany: vi.fn(async () => []) },
@@ -299,6 +299,69 @@ describe("evidence visibility (AT-05)", () => {
     expect(db.proofOfDelivery.upsert.mock.lastCall?.[0].update).not.toHaveProperty("status");
     expect(db.proofOfDelivery.upsert.mock.lastCall?.[0].update).not.toHaveProperty("rejectionReason");
     expect(db.proofOfDelivery.update).not.toHaveBeenCalled();
+  });
+
+  const PHOTO_KEY = "tenants/acme/evidence/offline.jpg";
+  const sendWithoutFile = (fields: Record<string, string> = {}) =>
+    submitProofAction(
+      "acme",
+      { status: "idle" },
+      form({ tripId: TRIP_ID, receiverName: "Receptor", signatureData: "data:image/png;base64,xxx", ...fields }),
+    );
+
+  it("ADR-082: sin archivo, basta una foto capturada ya liberada y queda ligada a la prueba", async () => {
+    asRole("DRIVER");
+    db.trip.findFirst.mockResolvedValue(trip({ status: "EVIDENCE_PENDING" }));
+    db.proofOfDelivery.upsert.mockResolvedValue({ id: PROOF_ID });
+    db.fileAttachment.findMany.mockResolvedValue([{ objectKey: PHOTO_KEY }]);
+    db.document.count.mockResolvedValue(1);
+    tx.fileAttachment.findMany.mockResolvedValue([{ objectKey: PHOTO_KEY }]);
+
+    const result = await sendWithoutFile({ availablePhotoIds: "fa-offline" });
+
+    expect(result.status).toBe("success");
+    // Solo cuentan imágenes de ESTE viaje y empresa, liberadas y que operaciones no haya rechazado.
+    expect(db.fileAttachment.findMany.mock.calls[0][0].where).toMatchObject({
+      tenantId: TENANT.id,
+      tripId: TRIP_ID,
+      status: "AVAILABLE",
+      rejectedAt: null,
+      mimeType: { startsWith: "image/" },
+    });
+    expect(processUploadThroughPipeline).not.toHaveBeenCalled();
+    expect(db.document.create).not.toHaveBeenCalled();
+    expect(db.document.updateMany.mock.calls[0][0].data).toEqual({ proofId: PROOF_ID, visibility: "INTERNAL" });
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["sin ninguna foto", {}],
+    ["con una foto que aún no está liberada o fue rechazada", { availablePhotoIds: "fa-pendiente" }],
+  ])("ADR-082: %s y sin archivo no se envía nada", async (_case, fields) => {
+    asRole("DRIVER");
+    db.trip.findFirst.mockResolvedValue(trip({ status: "EVIDENCE_PENDING" }));
+    // La consulta de fotos utilizables no devuelve ninguna.
+    db.fileAttachment.findMany.mockResolvedValue([]);
+
+    const result = await sendWithoutFile(fields);
+
+    expect(result.status).toBe("error");
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("ADR-082: si la foto deja de servir mientras se envía, la entrega no pasa a «enviada»", async () => {
+    asRole("DRIVER");
+    db.trip.findFirst.mockResolvedValue(trip({ status: "EVIDENCE_PENDING" }));
+    db.proofOfDelivery.upsert.mockResolvedValue({ id: PROOF_ID });
+    db.fileAttachment.findMany.mockResolvedValue([{ objectKey: PHOTO_KEY }]);
+    db.document.count.mockResolvedValue(1);
+    // Operaciones la rechazó entre la comprobación y el envío.
+    tx.fileAttachment.findMany.mockResolvedValue([]);
+    tx.document.count.mockResolvedValueOnce(0);
+
+    const result = await sendWithoutFile({ availablePhotoIds: "fa-offline" });
+
+    expect(result.status).toBe("error");
+    expect(tx.tripEvent.create).not.toHaveBeenCalled();
   });
 
   const evidence = (id: string, overrides: Record<string, unknown> = {}) => ({

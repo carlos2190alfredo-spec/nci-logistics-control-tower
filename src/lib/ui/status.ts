@@ -6,6 +6,7 @@ import type {
   NotificationChannel,
   ProofStatus,
   ServiceRequestStatus,
+  SubscriptionStatus,
   TenantRole,
   TenantStatus,
   TripStatus,
@@ -199,4 +200,18 @@ export const fileStatusTone: Record<FileStatus, StatusTone> = {
   INFECTED: "danger",
   AVAILABLE: "success",
   REJECTED: "danger",
+};
+
+export const subscriptionStatusLabel: Record<SubscriptionStatus, string> = {
+  TRIAL: "Prueba",
+  ACTIVE: "Activa",
+  SUSPENDED: "Suspendida",
+  CANCELLED: "Cancelada",
+};
+
+export const subscriptionStatusTone: Record<SubscriptionStatus, StatusTone> = {
+  TRIAL: "info",
+  ACTIVE: "success",
+  SUSPENDED: "warning",
+  CANCELLED: "warning",
 };

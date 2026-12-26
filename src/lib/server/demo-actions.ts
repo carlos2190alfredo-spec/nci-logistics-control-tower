@@ -24,7 +24,7 @@ function assertLocalDemoEnv() {
 function demoTenantPassword() {
   const password = process.env.DEMO_TENANT_PASSWORD ?? "";
   if (password.length < 12) {
-    throw new Error("Defina DEMO_TENANT_PASSWORD (mínimo 12 caracteres) en .env.local para crear el tenant demo.");
+    throw new Error("Defina DEMO_TENANT_PASSWORD (mínimo 12 caracteres) en .env.local para crear la empresa de demostración.");
   }
   return password;
 }
@@ -42,7 +42,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
 
   const slug = "demo-logistics";
   const existing = await db.tenant.findUnique({ where: { slug } });
-  if (existing) throw new Error(`Tenant demo "${slug}" ya existe. Use la opción de reiniciar.`);
+  if (existing) throw new Error(`La empresa de demostración "${slug}" ya existe. Use la opción de reiniciar.`);
 
   const tenant = await db.tenant.create({
     data: {
@@ -56,7 +56,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
       contactName: "Carlos Demo",
       contactEmail: "demo@nci.local",
       contactPhone: "+507-000-0000",
-      internalNotes: "Tenant de demostración. Datos ficticios para evaluación del sistema.",
+      internalNotes: "Empresa de demostración. Datos ficticios para evaluación del sistema.",
       activatedAt: new Date(),
     },
   });
@@ -304,7 +304,7 @@ export async function resetDemoTenantAction(formData: FormData) {
     where: { id: tenantId },
   });
 
-  if (!tenant.isDemo) throw new Error("Solo se pueden reiniciar tenants demo.");
+  if (!tenant.isDemo) throw new Error("Solo se pueden reiniciar empresas de demostración.");
 
   await db.aiInsightEvent.deleteMany({ where: { tenantId } });
   await db.aiRecommendation.deleteMany({ where: { tenantId } });

@@ -20,12 +20,15 @@ export function EvidenceForm({
   ownerKey,
   proofRejected,
   rejectionReason,
+  rejectedFileIds,
 }: {
   tenantSlug: string;
   tripId: string;
   ownerKey: string;
   proofRejected: boolean;
   rejectionReason?: string | null;
+  /** Archivos que operaciones ya rechazó: el teléfono puede seguir mostrándolos como «Listo», pero no cuentan. */
+  rejectedFileIds: string[];
 }) {
   const [photos, setPhotos] = useState<OfflinePhoto[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -78,6 +81,10 @@ export function EvidenceForm({
     (p) => !["AVAILABLE", "CONFLICT", "FAILED"].includes(p.status),
   );
   const hasPendingPhotos = pendingSync.length > 0;
+  // Con una foto capturada ya liberada el archivo sobra (ADR-082). Quien decide es el servidor.
+  const readyPhotos = photos.filter(
+    (p) => p.status === "AVAILABLE" && p.mimeType.startsWith("image/") && p.fileAttachmentId && !rejectedFileIds.includes(p.fileAttachmentId),
+  ).length;
 
   return (
     <div className="mt-4 grid gap-3 rounded-xl border border-border bg-surface-sunken/60 p-3.5">
@@ -113,7 +120,11 @@ export function EvidenceForm({
         <div onChange={handleEvidenceFileChange}>
           <Field
             accept="image/jpeg,image/png,image/webp,application/pdf"
-            help={`Incluya al menos una foto: un PDF solo no basta para aprobar la entrega. Formatos: JPG, PNG, WEBP o PDF. Máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}; las fotos se reducen automáticamente.`}
+            help={
+              readyPhotos
+                ? `Opcional: ya hay ${readyPhotos === 1 ? "1 foto capturada lista" : `${readyPhotos} fotos capturadas listas`} para esta entrega.`
+                : `Obligatorio si no captura fotos arriba. Un PDF solo no basta para aprobar la entrega. Formatos: JPG, PNG, WEBP o PDF. Máximo ${formatMegabytes(MAX_UPLOAD_BYTES)}; las fotos se reducen automáticamente.`
+            }
             label="Fotografía o documento de evidencia"
             name="evidenceFile"
             type="file"

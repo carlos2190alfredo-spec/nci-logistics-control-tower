@@ -45,19 +45,19 @@ export default async function EditTenantPage({
         <PageHeader
           breadcrumbs={[
             { label: "Plataforma", href: "/platform" },
-            { label: "Tenants", href: "/platform/tenants" },
+            { label: "Empresas", href: "/platform/tenants" },
             { label: tenant.name, href: `/platform/tenants/${tenantId}` },
             { label: "Editar" },
           ]}
           description={`Editando ${tenant.name} (/${tenant.slug})`}
-          title="Editar tenant"
+          title="Editar empresa"
         />
 
         <Card className="max-w-2xl">
           <CardHeader
             description="Modifique los campos necesarios."
             icon={<Edit />}
-            title="Datos del tenant"
+            title="Datos de la empresa"
           />
           <ServerForm action={boundAction} className="mt-4 grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">

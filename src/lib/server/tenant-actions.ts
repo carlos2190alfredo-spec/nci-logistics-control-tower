@@ -102,7 +102,6 @@ export async function createTenantFullAction(_previous: ActionResult, formData: 
           taxId: parsed.taxId || null,
           internalNotes: parsed.internalNotes || null,
           activatedAt: new Date(),
-          // El valor por defecto de la columna está sin tilde; se escribe aquí para no necesitar una migración.
           branding: { create: { wordmark: parsed.name, supportMail: initialSupportMail({ contactEmail: parsed.contactEmail, ownerEmail: ownerEmailNorm }), footerText: "Tecnología desarrollada por NCI Automation" } },
           settings: { create: {} },
           features: {

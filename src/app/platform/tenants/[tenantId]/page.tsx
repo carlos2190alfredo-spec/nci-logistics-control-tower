@@ -36,7 +36,14 @@ import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { featureDisplayName } from "@/lib/modules";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
-import { tenantRoleLabel, tenantStatusLabel, tenantStatusTone } from "@/lib/ui/status";
+import { auditActionLabel, auditEntityLabel } from "@/lib/ui/audit-labels";
+import {
+  subscriptionStatusLabel,
+  subscriptionStatusTone,
+  tenantRoleLabel,
+  tenantStatusLabel,
+  tenantStatusTone,
+} from "@/lib/ui/status";
 import { changeTenantStatusAction, changeTenantPlanAction } from "@/lib/server/tenant-actions";
 import { formatDate, formatDay } from "@/lib/utils";
 import {
@@ -110,7 +117,7 @@ export default async function TenantDetailPage({
         <PageHeader
           breadcrumbs={[
             { label: "Plataforma", href: "/platform" },
-            { label: "Tenants", href: "/platform/tenants" },
+            { label: "Empresas", href: "/platform/tenants" },
             { label: tenant.name },
           ]}
           description={`${tenant.legalName} · /${tenant.slug}`}
@@ -128,9 +135,7 @@ export default async function TenantDetailPage({
         <div className="flex flex-wrap gap-2">
           <StatusBadge label={tenantStatusLabel[tenant.status]} tone={tenantStatusTone[tenant.status]} />
           <Badge tone="neutral">{tenant.plan.name}</Badge>
-          <Badge tone={tenant.subscriptionStatus === "ACTIVE" ? "success" : tenant.subscriptionStatus === "TRIAL" ? "info" : "warning"}>
-            {tenant.subscriptionStatus}
-          </Badge>
+          <Badge tone={subscriptionStatusTone[tenant.subscriptionStatus]}>{subscriptionStatusLabel[tenant.subscriptionStatus]}</Badge>
           {tenant.isDemo && <Badge tone="info">Demo</Badge>}
         </div>
 
@@ -169,10 +174,10 @@ export default async function TenantDetailPage({
               <CardHeader
                 description={`${tenant.memberships.length} miembros activos`}
                 icon={<Users />}
-                title="Usuarios del tenant"
+                title="Usuarios de la empresa"
               />
               <div className="mt-4">
-                <DataTable caption="Usuarios activos del tenant">
+                <DataTable caption="Usuarios activos de la empresa">
                   <TableHead>
                     <tr>
                       <TableHeaderCell>Nombre</TableHeaderCell>
@@ -229,7 +234,7 @@ export default async function TenantDetailPage({
                       <input name="action" type="hidden" value="suspend" />
                       <ConfirmSubmit
                         confirmLabel="Sí, suspender"
-                        label="Suspender tenant"
+                        label="Suspender empresa"
                         message={`¿Suspender ${tenant.name}? Sus usuarios se quedan sin acceso hasta que la reactive.`}
                         triggerVariant="danger"
                       />
@@ -239,7 +244,7 @@ export default async function TenantDetailPage({
                     <ActionForm action={changeTenantStatusAction}>
                       <input name="tenantId" type="hidden" value={tenantId} />
                       <input name="action" type="hidden" value="reactivate" />
-                      <SubmitButton variant="accent">Reactivar tenant</SubmitButton>
+                      <SubmitButton variant="accent">Reactivar empresa</SubmitButton>
                     </ActionForm>
                   )}
                   {(tenant.status === "ACTIVE" || tenant.status === "SUSPENDED") && (
@@ -248,7 +253,7 @@ export default async function TenantDetailPage({
                       <input name="action" type="hidden" value="archive" />
                       <ConfirmSubmit
                         confirmLabel="Sí, archivar"
-                        label="Archivar tenant"
+                        label="Archivar empresa"
                         message={`¿Archivar ${tenant.name}? Sus usuarios se quedan sin acceso.`}
                         triggerVariant="secondary"
                       />
@@ -362,8 +367,8 @@ export default async function TenantDetailPage({
                     {recentAudit.map((log, i) => (
                       <TimelineItem
                         key={log.id}
-                        title={log.action}
-                        description={`${log.entity}${log.entityId ? ` (${log.entityId.slice(0, 8)}...)` : ""}`}
+                        title={auditActionLabel(log.action)}
+                        description={auditEntityLabel(log.entity)}
                         meta={formatDate(new Date(log.createdAt))}
                         isLast={i === recentAudit.length - 1}
                       />

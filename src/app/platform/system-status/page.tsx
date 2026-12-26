@@ -43,6 +43,17 @@ const statusLabel: Record<ServiceStatus, string> = {
   UNKNOWN: "Desconocido",
 };
 
+// La pantalla nombra cada componente; el identificador del chequeo es técnico.
+const componentLabel: Record<string, string> = {
+  postgresql: "Base de datos",
+  prisma: "Acceso a la base de datos",
+  storage: "Archivos",
+  minio: "Almacén de archivos",
+  clamav: "Antivirus",
+  mailpit: "Correo de pruebas",
+  image_cdr: "Reconstrucción de imágenes",
+};
+
 export default async function SystemStatusPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
   const [health, metrics, alerts] = await Promise.all([
@@ -75,7 +86,7 @@ export default async function SystemStatusPage() {
           />
           <MetricCard
             icon={<Database />}
-            label="Tenants"
+            label="Empresas"
             value={metrics.database.tenants}
           />
           <MetricCard
@@ -108,7 +119,7 @@ export default async function SystemStatusPage() {
               <TableBody>
                 {health.checks.map((check) => (
                   <TableRow key={check.name}>
-                    <TableCell className="font-semibold capitalize">{check.name}</TableCell>
+                    <TableCell className="font-semibold">{componentLabel[check.name] ?? check.name}</TableCell>
                     <TableCell>
                       <StatusBadge
                         label={statusLabel[check.status]}

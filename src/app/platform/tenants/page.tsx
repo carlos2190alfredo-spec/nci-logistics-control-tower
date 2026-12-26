@@ -21,7 +21,12 @@ import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
-import { tenantStatusLabel, tenantStatusTone } from "@/lib/ui/status";
+import {
+  subscriptionStatusLabel,
+  subscriptionStatusTone,
+  tenantStatusLabel,
+  tenantStatusTone,
+} from "@/lib/ui/status";
 import type { Prisma, SubscriptionStatus, TenantPlanCode, TenantStatus } from "@/generated/prisma";
 
 export const dynamic = "force-dynamic";
@@ -84,9 +89,9 @@ export default async function TenantsPage({
     >
       <div className="anim-page grid gap-6">
         <PageHeader
-          breadcrumbs={[{ label: "Plataforma", href: "/platform" }, { label: "Tenants" }]}
-          description={`${total} tenant(s) registrados en la plataforma.`}
-          title="Gestión de Tenants"
+          breadcrumbs={[{ label: "Plataforma", href: "/platform" }, { label: "Empresas" }]}
+          description={`${total} empresa(s) registradas en la plataforma.`}
+          title="Gestión de empresas"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -127,21 +132,21 @@ export default async function TenantsPage({
           />
           <Link className={buttonStyles({ variant: "primary" })} href="/platform/tenants/new">
             <PlusCircle aria-hidden className="size-4" />
-            Crear tenant
+            Crear empresa
           </Link>
         </div>
 
         <Card>
           <CardHeader
-            description="Todos los tenants con su estado, plan y metricas."
+            description="Todas las empresas con su estado, plan y métricas."
             icon={<Building2 />}
-            title="Tenants registrados"
+            title="Empresas registradas"
           />
           <div className="mt-4">
-            <DataTable caption="Lista de tenants con paginación">
+            <DataTable caption="Lista de empresas con paginación">
               <TableHead>
                 <tr>
-                  <TableHeaderCell>Tenant</TableHeaderCell>
+                  <TableHeaderCell>Empresa</TableHeaderCell>
                   <TableHeaderCell>Slug</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell>Plan</TableHeaderCell>
@@ -169,8 +174,8 @@ export default async function TenantsPage({
                     <TableCell>{tenant.plan.name}</TableCell>
                     <TableCell>
                       <StatusBadge
-                        label={tenant.subscriptionStatus}
-                        tone={tenant.subscriptionStatus === "ACTIVE" ? "success" : tenant.subscriptionStatus === "TRIAL" ? "info" : "warning"}
+                        label={subscriptionStatusLabel[tenant.subscriptionStatus]}
+                        tone={subscriptionStatusTone[tenant.subscriptionStatus]}
                       />
                     </TableCell>
                     <TableCell className="text-right" numeric>{tenant._count.memberships}</TableCell>

@@ -52,7 +52,7 @@ export default async function PlatformIntegrationsPage() {
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[{ label: "Plataforma", href: "/platform" }, { label: "Integraciones" }]}
-          description="Estado global de conectores e integraciones de tenants."
+          description="Estado global de conectores e integraciones de las empresas."
           title="Conectores de Integración"
         />
 
@@ -99,15 +99,15 @@ export default async function PlatformIntegrationsPage() {
         {tenantIntegrations.length > 0 && (
           <Card>
             <CardHeader
-              description="Integraciones configuradas por tenants."
+              description="Integraciones configuradas por las empresas."
               icon={<Link2 />}
-              title="Integraciones por tenant"
+              title="Integraciones por empresa"
             />
             <div className="mt-4">
-              <DataTable caption="Integraciones de tenants">
+              <DataTable caption="Integraciones de las empresas">
                 <TableHead>
                   <tr>
-                    <TableHeaderCell>Tenant</TableHeaderCell>
+                    <TableHeaderCell>Empresa</TableHeaderCell>
                     <TableHeaderCell>Conector</TableHeaderCell>
                     <TableHeaderCell>Estado</TableHeaderCell>
                     <TableHeaderCell>Habilitado</TableHeaderCell>

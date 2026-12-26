@@ -317,7 +317,7 @@ model TenantBranding {
   primary     String  @default("#0f2d46")
   secondary   String  @default("#2563eb")
   accent      String  @default("#f97316")
-  footerText  String  @default("Tecnologia desarrollada por NCI Automation") @map("footer_text")
+  footerText  String  @default("Tecnología desarrollada por NCI Automation") @map("footer_text")
   supportMail String  @default("soporte@nci.local") @map("support_mail")
   phone       String?
   address     String?
