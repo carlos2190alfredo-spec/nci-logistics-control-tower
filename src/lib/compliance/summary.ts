@@ -23,6 +23,11 @@ export type ComplianceSummary<T extends EvaluableDocument = EvaluableDocument> =
   blockingCount: number;
 };
 
+/** Cuántos documentos hay de cada estado efectivo, separando los que bloquean despacho. */
+export type ComplianceTally = { effectiveStatus: ComplianceDocStatus; blocksDispatch: boolean; count: number };
+
+export type ComplianceTotals = Omit<ComplianceSummary, "documents">;
+
 function emptyCounts(): Record<ComplianceDocStatus, number> {
   return {
     PENDIENTE: 0,
@@ -38,7 +43,7 @@ function emptyCounts(): Record<ComplianceDocStatus, number> {
 }
 
 /**
- * Evalúa un conjunto de documentos y devuelve el semáforo global determinista.
+ * Semáforo global determinista a partir de las cuentas por estado efectivo.
  *
  * Política (determinista, sin IA):
  * - ROJO: algún documento que bloquea despacho está VENCIDO/SUSPENDIDO/RECHAZADO.
@@ -48,15 +53,33 @@ function emptyCounts(): Record<ComplianceDocStatus, number> {
  *   (no bloqueante) → advertencias.
  * - VERDE: todo en regla.
  */
+export function summarizeTallies(tallies: ComplianceTally[]): ComplianceTotals {
+  const counts = emptyCounts();
+  let blockingCount = 0;
+  let anyIncompleteBlocker = false;
+
+  for (const { effectiveStatus, blocksDispatch, count } of tallies) {
+    counts[effectiveStatus] += count;
+    if (documentBlocksNow({ blocksDispatch, status: effectiveStatus })) blockingCount += count;
+    if (blocksDispatch && count > 0 && (effectiveStatus === "PENDIENTE" || effectiveStatus === "EN_REVISION")) {
+      anyIncompleteBlocker = true;
+    }
+  }
+
+  let light: ComplianceLight;
+  if (blockingCount > 0) light = "ROJO";
+  else if (anyIncompleteBlocker) light = "GRIS";
+  else if (counts.PROXIMO_A_VENCER > 0 || counts.VENCIDO > 0) light = "AMARILLO";
+  else light = "VERDE";
+
+  return { light, counts, blockingCount };
+}
+
+/** Evalúa cada documento y devuelve además el semáforo global del conjunto. */
 export function summarizeCompliance<T extends EvaluableDocument>(
   docs: T[],
   now: Date,
 ): ComplianceSummary<T> {
-  const counts = emptyCounts();
-  let blockingCount = 0;
-  let anyIncompleteBlocker = false;
-  let anyWarning = false;
-
   const documents: EvaluatedDocument<T>[] = docs.map((doc) => {
     const expiry = computeExpiry({
       expiresAt: doc.expiresAt,
@@ -66,23 +89,11 @@ export function summarizeCompliance<T extends EvaluableDocument>(
     const effectiveStatus = reconcileStatus(doc.status, expiry.derived);
     const blocksNow = documentBlocksNow({ blocksDispatch: doc.blocksDispatch, status: effectiveStatus });
 
-    counts[effectiveStatus] += 1;
-    if (blocksNow) blockingCount += 1;
-    if (doc.blocksDispatch && (effectiveStatus === "PENDIENTE" || effectiveStatus === "EN_REVISION")) {
-      anyIncompleteBlocker = true;
-    }
-    if (effectiveStatus === "PROXIMO_A_VENCER" || effectiveStatus === "VENCIDO") {
-      anyWarning = true;
-    }
-
     return { ...doc, effectiveStatus, daysUntilExpiry: expiry.daysUntilExpiry, blocksNow };
   });
 
-  let light: ComplianceLight;
-  if (blockingCount > 0) light = "ROJO";
-  else if (anyIncompleteBlocker) light = "GRIS";
-  else if (anyWarning) light = "AMARILLO";
-  else light = "VERDE";
-
-  return { light, documents, counts, blockingCount };
+  const totals = summarizeTallies(
+    documents.map((doc) => ({ effectiveStatus: doc.effectiveStatus, blocksDispatch: doc.blocksDispatch, count: 1 })),
+  );
+  return { ...totals, documents };
 }

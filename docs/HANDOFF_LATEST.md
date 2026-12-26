@@ -4,7 +4,7 @@
 
 - Sin migración, sin variables, sin costos, sin tocar la nube. PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño.
 - Lista nueva del conductor que dependa de IndexedDB: releer cuando cambie `photoSync.lastResult` del `useOfflineContext`, o no verá lo que sube en segundo plano.
-- Puede chocar en los documentos (no en el código) con el PR #53.
+- El PR #53 ya está fusionado y unido en esta rama (solo chocaban los documentos).
 - Pendiente de decisión del dueño, sin tocar:
   - Con Cumplimiento apagado, los viajes muestran «Cumplimiento: Información incompleta».
   - La entrada «Portal cliente» del equipo lleva al Resumen: el portal solo se enseña con una cuenta de cliente.
@@ -12,6 +12,13 @@
   - La asignación muestra solo códigos; la app del conductor no muestra instrucciones ni contacto del sitio.
   - Las empresas ya creadas conservan el pie «Tecnologia…» sin tilde (el valor por defecto de la columna necesita migración; las nuevas y el seed ya salen bien).
   - En administración quedan códigos técnicos de acciones y entidades de auditoría, y la palabra «tenant»; en plataforma, «TRIAL» y códigos de servicios.
+
+## 2026-12-25 — Tres pendientes técnicos (rama `claude/cierre-pendientes-s1`)
+
+- Sin migración, sin variables, sin costos, sin tocar la nube. Fusionado como PR #53 (`2db844c`); no había nada que ejecutar al fusionar.
+- Cumplimiento: la regla del estado efectivo está dos veces (TypeScript y SQL en `getComplianceTotals`). Quien la cambie, cambia las dos; `tests/db/compliance-totals.db.test.ts` las compara.
+- Ya no hace falta exportar `DATABASE_URL` para las pruebas de navegador.
+- Visto de paso, sin tocar: `next dev` añade un bloque a `AGENTS.md` en cada arranque (hay que descartarlo antes de commitear).
 
 ---
 

@@ -17,6 +17,25 @@ Todo en local, base `nci_ensayo`, build de producción en el puerto 3100. La nub
 
 ---
 
+## 2026-12-25 — Tres pendientes técnicos, rama `claude/cierre-pendientes-s1` (desde `main` `8809e41`)
+
+Todo en local, base `nci_s1`. La nube no se tocó. La máquina estaba muy cargada por otros proyectos.
+
+| Verificación | Resultado |
+|---|---|
+| `login.spec.ts` sin `DATABASE_URL` exportada, antes del cambio | No arranca: `Environment variable not found: DATABASE_URL` |
+| El mismo caso con el cambio (`next dev`) | 1 inestable: pasó al reintentar (primer intento con `next dev` recién arrancado) |
+| Consola de la pantalla del conductor (`next dev`), antes / después | Aviso `getServerSnapshot` presente / ningún aviso ni error |
+| `tsc --noEmit`, `lint`, `security:check`, `pnpm build` | Sin errores |
+| `pnpm test` | 2350 de 2350 (4 nuevas). La primera corrida tuvo 1 fallo por plazo de 5 s (`CRON_SECRET`) con la máquina cargada |
+| `pnpm test:db` | 399 de 399 (8 nuevas de cifras y «Reemplazado», con dos empresas) |
+| La prueba de paridad con la zona de Panamá quitada de la consulta | Falla y señala la fecha |
+| Página de cumplimiento con 50 000 documentos (mediana de 5, base local) | Lectura anterior 2,1 s; ahora cifras 0,1 s, primera página 0,2 s y última 0,3 s |
+| E2E de cumplimiento, listados, módulos, navegación, conductor sin señal y login (build de producción, TZ=UTC, sin `DATABASE_URL` exportada) | 61 de 61 |
+| E2E completa | No se corrió en local; la corre GitHub |
+
+---
+
 ## 2026-12-25 — Menú único, portal y `.env.example`, rama `claude/demo-navegacion-portal` (desde `main` `11f489e`)
 
 Todo en local, bases `nci_nav` y `nci_nav_e2e`. La nube no se tocó.
