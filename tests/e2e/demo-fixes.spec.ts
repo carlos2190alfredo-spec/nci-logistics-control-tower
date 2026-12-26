@@ -107,10 +107,16 @@ test("FIX-001 sin foto no se entrega; la foto tomada sin conexión basta al volv
   const submit = card.getByRole("button", { name: "Registrar evidencia y firma" });
   const proofs = () => db.proofOfDelivery.count({ where: { tenantId: tenant.id, tripId: deliveryTripId } });
 
+  // El botón se habilita al hidratar: antes de eso un trazo en el recuadro se pierde.
+  await expect(submit).toBeEnabled({ timeout: 60_000 });
   await card.getByLabel("Nombre del receptor").fill("Receptora de arreglos");
   await sign(driverPage, card.locator("canvas"));
+  await expect(card.locator("input[name='signatureData']")).toHaveValue(/^data:image\/png;base64,/);
   await submit.click();
-  await expect(card.getByText("Adjunte una fotografía o documento de evidencia", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(card.locator("form [role='alert']").filter({ hasText: /\S/ })).toContainText(
+    "Adjunte una fotografía o documento de evidencia",
+    { timeout: 30_000 },
+  );
   expect(await proofs()).toBe(0);
 
   await driverPage.context().setOffline(true);
