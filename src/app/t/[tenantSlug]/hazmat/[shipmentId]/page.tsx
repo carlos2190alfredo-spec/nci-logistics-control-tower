@@ -14,7 +14,7 @@ import {
   SubmitButton,
   ActionForm,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getHazmatShipment, computeHazmatReadiness } from "@/lib/server/hazmat-data";
 import {
@@ -23,7 +23,7 @@ import {
   transitionHazmatAction,
   updateHazmatShipmentAction,
 } from "@/lib/server/hazmat-actions";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { canApproveHazmat, hazmatEditable, nextHazmatStatuses } from "@/lib/hazmat/lifecycle";
 import { hazmatAllowsDispatch } from "@/lib/hazmat/readiness";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
@@ -48,13 +48,7 @@ export default async function HazmatDetailPage({
 }) {
   const { tenantSlug, shipmentId } = await params;
   if (!isUuid(shipmentId)) notFound();
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-    "OPERATIONS_MANAGER",
-    "DISPATCHER",
-    "SAFETY_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.hazmat.view");
   await requireModuleEnabled(tenant.id, "hazmat");
 
   const shipment = await getHazmatShipment(tenant.id, shipmentId);

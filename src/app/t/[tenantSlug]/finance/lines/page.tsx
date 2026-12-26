@@ -25,7 +25,7 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { getFinancialLines } from "@/lib/server/finance-data";
 import { voidFinancialEntryAction } from "@/lib/server/finance-actions";
 import { requireModuleEnabled } from "@/lib/server/modules";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { financeLineNotices } from "@/lib/ui/billing-notices";
 import { financialCategoryLabel } from "@/lib/ui/finance";
 import { tenantRoleLabel } from "@/lib/ui/status";

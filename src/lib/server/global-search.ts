@@ -1,6 +1,6 @@
 import type { TenantRole } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { tripStatusLabel } from "@/lib/ui/status";
 import { escapeLikePattern } from "@/lib/server/like";
 

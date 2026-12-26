@@ -22,7 +22,7 @@ import {
   ConfirmSubmit,
   ActionForm,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
 import { parsePagination } from "@/lib/pagination/parse";
@@ -35,7 +35,7 @@ import {
   revokeComplianceExceptionAction,
 } from "@/lib/server/exception-actions";
 import { getDb } from "@/lib/server/db";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import {
@@ -64,12 +64,7 @@ export default async function CompliancePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-    "OPERATIONS_MANAGER",
-    "SAFETY_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.view");
   await requireModuleEnabled(tenant.id, "compliance");
 
   const canManage = hasPermission(membership.role, "tenant.compliance.manage");

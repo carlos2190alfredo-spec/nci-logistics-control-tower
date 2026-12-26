@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseForm } from "@/lib/catalog/form";
 import { isInPast, parseTenantLocal, toTenantLocalInput } from "@/lib/datetime";
-import { RESCHEDULABLE_TRIP_STATUSES, RESCHEDULE_NOTE_PREFIX, RESCHEDULE_ROLES } from "@/lib/domain/reschedule";
+import { RESCHEDULABLE_TRIP_STATUSES, RESCHEDULE_NOTE_PREFIX } from "@/lib/domain/reschedule";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
 import { sendLocalNotification } from "@/lib/providers/notifications";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requiredText } from "@/lib/server/form-schemas";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
@@ -44,7 +44,7 @@ export async function rescheduleTripAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...RESCHEDULE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.trips.reschedule");
   const form = parseForm(schema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const { tripId, scheduledAt, reason } = form.data;

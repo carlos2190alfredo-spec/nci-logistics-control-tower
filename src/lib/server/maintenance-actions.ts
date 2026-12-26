@@ -6,11 +6,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { normalizeFleetCode, resolveFleetAssetCode } from "@/lib/fleet/asset-code";
@@ -19,7 +19,6 @@ import { findFleetAssetCandidates, fixOrderCode } from "@/lib/server/maintenance
 
 const ASSET_TYPES = ["VEHICULO", "EQUIPO"] as const;
 const TYPES = ["PREVENTIVO", "CORRECTIVO", "INSPECCION"] as const;
-const MANAGE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"] as const;
 
 function parseDate(v?: string | null): Date | null {
   if (!v) return null;
@@ -50,7 +49,7 @@ export async function createMaintenanceOrderAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.manage");
   await requireModuleEnabled(tenant.id, "maintenance");
   if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
     return actionError("Su rol no puede registrar órdenes de mantenimiento.");
@@ -139,7 +138,7 @@ const ALLOWED_FROM = {
 } as const satisfies Record<"start" | "complete" | "cancel", readonly string[]>;
 
 export async function transitionMaintenanceOrderAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.manage");
   await requireModuleEnabled(tenant.id, "maintenance");
   if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
     redirect(`/t/${tenantSlug}/maintenance`);
@@ -250,7 +249,7 @@ const odometerSchema = z.object({
  * para que dos personas registrando a la vez no se pisen. Cada cambio queda auditado.
  */
 export async function recordOdometerAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.manage");
   await requireModuleEnabled(tenant.id, "maintenance");
   if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
     return actionError("Su rol no puede registrar el odómetro.");
@@ -322,7 +321,7 @@ export async function fixMaintenanceOrderCodeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.manage");
   await requireModuleEnabled(tenant.id, "maintenance");
   if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
     return actionError("Su rol no puede corregir órdenes de mantenimiento.");

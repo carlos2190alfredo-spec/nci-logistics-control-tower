@@ -9,7 +9,7 @@ import { customerRoleLabel } from "@/lib/ui/status";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { setCustomerActiveAction, updateCustomerAction } from "@/lib/server/customer-actions";
 import { getDb } from "@/lib/server/db";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { customerNotices } from "@/lib/ui/customer-notices";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";

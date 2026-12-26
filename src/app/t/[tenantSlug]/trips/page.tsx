@@ -6,7 +6,7 @@ import { TripOperationsCard } from "@/components/operations/trip-operations-card
 import { TrackingPanel } from "@/components/operations/tracking-panel";
 import { DriverPositionPanel } from "@/components/operations/driver-position-panel";
 import { requireTenantPermission } from "@/lib/server/auth";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { getEnabledModules } from "@/lib/server/modules";
 import { getTripTrackingLinks } from "@/lib/server/tracking-data";
 import { getTripPositions } from "@/lib/server/driver-position-data";

@@ -1,5 +1,21 @@
 # HANDOFF LATEST
 
+## 2026-12-25 — PR #55 y #56 en Production (sesión principal, con aprobación del dueño)
+
+- Respaldo de Neon verificado; aplicadas `20261225200000_billing_line_from_rate_card` y `20261225210000_footer_text_accent`.
+- #55 fusionado (`0d30829`) y #56 (`b953e0d`). Vercel en verde; `/login`, liveness y `health?scope=core` responden 200.
+- `pnpm billing:backfill` en modo lista: 0 marcas (no había nada que aplicar).
+- **Sin probar con sesión iniciada en Production.**
+- Lo anterior sustituye los «PR sin fusionar» y «migrar antes de fusionar» de las entradas de abajo sobre #55 y #56.
+
+## 2026-12-25 — Matriz de permisos única (rama `claude/permisos-autz07-c23b28`, ADR-083)
+
+- PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño. Sin migración, sin variables, sin costos, sin tocar la nube.
+- **Para cambiar un permiso:** editar la fila en `src/lib/domain/tenant-permissions.ts` y la fila de la prueba que falle (`access-matrix.test.ts`, `role-rules.test.ts`, `tenant-nav.test.ts`, `trip-operations-card.test.ts`). No escribir listas de roles: `role-lists.test.ts` falla.
+- Una pantalla o acción nueva: pedir `requireTenantPermission` (en API, `getApiTenantPermission`), usar el mismo permiso para mostrar su botón o enlace y añadir su fila a `access-matrix.test.ts` (esa tabla no detecta sola lo que falta).
+- El gerente de operaciones conserva «Entregado → Evidencia pendiente»: marca que falta la evidencia, no la registra.
+- **Siguiente encargo (AUTZ-06, funciones por plan):** toca el mismo menú (`tenant-nav.tsx`, `tenant-admin-nav.tsx`) y las mismas páginas. El permiso dice quién; el plan debe filtrar aparte.
+
 ## 2026-12-25 — Arreglos del ensayo para la demostración (rama `claude/arreglos-demo`)
 
 - PR sin fusionar: lo fusiona la sesión principal con aprobación del dueño. Sin variables ni costos; no se tocó la nube.

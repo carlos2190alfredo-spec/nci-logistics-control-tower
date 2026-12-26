@@ -6,10 +6,10 @@ import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { computeExpiry } from "@/lib/compliance/expiry";
 
@@ -42,15 +42,13 @@ function parseDate(v?: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-const ALLOWED_MANAGE = ["TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER"] as const;
-const ALLOWED_VERIFY = ["TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER"] as const;
 
 export async function createComplianceDocumentAction(
   tenantSlug: string,
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...ALLOWED_MANAGE]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.manage");
   await requireModuleEnabled(tenant.id, "compliance");
   if (!hasPermission(membership.role, "tenant.compliance.manage")) {
     return actionError("Su rol no puede registrar documentos.");
@@ -113,7 +111,7 @@ export async function verifyComplianceDocumentAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...ALLOWED_VERIFY]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.verify");
   await requireModuleEnabled(tenant.id, "compliance");
   if (!hasPermission(membership.role, "tenant.compliance.verify")) {
     return actionError("Su rol no puede verificar documentos.");

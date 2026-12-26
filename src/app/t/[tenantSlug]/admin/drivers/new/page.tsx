@@ -9,7 +9,7 @@ import {
   SubmitButton,
 } from "@/components/ui";
 import { OfflineForm } from "@/components/offline/offline-form";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { createDriverAction } from "@/lib/server/tenant-user-actions";
 
 export const dynamic = "force-dynamic";
@@ -30,9 +30,7 @@ export default async function NewDriverPage({
   const { tenantSlug } = await params;
   const { error } = await searchParams;
   const errorMessage = typeof error === "string" ? DRIVER_ERRORS[error] : undefined;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.drivers.manage");
   const boundAction = createDriverAction.bind(null, tenantSlug);
 
   return (

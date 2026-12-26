@@ -4,7 +4,7 @@ import { toRecordId } from "@/lib/ids";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 
@@ -14,7 +14,7 @@ import { isUniqueViolation } from "@/lib/server/db-errors";
  * rol DRIVER activo y que no esten vinculados a otra ficha (se comprueba aqui y la base lo garantiza, DB-07).
  */
 export async function linkDriverUserAction(tenantSlug: string, driverId: string, formData: FormData): Promise<void> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.drivers.manage");
   const back = `/t/${tenantSlug}/admin/drivers/${toRecordId(driverId)}/edit`;
   const submitted = String(formData.get("userId") ?? "");
   const raw = submitted === "" ? "" : toRecordId(submitted);

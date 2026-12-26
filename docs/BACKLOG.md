@@ -9,7 +9,7 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 - **Sembrar la demostración en la nube:** el dueño dijo «todavía no». El seed con foto y firma (PR #48 y #50) no llega allí hasta que se siembre, con su aprobación.
 - ~~Reasignar en un viaje en ruta~~ (ADR-072, PR #36) · ~~ver el viaje sin señal, D9~~ (ADR-071, PR #37) · ~~ubicación en vivo~~ (ADR-073, PR #34: fusionada, pero apagada y bloqueada hasta la revisión legal).
 - **Texto de consentimiento (D10, ADR-057):** pendiente de revisión.
-- **TENANT_ADMIN** no asigna ni aprueba evidencia, y ve el feedback aunque la matriz no lo diga igual en todas las pantallas (AUTZ-07). Propuesta: que la matriz de permisos sea la única fuente.
+- ~~**TENANT_ADMIN** no asigna ni aprueba evidencia; la matriz de permisos no era la única fuente (AUTZ-07).~~ Hecho en ADR-083 (en PR).
 - **Decidido el 2026-12-23:** el responsable de seguridad sí registra incidencias (no hace el seguimiento), ADR-070.
 - ~~Bloquear un equipo al vencer su servicio~~: decidido el 2026-12-23, solo se avisa (así funciona hoy; bloquea una orden abierta).
 - ~~Mensaje del conductor visible al cliente sin revisión~~: operaciones lo aprueba (ADR-077, PR #45).

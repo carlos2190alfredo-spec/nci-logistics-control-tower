@@ -504,8 +504,8 @@ const checks: Check[] = [
     name: "feedback isolated by tenant in server-side queries",
     run: () => {
       const source = readFileSync("src/app/t/[tenantSlug]/admin/feedback/page.tsx", "utf8");
-      const ok = source.includes("tenantId: tenant.id") && source.includes("requireTenantRole");
-      return { ok, detail: ok ? "" : "feedback page no filtra por tenantId o no requiere rol." };
+      const ok = source.includes("tenantId: tenant.id") && source.includes("requireTenantPermission(");
+      return { ok, detail: ok ? "" : "feedback page no filtra por tenantId o no requiere permiso." };
     },
   },
   {
@@ -527,7 +527,7 @@ const checks: Check[] = [
       const missing: string[] = [];
       for (const p of pages) {
         const source = readFileSync(`src/app/t/[tenantSlug]/admin/${p}/page.tsx`, "utf8");
-        if (!source.includes("requireTenantRole")) missing.push(p);
+        if (!source.includes("requireTenantPermission(")) missing.push(p);
       }
       return { ok: missing.length === 0, detail: missing.length ? `Sin proteccion: ${missing.join(", ")}` : "" };
     },
@@ -570,8 +570,8 @@ const checks: Check[] = [
     name: "route estimation actions require tenant role",
     run: () => {
       const source = readFileSync("src/lib/server/route-actions.ts", "utf8");
-      const ok = source.includes("requireTenantRole") && source.includes("tenantId: tenant.id");
-      return { ok, detail: ok ? "" : "route-actions.ts sin requireTenantRole o sin tenant isolation." };
+      const ok = source.includes("requireTenantPermission(") && source.includes("tenantId: tenant.id");
+      return { ok, detail: ok ? "" : "route-actions.ts sin requireTenantPermission o sin tenant isolation." };
     },
   },
   {
@@ -586,7 +586,7 @@ const checks: Check[] = [
     name: "driver recommendation actions require tenant role and audit",
     run: () => {
       const source = readFileSync("src/lib/server/driver-recommendation-actions.ts", "utf8");
-      const ok = source.includes("requireTenantRole") && source.includes("audit(") && source.includes("tenantId: tenant.id");
+      const ok = source.includes("requireTenantPermission(") && source.includes("audit(") && source.includes("tenantId: tenant.id");
       return { ok, detail: ok ? "" : "driver-recommendation-actions.ts sin auth o audit." };
     },
   },
@@ -594,8 +594,8 @@ const checks: Check[] = [
     name: "driver schedule actions require tenant role",
     run: () => {
       const source = readFileSync("src/lib/server/driver-schedule-actions.ts", "utf8");
-      const ok = source.includes("requireTenantRole") && source.includes("tenantId: tenant.id");
-      return { ok, detail: ok ? "" : "driver-schedule-actions.ts sin requireTenantRole." };
+      const ok = source.includes("requireTenantPermission(") && source.includes("tenantId: tenant.id");
+      return { ok, detail: ok ? "" : "driver-schedule-actions.ts sin requireTenantPermission." };
     },
   },
   {
@@ -665,7 +665,7 @@ const checks: Check[] = [
     name: "DeepSeek: server actions require auth and audit",
     run: () => {
       const source = readFileSync("src/lib/server/copilot-actions.ts", "utf8");
-      const ok = source.includes("requireTenantRole") && source.includes("audit(");
+      const ok = source.includes("requireTenantPermission(") && source.includes("audit(");
       return { ok, detail: ok ? "" : "copilot-actions.ts server sin auth o audit." };
     },
   },

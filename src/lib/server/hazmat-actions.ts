@@ -8,10 +8,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { computeHazmatReadiness } from "@/lib/server/hazmat-data";
 import {
   HAZMAT_DISPATCH_STATUS,
@@ -30,7 +30,6 @@ const HAZARD_CLASSES = [
   "CLASE_7_RADIACTIVOS", "CLASE_8_CORROSIVOS", "CLASE_9_VARIOS", "NO_APLICA",
 ] as const;
 
-const MANAGE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "SAFETY_MANAGER"] as const;
 
 const createSchema = z.object({
   reference: requiredText("la referencia", 2, 80),
@@ -64,7 +63,7 @@ export async function createHazmatShipmentAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.hazmat.manage");
   await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.manage")) {
     return actionError("Su rol no puede registrar envíos.");
@@ -127,7 +126,7 @@ export async function createHazmatShipmentAction(
 const idSchema = z.object({ shipmentId: z.string().uuid() });
 
 export async function refreshHazmatComplianceAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.hazmat.manage");
   await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.manage")) {
     redirect(`/t/${tenantSlug}/hazmat`);
@@ -167,9 +166,7 @@ export async function approveHazmatDispatchAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.hazmat.approve");
   await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.approve")) return actionError("Su rol no puede aprobar despachos.");
   const input = idSchema.safeParse({ shipmentId: formData.get("shipmentId") });
@@ -243,7 +240,7 @@ export async function transitionHazmatAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.hazmat.manage");
   await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.manage")) return actionError("Su rol no puede avanzar la orden.");
   const input = transitionSchema.safeParse({
@@ -322,7 +319,7 @@ export async function updateHazmatShipmentAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.hazmat.manage");
   await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.manage")) return actionError("Su rol no puede editar la orden.");
   const input = idSchema.safeParse({ shipmentId: formData.get("shipmentId") });

@@ -26,7 +26,7 @@ import {
 import { StartupChecklist } from "@/components/tenant/startup-checklist";
 import { buildStartupSteps, hasPendingSteps } from "@/lib/onboarding/startup-steps";
 import { getStartupCounts } from "@/lib/server/startup-data";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { ActivityItem } from "@/components/tenant/activity-item";
 import { IncidentCard } from "@/components/tenant/incident-card";
 import { RequestCard } from "@/components/tenant/request-card";
@@ -331,7 +331,7 @@ export default async function TenantControlTowerPage({
               <div className="mt-4 grid gap-3">
                 {requests.length ? (
                   requests.slice(0, 3).map((r, i) => (
-                    <RequestCard index={i} key={r.id} request={r} tenantSlug={tenantSlug} />
+                    <RequestCard index={i} key={r.id} request={r} tenantSlug={tenantSlug} role={membership.role} />
                   ))
                 ) : (
                   <EmptyState compact icon={<Inbox />} title="Sin solicitudes pendientes" />

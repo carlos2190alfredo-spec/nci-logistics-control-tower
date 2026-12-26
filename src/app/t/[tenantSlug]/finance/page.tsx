@@ -23,13 +23,13 @@ import {
   ServerForm,
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { getTenantProfitability, MAX_PROFITABILITY_LINES } from "@/lib/server/finance-data";
 import { PERIOD_LABELS, periodInputFrom, periodSearchParams, resolvePeriod, type PeriodKey } from "@/lib/finance/period";
 import { addFinancialEntryAction } from "@/lib/server/finance-actions";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { financialCategoryLabel, COST_CATEGORIES, REVENUE_CATEGORIES } from "@/lib/ui/finance";
@@ -50,7 +50,7 @@ export default async function FinancePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.finance.view");
   await requireModuleEnabled(tenant.id, "finance");
 
   // El periodo viene de la URL pero solo acota fechas: el tenant sale de la ruta y la sesión, nunca del navegador.

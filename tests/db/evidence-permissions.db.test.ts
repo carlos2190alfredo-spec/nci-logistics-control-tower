@@ -36,7 +36,7 @@ vi.mock("@/lib/server/file-pipeline", async (importOriginal) => ({
 }));
 vi.mock("@/lib/server/signature-ink", () => ({ signatureHasInk: async () => true }));
 
-import { approveProofAction, rejectProofAction, reportIncidentAction, submitProofAction, transitionTripAction } from "@/lib/server/actions";
+import { approveProofAction, assignTripAction, rejectProofAction, reportIncidentAction, submitProofAction, transitionTripAction } from "@/lib/server/actions";
 import { idleActionResult } from "@/lib/server/action-result";
 import { publishPromotedDocument } from "@/lib/server/cron-maintenance";
 import { followUpIncidentAction } from "@/lib/server/incident-actions";
@@ -45,7 +45,7 @@ import { processSyncActionBatch } from "@/lib/server/sync-actions/processor";
 const db = connectTestDb();
 let tenant: TestTenant;
 let basics: TenantBasics;
-const members = {} as Record<"owner" | "dispatcher" | "safety" | "admin" | "driver" | "otherDriver", Member>;
+const members = {} as Record<"owner" | "dispatcher" | "safety" | "admin" | "operations" | "driver" | "otherDriver", Member>;
 let driverId = "";
 let otherDriverId = "";
 let vehicleId = "";
@@ -88,6 +88,7 @@ beforeAll(async () => {
   members.dispatcher = await createMember(db, tenant.id, "DISPATCHER");
   members.safety = await createMember(db, tenant.id, "SAFETY_MANAGER");
   members.admin = await createMember(db, tenant.id, "TENANT_ADMIN");
+  members.operations = await createMember(db, tenant.id, "OPERATIONS_MANAGER");
   members.driver = await createMember(db, tenant.id, "DRIVER");
   members.otherDriver = await createMember(db, tenant.id, "DRIVER");
   driverId = (await db.driver.create({ data: { tenantId: tenant.id, userId: members.driver.userId, code: "EP-C1", name: "Conductor", license: "L1" } })).id;
@@ -161,10 +162,10 @@ describe("incidencias (AUTZ-01)", () => {
 });
 
 describe("registrar evidencia (AUTZ-02)", () => {
-  it("seguridad y el administrador no registran ni sobrescriben la evidencia", async () => {
+  it("seguridad, el administrador y el gerente de operaciones no registran ni sobrescriben la evidencia", async () => {
     const target = await trip("EVIDENCE_SUBMITTED", { driverId });
     await db.proofOfDelivery.create({ data: { tenantId: tenant.id, tripId: target.id, receiverName: "Original", signatureSvg: signature } });
-    for (const member of [members.safety, members.admin]) {
+    for (const member of [members.safety, members.admin, members.operations]) {
       actAs(member);
       await redirected(submitProofAction(tenant.slug, idleActionResult, evidenceForm(target.id, "Suplantado")));
     }
@@ -259,5 +260,35 @@ describe("reenviar y aprobar a la vez (DB-11)", () => {
     expect(generated).toBe(true);
     expect(result).toMatchObject({ status: "error" });
     expect((await db.proofOfDelivery.findUniqueOrThrow({ where: { id: proof.id } })).status).toBe("SUBMITTED");
+  });
+});
+
+describe("el administrador asigna y revisa la entrega (AUTZ-07)", () => {
+  it("asigna conductor y unidad a un viaje programado", async () => {
+    const target = await trip("SCHEDULED");
+    const equipment = await db.equipment.create({ data: { tenantId: tenant.id, code: "EP-E1", type: "Chasis" } });
+    actAs(members.admin);
+    const assigned = await assignTripAction(tenant.slug, idleActionResult, form({ tripId: target.id, vehicleId, driverId, equipmentId: equipment.id }));
+    expect(assigned.status === "error" ? assigned.message : assigned.status).toBe("success");
+    expect((await db.trip.findUniqueOrThrow({ where: { id: target.id } })).status).toBe("ASSIGNED");
+  });
+
+  it("aprueba una entrega y rechaza otra", async () => {
+    const approved = await trip("EVIDENCE_SUBMITTED", { driverId });
+    const proof = await db.proofOfDelivery.create({ data: { tenantId: tenant.id, tripId: approved.id, receiverName: "Ana", signatureSvg: signature } });
+    await db.document.create({
+      data: {
+        tenantId: tenant.id, customerAccountId: basics.customerId, tripId: approved.id, proofId: proof.id, filename: "foto.jpg",
+        mimeType: "image/jpeg", sizeBytes: 1, bucket: "b", objectKey: `tenants/${tenant.slug}/trips/${approved.reference}/evidence/foto.jpg`,
+      },
+    });
+    const rejected = await trip("EVIDENCE_SUBMITTED", { driverId });
+    await db.proofOfDelivery.create({ data: { tenantId: tenant.id, tripId: rejected.id, receiverName: "Luis", signatureSvg: signature } });
+
+    actAs(members.admin);
+    expect(await approveProofAction(tenant.slug, idleActionResult, form({ tripId: approved.id }))).toMatchObject({ status: "success" });
+    expect(await rejectProofAction(tenant.slug, idleActionResult, form({ tripId: rejected.id, reason: "Foto borrosa" }))).toMatchObject({ status: "success" });
+    expect((await db.trip.findUniqueOrThrow({ where: { id: approved.id } })).status).toBe("EVIDENCE_APPROVED");
+    expect((await db.trip.findUniqueOrThrow({ where: { id: rejected.id } })).status).toBe("EVIDENCE_PENDING");
   });
 });

@@ -10,7 +10,7 @@ import {
   SubmitButton,
   ServerForm,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { createTenantUserAction } from "@/lib/server/tenant-user-actions";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function NewTenantUserPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.users.manage");
   const boundAction = createTenantUserAction.bind(null, tenantSlug);
 
   return (

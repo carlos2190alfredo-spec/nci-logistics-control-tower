@@ -5,7 +5,7 @@ import { actionError, actionOk, idleActionResult, type ActionResult } from "@/li
 import { revalidatePath } from "next/cache";
 import type { FeedbackStatus } from "@/generated/prisma";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 
@@ -48,9 +48,7 @@ export async function changeFeedbackStatusAction(_previous: ActionResult, formDa
     revalidatePath(`/platform/feedback/${feedbackId}`);
   } else {
     const tenantSlug = String(formData.get("tenantSlug") ?? "");
-    const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-      "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-    ]);
+    const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.feedback.manage");
     const feedback = await db.tenantFeedback.findFirst({
       where: { id: feedbackId, tenantId: tenant.id },
     });
@@ -154,9 +152,7 @@ export async function addFeedbackCommentAction(_previous: ActionResult, formData
     revalidatePath(`/platform/feedback/${feedbackId}`);
   } else {
     const tenantSlug = String(formData.get("tenantSlug") ?? "");
-    const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-      "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-    ]);
+    const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.feedback.manage");
     const own = await db.tenantFeedback.findFirst({
       where: { id: feedbackId, tenantId: tenant.id },
       select: { id: true },

@@ -27,7 +27,7 @@ import { getBilledTrips, getBillingBoard, getRateCards } from "@/lib/server/bill
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requireModuleEnabled } from "@/lib/server/modules";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { billingNotices } from "@/lib/ui/billing-notices";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";

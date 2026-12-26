@@ -29,7 +29,7 @@ import { getDb } from "@/lib/server/db";
 import { createEquipmentAction, createVehicleAction } from "@/lib/server/fleet-actions";
 import { countFleet, listEquipment, listVehicles, parseFleetStatus } from "@/lib/server/fleet-data";
 import { getPlanUsage } from "@/lib/server/plan-limits";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { fleetNotices } from "@/lib/ui/fleet-notices";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";

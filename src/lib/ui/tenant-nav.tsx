@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import type { ShellNavGroup, ShellNavItem } from "@/components/shell/shell-chrome";
 import type { TenantRole } from "@/generated/prisma";
-import { hasPermission, type TenantPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission, type TenantPermission } from "@/lib/domain/tenant-permissions";
 import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
 
 /**
@@ -82,10 +82,10 @@ export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellN
       shortLabel: "Flota",
       items: [
         ...when(can("tenant.catalogs.view"), { label: "Flota", href: `${base}/fleet`, icon: <Truck /> }),
-        ...when(can("tenant.drivers.manage"), { label: "Conductores", href: `${base}/admin/drivers`, icon: <IdCard /> }),
+        ...when(can("tenant.drivers.view"), { label: "Conductores", href: `${base}/admin/drivers`, icon: <IdCard /> }),
         ...when(can("tenant.maintenance.view"), { label: "Mantenimiento", href: `${base}/maintenance`, icon: <Wrench />, module: "maintenance" }),
         ...when(can("tenant.compliance.view"), { label: "Cumplimiento", href: `${base}/compliance`, icon: <ShieldCheck />, module: "compliance" }),
-        ...when(["DRIVER", "TENANT_OWNER", "DISPATCHER"].includes(role), { label: "App del conductor", href: `${base}/driver`, icon: <Smartphone /> }),
+        ...when(can("tenant.driverApp.use"), { label: "App del conductor", href: `${base}/driver`, icon: <Smartphone /> }),
       ],
     },
     {

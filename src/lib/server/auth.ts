@@ -13,7 +13,7 @@ import {
   tenantAccessRedirect,
   type TenantAccessDenialReason,
   type TenantPermission,
-} from "@/lib/server/tenant-permissions";
+} from "@/lib/domain/tenant-permissions";
 
 export type AuthLevel = "PASSWORD_ONLY" | "MFA_VERIFIED" | "PARTIAL_MFA_PENDING";
 

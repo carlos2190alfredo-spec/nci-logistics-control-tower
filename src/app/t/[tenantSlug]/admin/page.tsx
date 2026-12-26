@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { TenantShell } from "@/components/shell/tenant-shell";
 import { Card, CardHeader, MetricCard, PageHeader, StatusBadge } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 
 export const dynamic = "force-dynamic";
@@ -33,10 +33,7 @@ export default async function TenantAdminPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.admin.view");
 
   const db = getDb();
   const [

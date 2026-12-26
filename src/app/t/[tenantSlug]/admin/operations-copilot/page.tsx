@@ -22,7 +22,8 @@ import {
 import Link from "next/link";
 import { CopilotTool } from "@/components/admin/copilot-tool";
 import { isExternalAiAllowed } from "@/lib/ai/external-consent";
-import { requireTenantRole } from "@/lib/server/auth";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getCopilotStatusAction } from "@/lib/server/copilot-actions";
 import { formatDateShort } from "@/lib/utils";
 import {
@@ -39,11 +40,7 @@ export default async function OperationsCopilotPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-    "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.copilot.use");
 
   const status = await getCopilotStatusAction(tenantSlug);
 
@@ -126,7 +123,7 @@ export default async function OperationsCopilotPage({
               </CopilotTool>
             </Card>
 
-            {membership.role !== "OPERATIONS_MANAGER" ? (
+            {hasPermission(membership.role, "tenant.copilot.summarizeFeedback") ? (
               <Card>
                 <CardHeader description="Comentarios de los últimos 30 días." icon={<MessageSquare />} title="Resumen de comentarios" />
                 <CopilotTool action={summarizeFeedbackAction} tenantSlug={tenantSlug}>

@@ -9,10 +9,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { canTransitionContainer, dateStampForStatus } from "@/lib/containers/lifecycle";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { chargeTime } from "@/lib/containers/clocks";
@@ -27,7 +27,6 @@ const CHARGE_TYPES = [
   "STANDBY", "MANIOBRAS", "SOBRECOSTO", "REENTREGA", "REPROGRAMACION", "TERCEROS",
 ] as const;
 
-const MANAGE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER"] as const;
 
 function parseDate(v?: string | null): Date | null {
   if (!v) return null;
@@ -55,7 +54,7 @@ export async function createContainerAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
   await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     return actionError("Su rol no puede registrar contenedores.");
@@ -114,7 +113,7 @@ const transitionSchema = z.object({
 });
 
 export async function transitionContainerAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
   await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     redirect(`/t/${tenantSlug}/containers`);
@@ -176,7 +175,7 @@ const releaseSchema = z.object({
  * no sustituye a la autoridad, solo registra el resultado verificado.
  */
 export async function setContainerReleaseAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
   await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     redirect(`/t/${tenantSlug}/containers`);
@@ -232,7 +231,7 @@ export async function addContainerChargeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
   await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) {
     return actionError("Su rol no puede registrar cargos.");
@@ -293,7 +292,7 @@ export async function saveContainerDatesAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
   await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede editar contenedores.");
 
@@ -350,7 +349,7 @@ export async function closeContainerChargeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
   await requireModuleEnabled(tenant.id, "containers");
   if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede cerrar cargos.");
 

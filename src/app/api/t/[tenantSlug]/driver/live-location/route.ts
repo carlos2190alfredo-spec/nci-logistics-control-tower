@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getApiTenantAccess } from "@/lib/server/api-tenant";
+import { getApiTenantPermission } from "@/lib/server/api-tenant";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
 import { requireJsonContentType, verifyMutationOrigin } from "@/lib/server/http-security";
 import { recordLivePoint } from "@/lib/server/live-location";
@@ -27,7 +27,7 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
   if (!requireJsonContentType(request).ok) return errorResponse("INVALID_PAYLOAD", 415);
   if (Number(request.headers.get("content-length") ?? "0") > MAX_BODY_BYTES) return errorResponse("INVALID_PAYLOAD", 413);
 
-  const access = await getApiTenantAccess(tenantSlug, ["DRIVER"]);
+  const access = await getApiTenantPermission(tenantSlug, "tenant.driverDevice.share");
   if (!access.ok) return access.response;
 
   const rate = await enforceRateLimit({ scope: "live_position.app", key: `${access.tenant.id}:${access.user.id}`, limit: 20, windowSeconds: 60 });

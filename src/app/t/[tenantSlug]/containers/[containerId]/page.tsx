@@ -22,7 +22,7 @@ import {
   TextArea,
   ActionForm,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getContainerDetail } from "@/lib/server/container-data";
 import {
@@ -32,7 +32,7 @@ import {
   setContainerReleaseAction,
   transitionContainerAction,
 } from "@/lib/server/container-actions";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { nextContainerStatuses } from "@/lib/containers/lifecycle";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -61,13 +61,7 @@ export default async function ContainerDetailPage({
 }) {
   const { tenantSlug, containerId } = await params;
   if (!isUuid(containerId)) notFound();
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-    "OPERATIONS_MANAGER",
-    "DISPATCHER",
-    "SAFETY_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.view");
   await requireModuleEnabled(tenant.id, "containers");
 
   const container = await getContainerDetail(tenant.id, containerId);

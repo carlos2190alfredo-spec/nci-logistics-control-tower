@@ -2,9 +2,10 @@
 
 import { tenantCalendarDate } from "@/lib/datetime";
 import { revalidatePath } from "next/cache";
-import type { Prisma, TenantRole } from "@/generated/prisma";
+import type { Prisma } from "@/generated/prisma";
+import type { TenantPermission } from "@/lib/domain/tenant-permissions";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { runCopilot, type CopilotLog, type CopilotPurpose } from "@/lib/ai/copilot-actions";
 import { getDeepSeekHealthStatus } from "@/lib/ai/deepseek-health";
@@ -39,10 +40,10 @@ async function logInvocation(db: Prisma.TransactionClient, tenantId: string, use
 async function summarize(
   formData: FormData,
   purpose: CopilotPurpose,
-  roles: TenantRole[],
+  permission: TenantPermission,
 ): Promise<CopilotResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, roles);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, permission);
 
   const aiSetting = await getDb().tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });
   if (!aiSetting?.enabled) {
@@ -76,21 +77,19 @@ async function summarize(
 }
 
 export async function generateOperationsSummaryAction(formData: FormData) {
-  return summarize(formData, "operations_summary", ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"]);
+  return summarize(formData, "operations_summary", "tenant.copilot.use");
 }
 
 export async function summarizeFeedbackAction(formData: FormData) {
-  return summarize(formData, "feedback_summary", ["TENANT_OWNER", "TENANT_ADMIN"]);
+  return summarize(formData, "feedback_summary", "tenant.copilot.summarizeFeedback");
 }
 
 export async function summarizeIncidentsAction(formData: FormData) {
-  return summarize(formData, "incident_summary", ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"]);
+  return summarize(formData, "incident_summary", "tenant.copilot.use");
 }
 
 export async function getCopilotStatusAction(tenantSlug: string) {
-  const { tenant } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { tenant } = await requireTenantPermission(tenantSlug, "tenant.copilot.use");
 
   const db = getDb();
   const aiSetting = await db.tenantAiSetting.findUnique({ where: { tenantId: tenant.id } });

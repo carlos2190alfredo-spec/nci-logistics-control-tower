@@ -7,7 +7,7 @@ import {
   type ActionResult,
 } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { isValidSupportMail } from "@/lib/server/support-mail-rules";
 
@@ -17,10 +17,7 @@ export async function updateSupportMailAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
   const raw = String(formData.get("supportMail") ?? "")
     .trim()
     .toLowerCase();

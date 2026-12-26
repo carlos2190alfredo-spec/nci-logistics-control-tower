@@ -694,3 +694,19 @@
 - Los ids con forma inválida siguen el mismo camino que los inexistentes; 20 acciones que lanzaban o callaban ahora contestan en su formulario.
 - Las pruebas nuevas se ejecutaron contra el código anterior y fallaron.
 
+---
+
+## 2026-12-25 — Matriz de permisos como única fuente (ADR-083)
+
+- Sesión derivada; rama `claude/permisos-autz07-c23b28` desde `claude/arreglos-demo` (PR #56, ya fusionado y traído de `origin/main`), base local nueva `nci_permisos`.
+- Primero, pruebas que anotan los roles de cada página, API, acción, cambio de estado, menú y tarjeta; después la unificación sin cambiar permisos, el ocultado de botones y, al final, los cambios aprobados por el dueño.
+- Las pruebas anteriores que simulaban `requireTenantRole` pasan a simular `requireTenantPermission`.
+
+---
+
+## 2026-12-25 — PR #55 y #56 a Production (sesión principal)
+
+- Con aprobación del dueño: respaldo de Neon verificado, migraciones `20261225200000` y `20261225210000` aplicadas, #55 (`0d30829`) y #56 (`b953e0d`) fusionados.
+- Vercel en verde; `/login`, liveness y `health?scope=core` en 200; `billing:backfill` en modo lista, 0 marcas. Sin prueba con sesión en Production.
+- Anotado desde la sesión de permisos a partir del informe de la sesión principal; esta no lo ejecutó ni tocó la nube.
+

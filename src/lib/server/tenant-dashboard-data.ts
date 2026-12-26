@@ -5,7 +5,7 @@ import { escapeLikePattern } from "@/lib/server/like";
 import { OPERATIONS_INBOX_REQUEST_STATUSES } from "@/lib/domain/request-state-machine";
 import { isUuid } from "@/lib/ids";
 import { getDb } from "@/lib/server/db";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { LIST_PAGE_SIZE, pageBounds } from "@/lib/pagination/parse";
 
 export { LIST_PAGE_SIZE };

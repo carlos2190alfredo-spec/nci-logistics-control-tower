@@ -1,7 +1,7 @@
 import { requiresMfaForRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { userHasMfaActive } from "@/lib/server/mfa";
-import { tenantHomePath } from "@/lib/server/tenant-permissions";
+import { tenantHomePath } from "@/lib/domain/tenant-permissions";
 
 /**
  * Pantalla de inicio de una persona con sesión: la usan el acceso y el arranque de la app instalada (`/inicio`).

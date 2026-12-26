@@ -4,10 +4,10 @@ const db = {
   trip: { findFirst: vi.fn(), updateMany: vi.fn() },
   $transaction: vi.fn((run: (client: unknown) => unknown): unknown => run(db)),
 };
-const auth = { requireTenantRole: vi.fn() };
+const auth = { requireTenantPermission: vi.fn() };
 
 vi.mock("@/lib/server/db", () => ({ getDb: () => db }));
-vi.mock("@/lib/server/auth", () => ({ requireTenantRole: (...a: unknown[]) => auth.requireTenantRole(...a) }));
+vi.mock("@/lib/server/auth", () => ({ requireTenantPermission: (...a: unknown[]) => auth.requireTenantPermission(...a) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/server/audit", () => ({ audit: vi.fn() }));
 
@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   vi.clearAllMocks();
-  auth.requireTenantRole.mockResolvedValue({
+  auth.requireTenantPermission.mockResolvedValue({
     user: { id: "user-1" },
     tenant: { id: "tenant-1", slug: "acme" },
     membership: { role: "DISPATCHER" },
@@ -50,7 +50,7 @@ describe("setTripEtaAction (ADR-058)", () => {
     const result = await setTripEtaAction("acme", IDLE, form("2026-12-07T14:30"));
 
     expect(result).toEqual({ status: "success", message: "ACME-TR-0001: hora de llegada guardada." });
-    expect(auth.requireTenantRole).toHaveBeenCalledWith("acme", ["DISPATCHER", "TENANT_OWNER", "OPERATIONS_MANAGER"]);
+    expect(auth.requireTenantPermission).toHaveBeenCalledWith("acme", "tenant.trips.eta");
     expect(db.trip.findFirst.mock.calls[0][0].where).toEqual({ id: TRIP_ID, tenantId: "tenant-1" });
     expect(db.trip.updateMany.mock.calls[0][0]).toMatchObject({
       where: { id: TRIP_ID, tenantId: "tenant-1" },

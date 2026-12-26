@@ -4,7 +4,7 @@ import { toRecordId } from "@/lib/ids";
 import { actionError, idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { createRouteProvider } from "@/lib/routes";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -13,9 +13,7 @@ import type { RoutePoint, RouteStop } from "@/lib/routes";
 export async function calculateRouteEstimateAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const tripId = toRecordId(formData.get("tripId"));
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.routes.manage");
 
   const db = getDb();
 
@@ -144,9 +142,7 @@ export async function saveTripStopsAction(formData: FormData) {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const tripId = String(formData.get("tripId") ?? "");
   const stopsJson = String(formData.get("stops") ?? "[]");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.routes.manage");
 
   const db = getDb();
 

@@ -16,7 +16,7 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 
 export const metadata = { title: "Operaciones IA" };
@@ -34,11 +34,7 @@ export default async function OperationsInsightsPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-    "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.insights.view");
 
   const db = getDb();
   const now = new Date();

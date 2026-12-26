@@ -6,12 +6,12 @@ const db = {
   $transaction: vi.fn((run: (client: unknown) => unknown): unknown => run(db)),
 };
 const session = { user: { id: "user-1" }, tenant: { id: "tenant-1" }, membership: { role: "DISPATCHER" } };
-const { audit, requireTenantRole } = vi.hoisted(() => ({ audit: vi.fn(), requireTenantRole: vi.fn() }));
+const { audit, requireTenantPermission } = vi.hoisted(() => ({ audit: vi.fn(), requireTenantPermission: vi.fn() }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/server/db", () => ({ getDb: () => db }));
 vi.mock("@/lib/server/audit", () => ({ audit }));
-vi.mock("@/lib/server/auth", () => ({ requireTenantRole }));
+vi.mock("@/lib/server/auth", () => ({ requireTenantPermission }));
 
 import { followUpIncidentAction } from "@/lib/server/incident-actions";
 
@@ -26,7 +26,7 @@ const run = (fields: Record<string, string>) => followUpIncidentAction("acme", i
 
 beforeEach(() => {
   vi.clearAllMocks();
-  requireTenantRole.mockResolvedValue(session);
+  requireTenantPermission.mockResolvedValue(session);
   db.incident.findFirst.mockResolvedValue({ id: ID, status: "OPEN", resolution: null });
   db.incident.updateMany.mockResolvedValue({ count: 1 });
 });
@@ -34,7 +34,7 @@ beforeEach(() => {
 describe("followUpIncidentAction", () => {
   it("solo propietario, administrador, gerente de operaciones y despachador", async () => {
     await run({ status: "IN_PROGRESS", note: "Se llamó al cliente" });
-    expect(requireTenantRole).toHaveBeenCalledWith("acme", ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER"]);
+    expect(requireTenantPermission).toHaveBeenCalledWith("acme", "tenant.incidents.followUp");
   });
 
   it("guarda estado y nota, filtrando por la empresa de la sesión, y lo audita", async () => {

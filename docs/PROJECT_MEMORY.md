@@ -26,7 +26,7 @@ Toda entidad operativa debe pertenecer a un `tenant_id`. Cuando aplica visibilid
 
 Roles de plataforma: `PLATFORM_SUPER_ADMIN`, `PLATFORM_SUPPORT`.
 
-Roles de tenant: `TENANT_OWNER`, `TENANT_ADMIN`, `OPERATIONS_MANAGER`, `DISPATCHER`, `SAFETY_MANAGER`, `DRIVER`.
+Roles de tenant: `TENANT_OWNER`, `TENANT_ADMIN`, `OPERATIONS_MANAGER`, `DISPATCHER`, `SAFETY_MANAGER`, `DRIVER`. Qué puede cada uno se define solo en `src/lib/domain/tenant-permissions.ts` (ADR-083).
 
 Roles de cliente: `CUSTOMER_ADMIN`, `CUSTOMER_VIEWER`.
 

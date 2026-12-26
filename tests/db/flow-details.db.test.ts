@@ -7,6 +7,7 @@ const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("@/lib/server/auth", () => ({
   requireTenantMembership: async () => session.current,
   requireTenantRole: async () => session.current,
+  requireTenantPermission: async () => session.current,
   requireCustomerMembership: async () => session.current,
   requirePlatformRole: async () => (session.current as { user: unknown }).user,
   requiresMfaForRole: () => false,

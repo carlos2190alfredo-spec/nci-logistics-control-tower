@@ -1,4 +1,5 @@
 import type { ProofStatus, TenantRole, TripStatus } from "@/generated/prisma";
+import { hasPermission, type TenantPermission } from "@/lib/domain/tenant-permissions";
 
 export const customerVisibleStatus: Record<TripStatus, string> = {
   REQUESTED: "Solicitud recibida",
@@ -27,7 +28,8 @@ export const customerVisibleStatus: Record<TripStatus, string> = {
 type Transition = {
   from: TripStatus;
   to: TripStatus;
-  roles: TenantRole[];
+  /** Quién puede hacerlo, según la matriz (AUTZ-07). */
+  permission: TenantPermission;
   /**
    * Transicion de excepcion: exige motivo escrito y no aparece en el flujo
    * normal de "Avanzar" ni en la cola offline del conductor.
@@ -73,17 +75,6 @@ export const customerNextStep: Record<TripStatus, string> = {
   CANCELLED: "El servicio fue cancelado. Contacte a operaciones si necesita reprogramarlo",
 };
 
-const DRIVER_FLOW_ROLES: TenantRole[] = ["DRIVER", "DISPATCHER", "TENANT_OWNER"];
-
-/** Roles que pueden ejecutar transiciones de excepcion (cancelar, entrega fallida, reintento). */
-const EXCEPTION_ROLES: TenantRole[] = ["OPERATIONS_MANAGER", "DISPATCHER", "TENANT_OWNER", "TENANT_ADMIN"];
-
-/**
- * Despues de cargar, cancelar implica devolver mercancia: solo mandos
- * (no el despachador) pueden hacerlo.
- */
-const LATE_CANCEL_ROLES: TenantRole[] = ["OPERATIONS_MANAGER", "TENANT_OWNER", "TENANT_ADMIN"];
-
 /** Estados en los que operaciones puede (re)asignar vehiculo, equipo y conductor. */
 export const ASSIGNABLE_TRIP_STATUSES: readonly TripStatus[] = ["CONFIRMED", "SCHEDULED", "ASSIGNED", "DRIVER_CONFIRMED"];
 
@@ -94,9 +85,6 @@ export const EVIDENCE_SUBMITTABLE_STATUSES: readonly TripStatus[] = [
   "EVIDENCE_PENDING",
   "EVIDENCE_SUBMITTED",
 ];
-
-/** Quién registra evidencia de entrega (AUTZ-02): el conductor y quienes operan el viaje desde la misma pantalla. */
-export const EVIDENCE_SUBMITTER_ROLES: readonly TenantRole[] = ["DRIVER", "DISPATCHER", "OPERATIONS_MANAGER", "TENANT_OWNER"];
 
 /** Estados en los que tiene sentido una hora estimada de llegada: confirmado y todavía sin llegar (ADR-058). */
 export const ETA_EDITABLE_TRIP_STATUSES: readonly TripStatus[] = [
@@ -132,53 +120,47 @@ const LATE_CANCELLABLE: TripStatus[] = [
   "DELIVERY_FAILED",
 ];
 
+const DRIVE = "tenant.driverApp.use";
+const EXCEPTION = "tenant.trips.exception";
+
 export const tripTransitions: Transition[] = [
-  { from: "REQUESTED", to: "UNDER_REVIEW", roles: ["OPERATIONS_MANAGER", "DISPATCHER", "TENANT_OWNER"] },
-  { from: "UNDER_REVIEW", to: "CONFIRMED", roles: ["OPERATIONS_MANAGER", "DISPATCHER", "TENANT_OWNER"] },
-  { from: "CONFIRMED", to: "SCHEDULED", roles: ["DISPATCHER", "TENANT_OWNER"] },
+  { from: "REQUESTED", to: "UNDER_REVIEW", permission: "tenant.requests.manage" },
+  { from: "UNDER_REVIEW", to: "CONFIRMED", permission: "tenant.requests.manage" },
+  { from: "CONFIRMED", to: "SCHEDULED", permission: "tenant.trips.schedule" },
   // AUTZ-03: «Unidad asignada» solo la alcanza `assignTripAction`, que exige conductor y vehículo y comprueba
   // cumplimiento, mantenimiento y choques de horario.
-  { from: "SCHEDULED", to: "ASSIGNED", roles: ["DISPATCHER", "TENANT_OWNER"], dedicatedFlow: "ASSIGN" },
-  { from: "ASSIGNED", to: "DRIVER_CONFIRMED", roles: DRIVER_FLOW_ROLES },
-  { from: "DRIVER_CONFIRMED", to: "EN_ROUTE_TO_ORIGIN", roles: DRIVER_FLOW_ROLES },
-  { from: "EN_ROUTE_TO_ORIGIN", to: "ARRIVED_AT_ORIGIN", roles: DRIVER_FLOW_ROLES },
-  { from: "ARRIVED_AT_ORIGIN", to: "WAITING_AT_ORIGIN", roles: DRIVER_FLOW_ROLES },
+  { from: "SCHEDULED", to: "ASSIGNED", permission: "tenant.trips.assign", dedicatedFlow: "ASSIGN" },
+  { from: "ASSIGNED", to: "DRIVER_CONFIRMED", permission: DRIVE },
+  { from: "DRIVER_CONFIRMED", to: "EN_ROUTE_TO_ORIGIN", permission: DRIVE },
+  { from: "EN_ROUTE_TO_ORIGIN", to: "ARRIVED_AT_ORIGIN", permission: DRIVE },
+  { from: "ARRIVED_AT_ORIGIN", to: "WAITING_AT_ORIGIN", permission: DRIVE },
   // La espera en origen es opcional: si no hubo espera se pasa directo a carga.
-  { from: "ARRIVED_AT_ORIGIN", to: "LOADING_OR_PICKUP", roles: DRIVER_FLOW_ROLES },
-  { from: "WAITING_AT_ORIGIN", to: "LOADING_OR_PICKUP", roles: DRIVER_FLOW_ROLES },
-  { from: "LOADING_OR_PICKUP", to: "IN_TRANSIT", roles: DRIVER_FLOW_ROLES },
-  { from: "IN_TRANSIT", to: "ARRIVED_AT_DESTINATION", roles: DRIVER_FLOW_ROLES },
-  { from: "ARRIVED_AT_DESTINATION", to: "DELIVERY_IN_PROGRESS", roles: DRIVER_FLOW_ROLES },
-  { from: "DELIVERY_IN_PROGRESS", to: "DELIVERED", roles: DRIVER_FLOW_ROLES },
-  { from: "DELIVERED", to: "EVIDENCE_PENDING", roles: ["DRIVER", "OPERATIONS_MANAGER", "TENANT_OWNER"] },
+  { from: "ARRIVED_AT_ORIGIN", to: "LOADING_OR_PICKUP", permission: DRIVE },
+  { from: "WAITING_AT_ORIGIN", to: "LOADING_OR_PICKUP", permission: DRIVE },
+  { from: "LOADING_OR_PICKUP", to: "IN_TRANSIT", permission: DRIVE },
+  { from: "IN_TRANSIT", to: "ARRIVED_AT_DESTINATION", permission: DRIVE },
+  { from: "ARRIVED_AT_DESTINATION", to: "DELIVERY_IN_PROGRESS", permission: DRIVE },
+  { from: "DELIVERY_IN_PROGRESS", to: "DELIVERED", permission: DRIVE },
+  { from: "DELIVERED", to: "EVIDENCE_PENDING", permission: "tenant.evidence.markPending" },
   // Los estados de evidencia solo se alcanzan por sus flujos dedicados
   // (submitProofAction / approveProofAction): sin firma, archivo ni POD no hay
   // evidencia que registrar ni aprobar.
-  {
-    from: "EVIDENCE_PENDING",
-    to: "EVIDENCE_SUBMITTED",
-    roles: ["DRIVER", "OPERATIONS_MANAGER", "TENANT_OWNER"],
-    dedicatedFlow: "SUBMIT_PROOF",
-  },
-  {
-    from: "EVIDENCE_SUBMITTED",
-    to: "EVIDENCE_APPROVED",
-    roles: ["OPERATIONS_MANAGER", "TENANT_OWNER"],
-    dedicatedFlow: "APPROVE_PROOF",
-  },
+  { from: "EVIDENCE_PENDING", to: "EVIDENCE_SUBMITTED", permission: "tenant.evidence.submit", dedicatedFlow: "SUBMIT_PROOF" },
+  { from: "EVIDENCE_SUBMITTED", to: "EVIDENCE_APPROVED", permission: "tenant.evidence.approve", dedicatedFlow: "APPROVE_PROOF" },
   // El cierre es un cambio de estado generico, pero `canCloseTrip` exige ademas
   // la evidencia aprobada (y su POD) antes de ejecutarlo.
-  { from: "EVIDENCE_APPROVED", to: "CLOSED", roles: ["OPERATIONS_MANAGER", "TENANT_OWNER"] },
+  { from: "EVIDENCE_APPROVED", to: "CLOSED", permission: "tenant.trips.close" },
 
   // --- Excepciones (exigen motivo) ---
   // Entrega fallida: receptor ausente, rechazo de carga, direccion incorrecta...
-  { from: "ARRIVED_AT_DESTINATION", to: "DELIVERY_FAILED", roles: EXCEPTION_ROLES, requiresReason: true },
-  { from: "DELIVERY_IN_PROGRESS", to: "DELIVERY_FAILED", roles: EXCEPTION_ROLES, requiresReason: true },
+  { from: "ARRIVED_AT_DESTINATION", to: "DELIVERY_FAILED", permission: EXCEPTION, requiresReason: true },
+  { from: "DELIVERY_IN_PROGRESS", to: "DELIVERY_FAILED", permission: EXCEPTION, requiresReason: true },
   // Reintento de entrega o retorno de la carga: la unidad vuelve a estar en transito.
-  { from: "DELIVERY_FAILED", to: "IN_TRANSIT", roles: EXCEPTION_ROLES, requiresReason: true },
+  { from: "DELIVERY_FAILED", to: "IN_TRANSIT", permission: EXCEPTION, requiresReason: true },
   // Cancelacion.
-  ...EARLY_CANCELLABLE.map((from) => ({ from, to: "CANCELLED" as const, roles: EXCEPTION_ROLES, requiresReason: true })),
-  ...LATE_CANCELLABLE.map((from) => ({ from, to: "CANCELLED" as const, roles: LATE_CANCEL_ROLES, requiresReason: true })),
+  ...EARLY_CANCELLABLE.map((from) => ({ from, to: "CANCELLED" as const, permission: EXCEPTION, requiresReason: true }) as const),
+  // Despues de cargar, cancelar implica devolver mercancia: solo mandos (no el despachador).
+  ...LATE_CANCELLABLE.map((from) => ({ from, to: "CANCELLED" as const, permission: "tenant.trips.cancelLate" as const, requiresReason: true })),
 ];
 
 function findTransition(from: TripStatus, to: TripStatus, role: TenantRole) {
@@ -187,7 +169,7 @@ function findTransition(from: TripStatus, to: TripStatus, role: TenantRole) {
       transition.from === from &&
       transition.to === to &&
       !transition.dedicatedFlow &&
-      transition.roles.includes(role),
+      hasPermission(role, transition.permission),
   );
 }
 
@@ -232,7 +214,7 @@ export function nextStatuses(from: TripStatus, role: TenantRole) {
     .filter(
       (transition) =>
         transition.from === from &&
-        transition.roles.includes(role) &&
+        hasPermission(role, transition.permission) &&
         !transition.requiresReason &&
         !transition.dedicatedFlow,
     )
@@ -242,7 +224,7 @@ export function nextStatuses(from: TripStatus, role: TenantRole) {
 /** Transiciones de excepcion disponibles (cancelar, entrega fallida, reintento). */
 export function exceptionStatuses(from: TripStatus, role: TenantRole) {
   return tripTransitions
-    .filter((transition) => transition.from === from && transition.roles.includes(role) && transition.requiresReason)
+    .filter((transition) => transition.from === from && hasPermission(role, transition.permission) && transition.requiresReason)
     .map((transition) => transition.to);
 }
 

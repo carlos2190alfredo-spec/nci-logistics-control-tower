@@ -14,7 +14,7 @@ import {
   ActionForm,
   ServerForm,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import {
   changeFeedbackStatusAction,
@@ -52,9 +52,7 @@ export default async function TenantFeedbackDetailPage({
 }) {
   const { tenantSlug, feedbackId } = await params;
   if (!isUuid(feedbackId)) notFound();
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.feedback.view");
   const db = getDb();
 
   const feedback = await db.tenantFeedback.findFirst({

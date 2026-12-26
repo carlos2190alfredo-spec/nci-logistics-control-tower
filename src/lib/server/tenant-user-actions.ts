@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { TenantRole } from "@/generated/prisma";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { hashPassword } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
@@ -74,7 +74,7 @@ export async function createTenantUserAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.users.manage");
   const identity = await requireRecentIdentity();
   if (identity) return identity;
   const form = parseForm(createUserSchema, formData);
@@ -203,7 +203,7 @@ export async function updateTenantUserAction(
   formData: FormData,
 ): Promise<ActionResult> {
   membershipId = toRecordId(membershipId);
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.users.manage");
   const identity = await requireRecentIdentity();
   if (identity) return identity;
   const form = parseForm(updateUserSchema, formData);
@@ -290,7 +290,7 @@ export async function updateTenantUserAction(
 export async function toggleMembershipAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const membershipId = toRecordId(formData.get("membershipId"));
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.users.manage");
   const identity = await requireRecentIdentity();
   if (identity) return identity;
 
@@ -360,9 +360,7 @@ const createDriverSchema = z.object({
 });
 
 export async function createDriverAction(tenantSlug: string, formData: FormData) {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.drivers.manage");
   // Un dato invalido o un codigo repetido vuelve al formulario con un aviso (antes terminaba en la pagina de error).
   const result = createDriverSchema.safeParse({
     name: String(formData.get("name") ?? "").trim(),
@@ -418,9 +416,7 @@ export async function updateDriverAction(
   formData: FormData,
 ): Promise<ActionResult> {
   driverId = toRecordId(driverId);
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.drivers.manage");
   const form = parseForm(updateDriverSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;

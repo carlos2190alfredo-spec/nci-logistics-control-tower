@@ -5,7 +5,7 @@ import { appUrl } from "@/lib/server/app-url";
 import { getDb } from "@/lib/server/db";
 import { createOpaqueToken, hashToken } from "@/lib/server/crypto";
 import type { ReauthMethods } from "@/lib/server/action-result";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { audit } from "@/lib/server/audit";
 import { describeMailError, trySendMail } from "@/lib/server/mail";
 import { invitationEmail } from "@/lib/server/email-templates";
@@ -37,10 +37,7 @@ export async function createInvitation(
 ): Promise<
   { ok: true; warning?: string } | { ok: false; message: string; code: InvitationErrorCode; reauth?: ReauthMethods }
 > {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.users.invite");
   const identity = await requireRecentIdentity();
   if (identity) return { ok: false, code: "REAUTH_REQUIRED", message: identity.message, reauth: identity.reauth };
 
@@ -160,10 +157,7 @@ export async function createInvitation(
 }
 
 export async function listPendingInvitations(tenantSlug: string) {
-  const { tenant } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-  ]);
+  const { tenant } = await requireTenantPermission(tenantSlug, "tenant.users.invite");
 
   const db = getDb();
   return db.userInvitation.findMany({
@@ -181,10 +175,7 @@ export async function listPendingInvitations(tenantSlug: string) {
 }
 
 export async function revokeInvitation(tenantSlug: string, invitationId: string) {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.users.invite");
 
   const db = getDb();
   const invitation = await db.userInvitation.findFirst({

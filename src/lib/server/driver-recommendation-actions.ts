@@ -5,7 +5,7 @@ import { actionError, idleActionResult, type ActionResult } from "@/lib/server/a
 import { tenantCalendarDate, tenantDayBounds } from "@/lib/datetime";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { recommendDriverForTrip } from "@/lib/ai/driver-recommendation";
 import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
@@ -16,9 +16,7 @@ import type { DriverCandidate, DriverStats, AssignedTrip } from "@/lib/ai/driver
 export async function generateDriverRecommendationAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const tripId = toRecordId(formData.get("tripId"));
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.driverSuggestions.manage");
 
   const db = getDb();
 

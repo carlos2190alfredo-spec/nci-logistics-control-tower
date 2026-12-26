@@ -22,12 +22,12 @@ import {
   ServerForm,
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getContainersPage } from "@/lib/server/container-data";
 import { parsePagination } from "@/lib/pagination/parse";
 import { createContainerAction } from "@/lib/server/container-actions";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import {
@@ -53,13 +53,7 @@ export default async function ContainersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-    "OPERATIONS_MANAGER",
-    "DISPATCHER",
-    "SAFETY_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.view");
   await requireModuleEnabled(tenant.id, "containers");
 
   const { rows: containers, counts, total, page, pageCount, pageSize } = await getContainersPage(

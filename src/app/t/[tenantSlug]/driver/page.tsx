@@ -27,7 +27,7 @@ import {
   EmptyState,
   StatusBadge,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { EVIDENCE_SUBMITTABLE_STATUSES, nextStatuses } from "@/lib/domain/state-machine";
 import { isInRouteReassignEvent } from "@/lib/domain/reassign";
@@ -41,7 +41,7 @@ const evidenceStatuses: readonly string[] = EVIDENCE_SUBMITTABLE_STATUSES;
 
 export default async function DriverPage({ params }: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await params;
-  const { tenant, user, membership } = await requireTenantRole(tenantSlug, ["DRIVER", "TENANT_OWNER", "DISPATCHER"]);
+  const { tenant, user, membership } = await requireTenantPermission(tenantSlug, "tenant.driverApp.use");
   const db = getDb();
   const driver = await db.driver.findFirst({ where: { tenantId: tenant.id, userId: user.id } });
   // Un DRIVER sin ficha vinculada no ve viajes: con `driverId: undefined` Prisma omitiria el filtro

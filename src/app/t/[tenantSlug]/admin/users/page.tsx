@@ -21,7 +21,7 @@ import {
   SubmitButton,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -41,7 +41,7 @@ export default async function TenantUsersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.users.view");
   const rawParams = await searchParams;
   const notice = tenantUserNotice({ error: rawParams.error, warning: rawParams.warning });
   const pg = parsePagination(rawParams, {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getApiTenantAccess } from "@/lib/server/api-tenant";
+import { getApiTenantPermission } from "@/lib/server/api-tenant";
 import { verifyMutationOrigin, requireJsonContentType, clientIpFrom } from "@/lib/server/http-security";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { logger } from "@/lib/observability/logger";
@@ -44,7 +44,7 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > MAX_BODY) return NextResponse.json({ error: "PAYLOAD_TOO_LARGE" }, { status: 413 });
 
-  const access = await getApiTenantAccess(tenantSlug, ["DRIVER"]);
+  const access = await getApiTenantPermission(tenantSlug, "tenant.driverDevice.share");
   if (!access.ok) return access.response;
   const { user, tenant } = access;
 

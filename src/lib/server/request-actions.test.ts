@@ -13,7 +13,7 @@ const db = {
   serviceRequest: { findFirst: vi.fn() },
   $transaction: vi.fn(),
 };
-const auth = { requireTenantRole: vi.fn(), requireCustomerMembership: vi.fn() };
+const auth = { requireTenantPermission: vi.fn(), requireCustomerMembership: vi.fn() };
 
 // Con `connection_limit=1` cualquier consulta fuera de `tx` mientras la transaccion esta abierta se
 // quedaria esperando la unica conexion. Estas banderas lo convierten en un fallo visible.
@@ -22,7 +22,7 @@ const events: string[] = [];
 
 vi.mock("@/lib/server/db", () => ({ getDb: () => db }));
 vi.mock("@/lib/server/auth", () => ({
-  requireTenantRole: (...a: unknown[]) => auth.requireTenantRole(...a),
+  requireTenantPermission: (...a: unknown[]) => auth.requireTenantPermission(...a),
   requireCustomerMembership: (...a: unknown[]) => auth.requireCustomerMembership(...a),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -73,7 +73,7 @@ beforeEach(() => {
   events.length = 0;
   lastTripNumber = 0;
 
-  auth.requireTenantRole.mockResolvedValue({ user: USER, tenant: TENANT, membership: { role: "DISPATCHER" } });
+  auth.requireTenantPermission.mockResolvedValue({ user: USER, tenant: TENANT, membership: { role: "DISPATCHER" } });
   db.serviceRequest.findFirst.mockImplementation(async () => {
     if (inTransaction) throw new Error("db.serviceRequest.findFirst usado DENTRO de la transaccion");
     return sampleRequest();
@@ -123,7 +123,7 @@ beforeEach(() => {
 describe("confirmRequestAsTripAction", () => {
   it("solo OPERATIONS_MANAGER, DISPATCHER y TENANT_OWNER convierten (TENANT_ADMIN queda fuera como hoy)", async () => {
     await confirmRequestAsTripAction("acme", IDLE, form({ requestId: REQUEST_ID }));
-    expect(auth.requireTenantRole).toHaveBeenCalledWith("acme", ["OPERATIONS_MANAGER", "DISPATCHER", "TENANT_OWNER"]);
+    expect(auth.requireTenantPermission).toHaveBeenCalledWith("acme", "tenant.requests.manage");
   });
 
   it("lee la solicitud acotada al tenant de la sesion, nunca a uno que venga del formulario", async () => {
@@ -231,7 +231,7 @@ describe("confirmRequestAsTripAction", () => {
   });
 
   it("el correo de aviso va al buzon de soporte de la empresa si lo tiene", async () => {
-    auth.requireTenantRole.mockResolvedValue({
+    auth.requireTenantPermission.mockResolvedValue({
       user: USER,
       tenant: { ...TENANT, branding: { supportMail: "operaciones@acme.test" } },
       membership: { role: "TENANT_OWNER" },
@@ -332,7 +332,7 @@ describe("confirmRequestAsTripAction", () => {
 describe("reviewRequestAction (mensajes y roles sin cambios)", () => {
   it("usa los mismos roles de operacion que la conversion", async () => {
     await reviewRequestAction("acme", IDLE, form({ decision: "reject", reason: "x" }));
-    expect(auth.requireTenantRole).toHaveBeenCalledWith("acme", ["OPERATIONS_MANAGER", "DISPATCHER", "TENANT_OWNER"]);
+    expect(auth.requireTenantPermission).toHaveBeenCalledWith("acme", "tenant.requests.manage");
   });
 
   it.each([

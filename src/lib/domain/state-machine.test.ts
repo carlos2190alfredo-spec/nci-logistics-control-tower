@@ -1,3 +1,4 @@
+import { getRolesForPermission } from "@/lib/domain/tenant-permissions";
 import { describe, expect, it } from "vitest";
 import type { TenantRole, TripStatus } from "@/generated/prisma";
 import {
@@ -47,7 +48,7 @@ describe("trip state machine", () => {
     expect(cancellable.length).toBeGreaterThanOrEqual(12);
     for (const transition of cancellable) {
       expect(transition.requiresReason, `${transition.from} -> CANCELLED`).toBe(true);
-      expect(transition.roles).not.toContain("DRIVER");
+      expect(getRolesForPermission(transition.permission)).not.toContain("DRIVER");
     }
     expect(canTransition("CONFIRMED", "CANCELLED", "DISPATCHER")).toBe(true);
     expect(canTransition("IN_TRANSIT", "CANCELLED", "OPERATIONS_MANAGER")).toBe(true);
@@ -89,7 +90,7 @@ describe("trip state machine", () => {
     expect(exceptionStatuses("IN_TRANSIT", "OPERATIONS_MANAGER")).toEqual(["CANCELLED"]);
     expect(exceptionStatuses("DELIVERY_IN_PROGRESS", "DRIVER")).toEqual([]);
     for (const transition of tripTransitions.filter((t) => t.requiresReason)) {
-      expect(transition.roles).not.toContain("DRIVER");
+      expect(getRolesForPermission(transition.permission)).not.toContain("DRIVER");
     }
     expect(DRIVER_ALLOWED_TRANSITIONS).not.toContain("CANCELLED");
     expect(DRIVER_ALLOWED_TRANSITIONS).not.toContain("DELIVERY_FAILED");
@@ -158,7 +159,7 @@ describe("trip state machine", () => {
       expect(closing.length).toBeGreaterThan(0);
       for (const transition of closing) {
         expect(transition.from).toBe("EVIDENCE_APPROVED");
-        expect(transition.roles).not.toContain("DRIVER");
+        expect(getRolesForPermission(transition.permission)).not.toContain("DRIVER");
       }
       for (const from of ALL_STATUSES.filter((s) => s !== "EVIDENCE_APPROVED")) {
         for (const role of ALL_ROLES) expect(canTransition(from, "CLOSED", role), `${from} (${role})`).toBe(false);

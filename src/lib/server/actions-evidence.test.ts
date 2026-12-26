@@ -31,7 +31,7 @@ const db = {
 
 const auth = {
   requireTenantMembership: vi.fn(),
-  requireTenantRole: vi.fn(),
+  requireTenantPermission: vi.fn(),
   requireCustomerMembership: vi.fn(),
   signIn: vi.fn(),
   requiresMfaForRole: vi.fn(),
@@ -43,7 +43,7 @@ vi.mock("@/lib/server/db", () => ({ getDb: () => db }));
 vi.mock("@/lib/server/auth", () => ({
   requireTenantMembership: (...a: unknown[]) =>
     auth.requireTenantMembership(...a),
-  requireTenantRole: (...a: unknown[]) => auth.requireTenantRole(...a),
+  requireTenantPermission: (...a: unknown[]) => auth.requireTenantPermission(...a),
   requireCustomerMembership: (...a: unknown[]) =>
     auth.requireCustomerMembership(...a),
   requirePlatformRole: vi.fn(),
@@ -125,7 +125,7 @@ function asRole(role: string) {
     tenant: TENANT,
     membership: { role },
   });
-  auth.requireTenantRole.mockResolvedValue({
+  auth.requireTenantPermission.mockResolvedValue({
     user: USER,
     tenant: TENANT,
     membership: { role },

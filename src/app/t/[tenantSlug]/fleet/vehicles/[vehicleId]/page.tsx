@@ -7,7 +7,7 @@ import { assetStatusText, assetStatusToneFor } from "@/lib/catalog/labels";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { updateVehicleAction, setAssetActiveAction } from "@/lib/server/fleet-actions";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { fleetNotices } from "@/lib/ui/fleet-notices";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";

@@ -11,7 +11,7 @@ import {
   SubmitButton,
   ServerForm,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { updateTenantUserAction } from "@/lib/server/tenant-user-actions";
 
@@ -25,7 +25,7 @@ export default async function EditTenantUserPage({
 }) {
   const { tenantSlug, membershipId } = await params;
   if (!isUuid(membershipId)) notFound();
-  const { user, tenant, membership: viewer } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership: viewer } = await requireTenantPermission(tenantSlug, "tenant.users.manage");
   const db = getDb();
 
   const membership = await db.tenantMembership.findFirst({
