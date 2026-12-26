@@ -1,5 +1,30 @@
 # VERIFICATION LATEST
 
+## 2026-12-26 — Ensayo local de la demostración, `main` `30e88c7`
+
+Base local `nci_ensayo_main` (5433), build de producción. La nube no se tocó. Ensayo hecho por un subagente; la sesión principal contrastó con el código las frases de la guía y los pasos de la evidencia.
+
+| Verificación | Resultado |
+|---|---|
+| Guion de la demostración, pasos 1 a 8 y 10, con cada rol | Correctos (foto cargada por archivo, señal simulada) |
+| Paso 9, descargar POD | El clic inició la descarga; el archivo guardado no se vio. El PDF se revisó desde el almacenamiento local |
+| Administrador asigna y aprueba; gerente de operaciones no registra la entrega | Correcto |
+| Professional: Rentabilidad, Contenedores y los dos PDF | Correcto |
+| Starter: funciones excluidas con candado; PDF 403 y exportaciones excluidas 404 | Correcto |
+| Importar CSV, teléfono y cámara reales, nube | No probado |
+
+## 2026-12-26 — PR #58 fusionado y migrado en Neon (sesión principal)
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR (lint/tipos/pruebas/build, auditoría de dependencias, Playwright E2E, Vercel) | En verde |
+| Respaldo de Neon antes de migrar (`scheduled-2026-12-26_13-41-27`) | Verificado |
+| `db:deploy --status` | Solo `20261226000000_plan_features` pendiente |
+| Migración en Neon | Aplicada; 0 tablas sin RLS |
+| Lectura posterior | 2 empresas, 20 filas `grant.*`, Starter con reportes PDF apagados |
+| Production: `/login`, liveness, `health?scope=core` | 200 |
+| Production con sesión iniciada | No se probó |
+
 ## 2026-12-26 — Funciones según el plan, rama `claude/planes-autz06` (ADR-084)
 
 Base local `nci_planes` (5433), `APP_ENV=local`. La nube no se tocó.
