@@ -5,12 +5,12 @@ import { summarizeCargo } from "@/lib/domain/cargo-summary";
 import { ArrowRight, Ban, Brain, CalendarClock, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Route, TriangleAlert, Truck, User } from "lucide-react";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
 import { dispatchPhaseOf, tripStateLayers } from "@/lib/domain/dispatch-phase";
-import { IN_ROUTE_REASSIGN_ROLES, IN_ROUTE_REASSIGNABLE_STATUSES, isInRouteReassignEvent, wasUploadedAfterChange } from "@/lib/domain/reassign";
+import { IN_ROUTE_REASSIGNABLE_STATUSES, isInRouteReassignEvent, wasUploadedAfterChange } from "@/lib/domain/reassign";
 import { ASSIGNABLE_TRIP_STATUSES, ETA_EDITABLE_TRIP_STATUSES, exceptionStatuses, nextStatuses } from "@/lib/domain/state-machine";
 import { TripExceptionFields } from "@/components/operations/trip-exception-fields";
 import { proofApprovalBlock } from "@/lib/domain/proof-evidence";
 import { toTenantLocalInput } from "@/lib/datetime";
-import { isRescheduleEvent, RESCHEDULABLE_TRIP_STATUSES, RESCHEDULE_ROLES } from "@/lib/domain/reschedule";
+import { isRescheduleEvent, RESCHEDULABLE_TRIP_STATUSES } from "@/lib/domain/reschedule";
 import { reassignInRouteAction } from "@/lib/server/reassign-actions";
 import { rescheduleTripAction } from "@/lib/server/reschedule-actions";
 import { setTripEtaAction } from "@/lib/server/trip-eta-actions";
@@ -23,7 +23,7 @@ import {
 } from "@/lib/server/actions";
 import { calculateRouteEstimateAction } from "@/lib/server/route-actions";
 import { generateDriverRecommendationAction } from "@/lib/server/driver-recommendation-actions";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { fileStatusLabel, fileStatusTone, proofStatusLabel, proofStatusTone, tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDate, formatDateShort } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/badge";
@@ -113,12 +113,12 @@ export function TripOperationsCard({
   const exceptions = exceptionStatuses(trip.status, role);
   const canAssign = ASSIGNABLE_TRIP_STATUSES.includes(trip.status);
   const canReassignInRoute =
-    IN_ROUTE_REASSIGNABLE_STATUSES.includes(trip.status) && (IN_ROUTE_REASSIGN_ROLES as readonly string[]).includes(role);
+    IN_ROUTE_REASSIGNABLE_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.reassignInRoute");
   const assignmentSpans = trip.assignments.map((row) => ({ createdAt: row.createdAt, driverUserId: row.driver.userId }));
   const canReschedule =
-    RESCHEDULABLE_TRIP_STATUSES.includes(trip.status) && (RESCHEDULE_ROLES as readonly string[]).includes(role);
+    RESCHEDULABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.reschedule");
   const canSetEta =
-    ETA_EDITABLE_TRIP_STATUSES.includes(trip.status) && ["DISPATCHER", "TENANT_OWNER", "OPERATIONS_MANAGER"].includes(role);
+    ETA_EDITABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.eta");
   const proofDocuments = trip.proof ? trip.documents.filter((document) => document.proofId === trip.proof?.id) : [];
   const canViewEvidence = hasPermission(role, "tenant.evidence.view");
   // La firma solo viaja en el HTML mientras hay algo que revisar; después queda dentro del POD.

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // COD-12 (ADR-065): reprogramar cambia solo la fecha, vuelve a revisar choques y deja motivo y evento.
-const { tx, audit, notify, requireTenantRole } = vi.hoisted(() => ({
+const { tx, audit, notify, requireTenantPermission } = vi.hoisted(() => ({
   tx: {
     $queryRaw: vi.fn(),
     trip: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
@@ -10,13 +10,13 @@ const { tx, audit, notify, requireTenantRole } = vi.hoisted(() => ({
   },
   audit: vi.fn(),
   notify: vi.fn(),
-  requireTenantRole: vi.fn(),
+  requireTenantPermission: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/server/db", () => ({ getDb: () => ({ $transaction: (run: (client: typeof tx) => unknown) => run(tx) }) }));
 vi.mock("@/lib/server/audit", () => ({ audit }));
-vi.mock("@/lib/server/auth", () => ({ requireTenantRole }));
+vi.mock("@/lib/server/auth", () => ({ requireTenantPermission }));
 vi.mock("@/lib/providers/notifications", () => ({ sendLocalNotification: notify }));
 
 import { rescheduleTripAction } from "@/lib/server/reschedule-actions";
@@ -49,7 +49,7 @@ const nothingWritten = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  requireTenantRole.mockResolvedValue({ user: { id: "user-1" }, tenant: { id: "tenant-1" }, membership: { role: "DISPATCHER" } });
+  requireTenantPermission.mockResolvedValue({ user: { id: "user-1" }, tenant: { id: "tenant-1" }, membership: { role: "DISPATCHER" } });
   tx.$queryRaw.mockResolvedValue([{ id: ID }]);
   tx.trip.findFirst.mockResolvedValue(trip);
   tx.trip.findMany.mockResolvedValue([]);
@@ -58,7 +58,7 @@ beforeEach(() => {
 describe("rescheduleTripAction", () => {
   it("solo despachador, gerente de operaciones, propietario y administrador", async () => {
     await run();
-    expect(requireTenantRole).toHaveBeenCalledWith("acme", ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER"]);
+    expect(requireTenantPermission).toHaveBeenCalledWith("acme", "tenant.trips.reschedule");
   });
 
   it("cambia la fecha (hora de Panamá), borra la llegada estimada y conserva el estado", async () => {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getApiTenantAccess } from "@/lib/server/api-tenant";
+import { getApiTenantPermission } from "@/lib/server/api-tenant";
 import { getDb } from "@/lib/server/db";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
 import { logger } from "@/lib/server/logger";
@@ -28,7 +28,7 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > MAX_BODY_BYTES) return errorResponse("INVALID_PAYLOAD", 413);
 
-  const access = await getApiTenantAccess(tenantSlug, ["DRIVER", "TENANT_OWNER", "DISPATCHER"]);
+  const access = await getApiTenantPermission(tenantSlug, "tenant.driverApp.use");
   if (!access.ok) return access.response;
   const { user, tenant, membership } = access;
 

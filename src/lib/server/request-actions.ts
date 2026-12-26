@@ -6,11 +6,10 @@ import { revalidatePath } from "next/cache";
 import type { Prisma, ServiceRequest, ServiceRequestStatus } from "@/generated/prisma";
 import { MIN_REASON_LENGTH } from "@/lib/domain/state-machine";
 import { canApplyRequestAction, requestTransitions, type RequestAction } from "@/lib/domain/request-state-machine";
-import { REQUEST_OPERATIONS_ROLES } from "@/lib/domain/request-roles";
 import { requestStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
-import { requireCustomerMembership, requireTenantRole } from "@/lib/server/auth";
+import { requireCustomerMembership, requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { createTripFromRequest, lockTenantForCreate } from "@/lib/server/trip-creation";
@@ -51,7 +50,7 @@ export async function confirmRequestAsTripAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...REQUEST_OPERATIONS_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.requests.manage");
   const requestId = toRecordId(formData.get("requestId"));
   const db = getDb();
   const request = await db.serviceRequest.findFirst({
@@ -126,7 +125,7 @@ export async function reviewRequestAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...REQUEST_OPERATIONS_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.requests.manage");
   const decision = String(formData.get("decision") ?? "");
   if (decision !== "request_info" && decision !== "reject") return actionError("Seleccione una acción válida.");
   const reason = readReason(formData);

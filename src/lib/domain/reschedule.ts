@@ -2,9 +2,7 @@
  * Reprogramar un viaje (COD-12, ADR-065). PURO: sin base de datos.
  * Solo cambia la fecha: el estado, el conductor y la unidad se conservan.
  */
-import type { TenantRole, TripStatus } from "@/generated/prisma";
-
-export const RESCHEDULE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER"] as const satisfies readonly TenantRole[];
+import type { TripStatus } from "@/generated/prisma";
 
 /** Antes de salir al origen, o después de una entrega fallida. */
 export const RESCHEDULABLE_TRIP_STATUSES: readonly TripStatus[] = [

@@ -8,8 +8,8 @@ import { createBasics, createTestTenant, createTestUser, destroyTestTenant, dest
  * anterior y las fotos que tomó antes del cambio.
  */
 const session = vi.hoisted(() => ({ current: null as unknown, api: null as unknown }));
-vi.mock("@/lib/server/auth", () => ({ requireTenantRole: async () => session.current }));
-vi.mock("@/lib/server/api-tenant", () => ({ getApiTenantAccess: async () => session.api }));
+vi.mock("@/lib/server/auth", () => ({ requireTenantPermission: async () => session.current }));
+vi.mock("@/lib/server/api-tenant", () => ({ getApiTenantPermission: async () => session.api }));
 vi.mock("@/lib/server/http-security", () => ({ verifyMutationOrigin: () => ({ ok: true }), clientIpFrom: () => "127.0.0.1" }));
 vi.mock("@/lib/server/rate-limit", () => ({ enforceRateLimit: async () => ({ allowed: true }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));

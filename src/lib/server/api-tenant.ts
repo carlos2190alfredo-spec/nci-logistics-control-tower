@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { TenantRole } from "@/generated/prisma";
+import { getRolesForPermission, type TenantPermission } from "@/lib/domain/tenant-permissions";
 import { getApiSessionUser, resolveTenantAccess } from "@/lib/server/auth";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
 
@@ -14,6 +15,11 @@ export async function getApiTenantAccess(tenantSlug: string, roles: TenantRole[]
   const access = await resolveTenantAccess(user.id, tenantSlug, roles);
   if (!access.ok) return { ok: false as const, response: denied("ACCESS_DENIED", 403) };
   return { ok: true as const, user, tenant: access.tenant, membership: access.membership };
+}
+
+/** Como `requireTenantPermission`, para endpoints: el rol sale de la matriz (AUTZ-07). */
+export function getApiTenantPermission(tenantSlug: string, permission: TenantPermission) {
+  return getApiTenantAccess(tenantSlug, getRolesForPermission(permission));
 }
 
 function denied(code: "AUTH_REQUIRED" | "ACCESS_DENIED", status: 401 | 403) {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { TenantRole } from "@/generated/prisma";
-import { REQUEST_OPERATIONS_ROLES } from "@/lib/domain/request-roles";
 import {
   MFA_REQUIRED_TENANT_ROLES,
   evaluateTenantAccess,
@@ -8,7 +7,7 @@ import {
   hasPermission,
   tenantAccessRedirect,
   tenantHomePath,
-} from "@/lib/server/tenant-permissions";
+} from "@/lib/domain/tenant-permissions";
 
 const ALL_ROLES: TenantRole[] = [
   "TENANT_OWNER",
@@ -124,7 +123,7 @@ describe("catalog and trip creation permissions (ADR-038)", () => {
   });
 
   it("lets only the roles that already convert requests create trips", () => {
-    expect([...getRolesForPermission("tenant.trips.create")].sort()).toEqual([...REQUEST_OPERATIONS_ROLES].sort());
+    expect(getRolesForPermission("tenant.trips.create").sort()).toEqual(getRolesForPermission("tenant.requests.manage").sort());
     for (const role of ["TENANT_ADMIN", "SAFETY_MANAGER", "DRIVER"] as const) {
       expect(hasPermission(role, "tenant.trips.create"), role).toBe(false);
     }

@@ -4,7 +4,7 @@ import { TenantShell } from "@/components/shell/tenant-shell";
 import { Badge, Card, CardHeader, Field, PageHeader, ServerForm, SubmitButton } from "@/components/ui";
 import { updateSupportMailAction } from "@/lib/server/settings-actions";
 import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { ModulesCard } from "@/components/tenant/modules-card";
 import { getDb } from "@/lib/server/db";
 import { featureDisplayName, moduleFeatureKey, OPTIONAL_MODULE_KEYS } from "@/lib/modules";
@@ -49,7 +49,7 @@ function ColorSwatch({ label, value }: { label: string; value?: string | null })
 
 export default async function TenantSettingsPage({ params }: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
   const db = getDb();
   const fullTenant = await db.tenant.findUniqueOrThrow({
     where: { id: tenant.id },

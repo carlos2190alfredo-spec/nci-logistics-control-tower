@@ -12,7 +12,7 @@ import {
   SubmitButton,
   ServerForm,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { updateDriverAction } from "@/lib/server/tenant-user-actions";
 import { linkDriverUserAction } from "@/lib/server/driver-link-actions";
@@ -37,9 +37,7 @@ export default async function EditDriverPage({
   if (!isUuid(driverId)) notFound();
   const { aviso } = await searchParams;
   const notice = typeof aviso === "string" ? LINK_NOTICES[aviso] : undefined;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.drivers.manage");
   const db = getDb();
 
   const driver = await db.driver.findFirst({

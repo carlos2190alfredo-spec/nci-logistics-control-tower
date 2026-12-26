@@ -3,17 +3,14 @@
  * Abierta → En atención → Resuelta (o directo a Resuelta), siempre con una nota interna.
  */
 import type { IncidentStatus, TenantRole } from "@/generated/prisma";
-
-export const INCIDENT_FOLLOWUP_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER"] as const satisfies readonly TenantRole[];
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 
 /**
  * Quién registra incidencias (AUTZ-01). El conductor, además, solo sobre un viaje suyo sin cerrar.
  * Seguridad registra pero no hace el seguimiento (decisión del dueño, 2026-12-23).
  */
-export const INCIDENT_REPORT_ROLES = [...INCIDENT_FOLLOWUP_ROLES, "SAFETY_MANAGER", "DRIVER"] as const satisfies readonly TenantRole[];
-
 export function canReportIncidents(role: TenantRole) {
-  return (INCIDENT_REPORT_ROLES as readonly TenantRole[]).includes(role);
+  return hasPermission(role, "tenant.incidents.report");
 }
 
 export type IncidentFollowUp = "IN_PROGRESS" | "RESOLVED";
@@ -30,7 +27,7 @@ export function incidentFollowUps(current: IncidentStatus): IncidentFollowUp[] {
 }
 
 export function canFollowUpIncidents(role: TenantRole) {
-  return (INCIDENT_FOLLOWUP_ROLES as readonly TenantRole[]).includes(role);
+  return hasPermission(role, "tenant.incidents.followUp");
 }
 
 /*

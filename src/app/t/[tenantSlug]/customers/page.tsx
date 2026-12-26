@@ -26,7 +26,7 @@ import { createCustomerAction } from "@/lib/server/customer-actions";
 import { listCustomers, parseCustomerStatus } from "@/lib/server/customer-data";
 import { getDb } from "@/lib/server/db";
 import { getPlanUsage } from "@/lib/server/plan-limits";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { customerNotices } from "@/lib/ui/customer-notices";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";

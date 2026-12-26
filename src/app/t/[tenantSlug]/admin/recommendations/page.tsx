@@ -19,7 +19,8 @@ import {
   TableRow,
   ActionForm,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
 import {
@@ -77,9 +78,7 @@ export default async function TenantRecommendationsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.recommendations.view");
   const pg = parsePagination(await searchParams, {
     defaultPageSize: 20,
     filterKeys: ["status", "type"],
@@ -118,7 +117,7 @@ export default async function TenantRecommendationsPage({
   const basePath = `/t/${tenantSlug}/admin/recommendations`;
   const aiEnabled = aiSetting?.enabled ?? false;
   const externalConsent = readExternalAiConsent(aiSetting?.config);
-  const isOwner = membership.role === "TENANT_OWNER";
+  const isOwner = hasPermission(membership.role, "tenant.ai.externalConsent");
 
   return (
     <TenantShell role={membership.role} tenant={tenant} userName={user.name}>

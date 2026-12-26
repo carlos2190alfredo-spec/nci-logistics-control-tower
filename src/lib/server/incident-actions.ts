@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseForm } from "@/lib/catalog/form";
 import {
-  INCIDENT_FOLLOWUP_ROLES,
   incidentFollowUpLabel,
   incidentFollowUps,
   isCustomerMessagePending,
@@ -12,7 +11,7 @@ import {
 } from "@/lib/domain/incident-followup";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { choice, requiredText } from "@/lib/server/form-schemas";
 
@@ -28,7 +27,7 @@ export async function followUpIncidentAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...INCIDENT_FOLLOWUP_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.incidents.followUp");
   const form = parseForm(schema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const { incidentId, status, note } = form.data;
@@ -74,7 +73,7 @@ const approveMessageSchema = messageSchema.extend({ message: requiredText("el me
 
 const ALREADY_REVIEWED = "Ese mensaje ya fue revisado. Recargue la página.";
 
-type ReviewAccess = Awaited<ReturnType<typeof requireTenantRole>>;
+type ReviewAccess = Awaited<ReturnType<typeof requireTenantPermission>>;
 
 /** Publica (tal cual o corregido) o, sin texto, descarta el mensaje pendiente de una incidencia de la empresa. */
 async function reviewCustomerMessage(access: ReviewAccess, tenantSlug: string, incidentId: string, message: string | null) {
@@ -115,14 +114,14 @@ async function reviewCustomerMessage(access: ReviewAccess, tenantSlug: string, i
 }
 
 export async function approveCustomerMessageAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const access = await requireTenantRole(tenantSlug, [...INCIDENT_FOLLOWUP_ROLES]);
+  const access = await requireTenantPermission(tenantSlug, "tenant.incidents.followUp");
   const form = parseForm(approveMessageSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   return reviewCustomerMessage(access, tenantSlug, form.data.incidentId, form.data.message);
 }
 
 export async function discardCustomerMessageAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const access = await requireTenantRole(tenantSlug, [...INCIDENT_FOLLOWUP_ROLES]);
+  const access = await requireTenantPermission(tenantSlug, "tenant.incidents.followUp");
   const form = parseForm(messageSchema, formData);
   if (!form.ok) return actionError(form.message);
   return reviewCustomerMessage(access, tenantSlug, form.data.incidentId, null);

@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { TripStatus } from "@/generated/prisma";
 import { parseForm } from "@/lib/catalog/form";
-import { IN_ROUTE_REASSIGN_NOTE_PREFIX, IN_ROUTE_REASSIGN_ROLES, IN_ROUTE_REASSIGNABLE_STATUSES } from "@/lib/domain/reassign";
+import { IN_ROUTE_REASSIGN_NOTE_PREFIX, IN_ROUTE_REASSIGNABLE_STATUSES } from "@/lib/domain/reassign";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
 import { toRecordId } from "@/lib/ids";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
 import { requiredText } from "@/lib/server/form-schemas";
@@ -35,7 +35,7 @@ export async function reassignInRouteAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...IN_ROUTE_REASSIGN_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.trips.reassignInRoute");
   const form = parseForm(schema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const { vehicleId, equipmentId, driverId, reason } = form.data;

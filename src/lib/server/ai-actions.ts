@@ -5,7 +5,7 @@ import { actionError, idleActionResult, type ActionResult } from "@/lib/server/a
 import { revalidatePath } from "next/cache";
 import type { AiRecommendationStatus, Prisma } from "@/generated/prisma";
 import { audit, auditAccessCut } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { buildTenantContext } from "@/lib/ai/context-builder";
@@ -22,9 +22,7 @@ export async function changeRecommendationStatusAction(_previous: ActionResult, 
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const recommendationId = toRecordId(formData.get("recommendationId"));
   const newStatus = String(formData.get("status") ?? "") as AiRecommendationStatus;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.recommendations.manage");
 
   const validStatuses: AiRecommendationStatus[] = ["PENDING", "VIEWED", "ACTED", "DISMISSED"];
   if (!validStatuses.includes(newStatus)) return idleActionResult;
@@ -64,9 +62,7 @@ export async function changeRecommendationStatusAction(_previous: ActionResult, 
 
 export async function generateRecommendationsAction(formData: FormData) {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.ai.manage");
 
   const db = getDb();
 
@@ -135,7 +131,7 @@ export async function generateRecommendationsAction(formData: FormData) {
 export async function setExternalAiConsentAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const grant = formData.get("grant") === "yes";
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.ai.externalConsent");
   // Retirar el permiso siempre se puede; concederlo, no hasta que exista revisión legal.
   if (grant && !isExternalAiAllowed()) return idleActionResult;
   if (grant) {
@@ -186,9 +182,7 @@ export async function setExternalAiConsentAction(_previous: ActionResult, formDa
 
 export async function toggleAiSettingAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.ai.manage");
 
   const db = getDb();
   const existing = await db.tenantAiSetting.findUnique({

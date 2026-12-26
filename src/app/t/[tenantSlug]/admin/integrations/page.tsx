@@ -17,8 +17,8 @@ import {
   TableHeaderCell,
   TableRow,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { requireTenantPermission } from "@/lib/server/auth";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { getDb } from "@/lib/server/db";
 import { CONNECTOR_CATALOG, INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import { getConnectorHealth } from "@/lib/server/connector-health-data";
@@ -71,9 +71,7 @@ export default async function TenantIntegrationsPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.integrations.view");
   const canManage = hasPermission(membership.role, "tenant.integrations.manage");
   // Sin ningún proveedor real la sección no existe (INT-09).
   if (!INTEGRATIONS_AVAILABLE) notFound();

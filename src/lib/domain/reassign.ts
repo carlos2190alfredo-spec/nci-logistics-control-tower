@@ -2,13 +2,10 @@
  * Cambio de unidad o conductor con el viaje ya en ruta, y lo que el conductor anterior registró antes (ADR-072).
  * PURO: sin base de datos ni reloj propio.
  */
-import type { TenantRole } from "@/generated/prisma";
 import { EXECUTING_TRIP_STATUSES } from "@/lib/domain/resource-conflict";
 
 /** En la calle: de «En camino al origen» a «Entrega en progreso», y «Entrega fallida». */
 export const IN_ROUTE_REASSIGNABLE_STATUSES = EXECUTING_TRIP_STATUSES;
-
-export const IN_ROUTE_REASSIGN_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER"] as const satisfies readonly TenantRole[];
 
 export const IN_ROUTE_REASSIGN_NOTE_PREFIX = "Cambio en ruta:";
 

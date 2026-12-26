@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { Prisma, TenantRole } from "@/generated/prisma";
 import { ErrorCodes } from "@/lib/server/errors";
-import { INCIDENT_REPORT_ROLES, isCustomerMessagePending, publishesCustomerMessage } from "@/lib/domain/incident-followup";
+import { isCustomerMessagePending, publishesCustomerMessage } from "@/lib/domain/incident-followup";
 import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
+import { getRolesForPermission } from "@/lib/domain/tenant-permissions";
 
 export type SyncCtx = {
   userId: string;
@@ -134,11 +135,11 @@ export const SYNC_ACTION_REGISTRY: Record<string, SyncRegistryEntry> = Object.as
   {
     "incident.report": {
       handler: reportIncidentHandler,
-      allowedRoles: INCIDENT_REPORT_ROLES,
+      allowedRoles: getRolesForPermission("tenant.incidents.report"),
     },
     "driver.create": {
       handler: createDriverHandler,
-      allowedRoles: ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"],
+      allowedRoles: getRolesForPermission("tenant.drivers.manage"),
     },
   },
 );

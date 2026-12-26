@@ -12,7 +12,6 @@ import type { Prisma, TenantRole, Trip, TripStatus } from "@/generated/prisma";
 import {
   ASSIGNABLE_TRIP_STATUSES,
   EVIDENCE_SUBMITTABLE_STATUSES,
-  EVIDENCE_SUBMITTER_ROLES,
   MIN_REASON_LENGTH,
   TERMINAL_TRIP_STATUSES,
   canCloseTrip,
@@ -29,7 +28,7 @@ import {
   proofApprovalBlock,
   releasedProofPhotoIds,
 } from "@/lib/domain/proof-evidence";
-import { INCIDENT_REPORT_ROLES, isCustomerMessagePending, publishesCustomerMessage } from "@/lib/domain/incident-followup";
+import { isCustomerMessagePending, publishesCustomerMessage } from "@/lib/domain/incident-followup";
 import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import { parseTenantLocal } from "@/lib/datetime";
 import { tripStatusLabel } from "@/lib/ui/status";
@@ -43,7 +42,7 @@ import { audit } from "@/lib/server/audit";
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import {
   requireCustomerMembership,
-  requireTenantRole,
+  requireTenantPermission,
   signIn,
   signOut,
 } from "@/lib/server/auth";
@@ -373,7 +372,7 @@ export async function assignTripAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["DISPATCHER", "TENANT_OWNER", "OPERATIONS_MANAGER"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.trips.assign");
   const parsedInput = assignmentSchema.safeParse({
     tripId: toRecordId(formData.get("tripId")),
     vehicleId: formData.get("vehicleId"),
@@ -554,17 +553,13 @@ const customerExceptionNote: Partial<Record<TripStatus, string>> = {
   IN_TRANSIT: "Nuevo intento de entrega o retorno en curso.",
 };
 
-const TRIP_ACTOR_ROLES: readonly TenantRole[] = [
-  "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER",
-];
-
 export async function transitionTripAction(
   tenantSlug: string,
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
   // SEG-05: la misma regla que las páginas (membresía y, para propietario y administrador, segundo factor).
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...TRIP_ACTOR_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.trips.transition");
   const tripId = toRecordId(formData.get("tripId"));
   const nextStatus = String(formData.get("nextStatus") ?? "") as TripStatus;
   const note = String(formData.get("note") ?? "").slice(0, 500);
@@ -681,7 +676,7 @@ export async function transitionTripAction(
 }
 
 export async function reportIncidentAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...INCIDENT_REPORT_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.incidents.report");
   const tripId = toRecordId(formData.get("tripId"));
   const customerMessage = String(formData.get("customerMessage") ?? "").trim().slice(0, 500);
   const internalDescription = String(formData.get("internalDescription") ?? "").slice(0, 500);
@@ -749,7 +744,7 @@ export async function submitProofAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...EVIDENCE_SUBMITTER_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.evidence.submit");
   const tripId = toRecordId(formData.get("tripId"));
   const receiverName = String(formData.get("receiverName") ?? "").trim();
   const observation = String(formData.get("observation") ?? "");
@@ -976,7 +971,7 @@ export async function approveProofAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["OPERATIONS_MANAGER", "TENANT_OWNER"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.evidence.approve");
   const tripId = toRecordId(formData.get("tripId"));
   const db = getDb();
   const trip = await db.trip.findFirst({
@@ -1136,7 +1131,7 @@ export async function rejectProofAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["OPERATIONS_MANAGER", "TENANT_OWNER"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.evidence.approve");
   const tripId = toRecordId(formData.get("tripId"));
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 1000);
   if (reason.length < MIN_REASON_LENGTH) return actionError("Escriba el motivo del rechazo para el conductor.");

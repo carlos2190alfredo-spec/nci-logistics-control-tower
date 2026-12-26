@@ -8,15 +8,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { parseTenantLocal } from "@/lib/datetime";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 
 const GATES = ["COMPLIANCE", "MAINTENANCE"] as const;
 const SCOPES = ["TRIP", "ASSET"] as const;
-const APPROVE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "SAFETY_MANAGER"] as const;
 
 const createSchema = z.object({
   gate: choice(GATES, "el bloqueo"),
@@ -33,7 +32,7 @@ export async function approveComplianceExceptionAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...APPROVE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.exceptions.approve");
   // La pantalla es del módulo Cumplimiento: apagado, sus acciones tampoco existen (AUTZ-07).
   await requireModuleEnabled(tenant.id, "compliance");
   if (!hasPermission(membership.role, "tenant.exceptions.approve")) {
@@ -79,7 +78,7 @@ export async function approveComplianceExceptionAction(
 const revokeSchema = z.object({ exceptionId: z.string().uuid() });
 
 export async function revokeComplianceExceptionAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...APPROVE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.exceptions.approve");
   await requireModuleEnabled(tenant.id, "compliance");
   if (!hasPermission(membership.role, "tenant.exceptions.approve")) {
     redirect(`/t/${tenantSlug}/compliance`);

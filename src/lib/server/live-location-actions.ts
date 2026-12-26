@@ -5,7 +5,7 @@ import { LIVE_LOCATION_CONSENT_VERSION } from "@/lib/domain/live-location";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { appUrl } from "@/lib/server/app-url";
 import { audit, auditAccessCut } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import {
   acceptLiveConsent,
   createDeviceCode,
@@ -25,7 +25,7 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 export type DeviceCodeResult = ActionResult & { code?: string; url?: string };
 
-const asDriver = (tenantSlug: string) => requireTenantRole(tenantSlug, ["DRIVER"]);
+const asDriver = (tenantSlug: string) => requireTenantPermission(tenantSlug, "tenant.driverDevice.share");
 
 function driverEntry(
   context: Awaited<ReturnType<typeof asDriver>>,

@@ -20,7 +20,7 @@ import {
   TableRow,
 } from "@/components/ui";
 import type { ActionResult } from "@/lib/server/action-result";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { createInvitation, listPendingInvitations } from "@/lib/server/invitation-actions";
 import { formatDay } from "@/lib/utils";
 
@@ -59,7 +59,7 @@ export default async function TenantInvitationsPage({
   const { tenantSlug } = await params;
   const { notice } = await searchParams;
   const noticeData = notice ? NOTICES[notice] : undefined;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["TENANT_OWNER", "TENANT_ADMIN"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.users.invite");
 
   const invitations = await listPendingInvitations(tenantSlug);
 

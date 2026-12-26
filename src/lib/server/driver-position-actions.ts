@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { LOCATION_CONSENT_VERSION } from "@/lib/domain/driver-position";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit, auditAccessCut } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requireModuleEnabled } from "@/lib/server/modules";
 
@@ -20,7 +20,7 @@ export async function acceptLocationConsentAction(
   _previous: ActionResult,
   _formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["DRIVER"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.driverDevice.share");
   await requireModuleEnabled(tenant.id, "driver_position");
 
   const now = new Date();
@@ -49,7 +49,7 @@ export async function revokeLocationConsentAction(
   _previous: ActionResult,
   _formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["DRIVER"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.driverDevice.share");
   const db = getDb();
 
   const driver = await db.driver.findFirst({ where: { tenantId: tenant.id, userId: user.id }, select: { id: true } });

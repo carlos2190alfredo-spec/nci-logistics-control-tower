@@ -21,7 +21,7 @@ import {
   TextArea,
   ActionForm,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getFleetAssetCodes, getMaintenanceOrders, getOrphanOrders, getServicesDue, getVehicleOdometers, summarizeMaintenance } from "@/lib/server/maintenance-data";
 import {
@@ -30,7 +30,7 @@ import {
   recordOdometerAction,
   transitionMaintenanceOrderAction,
 } from "@/lib/server/maintenance-actions";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import {
@@ -59,12 +59,7 @@ export default async function MaintenancePage({
 }) {
   const { tenantSlug } = await params;
   const { aviso } = await searchParams;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-    "OPERATIONS_MANAGER",
-    "SAFETY_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.view");
   await requireModuleEnabled(tenant.id, "maintenance");
 
   const [orders, servicesDue, fleetCodes, orphans, odometers] = await Promise.all([

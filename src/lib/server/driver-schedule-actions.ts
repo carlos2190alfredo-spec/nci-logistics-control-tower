@@ -6,12 +6,11 @@ import type { AvailabilityExceptionType } from "@/generated/prisma";
 import { parseWeeklySchedule } from "@/lib/drivers/schedule";
 import { actionError, actionOk, type ActionResult, idleActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 
 const VALID_EXCEPTION_TYPES: AvailabilityExceptionType[] = ["DAY_OFF", "VACATION", "SICK_LEAVE", "EXTRA_SHIFT", "CUSTOM_UNAVAILABLE"];
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
-const ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER"] as const;
 
 export async function saveDriverScheduleAction(
   tenantSlug: string,
@@ -19,7 +18,7 @@ export async function saveDriverScheduleAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const driverId = toRecordId(formData.get("driverId"));
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.drivers.manage");
   const db = getDb();
 
   const driver = await db.driver.findFirst({ where: { id: driverId, tenantId: tenant.id } });
@@ -63,7 +62,7 @@ export async function addAvailabilityExceptionAction(
   const startTimeLocal = read("startTimeLocal") || null;
   const endTimeLocal = read("endTimeLocal") || null;
 
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.drivers.manage");
 
   if (!VALID_EXCEPTION_TYPES.includes(type)) return actionError("Elija el tipo de excepción.");
   const date = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? new Date(`${dateStr}T00:00:00.000Z`) : null;
@@ -102,9 +101,7 @@ export async function deleteAvailabilityExceptionAction(_previous: ActionResult,
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
   const exceptionId = toRecordId(formData.get("exceptionId"));
 
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.drivers.manage");
 
   const db = getDb();
 

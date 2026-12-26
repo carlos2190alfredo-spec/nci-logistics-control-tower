@@ -15,8 +15,8 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/server/auth", async () => {
-  const { getRolesForPermission } = await vi.importActual<typeof import("@/lib/server/tenant-permissions")>(
-    "@/lib/server/tenant-permissions",
+  const { getRolesForPermission } = await vi.importActual<typeof import("@/lib/domain/tenant-permissions")>(
+    "@/lib/domain/tenant-permissions",
   );
   const guard = (roles: readonly string[]) => {
     state.seen.push([...roles]);
@@ -37,8 +37,8 @@ vi.mock("@/lib/server/auth", async () => {
 });
 
 vi.mock("@/lib/server/api-tenant", async () => {
-  const { getRolesForPermission } = await vi.importActual<typeof import("@/lib/server/tenant-permissions")>(
-    "@/lib/server/tenant-permissions",
+  const { getRolesForPermission } = await vi.importActual<typeof import("@/lib/domain/tenant-permissions")>(
+    "@/lib/domain/tenant-permissions",
   );
   const guard = (roles: readonly string[]) => {
     state.seen.push([...roles]);

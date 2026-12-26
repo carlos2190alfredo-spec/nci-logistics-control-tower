@@ -12,11 +12,11 @@ import { REVENUE_CATEGORIES } from "@/lib/ui/finance";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
-import { requireTenantPermission, requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 
 const CATEGORIES = [
   "TARIFA_BASE", "RECARGO", "ESPERA_FACTURABLE", "DEMURRAGE_FACTURABLE", "DETENTION_FACTURABLE",
@@ -26,7 +26,6 @@ const CATEGORIES = [
   "REPARACION", "SEGURO", "ADMINISTRATIVO", "OTRO",
 ] as const;
 
-const MANAGE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN"] as const;
 
 
 const schema = z.object({
@@ -46,7 +45,7 @@ export async function addFinancialEntryAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [...MANAGE_ROLES]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.finance.manage");
   await requireModuleEnabled(tenant.id, "finance");
   if (!hasPermission(membership.role, "tenant.finance.manage")) {
     return actionError("Su rol no puede registrar líneas financieras.");

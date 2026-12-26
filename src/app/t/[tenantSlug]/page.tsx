@@ -26,7 +26,7 @@ import {
 import { StartupChecklist } from "@/components/tenant/startup-checklist";
 import { buildStartupSteps, hasPendingSteps } from "@/lib/onboarding/startup-steps";
 import { getStartupCounts } from "@/lib/server/startup-data";
-import { hasPermission } from "@/lib/server/tenant-permissions";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { ActivityItem } from "@/components/tenant/activity-item";
 import { IncidentCard } from "@/components/tenant/incident-card";
 import { RequestCard } from "@/components/tenant/request-card";

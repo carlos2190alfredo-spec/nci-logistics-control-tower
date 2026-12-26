@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { isModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -20,10 +20,7 @@ export async function GET(
   { params }: { params: Promise<{ tenantSlug: string }> },
 ) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.finance.view");
   if (!(await isModuleEnabled(tenant.id, "finance"))) return new NextResponse(null, { status: 404 });
 
   const rate = await enforceRateLimit({

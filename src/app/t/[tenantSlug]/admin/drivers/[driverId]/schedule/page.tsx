@@ -22,7 +22,7 @@ import {
   ConfirmSubmit,
   ActionForm,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import {
   saveDriverScheduleAction,
@@ -49,11 +49,7 @@ export default async function DriverSchedulePage({
 }) {
   const { tenantSlug, driverId } = await params;
   if (!isUuid(driverId)) notFound();
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-    "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.drivers.manage");
 
   const db = getDb();
 

@@ -1,3 +1,4 @@
+import { getRolesForPermission, type TenantPermission } from "@/lib/domain/tenant-permissions";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -60,7 +61,7 @@ describe("getTenantNavGroups (ADR-038)", () => {
 
   // El menú no autoriza nada: aquí se comprueba que ofrece cada pantalla de administración exactamente a los
   // roles que su página ya admite en el servidor (ADR-080).
-  it("cada enlace de administración coincide con los roles que exige su página", () => {
+  it("cada enlace de administración coincide con el permiso que exige su página", () => {
     const roles: TenantRole[] = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"];
     const adminLinks = new Set(
       roles.flatMap((role) => getTenantNavGroups("acme", role).flatMap((group) => group.items.map((item) => item.href))).filter((href) => href.startsWith("/t/acme/admin")),
@@ -68,9 +69,9 @@ describe("getTenantNavGroups (ADR-038)", () => {
     expect(adminLinks.size).toBeGreaterThanOrEqual(10);
     for (const href of adminLinks) {
       const file = path.resolve(__dirname, "../../app/t/[tenantSlug]", `.${href.slice("/t/acme".length)}`, "page.tsx");
-      const guard = /requireTenantRole\(tenantSlug,\s*\[([^\]]*)\]/.exec(readFileSync(file, "utf8"));
+      const guard = /requireTenantPermission\(tenantSlug,\s*"([a-zA-Z.]+)"\)/.exec(readFileSync(file, "utf8"));
       expect(guard, href).not.toBeNull();
-      const allowed = [...guard![1].matchAll(/"([A-Z_]+)"/g)].map((match) => match[1]);
+      const allowed = getRolesForPermission(guard![1] as TenantPermission);
       const offered = roles.filter((role) => getTenantNavGroups("acme", role).some((group) => group.items.some((item) => item.href === href)));
       expect(offered.sort(), href).toEqual(allowed.sort());
     }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireTenantRole } from "@/lib/server/auth";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { isModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -58,16 +59,10 @@ export async function GET(
     return new NextResponse("Tipo de exportación no válido", { status: 404 });
   }
 
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER",
-    "TENANT_ADMIN",
-    "OPERATIONS_MANAGER",
-    "DISPATCHER",
-    "SAFETY_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.view");
 
   // Finanzas es sensible: solo OWNER/ADMIN.
-  if ((kind === "finance" || kind === "billing") && !["TENANT_OWNER", "TENANT_ADMIN"].includes(membership.role)) {
+  if ((kind === "finance" || kind === "billing") && !hasPermission(membership.role, "tenant.finance.view")) {
     return new NextResponse("No autorizado", { status: 403 });
   }
 

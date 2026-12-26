@@ -21,7 +21,7 @@ import {
   TableRow,
   TextArea,
 } from "@/components/ui";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
 import type { StatusTone } from "@/lib/ui/status";
@@ -69,9 +69,7 @@ export default async function TenantFeedbackPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.feedback.view");
   const pg = parsePagination(await searchParams, {
     defaultPageSize: 20,
     filterKeys: ["status", "type"],
@@ -122,9 +120,7 @@ export default async function TenantFeedbackPage({
     if (!title?.trim() || !description?.trim()) return;
 
     const db2 = (await import("@/lib/server/db")).getDb();
-    const ctx = await (await import("@/lib/server/auth")).requireTenantRole(tenantSlug, [
-      "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-    ]);
+    const ctx = await (await import("@/lib/server/auth")).requireTenantPermission(tenantSlug, "tenant.feedback.submit");
 
     await db2.tenantFeedback.create({
       data: {

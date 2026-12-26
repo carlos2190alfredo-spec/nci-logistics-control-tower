@@ -6,7 +6,7 @@ import { isInPast, parseTenantLocal } from "@/lib/datetime";
 import { ETA_EDITABLE_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { tripStatusLabel } from "@/lib/ui/status";
 
@@ -20,7 +20,7 @@ export async function setTripEtaAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, ["DISPATCHER", "TENANT_OWNER", "OPERATIONS_MANAGER"]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.trips.eta");
   const tripId = toRecordId(formData.get("tripId"));
   const raw = String(formData.get("eta") ?? "").trim();
   if (!tripId) return actionError("El viaje no existe o no pertenece a esta empresa.");

@@ -17,7 +17,7 @@ import {
   TableRow,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
-import { requireTenantRole } from "@/lib/server/auth";
+import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
 import type { Prisma } from "@/generated/prisma";
@@ -33,9 +33,7 @@ export default async function TenantDriversPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { user, tenant, membership } = await requireTenantRole(tenantSlug, [
-    "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER",
-  ]);
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.drivers.view");
   const pg = parsePagination(await searchParams, {
     defaultPageSize: 20,
     filterKeys: ["status"],
