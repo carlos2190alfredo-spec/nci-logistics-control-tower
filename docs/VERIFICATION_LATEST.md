@@ -9,6 +9,7 @@ La máquina estaba muy cargada: en local solo se corrió la base de datos. La nu
 | `prisma migrate deploy` y `db:seed` en `nci_arreglos` (incluye `20261225210000_footer_text_accent`) | Correctos |
 | `pnpm test:db` | 402 de 402 (48 archivos; 3 pruebas nuevas en `demo-fixes.db.test.ts`) |
 | `lint`, tipos, `pnpm test`, `security:check`, `pnpm build` y pruebas de navegador | No ejecutados en local: los corre la CI del PR |
+| CI del PR 56, primeras dos corridas (`47cbbbe`, `d3f345e`) | Lint, tipos, unitarias y build en verde; navegador 222 en verde y 1 fallo (`FIX-001`): el campo de archivo seguía `required` en pantalla y no dejaba enviar solo con la foto. Corregido después |
 | Revisión a mano en el navegador | No hecha |
 
 ---

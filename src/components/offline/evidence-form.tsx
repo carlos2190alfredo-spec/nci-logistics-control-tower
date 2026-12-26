@@ -127,6 +127,8 @@ export function EvidenceForm({
             }
             label="Fotografía o documento de evidencia"
             name="evidenceFile"
+            // `Field` es obligatorio por defecto: el navegador bloquearía el envío con solo fotos capturadas (ADR-082).
+            required={false}
             type="file"
           />
         </div>
