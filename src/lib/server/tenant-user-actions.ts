@@ -15,6 +15,7 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { hashPassword } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
+import { assertWithinPlanLimit, PlanLimitError } from "@/lib/server/plan-limits";
 import { logger } from "@/lib/server/logger";
 import {
   MembershipRuleError,
@@ -140,7 +141,9 @@ export async function createTenantUserAction(
   // la persona define la suya con un enlace de un solo uso.
   const passwordHash = await hashPassword(generateUnusablePassword());
 
-  const created = await db.$transaction(async (tx) => {
+  const createAccount = () => db.$transaction(async (tx) => {
+    // AUTZ-06: bloquea la empresa antes de contar; un correo con invitación pendiente usa su propio cupo.
+    await assertWithinPlanLimit(tx, { tenantId: tenant.id, resource: "users", adding: 1, ignoreInvitationEmail: normalizedEmail });
     // Revalida dentro de la transacción: otro alta con el mismo correo pudo ganar la carrera.
     if (await tx.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } })) return null;
     const account = await tx.user.create({
@@ -159,6 +162,13 @@ export async function createTenantUserAction(
     }, tx);
     return account;
   });
+  let created: Awaited<ReturnType<typeof createAccount>>;
+  try {
+    created = await createAccount();
+  } catch (error) {
+    if (error instanceof PlanLimitError) return actionError(error.message, { values: form.data });
+    throw error;
+  }
   if (!created) redirect(`${usersPath(tenantSlug)}?error=account_exists`);
   const account = created;
 
@@ -217,6 +227,11 @@ export async function updateTenantUserAction(
   if (!found) return actionError("El usuario no existe en su empresa.");
   try {
     await db.$transaction(async (tx) => {
+      // AUTZ-06: reactivar ocupa un cupo del plan. La empresa se bloquea antes que las membresías.
+      const current = await tx.tenantMembership.findFirst({ where: { id: membershipId, tenantId: tenant.id }, select: { active: true } });
+      if (parsed.active && current && !current.active) {
+        await assertWithinPlanLimit(tx, { tenantId: tenant.id, resource: "users", adding: 1 });
+      }
       // Bloquea los propietarios activos: dos cambios simultaneos no pueden dejar
       // al tenant sin propietario (cada uno vera al otro ya aplicado).
       const owners = await tx.$queryRaw<{ id: string }[]>`
@@ -280,6 +295,7 @@ export async function updateTenantUserAction(
         attemptedRole: role,
       });
     }
+    if (error instanceof PlanLimitError) return actionError(error.message, { values: { name: parsed.name, role } });
     throw error;
   }
 
@@ -298,6 +314,9 @@ export async function toggleMembershipAction(_previous: ActionResult, formData: 
   let target;
   try {
     target = await db.$transaction(async (tx) => {
+      // AUTZ-06: reactivar ocupa un cupo del plan. La empresa se bloquea antes que las membresías.
+      const before = await tx.tenantMembership.findFirst({ where: { id: membershipId, tenantId: tenant.id }, select: { active: true } });
+      if (before && !before.active) await assertWithinPlanLimit(tx, { tenantId: tenant.id, resource: "users", adding: 1 });
       const owners = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM tenant_memberships
         WHERE tenant_id = ${tenant.id}::uuid AND role = 'TENANT_OWNER' AND active = true
@@ -343,6 +362,7 @@ export async function toggleMembershipAction(_previous: ActionResult, formData: 
         membershipId,
       });
     }
+    if (error instanceof PlanLimitError) return actionError(error.message);
     throw error;
   }
 
@@ -374,6 +394,7 @@ export async function createDriverAction(tenantSlug: string, formData: FormData)
   const db = getDb();
   try {
     await db.$transaction(async (tx) => {
+      await assertWithinPlanLimit(tx, { tenantId: tenant.id, resource: "drivers", adding: 1 });
       const driver = await tx.driver.create({
         data: {
           tenantId: tenant.id,
@@ -396,6 +417,7 @@ export async function createDriverAction(tenantSlug: string, formData: FormData)
     });
   } catch (error) {
     if (isUniqueViolation(error)) redirect(`/t/${tenantSlug}/admin/drivers/new?error=codigo`);
+    if (error instanceof PlanLimitError) redirect(`/t/${tenantSlug}/admin/drivers/new?error=limite`);
     throw error;
   }
 
@@ -429,7 +451,11 @@ export async function updateDriverAction(
 
   // DB-06: inactivar exige que no queden viajes abiertos. Se cuenta con la fila del conductor bloqueada (el mismo
   // candado que toma la asignación) para ver el viaje que se esté confirmando a la vez.
-  const busy = await db.$transaction(async (tx) => {
+  const save = () => db.$transaction(async (tx) => {
+    // AUTZ-06: reactivar un conductor ocupa un cupo del plan. La empresa se bloquea antes que la ficha.
+    if (existing.status === "INACTIVE" && parsed.status !== "INACTIVE") {
+      await assertWithinPlanLimit(tx, { tenantId: tenant.id, resource: "drivers", adding: 1 });
+    }
     await tx.$queryRaw`SELECT id FROM drivers WHERE id = ${driverId}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
     if (parsed.status === "INACTIVE") {
       const open = await tx.trip.count({
@@ -453,6 +479,16 @@ export async function updateDriverAction(
     }, tx);
     return false;
   });
+  let busy: boolean;
+  try {
+    busy = await save();
+  } catch (error) {
+    if (!(error instanceof PlanLimitError)) throw error;
+    return actionError(error.message, {
+      fieldErrors: { status: error.message },
+      values: { name: parsed.name, license: parsed.license, phone: parsed.phone ?? "", status: parsed.status },
+    });
+  }
   if (busy) {
     const message = "El conductor tiene viajes abiertos: reasígnelos o ciérrelos antes de marcarlo como inactivo.";
     return actionError(message, {

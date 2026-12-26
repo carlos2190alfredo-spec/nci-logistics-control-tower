@@ -18,6 +18,7 @@ export const metadata = { title: "Nuevo conductor", robots: { index: false } };
 const DRIVER_ERRORS: Record<string, string> = {
   datos: "Revise los datos: el nombre, el código (2 a 20 caracteres) y la licencia son obligatorios.",
   codigo: "Ya existe un conductor con ese código. Use otro.",
+  limite: "Su plan no admite más conductores activos. Marque alguno como inactivo o solicite ampliar el plan a NCI Automation.",
 };
 
 export default async function NewDriverPage({

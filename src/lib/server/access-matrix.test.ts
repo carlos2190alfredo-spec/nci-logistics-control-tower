@@ -55,6 +55,8 @@ vi.mock("@/lib/server/modules", () => ({
   isModuleEnabled: async () => false,
   requireModuleEnabled: async () => undefined,
   getEnabledModules: async () => [],
+  getModuleAccess: async () => ({ enabled: [], notInPlan: [] }),
+  isModuleNotInPlan: async () => false,
 }));
 
 const CODES: Record<string, TenantRole> = {

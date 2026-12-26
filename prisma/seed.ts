@@ -190,14 +190,6 @@ async function main() {
       },
     });
     await prisma.tenantSettings.upsert({ where: { tenantId: tenant.id }, update: {}, create: { tenantId: tenant.id } });
-    for (const key of ["portal", "driver_app", "notifications", "reports", "branding", "integrations"]) {
-      await prisma.tenantFeature.upsert({
-        where: { tenantId_key: { tenantId: tenant.id, key } },
-        update: { enabled: key !== "integrations" || tenantInput.slug === "panatruck-demo" },
-        create: { tenantId: tenant.id, key, enabled: key !== "integrations" || tenantInput.slug === "panatruck-demo" },
-      });
-    }
-
     const tenantOwner = users[tenantInput.owner];
     await prisma.tenantMembership.upsert({
       where: { tenantId_userId_role: { tenantId: tenant.id, userId: tenantOwner.id, role: "TENANT_OWNER" } },

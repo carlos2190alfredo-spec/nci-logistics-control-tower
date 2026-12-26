@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { isModuleEnabled } from "@/lib/server/modules";
+import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 import { getDb } from "@/lib/server/db";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom } from "@/lib/server/http-security";
@@ -20,6 +21,7 @@ export async function GET(
 ) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.view");
+  if (!(await hasPlanFeature(tenant.id, "reports"))) return new NextResponse(planFeatureMessage("reports"), { status: 403 });
   if (!(await isModuleEnabled(tenant.id, "compliance"))) return new NextResponse(null, { status: 404 });
 
   const rate = await enforceRateLimit({

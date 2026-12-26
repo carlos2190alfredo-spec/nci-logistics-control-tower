@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma";
+import { getPlanAccess } from "@/lib/server/plan-features";
 import { lockTenantForCreate, type Tx } from "@/lib/server/trip-creation";
 
 /**
@@ -8,9 +9,11 @@ import { lockTenantForCreate, type Tx } from "@/lib/server/trip-creation";
  * Módulo SIN "use server": un módulo "use server" solo puede exportar funciones async y cada export suyo
  * es un endpoint público.
  *
- * Qué se aplica y qué solo se muestra:
- * - Se APLICAN (`assertWithinPlanLimit`): vehículos y clientes, en altas por formulario y por CSV.
- * - Solo se MUESTRAN: usuarios, conductores y documentos (fuera de alcance de la Fase 1).
+ * Qué se aplica y qué solo se muestra (AUTZ-06, ADR-084):
+ * - Se APLICAN (`assertWithinPlanLimit`): vehículos y clientes (altas, reactivaciones y CSV) y usuarios y conductores
+ *   (altas, invitaciones y reactivaciones). De usuarios y conductores quedan eximidas las empresas de demostración y
+ *   las que tienen la concesión `grant.users` / `grant.drivers` (`plan-features.ts`).
+ * - Solo se AVISA: documentos. Nunca se bloquea una evidencia ni un comprobante de entrega.
  * Equipos, lugares y tipos de servicio no tienen campo de plan: su tope fijo vive en `catalog/limits.ts`.
  */
 
@@ -24,8 +27,20 @@ export type PlanLimits = {
   maxDocuments: number;
 };
 
+/** Recursos cuyo tope se hace cumplir. Los documentos solo avisan. */
+export type EnforcedPlanResource = Exclude<PlanResource, "documents">;
+
 /** Lo que necesita el mensaje al usuario; `PlanLimitError` lo cumple, así que se puede pasar tal cual. */
-export type PlanLimitDetails = { resource: PlanResource; max: number; used: number; adding: number; planName: string };
+export type PlanLimitDetails = {
+  resource: PlanResource;
+  max: number;
+  /** Cupos ocupados. En usuarios incluye las invitaciones pendientes. */
+  used: number;
+  adding: number;
+  planName: string;
+  /** Cuántos de `used` son invitaciones pendientes. */
+  pending?: number;
+};
 
 export type PlanUsage = {
   plan: PlanLimits & { name: string; code: string };
@@ -35,7 +50,7 @@ export type PlanUsage = {
 /** Delegados de Prisma que necesita este módulo: los cumplen `PrismaClient` y el cliente de una `tx`. */
 export type PlanUsageDb = Pick<
   Tx | PrismaClient,
-  "tenant" | "tenantMembership" | "driver" | "vehicle" | "customerAccount" | "document"
+  "tenant" | "tenantMembership" | "userInvitation" | "driver" | "vehicle" | "customerAccount" | "document"
 >;
 
 const PLAN_SELECT = {
@@ -92,14 +107,15 @@ function noun(resource: PlanResource, quantity: number): string {
  * - `import`: "La importación agregaría 40 clientes pero su plan Starter admite 6 y ya tiene 4. No se importó nada."
  */
 export function planLimitMessage(details: PlanLimitDetails, mode: "create" | "import" = "create"): string {
-  const { resource, max, used, adding } = details;
+  const { resource, max, used, adding, pending = 0 } = details;
   const plan = details.planName.trim() === "" ? "actual" : details.planName.trim();
   if (mode === "import") {
     return `La importación agregaría ${adding} ${noun(resource, adding)} pero su plan ${plan} admite ${max} y ya tiene ${used}. No se importó nada.`;
   }
+  const invitations = pending === 0 ? "" : ` (contando ${pending} ${pending === 1 ? "invitación pendiente" : "invitaciones pendientes"})`;
   return `Su plan ${plan} permite hasta ${max} ${noun(resource, max)} y ya tiene ${used} ${
     used === 1 ? "registrado" : "registrados"
-  }. Para agregar más, solicite ampliar el plan a NCI Automation.`;
+  }${invitations}. Para agregar más, solicite ampliar el plan a NCI Automation.`;
 }
 
 /**
@@ -112,6 +128,7 @@ export class PlanLimitError extends Error {
   readonly used: number;
   readonly adding: number;
   readonly planName: string;
+  readonly pending: number;
 
   constructor(details: PlanLimitDetails) {
     super(planLimitMessage(details));
@@ -121,13 +138,14 @@ export class PlanLimitError extends Error {
     this.used = details.used;
     this.adding = details.adding;
     this.planName = details.planName;
+    this.pending = details.pending ?? 0;
   }
 }
 
 /**
- * La definición única de "usado". Clientes y vehículos cuentan solo los activos: sin borrado, inactivar
- * es la única forma de liberar cupo ante un error de captura. Usuarios, conductores y documentos cuentan
- * todas las filas (como las barras de Configuración).
+ * La definición única de "usado". Clientes, vehículos, usuarios y conductores cuentan solo los activos: sin borrado,
+ * inactivar es la única forma de liberar cupo ante un error de captura (por eso reactivar vuelve a comprobarlo).
+ * Los documentos cuentan todas las filas.
  */
 function countUsed(db: PlanUsageDb, tenantId: string, resource: PlanResource): Promise<number> {
   switch (resource) {
@@ -136,9 +154,9 @@ function countUsed(db: PlanUsageDb, tenantId: string, resource: PlanResource): P
     case "vehicles":
       return db.vehicle.count({ where: { tenantId, status: { not: "INACTIVE" } } });
     case "users":
-      return db.tenantMembership.count({ where: { tenantId } });
+      return db.tenantMembership.count({ where: { tenantId, active: true } });
     case "drivers":
-      return db.driver.count({ where: { tenantId } });
+      return db.driver.count({ where: { tenantId, status: { not: "INACTIVE" } } });
     case "documents":
       return db.document.count({ where: { tenantId } });
   }
@@ -174,6 +192,18 @@ export async function getPlanUsage(db: PlanUsageDb, tenantId: string): Promise<P
   };
 }
 
+/** Invitaciones que aún se pueden aceptar: cada una tiene un cupo de usuario reservado. */
+function countPendingInvitations(db: PlanUsageDb, tenantId: string, ignoreEmail?: string): Promise<number> {
+  return db.userInvitation.count({
+    where: {
+      tenantId,
+      usedAt: null,
+      expiresAt: { gt: new Date() },
+      ...(ignoreEmail ? { email: { not: ignoreEmail } } : {}),
+    },
+  });
+}
+
 /**
  * Verifica que `adding` altas más caben en el plan, SIN carrera, y lanza `PlanLimitError` si no.
  *
@@ -182,22 +212,26 @@ export async function getPlanUsage(db: PlanUsageDb, tenantId: string): Promise<P
  * serializado), cuenta con la definición única y recién entonces decide. Dos altas simultáneas con un
  * solo cupo libre se turnan: la segunda ve la fila de la primera y es rechazada. El bloqueo dura hasta el
  * COMMIT, así que en importaciones largas conviene validar el CSV antes de abrir la transacción.
+ *
+ * `ignoreInvitationEmail`: al reenviar la invitación de un correo, la anterior no ocupa un segundo cupo.
  */
 export async function assertWithinPlanLimit(
   tx: Tx,
-  input: { tenantId: string; resource: "vehicles" | "customers"; adding: number },
+  input: { tenantId: string; resource: EnforcedPlanResource; adding: number; ignoreInvitationEmail?: string },
 ): Promise<void> {
   const { tenantId, resource, adding } = input;
-  if (resource !== "vehicles" && resource !== "customers") {
-    throw new RangeError("Solo se aplican límites de plan a vehículos y clientes.");
+  if (!["vehicles", "customers", "users", "drivers"].includes(resource)) {
+    throw new RangeError("Los documentos solo avisan: no se aplica límite de plan.");
   }
   if (!Number.isInteger(adding) || adding < 0) throw new RangeError("La cantidad a agregar debe ser un entero no negativo.");
 
   await lockTenantForCreate(tx, tenantId);
+  if ((resource === "users" || resource === "drivers") && (await getPlanAccess(tenantId, tx)).waives(resource)) return;
   const plan = await readPlan(tx, tenantId);
-  const used = await countUsed(tx, tenantId, resource);
+  const pending = resource === "users" ? await countPendingInvitations(tx, tenantId, input.ignoreInvitationEmail) : 0;
+  const used = (await countUsed(tx, tenantId, resource)) + pending;
   const max = planMaxFor(plan, resource);
   if (!evaluatePlanLimit({ used, adding, max }).ok) {
-    throw new PlanLimitError({ resource, max, used, adding, planName: plan.name });
+    throw new PlanLimitError({ resource, max, used, adding, planName: plan.name, pending });
   }
 }

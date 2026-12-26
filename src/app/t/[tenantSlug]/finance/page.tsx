@@ -24,7 +24,8 @@ import {
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantPermission } from "@/lib/server/auth";
-import { requireModuleEnabled } from "@/lib/server/modules";
+import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
+import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { getDb } from "@/lib/server/db";
 import { getTenantProfitability, MAX_PROFITABILITY_LINES } from "@/lib/server/finance-data";
 import { PERIOD_LABELS, periodInputFrom, periodSearchParams, resolvePeriod, type PeriodKey } from "@/lib/finance/period";
@@ -51,6 +52,9 @@ export default async function FinancePage({
 }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.finance.view");
+  if (await isModuleNotInPlan(tenant.id, "finance")) {
+    return <PlanNotIncludedScreen role={membership.role} tenant={tenant} title="Rentabilidad" userName={user.name} />;
+  }
   await requireModuleEnabled(tenant.id, "finance");
 
   // El periodo viene de la URL pero solo acota fechas: el tenant sale de la ruta y la sesión, nunca del navegador.

@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma";
 import type { NotificationChannel } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
+import { hasPlanFeature } from "@/lib/server/plan-features";
 import { trySendMail } from "@/lib/server/mail";
 import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 
@@ -20,13 +21,15 @@ type NotificationInput = {
  * negocio ya se confirmo, asi que nunca lanza: un fallo de correo deja la fila
  * en FAILED (con el motivo, sin secretos, en `metadata.deliveryError`) y la
  * accion que la origino continua. Devuelve `null` solo si la propia fila no se
- * pudo persistir o actualizar (se registra en el log).
+ * pudo persistir o actualizar (se registra en el log), o si el plan de la empresa no incluye avisos (AUTZ-06).
+ * Los correos de contraseña, verificación e invitación no pasan por aquí: nunca dependen del plan.
  */
 export async function sendLocalNotification(input: NotificationInput) {
   const db = getDb();
 
   let deliveryId: string;
   try {
+    if (!(await hasPlanFeature(input.tenantId, "notifications"))) return null;
     const delivery = await db.notificationDelivery.create({
       data: {
         tenantId: input.tenantId,

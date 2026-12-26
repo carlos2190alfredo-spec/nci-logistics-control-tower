@@ -20,6 +20,8 @@ import { hasActiveConsent } from "@/lib/domain/driver-position";
 import { formatPositionAge } from "@/lib/domain/live-location";
 import { getDriverLiveState } from "@/lib/server/live-location";
 import { getEnabledModules } from "@/lib/server/modules";
+import { hasPlanFeature } from "@/lib/server/plan-features";
+import { PlanNotIncludedNotice } from "@/components/tenant/plan-not-included";
 import {
   Alert,
   Card,
@@ -47,6 +49,27 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
   // Un DRIVER sin ficha vinculada no ve viajes: con `driverId: undefined` Prisma omitiria el filtro
   // y le mostraria todos los viajes activos del tenant.
   const unlinkedDriver = membership.role === "DRIVER" && !driver;
+  if (!(await hasPlanFeature(tenant.id, "driver_app"))) {
+    // Sin app del conductor en el plan (AUTZ-06): no se muestran viajes, pero la cola del teléfono sigue montada para
+    // que lo que ya estaba pendiente (estados, incidencias, fotos) llegue a la empresa.
+    const owner = { userId: user.id, tenantId: tenant.id, tenantSlug, driverId: driver?.id ?? null };
+    return (
+      <OfflineProvider owner={owner}>
+        <DriverShell
+          logoutSlot={<LogoutGuard owner={owner} />}
+          tenantName={tenant.name}
+          title={`${tenant.name} - App Conductor`}
+          user={{ name: user.name }}
+        >
+          <div className="anim-page grid gap-4">
+            <SyncStatus />
+            <PendingActionsPanel />
+            <PlanNotIncludedNotice title="App del conductor" />
+          </div>
+        </DriverShell>
+      </OfflineProvider>
+    );
+  }
   // Antes de leer los viajes: lo que el servidor confirme después de este momento no está en esta pantalla.
   const renderedAt = new Date().toISOString();
   const trips = unlinkedDriver ? [] : await db.trip.findMany({

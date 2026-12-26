@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Prisma, TenantRole } from "@/generated/prisma";
 import { ErrorCodes } from "@/lib/server/errors";
+import { assertWithinPlanLimit, PlanLimitError } from "@/lib/server/plan-limits";
 import { isCustomerMessagePending, publishesCustomerMessage } from "@/lib/domain/incident-followup";
 import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
@@ -108,6 +109,14 @@ const createDriverHandler: SyncHandler = async (ctx, formData, tx) => {
     license: formData.get("license"),
     phone: formData.get("phone")?.toString()?.trim() || undefined,
   });
+
+  // AUTZ-06: la cola sin conexión no es una puerta trasera al límite de conductores del plan.
+  try {
+    await assertWithinPlanLimit(tx, { tenantId: ctx.tenantId, resource: "drivers", adding: 1 });
+  } catch (error) {
+    if (error instanceof PlanLimitError) return { ok: false, errorCode: ErrorCodes.PLAN_LIMIT, retryable: false };
+    throw error;
+  }
 
   const driver = await tx.driver.create({
     data: {

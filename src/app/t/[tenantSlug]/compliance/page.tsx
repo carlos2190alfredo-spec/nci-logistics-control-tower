@@ -24,6 +24,7 @@ import {
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
+import { hasPlanFeature } from "@/lib/server/plan-features";
 import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
 import { parsePagination } from "@/lib/pagination/parse";
 import {
@@ -66,6 +67,7 @@ export default async function CompliancePage({
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.view");
   await requireModuleEnabled(tenant.id, "compliance");
+  const pdfIncluded = await hasPlanFeature(tenant.id, "reports");
 
   const canManage = hasPermission(membership.role, "tenant.compliance.manage");
   const canApproveExceptions = hasPermission(membership.role, "tenant.exceptions.approve");
@@ -101,14 +103,18 @@ export default async function CompliancePage({
       <div className="anim-page grid gap-6">
         <PageHeader
           actions={
-            <a
-              className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
-              download
-              href={`/api/t/${tenantSlug}/compliance/report.pdf`}
-            >
-              <FileWarning aria-hidden className="size-4" />
-              Reporte PDF
-            </a>
+            pdfIncluded ? (
+              <a
+                className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+                download
+                href={`/api/t/${tenantSlug}/compliance/report.pdf`}
+              >
+                <FileWarning aria-hidden className="size-4" />
+                Reporte PDF
+              </a>
+            ) : (
+              <span className="text-sm text-muted-foreground">Reporte PDF: no incluido en su plan</span>
+            )
           }
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },

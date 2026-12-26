@@ -24,7 +24,8 @@ import {
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getFinancialLines } from "@/lib/server/finance-data";
 import { voidFinancialEntryAction } from "@/lib/server/finance-actions";
-import { requireModuleEnabled } from "@/lib/server/modules";
+import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
+import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { financeLineNotices } from "@/lib/ui/billing-notices";
 import { financialCategoryLabel } from "@/lib/ui/finance";
@@ -52,6 +53,9 @@ export default async function FinanceLinesPage({
     tenantSlug,
     "tenant.finance.manage",
   );
+  if (await isModuleNotInPlan(tenant.id, "finance")) {
+    return <PlanNotIncludedScreen role={membership.role} tenant={tenant} title="Rentabilidad" userName={user.name} />;
+  }
   await requireModuleEnabled(tenant.id, "finance");
   const canManage = hasPermission(membership.role, "tenant.finance.manage");
   const pg = parsePagination(sp, {

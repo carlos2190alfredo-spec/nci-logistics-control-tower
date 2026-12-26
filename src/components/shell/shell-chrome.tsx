@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Ellipsis, Menu, PanelLeftClose, PanelLeftOpen, Shield, X } from "lucide-react";
+import { Ellipsis, Lock, Menu, PanelLeftClose, PanelLeftOpen, Shield, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/ui/brand";
 import { GlobalSearch } from "@/components/shell/global-search";
 import { OfflineQueueBadge } from "@/components/offline/offline-queue-badge";
 import { ShellLogout } from "@/components/offline/shell-logout";
-import { useEnabledModules } from "@/components/shell/tenant-modules";
+import { useTenantModules } from "@/components/shell/tenant-modules";
 import type { OptionalModuleKey } from "@/lib/modules";
 
 export type ShellNavItem = {
@@ -19,6 +19,8 @@ export type ShellNavItem = {
   exact?: boolean;
   /** Módulo opcional (ADR-039): el ítem se oculta si el tenant lo tiene apagado. */
   module?: OptionalModuleKey;
+  /** Lo pone el menú: el plan no incluye el módulo (AUTZ-06). Se muestra marcado y su pantalla lo explica. */
+  notInPlan?: boolean;
   /**
    * Pestaña propia en la barra inferior móvil (ADR-080), para menús de una sola pantalla como el portal, donde las
    * secciones son anclas. Si algún ítem la declara, la barra sale de los ítems y no de los grupos.
@@ -125,14 +127,21 @@ function revealActiveItem(scrollBox: HTMLElement | null) {
   scrollBox.scrollTop += item.top - box.top - (box.height - item.height) / 2;
 }
 
-/** Grupos visibles: oculta los ítems de módulos opcionales apagados y los grupos que quedan vacíos. */
+/**
+ * Grupos visibles: oculta los ítems de módulos opcionales apagados y los grupos que quedan vacíos; los de módulos que
+ * el plan no incluye se quedan, marcados.
+ */
 function useVisibleGroups(allGroups: ShellNavGroup[]) {
-  const enabledModules = useEnabledModules();
-  return enabledModules
-    ? allGroups
-        .map((group) => ({ ...group, items: group.items.filter((item) => !item.module || enabledModules.has(item.module)) }))
-        .filter((group) => group.items.length > 0)
-    : allGroups;
+  const modules = useTenantModules();
+  if (!modules) return allGroups;
+  return allGroups
+    .map((group) => ({
+      ...group,
+      items: group.items
+        .filter((item) => !item.module || modules.enabled.has(item.module) || modules.notInPlan.has(item.module))
+        .map((item) => (item.module && modules.notInPlan.has(item.module) ? { ...item, notInPlan: true } : item)),
+    }))
+    .filter((group) => group.items.length > 0);
 }
 
 /**
@@ -224,11 +233,17 @@ function NavLinks({
                 href={item.href}
                 key={item.href + item.label}
                 onClick={onNavigate}
-                title={collapsed ? item.label : undefined}
+                title={item.notInPlan ? `${item.label}: no incluido en su plan` : collapsed ? item.label : undefined}
               >
                 {active ? <span aria-hidden className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-nav-active" /> : null}
                 {item.icon ? <span aria-hidden className="shrink-0 [&>svg]:size-4.5">{item.icon}</span> : null}
                 {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
+                {item.notInPlan ? (
+                  <>
+                    <Lock aria-hidden className={cn("size-3.5 shrink-0", collapsed ? "absolute right-1 top-1 size-2.5" : "ml-auto")} />
+                    <span className="sr-only">(no incluido en su plan)</span>
+                  </>
+                ) : null}
               </Link>
             );
           })}

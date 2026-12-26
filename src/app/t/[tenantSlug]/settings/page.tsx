@@ -7,8 +7,10 @@ import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { ModulesCard } from "@/components/tenant/modules-card";
 import { getDb } from "@/lib/server/db";
-import { featureDisplayName, moduleFeatureKey, OPTIONAL_MODULE_KEYS } from "@/lib/modules";
+import { OPTIONAL_MODULE_KEYS } from "@/lib/modules";
 import { isModuleLocked, resolveAvailableModules } from "@/lib/server/modules";
+import { PLAN_FEATURE_LABEL, PLAN_FEATURES, readTenantPlan } from "@/lib/server/plan-features";
+import { getPlanUsage } from "@/lib/server/plan-limits";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Configuración" };
@@ -51,22 +53,22 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
   const db = getDb();
-  const fullTenant = await db.tenant.findUniqueOrThrow({
-    where: { id: tenant.id },
-    include: {
-      branding: true,
-      settings: true,
-      plan: true,
-      features: true,
-      _count: { select: { memberships: true, drivers: true, vehicles: true, customers: true, documents: true } },
-    },
-  });
+  const [fullTenant, { features, access }, { usage }] = await Promise.all([
+    db.tenant.findUniqueOrThrow({
+      where: { id: tenant.id },
+      include: { branding: true, settings: true, plan: true },
+    }),
+    readTenantPlan(tenant.id, db),
+    getPlanUsage(db, tenant.id),
+  ]);
   const basePath = `/t/${tenantSlug}`;
-  // Los módulos opcionales tienen su propia tarjeta («Módulos»); aquí solo van las funciones del plan.
-  const moduleKeys = new Set<string>(OPTIONAL_MODULE_KEYS.map(moduleFeatureKey));
-  const planFeatures = fullTenant.features.filter(
-    (feature) => !moduleKeys.has(feature.key) && (INTEGRATIONS_AVAILABLE || feature.key !== "integrations"),
-  );
+  // Los módulos opcionales tienen su propia tarjeta («Módulos»); aquí solo van las funciones del plan, leídas del plan
+  // actual (AUTZ-06) y no de las copias que se hacían al crear la empresa.
+  const planFeatures = [
+    ...PLAN_FEATURES.map((feature) => ({ key: feature, label: PLAN_FEATURE_LABEL[feature], included: access.has(feature) })),
+    ...(INTEGRATIONS_AVAILABLE ? [{ key: "integrations", label: "Integraciones", included: fullTenant.plan.integrationsEnabled }] : []),
+  ];
+  const atDocumentLimit = usage.documents >= fullTenant.plan.maxDocuments;
 
   return (
     <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
@@ -125,16 +127,25 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
                 title="Plan y límites"
               />
               <div className="mt-4 grid gap-4">
-                <UsageBar label="Usuarios" max={fullTenant.plan.maxUsers} used={fullTenant._count.memberships} />
-                <UsageBar label="Conductores" max={fullTenant.plan.maxDrivers} used={fullTenant._count.drivers} />
-                <UsageBar label="Vehículos" max={fullTenant.plan.maxVehicles} used={fullTenant._count.vehicles} />
-                <UsageBar label="Clientes" max={fullTenant.plan.maxCustomers} used={fullTenant._count.customers} />
-                <UsageBar label="Documentos" max={fullTenant.plan.maxDocuments} used={fullTenant._count.documents} />
+                <UsageBar label="Usuarios activos" max={fullTenant.plan.maxUsers} used={usage.users} />
+                <UsageBar label="Conductores activos" max={fullTenant.plan.maxDrivers} used={usage.drivers} />
+                <UsageBar label="Vehículos activos" max={fullTenant.plan.maxVehicles} used={usage.vehicles} />
+                <UsageBar label="Clientes activos" max={fullTenant.plan.maxCustomers} used={usage.customers} />
+                <UsageBar label="Documentos" max={fullTenant.plan.maxDocuments} used={usage.documents} />
+                {access.waives("users") && access.waives("drivers") ? (
+                  <p className="text-xs text-muted-foreground">A su empresa no se le aplica el límite de usuarios ni de conductores.</p>
+                ) : null}
+                {atDocumentLimit ? (
+                  <p className="text-sm text-warning-strong" data-testid="document-limit-warning">
+                    Alcanzó el número de documentos de su plan. No se bloquea nada; para ampliarlo, escriba a NCI Automation.
+                  </p>
+                ) : null}
               </div>
             </Card>
 
             <ModulesCard
-              enabled={resolveAvailableModules(fullTenant.features)}
+              enabled={resolveAvailableModules(features, access.excludedModules)}
+              notInPlan={access.excludedModules}
               locked={OPTIONAL_MODULE_KEYS.filter(isModuleLocked)}
               tenantSlug={tenantSlug}
             />
@@ -143,8 +154,8 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
               <CardHeader description="Funciones incluidas en el plan contratado." icon={<ToggleRight />} title="Funciones" />
               <div className="mt-4 flex flex-wrap gap-2">
                 {planFeatures.map((feature) => (
-                  <Badge key={feature.id} tone={feature.enabled ? "success" : "neutral"}>
-                    {featureDisplayName(feature.key)}: {feature.enabled ? "Activa" : "Inactiva"}
+                  <Badge key={feature.key} tone={feature.included ? "success" : "neutral"}>
+                    {feature.label}: {feature.included ? "Incluida" : "No incluida en su plan"}
                   </Badge>
                 ))}
               </div>

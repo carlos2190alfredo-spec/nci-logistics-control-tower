@@ -23,7 +23,8 @@ import {
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantPermission } from "@/lib/server/auth";
-import { requireModuleEnabled } from "@/lib/server/modules";
+import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
+import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { getContainersPage } from "@/lib/server/container-data";
 import { parsePagination } from "@/lib/pagination/parse";
 import { createContainerAction } from "@/lib/server/container-actions";
@@ -54,6 +55,9 @@ export default async function ContainersPage({
 }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.view");
+  if (await isModuleNotInPlan(tenant.id, "containers")) {
+    return <PlanNotIncludedScreen role={membership.role} tenant={tenant} title="Contenedores" userName={user.name} />;
+  }
   await requireModuleEnabled(tenant.id, "containers");
 
   const { rows: containers, counts, total, page, pageCount, pageSize } = await getContainersPage(

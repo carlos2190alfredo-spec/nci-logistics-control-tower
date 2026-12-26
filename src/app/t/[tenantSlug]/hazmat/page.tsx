@@ -23,7 +23,8 @@ import {
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
 import { requireTenantPermission } from "@/lib/server/auth";
-import { requireModuleEnabled } from "@/lib/server/modules";
+import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
+import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { getHazmatPage } from "@/lib/server/hazmat-data";
 import { parsePagination } from "@/lib/pagination/parse";
 import { createHazmatShipmentAction } from "@/lib/server/hazmat-actions";
@@ -51,6 +52,9 @@ export default async function HazmatPage({
 }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.hazmat.view");
+  if (await isModuleNotInPlan(tenant.id, "hazmat")) {
+    return <PlanNotIncludedScreen role={membership.role} tenant={tenant} title="Combustible / Hazmat" userName={user.name} />;
+  }
   await requireModuleEnabled(tenant.id, "hazmat");
 
   const { rows: shipments, counts, total, page, pageCount, pageSize } = await getHazmatPage(

@@ -34,7 +34,8 @@ import {
 import { buttonStyles } from "@/components/ui/button-styles";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { featureDisplayName } from "@/lib/modules";
+import { OPTIONAL_MODULES, resolveEnabledModules } from "@/lib/modules";
+import { PLAN_FEATURE_LABEL, PLAN_FEATURES, resolvePlanAccess } from "@/lib/server/plan-features";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { auditActionLabel, auditEntityLabel } from "@/lib/ui/audit-labels";
 import {
@@ -102,6 +103,8 @@ export default async function TenantDetailPage({
   ]);
 
   const isSuperAdmin = user.platformRole === "PLATFORM_SUPER_ADMIN";
+  const access = resolvePlanAccess(tenant);
+  const enabledModules = new Set(resolveEnabledModules(tenant.features));
 
   const fmt = (d: Date | null | undefined) =>
     d ? formatDay(d) : "—";
@@ -213,9 +216,16 @@ export default async function TenantDetailPage({
                 <DItem label="Max documentos" value={String(tenant.plan.maxDocuments)} />
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
-                {tenant.features.map((f) => (
-                  <Badge key={f.id} tone={f.enabled ? "success" : "neutral"}>
-                    {featureDisplayName(f.key)}: {f.enabled ? "Sí" : "No"}
+                {PLAN_FEATURES.map((feature) => (
+                  <Badge key={feature} tone={access.has(feature) ? "success" : "neutral"}>
+                    {PLAN_FEATURE_LABEL[feature]}: {access.has(feature) ? "Sí" : "No"}
+                  </Badge>
+                ))}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {OPTIONAL_MODULES.map((module) => (
+                  <Badge key={module.key} tone={enabledModules.has(module.key) && !access.excludedModules.includes(module.key) ? "success" : "neutral"}>
+                    Módulo {module.label}: {access.excludedModules.includes(module.key) ? "Fuera del plan" : enabledModules.has(module.key) ? "Encendido" : "Apagado"}
                   </Badge>
                 ))}
               </div>
@@ -270,6 +280,13 @@ export default async function TenantDetailPage({
                       <option value="ENTERPRISE">Enterprise</option>
                     </SelectField>
                     <SubmitButton variant="secondary">Aplicar plan</SubmitButton>
+                    {access.isDemo || access.hasGrants ? (
+                      <p className="text-xs text-muted-foreground">
+                        {access.isDemo
+                          ? "Empresa de demostración: tiene todas las funciones con cualquier plan."
+                          : "Esta empresa conserva las funciones que tenía antes de aplicar los planes: un cambio de plan no se las quita."}
+                      </p>
+                    ) : null}
                   </ActionForm>
                 </div>
               </Card>

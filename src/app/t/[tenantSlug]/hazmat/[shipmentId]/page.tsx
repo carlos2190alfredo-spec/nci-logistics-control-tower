@@ -15,7 +15,8 @@ import {
   ActionForm,
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
-import { requireModuleEnabled } from "@/lib/server/modules";
+import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
+import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { getHazmatShipment, computeHazmatReadiness } from "@/lib/server/hazmat-data";
 import {
   approveHazmatDispatchAction,
@@ -49,6 +50,9 @@ export default async function HazmatDetailPage({
   const { tenantSlug, shipmentId } = await params;
   if (!isUuid(shipmentId)) notFound();
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.hazmat.view");
+  if (await isModuleNotInPlan(tenant.id, "hazmat")) {
+    return <PlanNotIncludedScreen role={membership.role} tenant={tenant} title="Combustible / Hazmat" userName={user.name} />;
+  }
   await requireModuleEnabled(tenant.id, "hazmat");
 
   const shipment = await getHazmatShipment(tenant.id, shipmentId);

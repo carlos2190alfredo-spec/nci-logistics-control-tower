@@ -17,6 +17,7 @@ export const ErrorCodes = {
   SYNC_REJECTED: "SYNC_REJECTED",
   ORIGIN_MISMATCH: "ORIGIN_MISMATCH",
   PAYLOAD_TAMPERED: "PAYLOAD_TAMPERED",
+  PLAN_LIMIT: "PLAN_LIMIT",
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
@@ -35,4 +36,5 @@ export const errorMessages: Record<ErrorCode, string> = {
   SYNC_REJECTED: "Acción rechazada.",
   ORIGIN_MISMATCH: "Origen no permitido.",
   PAYLOAD_TAMPERED: "El contenido de la solicitud fue alterado.",
+  PLAN_LIMIT: "Su plan no admite más. Solicite ampliarlo a NCI Automation.",
 };

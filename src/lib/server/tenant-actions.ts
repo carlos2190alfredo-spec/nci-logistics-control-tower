@@ -104,16 +104,8 @@ export async function createTenantFullAction(_previous: ActionResult, formData: 
           activatedAt: new Date(),
           branding: { create: { wordmark: parsed.name, supportMail: initialSupportMail({ contactEmail: parsed.contactEmail, ownerEmail: ownerEmailNorm }), footerText: "Tecnología desarrollada por NCI Automation" } },
           settings: { create: {} },
-          features: {
-            create: [
-              { key: "portal", enabled: plan.portalEnabled },
-              { key: "driver_app", enabled: plan.driverAppEnabled },
-              { key: "notifications", enabled: plan.notificationsEnabled },
-              { key: "reports", enabled: plan.reportsEnabled },
-              { key: "integrations", enabled: plan.integrationsEnabled },
-            ...newTenantModuleFeatureRows(),
-            ],
-          },
+          // Las funciones del plan no se copian aquí: se leen siempre del plan actual (AUTZ-06, `plan-features.ts`).
+          features: { create: newTenantModuleFeatureRows() },
         },
       });
 

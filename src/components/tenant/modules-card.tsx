@@ -12,11 +12,14 @@ export function ModulesCard({
   tenantSlug,
   enabled,
   locked = [],
+  notInPlan = [],
 }: {
   tenantSlug: string;
   enabled: OptionalModuleKey[];
   /** Módulos que este despliegue no permite encender todavía (p. ej. pendientes de revisión legal). */
   locked?: OptionalModuleKey[];
+  /** Módulos que el plan de la empresa no incluye (AUTZ-06). */
+  notInPlan?: OptionalModuleKey[];
 }) {
   const on = new Set(enabled);
   const action = setTenantModuleAction.bind(null, tenantSlug);
@@ -31,11 +34,13 @@ export function ModulesCard({
         {OPTIONAL_MODULES.map((module) => {
           const isOn = on.has(module.key);
           const isLocked = locked.includes(module.key);
+          const excluded = notInPlan.includes(module.key);
           return (
             <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3" key={module.key}>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground">
-                  {module.label} <Badge tone={isOn ? "success" : "neutral"}>{isOn ? "Activo" : "Apagado"}</Badge>
+                  {module.label}{" "}
+                  <Badge tone={isOn ? "success" : "neutral"}>{excluded ? "No incluido en su plan" : isOn ? "Activo" : "Apagado"}</Badge>
                 </p>
                 <p className="text-xs text-muted-foreground">{module.description}</p>
                 {isLocked ? (
@@ -44,7 +49,7 @@ export function ModulesCard({
                   </p>
                 ) : null}
               </div>
-              {isLocked ? null : <ActionForm action={action} className="shrink-0">
+              {isLocked || excluded ? null : <ActionForm action={action} className="shrink-0">
                 <input name="module" type="hidden" value={module.key} />
                 <input name="enabled" type="hidden" value={isOn ? "false" : "true"} />
                 <button
