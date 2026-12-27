@@ -1,4 +1,4 @@
-import { ShieldCheck, TriangleAlert, FileWarning, Plus } from "lucide-react";
+import { ShieldCheck, TriangleAlert, FileWarning, Pencil, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
   Card,
@@ -30,6 +30,7 @@ import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
 import { parsePagination } from "@/lib/pagination/parse";
 import {
   createComplianceDocumentAction,
+  updateComplianceDocumentAction,
   verifyComplianceDocumentAction,
 } from "@/lib/server/compliance-actions";
 import {
@@ -50,6 +51,10 @@ import {
   complianceStatusTone,
 } from "@/lib/ui/compliance";
 import { formatDateShort, formatEventDay } from "@/lib/utils";
+import { eventDay } from "@/lib/datetime";
+import { isUuid } from "@/lib/ids";
+import Link from "next/link";
+import type { ComplianceDocument } from "@/generated/prisma";
 
 export const metadata = { title: "Cumplimiento" };
 
@@ -57,6 +62,43 @@ export const dynamic = "force-dynamic";
 
 const ENTITY_OPTIONS = Object.entries(complianceEntityLabel);
 const SEVERITY_OPTIONS = Object.entries(complianceSeverityLabel);
+
+/** Datos de un documento, iguales al registrarlo y al editarlo. */
+function DocumentFields({ doc }: { doc?: ComplianceDocument }) {
+  return (
+    <>
+      <SelectField defaultValue={doc?.entityType} label="Tipo de entidad" name="entityType">
+        {ENTITY_OPTIONS.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </SelectField>
+      <Field defaultValue={doc?.entityId} help="Conductor o equipo: su código. Vehículo: código o placa." label="Entidad" name="entityId" placeholder="DRV-001" required />
+      <Field defaultValue={doc?.documentType} label="Tipo de documento" name="documentType" placeholder="Licencia, PPC, Seguro…" required />
+      <Field defaultValue={doc?.name} label="Nombre" name="name" placeholder="Licencia categoría C" required />
+      <Field defaultValue={doc?.number ?? ""} label="Número" name="number" placeholder="LC-123456" required={false} />
+      <Field defaultValue={doc?.issuingAuthority ?? ""} label="Autoridad emisora" name="issuingAuthority" placeholder="ATTT" required={false} />
+      <Field defaultValue={doc?.holder ?? ""} label="Titular" name="holder" placeholder="Pedro Martínez" required={false} />
+      <Field defaultValue={doc?.issuedAt ? eventDay(doc.issuedAt) : ""} label="Fecha de emisión" name="issuedAt" required={false} type="date" />
+      <Field defaultValue={doc?.expiresAt ? eventDay(doc.expiresAt) : ""} label="Fecha de vencimiento" name="expiresAt" required={false} type="date" />
+      <SelectField defaultValue={doc?.criticality} label="Criticidad" name="criticality">
+        {SEVERITY_OPTIONS.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </SelectField>
+      <label className="flex items-center gap-2 self-end text-sm text-foreground">
+        <input className="size-4 rounded border-border accent-primary" defaultChecked={doc?.blocksDispatch} name="blocksDispatch" type="checkbox" />
+        Bloquea el despacho si vence
+      </label>
+      <div className="sm:col-span-2">
+        <TextArea defaultValue={doc?.notes ?? ""} label="Observaciones" name="notes" />
+      </div>
+    </>
+  );
+}
 
 export default async function CompliancePage({
   params,
@@ -79,7 +121,13 @@ export default async function CompliancePage({
     where: { tenantId: tenant.id, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     orderBy: [{ approvedAt: "desc" }],
   });
-  const overview = await getCompliancePage(tenant.id, parsePagination(await searchParams).page);
+  const query = await searchParams;
+  const overview = await getCompliancePage(tenant.id, parsePagination(query).page);
+  // El documento que se edita se busca siempre dentro de la empresa.
+  const editing =
+    canManage && typeof query.editar === "string" && isUuid(query.editar)
+      ? await getDb().complianceDocument.findFirst({ where: { id: query.editar, tenantId: tenant.id } })
+      : null;
   const canVerify = hasPermission(membership.role, "tenant.compliance.verify");
   const decisionsFor = (doc: (typeof overview.rows)[number]) => {
     if (doc.status === "REEMPLAZADO" || doc.status === "NO_APLICABLE") return [];
@@ -179,40 +227,38 @@ export default async function CompliancePage({
               action={createComplianceDocumentAction.bind(null, tenantSlug)}
               className="grid gap-3 sm:grid-cols-2"
             >
-              <SelectField label="Tipo de entidad" name="entityType">
-                {ENTITY_OPTIONS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </SelectField>
-              <Field help="Conductor o equipo: su código. Vehículo: código o placa." label="Entidad" name="entityId" placeholder="DRV-001" required />
-              <Field label="Tipo de documento" name="documentType" placeholder="Licencia, PPC, Seguro…" required />
-              <Field label="Nombre" name="name" placeholder="Licencia categoría C" required />
-              <Field label="Número" name="number" placeholder="LC-123456" required={false} />
-              <Field label="Autoridad emisora" name="issuingAuthority" placeholder="ATTT" required={false} />
-              <Field label="Titular" name="holder" placeholder="Pedro Martínez" required={false} />
-              <Field label="Fecha de emisión" name="issuedAt" required={false} type="date" />
-              <Field label="Fecha de vencimiento" name="expiresAt" required={false} type="date" />
-              <SelectField label="Criticidad" name="criticality">
-                {SEVERITY_OPTIONS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </SelectField>
-              <label className="flex items-center gap-2 self-end text-sm text-foreground">
-                <input className="size-4 rounded border-border accent-primary" name="blocksDispatch" type="checkbox" />
-                Bloquea el despacho si vence
-              </label>
-              <div className="sm:col-span-2">
-                <TextArea label="Observaciones" name="notes" />
-              </div>
+              <DocumentFields />
               <div className="sm:col-span-2">
                 <SubmitButton>Registrar documento</SubmitButton>
               </div>
             </ServerForm>
           </Collapsible>
+        ) : null}
+
+        {editing && editing.status !== "REEMPLAZADO" ? (
+          <Card>
+            <CardHeader
+              description="Un documento verificado vuelve a Pendiente al guardar cambios."
+              icon={<Pencil />}
+              title={`Editar: ${editing.name}`}
+            />
+            <ServerForm
+              action={updateComplianceDocumentAction.bind(null, tenantSlug)}
+              className="mt-4 grid gap-3 sm:grid-cols-2"
+              key={editing.id}
+              resetOnSuccess={false}
+              testId="compliance-edit"
+            >
+              <input name="documentId" type="hidden" value={editing.id} />
+              <DocumentFields doc={editing} />
+              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                <SubmitButton>Guardar cambios</SubmitButton>
+                <Link className="text-sm font-semibold text-primary hover:underline" href={`/t/${tenantSlug}/compliance?page=${overview.page}`}>
+                  Cerrar
+                </Link>
+              </div>
+            </ServerForm>
+          </Card>
         ) : null}
 
         <Card>
@@ -241,6 +287,15 @@ export default async function CompliancePage({
                       <TableCell>
                         <span className="font-medium text-foreground">{doc.name}</span>
                         <span className="block text-xs text-muted-foreground">{doc.documentType}</span>
+                        {canManage && doc.status !== "REEMPLAZADO" ? (
+                          <Link
+                            aria-label={`Editar ${doc.name}`}
+                            className="text-xs font-semibold text-primary hover:underline"
+                            href={`/t/${tenantSlug}/compliance?page=${overview.page}&editar=${doc.id}`}
+                          >
+                            Editar
+                          </Link>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <StatusBadge

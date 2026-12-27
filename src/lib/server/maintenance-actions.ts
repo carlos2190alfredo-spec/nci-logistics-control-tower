@@ -1,6 +1,8 @@
 "use server";
 
 import { toRecordId } from "@/lib/ids";
+import { eventDay } from "@/lib/datetime";
+import { optionalText, requiredText } from "@/lib/server/form-schemas";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -123,6 +125,71 @@ export async function createMaintenanceOrderAction(
       ? `Orden registrada para ${resolved.code} (se encontró por la placa ${wanted}).`
       : `Orden registrada para ${resolved.code}.`,
   );
+}
+
+const updateSchema = z.object({
+  orderId: z.string().uuid(),
+  description: requiredText("la descripción del trabajo", 2, 500),
+  provider: optionalText("el proveedor", 120),
+  scheduledAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Revise la fecha programada.").optional(),
+});
+
+/** Corrige descripción, proveedor y fecha programada de una orden abierta; las cerradas son historial. */
+export async function updateMaintenanceOrderAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.manage");
+  await requireModuleEnabled(tenant.id, "maintenance");
+  if (!hasPermission(membership.role, "tenant.maintenance.manage")) return actionError("Su rol no puede editar órdenes de mantenimiento.");
+
+  formData.set("orderId", toRecordId(formData.get("orderId")));
+  const form = parseForm(updateSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
+
+  const db = getDb();
+  const order = await db.maintenanceOrder.findFirst({
+    where: { id: parsed.orderId, tenantId: tenant.id },
+    select: { id: true, status: true, description: true, provider: true, scheduledAt: true },
+  });
+  if (!order) return actionError("La orden no existe en su empresa.");
+  const closed = "La orden ya está completada o cancelada: no admite cambios.";
+  if (order.status !== "PROGRAMADO" && order.status !== "EN_PROGRESO") return actionError(closed);
+
+  const data = {
+    description: parsed.description,
+    provider: parsed.provider ?? null,
+    scheduledAt:
+      order.scheduledAt && eventDay(order.scheduledAt) === parsed.scheduledAt ? order.scheduledAt : parseDate(parsed.scheduledAt),
+  };
+  const comparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
+  const changed = (Object.keys(data) as (keyof typeof data)[]).filter((key) => comparable(order[key]) !== comparable(data[key]));
+  if (changed.length === 0) return actionOk("No había cambios.");
+
+  const saved = await db.$transaction(async (tx) => {
+    const result = await tx.maintenanceOrder.updateMany({
+      where: { id: order.id, tenantId: tenant.id, status: order.status },
+      data,
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "maintenance.update",
+      entity: "MaintenanceOrder",
+      entityId: order.id,
+      before: Object.fromEntries(changed.map((key) => [key, order[key]])),
+      after: Object.fromEntries(changed.map((key) => [key, data[key]])),
+    }, tx);
+    return true;
+  });
+  if (!saved) return actionError("La orden cambió mientras la editaba. Recargue la página.");
+
+  revalidatePath(`/t/${tenantSlug}/maintenance`);
+  return actionOk("Orden actualizada.");
 }
 
 const transitionSchema = z.object({

@@ -18,6 +18,9 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
 import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { getHazmatShipment, computeHazmatReadiness } from "@/lib/server/hazmat-data";
+import { CustomerTripFields } from "@/components/tenant/customer-trip-fields";
+import { getCustomerTripOptions } from "@/lib/server/customer-trip-link";
+import { getDb } from "@/lib/server/db";
 import {
   approveHazmatDispatchAction,
   refreshHazmatComplianceAction,
@@ -62,6 +65,15 @@ export default async function HazmatDetailPage({
   const canManage = hasPermission(membership.role, "tenant.hazmat.manage");
   const canApprove = hasPermission(membership.role, "tenant.hazmat.approve");
   const nextStates = nextHazmatStatuses(shipment.status);
+  const editOptions = canManage && hazmatEditable(shipment.status) ? await getCustomerTripOptions(tenant.id, shipment) : null;
+  const [linkedCustomer, linkedTrip] = await Promise.all([
+    shipment.customerAccountId
+      ? getDb().customerAccount.findFirst({ where: { id: shipment.customerAccountId, tenantId: tenant.id }, select: { name: true } })
+      : null,
+    shipment.tripId
+      ? getDb().trip.findFirst({ where: { id: shipment.tripId, tenantId: tenant.id }, select: { reference: true } })
+      : null,
+  ]);
 
   const allRequirements = [...readiness.satisfied, ...readiness.observations, ...readiness.blockingIssues];
 
@@ -90,6 +102,8 @@ export default async function HazmatDetailPage({
               <CardHeader description="Datos de la orden." icon={<Flame />} title="Detalle" />
               <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                 {[
+                  ["Cliente", linkedCustomer?.name ?? null],
+                  ["Viaje", linkedTrip?.reference ?? null],
                   ["Propietario de carga", shipment.cargoOwner],
                   ["Punto de carga", shipment.loadPoint],
                   ["Punto de entrega", shipment.deliveryPoint],
@@ -109,7 +123,7 @@ export default async function HazmatDetailPage({
                   </div>
                 ))}
               </dl>
-              {canManage && hazmatEditable(shipment.status) ? (
+              {editOptions ? (
                 <Collapsible className="mt-4" summary="Editar orden" tone="default">
                   <ServerForm
                     action={updateHazmatShipmentAction.bind(null, tenantSlug)}
@@ -117,6 +131,21 @@ export default async function HazmatDetailPage({
                     resetOnSuccess={false}
                   >
                     <input name="shipmentId" type="hidden" value={shipment.id} />
+                    <Field defaultValue={shipment.productName} key={`productName:${shipment.productName}`} label="Producto" name="productName" />
+                    <Field defaultValue={shipment.unNumber ?? ""} key={`unNumber:${shipment.unNumber ?? ""}`} label="Número ONU" name="unNumber" required={false} />
+                    <SelectField defaultValue={shipment.hazardClass} key={`hazardClass:${shipment.hazardClass}`} label="Clase de peligro" name="hazardClass">
+                      {Object.entries(hazmatClassLabel).map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </SelectField>
+                    <Field defaultValue={shipment.quantity?.toString() ?? ""} inputMode="decimal" key={`quantity:${shipment.quantity ?? ""}`} label="Cantidad" name="quantity" required={false} />
+                    <Field defaultValue={shipment.unit ?? ""} key={`unit:${shipment.unit ?? ""}`} label="Unidad" name="unit" required={false} />
+                    <CustomerTripFields
+                      customerAccountId={shipment.customerAccountId}
+                      key={`link:${shipment.customerAccountId ?? ""}:${shipment.tripId ?? ""}`}
+                      listId="hazmat-trips-edit"
+                      options={editOptions}
+                    />
                     {(
                       [
                         ["Conductor (código)", "driverCode"],

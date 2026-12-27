@@ -38,6 +38,8 @@ import {
   hazmatStatusLabel,
   hazmatStatusTone,
 } from "@/lib/ui/hazmat";
+import { CustomerTripFields } from "@/components/tenant/customer-trip-fields";
+import { getCustomerTripOptions } from "@/lib/server/customer-trip-link";
 
 export const metadata = { title: "Carga peligrosa" };
 
@@ -62,6 +64,7 @@ export default async function HazmatPage({
     parsePagination(await searchParams).page,
   );
   const canManage = hasPermission(membership.role, "tenant.hazmat.manage");
+  const linkOptions = canManage ? await getCustomerTripOptions(tenant.id) : null;
 
   return (
     <AppShell
@@ -115,7 +118,7 @@ export default async function HazmatPage({
           </Card>
         </div>
 
-        {canManage ? (
+        {linkOptions ? (
           <Collapsible icon={<Plus />} summary="Registrar orden de carga peligrosa" tone="default">
             <ServerForm
               action={createHazmatShipmentAction.bind(null, tenantSlug)}
@@ -137,6 +140,7 @@ export default async function HazmatPage({
                 <option value="CLASE_9_VARIOS">Clase 9 · Varios</option>
               </SelectField>
               <Field label="Hoja de seguridad (ref.)" name="safetyDataSheetRef" required={false} />
+              <CustomerTripFields listId="hazmat-trips-new" options={linkOptions} />
               <Field label="Propietario de la carga" name="cargoOwner" required={false} />
               <Field label="Punto de carga" name="loadPoint" required={false} />
               <Field label="Punto de entrega" name="deliveryPoint" required={false} />

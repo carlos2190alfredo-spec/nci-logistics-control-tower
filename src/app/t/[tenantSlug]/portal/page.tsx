@@ -189,7 +189,7 @@ export default async function CustomerPortalPage({
       <TenantBrandingProvider branding={tenant.branding}>
         <AppShell
           brandContext="Portal de servicios"
-          brandName={tenant.name}
+          brandName={tenant.branding?.wordmark ?? tenant.name}
           navGroups={[]}
           screenSearch={false}
           user={{ name: customerAccount.name, role: customerRoleLabel[membership.role] }}
@@ -362,7 +362,7 @@ export default async function CustomerPortalPage({
     <TenantBrandingProvider branding={tenant.branding}>
       <AppShell
         brandContext="Portal de servicios"
-        brandName={tenant.name}
+        brandName={tenant.branding?.wordmark ?? tenant.name}
         navGroups={navGroups}
         screenSearch={false}
         user={{

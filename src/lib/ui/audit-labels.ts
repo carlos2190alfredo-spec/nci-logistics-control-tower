@@ -184,6 +184,16 @@ const ACTIONS: Record<string, string> = {
   "vehicle.odometer": "Odómetro anotado",
   "vehicle.reactivate": "Vehículo reactivado",
   "vehicle.update": "Vehículo editado",
+  // Administración y módulos.
+  "auth.password_change_failed": "Contraseña actual incorrecta al cambiarla",
+  "auth.password_changed": "Contraseña cambiada",
+  "invitation.resend": "Invitación reenviada",
+  "tenant.branding.update": "Marca de la empresa cambiada",
+  "container.update": "Contenedor editado",
+  "container.charge.void": "Cargo de contenedor anulado",
+  "compliance.document.update": "Documento de cumplimiento editado",
+  "maintenance.update": "Orden de mantenimiento editada",
+  "platform.plan.limits_update": "Límites de un plan cambiados",
 };
 
 const ENTITIES: Record<string, string> = {
@@ -218,6 +228,7 @@ const ENTITIES: Record<string, string> = {
   Session: "Sesión",
   SyncActionReceipt: "Envío sin señal",
   Tenant: "Empresa",
+  TenantPlan: "Plan",
   TenantAiSetting: "Ajustes de IA",
   TenantBranding: "Marca de la empresa",
   TenantFeature: "Módulo",

@@ -1,6 +1,6 @@
 import { isUuid } from "@/lib/ids";
 import { notFound } from "next/navigation";
-import { ArrowRight, Boxes, DollarSign, Plus } from "lucide-react";
+import { ArrowRight, Boxes, DollarSign, Pencil, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
   Card,
@@ -14,6 +14,7 @@ import {
   ServerForm,
   StatusBadge,
   SubmitButton,
+  ConfirmSubmit,
   TableBody,
   TableCell,
   TableHead,
@@ -34,7 +35,12 @@ import {
   saveContainerDatesAction,
   setContainerReleaseAction,
   transitionContainerAction,
+  updateContainerAction,
+  voidContainerChargeAction,
 } from "@/lib/server/container-actions";
+import { ContainerFields } from "@/components/tenant/container-fields";
+import { getCustomerTripOptions } from "@/lib/server/customer-trip-link";
+import { VOIDED_CHARGE_PREFIX, isVoidedCharge } from "@/lib/containers/charge-entry";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { nextContainerStatuses } from "@/lib/containers/lifecycle";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
@@ -75,9 +81,15 @@ export default async function ContainerDetailPage({
 
   const canManage = hasPermission(membership.role, "tenant.containers.manage");
   const canTransfer = hasPermission(membership.role, "tenant.finance.manage") && (await isModuleEnabled(tenant.id, "finance"));
-  const linkedTrip = canTransfer && container.tripId
-    ? await getDb().trip.findFirst({ where: { id: container.tripId, tenantId: tenant.id }, select: { reference: true } })
-    : null;
+  const [linkedTrip, linkedCustomer, linkOptions] = await Promise.all([
+    container.tripId
+      ? getDb().trip.findFirst({ where: { id: container.tripId, tenantId: tenant.id }, select: { reference: true } })
+      : null,
+    container.customerAccountId
+      ? getDb().customerAccount.findFirst({ where: { id: container.customerAccountId, tenantId: tenant.id }, select: { name: true } })
+      : null,
+    canManage ? getCustomerTripOptions(tenant.id, container) : null,
+  ]);
   const nextStates = nextContainerStatuses(container.status);
   const now = new Date();
   const day = (date: Date | null) => (date ? eventDay(date) : "");
@@ -112,6 +124,8 @@ export default async function ContainerDetailPage({
               <CardHeader description="Datos de la operación." icon={<Boxes />} title="Detalle" />
               <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                 {[
+                  ["Cliente", linkedCustomer?.name ?? null],
+                  ["Viaje", linkedTrip?.reference ?? null],
                   ["Contenedor", container.containerNumber],
                   ["Naviera", container.shippingLine],
                   ["Terminal", container.terminal],
@@ -123,6 +137,7 @@ export default async function ContainerDetailPage({
                   ["Gate-out", container.gateOutAt ? formatEventDay(container.gateOutAt) : null],
                   ["Vacío devuelto", container.emptyReturnedAt ? formatEventDay(container.emptyReturnedAt) : null],
                   ["Devolución límite", container.returnDeadline ? formatEventDay(container.returnDeadline) : null],
+                  ["Observaciones", container.notes],
                 ].map(([label, value]) => (
                   <div className="flex justify-between gap-2 border-b border-border py-1.5 sm:block sm:border-0" key={label}>
                     <dt className="text-muted-foreground">{label}</dt>
@@ -157,6 +172,23 @@ export default async function ContainerDetailPage({
               <p className="mt-2 text-xs text-muted-foreground">
                 Días de calendario de Panamá; el día en que empieza cuenta como día 1. Confirme la regla con su terminal y naviera.
               </p>
+              {linkOptions ? (
+                <Collapsible className="mt-4" icon={<Pencil />} summary="Editar datos" tone="default">
+                  <ServerForm
+                    action={updateContainerAction.bind(null, tenantSlug)}
+                    className="grid gap-3 sm:grid-cols-2"
+                    key={container.updatedAt.toISOString()}
+                    resetOnSuccess={false}
+                    testId="container-edit"
+                  >
+                    <input name="containerId" type="hidden" value={container.id} />
+                    <ContainerFields container={container} options={linkOptions} />
+                    <div className="sm:col-span-2">
+                      <SubmitButton>Guardar cambios</SubmitButton>
+                    </div>
+                  </ServerForm>
+                </Collapsible>
+              ) : null}
               {canManage ? (
                 <Collapsible className="mt-4" defaultOpen icon={<Plus />} summary="Fechas y días libres" tone="default">
                   <ServerForm
@@ -247,6 +279,8 @@ export default async function ContainerDetailPage({
                                     </ServerForm>
                                   ) : null}
                                 </>
+                              ) : isVoidedCharge(ch) ? (
+                                <span className="block text-muted-foreground">{`Anulado: ${ch.notes?.slice(VOIDED_CHARGE_PREFIX.length)}`}</span>
                               ) : (
                                 <>
                                   <span className="block">
@@ -279,6 +313,27 @@ export default async function ContainerDetailPage({
                                   ) : null}
                                 </>
                               )}
+                              {canManage && ch.status !== "CONCILIADO" && !isVoidedCharge(ch) ? (
+                                <ServerForm action={voidContainerChargeAction.bind(null, tenantSlug)} className="mt-1">
+                                  <input name="chargeId" type="hidden" value={ch.id} />
+                                  <ConfirmSubmit
+                                    confirmLabel="Sí, anular"
+                                    label="Anular"
+                                    message="¿Anular este cargo? Queda en cero y no se puede recuperar."
+                                    size="sm"
+                                  >
+                                    <input
+                                      aria-label="Motivo de la anulación"
+                                      className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs"
+                                      maxLength={200}
+                                      minLength={3}
+                                      name="reason"
+                                      placeholder="Motivo"
+                                      required
+                                    />
+                                  </ConfirmSubmit>
+                                </ServerForm>
+                              ) : null}
                             </TableCell>
                           </TableRow>
                         );
