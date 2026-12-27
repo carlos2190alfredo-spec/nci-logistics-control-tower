@@ -34,7 +34,12 @@ vi.mock("@/lib/server/auth", () => {
 });
 
 import { updateComplianceDocumentAction } from "@/lib/server/compliance-actions";
-import { updateContainerAction, voidContainerChargeAction } from "@/lib/server/container-actions";
+import {
+  closeContainerChargeAction,
+  transferContainerChargeAction,
+  updateContainerAction,
+  voidContainerChargeAction,
+} from "@/lib/server/container-actions";
 import { updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
 import { updateMaintenanceOrderAction } from "@/lib/server/maintenance-actions";
 import { updatePlanLimitsAction } from "@/lib/server/plan-actions";
@@ -137,22 +142,34 @@ describe("anular un cargo de contenedor", () => {
     db.containerCharge.updateMany.mockResolvedValue({ count: 1 });
   });
 
-  it("lo deja cerrado en cero con el motivo, sin borrarlo", async () => {
+  it("lo deja anulado, en cero y con el motivo, sin borrarlo", async () => {
     await expect(voidIt()).resolves.toMatchObject({ status: "success" });
     expect(db.containerCharge.updateMany).toHaveBeenCalledWith({
-      where: { id: ID, tenantId: "tenant-1", status: { not: "CONCILIADO" } },
-      data: expect.objectContaining({ status: "CERRADO", actualAmount: "0", billable: false, notes: "Anulado: duplicado · patio" }),
+      where: { id: ID, tenantId: "tenant-1", status: { notIn: ["CONCILIADO", "ANULADO"] } },
+      data: expect.objectContaining({ status: "ANULADO", actualAmount: "0", billable: false, notes: "Anulado: duplicado · patio" }),
     });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "container.charge.void" }), db);
   });
 
   it.each([
     ["ya pasado a un viaje", { status: "CONCILIADO" }],
-    ["ya anulado", { actualAmount: "0", notes: "Anulado: error" }],
+    ["ya anulado", { status: "ANULADO", actualAmount: "0", notes: "Anulado: error" }],
   ])("no toca un cargo %s", async (_case, override) => {
     db.containerCharge.findFirst.mockResolvedValue({ ...charge, ...override });
     await expect(voidIt()).resolves.toMatchObject({ status: "error" });
     expect(db.containerCharge.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["cerrar", closeContainerChargeAction, {}],
+    ["cobrar", transferContainerChargeAction, { side: "COBRO", tripReference: "V-1" }],
+  ])("un cargo anulado no se puede %s", async (_case, action, extra) => {
+    db.containerCharge.findFirst.mockResolvedValue({ ...charge, status: "ANULADO", actualAmount: "0", currency: "USD" });
+    await expect(action("acme", idle, form({ chargeId: ID, ...extra }))).resolves.toEqual(
+      expect.objectContaining({ status: "error", message: "El cargo está anulado." }),
+    );
+    expect(db.containerCharge.updateMany).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
   });
 
   it("si se pasó al viaje mientras tanto, no lo anula ni lo anota", async () => {

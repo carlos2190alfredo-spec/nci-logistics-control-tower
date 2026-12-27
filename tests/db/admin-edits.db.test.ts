@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 
 import { idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { updateComplianceDocumentAction } from "@/lib/server/compliance-actions";
-import { updateContainerAction, voidContainerChargeAction } from "@/lib/server/container-actions";
+import { closeContainerChargeAction, updateContainerAction, voidContainerChargeAction } from "@/lib/server/container-actions";
 import { checkDispatchGates } from "@/lib/server/dispatch-gates";
 import { updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
 import { updateMaintenanceOrderAction } from "@/lib/server/maintenance-actions";
@@ -109,9 +109,10 @@ describe("contenedores (BD real)", () => {
     expect((await run(voidContainerChargeAction, { chargeId: open.id, reason: "Cargado por error" })).status).toBe("success");
     expect((await run(voidContainerChargeAction, { chargeId: open.id, reason: "Otra vez" })).status).toBe("error");
     expect((await run(voidContainerChargeAction, { chargeId: transferred.id, reason: "No debe" })).status).toBe("error");
+    expect((await run(closeContainerChargeAction, { chargeId: open.id, actualAmount: "150" })).status).toBe("error");
 
     const voided = await db.containerCharge.findUniqueOrThrow({ where: { id: open.id } });
-    expect(voided).toMatchObject({ status: "CERRADO", billable: false });
+    expect(voided).toMatchObject({ status: "ANULADO", billable: false });
     expect(Number(voided.actualAmount)).toBe(0);
     expect(Number((await db.containerCharge.findUniqueOrThrow({ where: { id: transferred.id } })).actualAmount)).toBe(150);
   });
