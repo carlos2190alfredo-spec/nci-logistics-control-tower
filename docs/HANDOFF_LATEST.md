@@ -1,5 +1,12 @@
 # HANDOFF LATEST
 
+## 2026-12-26 — Detalles menores del ensayo (rama `fix/detalles-ensayo`)
+
+- Corrige los menores de la entrada siguiente, con la aprobación del dueño. Sin migración.
+- Se dejó igual: «En origen» sigue preseleccionando «Espera en origen» (la guía lo explica).
+- Los avisos de WhatsApp ya guardados y los datos de ejemplo se siguen mostrando como «WhatsApp simulado».
+- No se comprobó en pantalla en local; la computadora estaba muy cargada. Las pruebas las corre la CI del PR.
+
 ## 2026-12-26 — Ensayo local de la demostración (`main` `30e88c7`)
 
 - El guion se completa; guía ajustada. Ningún fallo grave.

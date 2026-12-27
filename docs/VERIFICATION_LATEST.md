@@ -1,5 +1,12 @@
 # VERIFICATION LATEST
 
+## 2026-12-26 — Detalles menores del ensayo, rama `fix/detalles-ensayo`
+
+| Verificación | Resultado |
+|---|---|
+| Lint, tipos, pruebas, build y Playwright en local | No ejecutadas (computadora muy cargada); las corre la CI del PR |
+| Revisión visual de las listas de asignación y de la búsqueda | No hecha |
+
 ## 2026-12-26 — Ensayo local de la demostración, `main` `30e88c7`
 
 Base local `nci_ensayo_main` (5433), build de producción. La nube no se tocó. Ensayo hecho por un subagente; la sesión principal contrastó con el código las frases de la guía y los pasos de la evidencia.

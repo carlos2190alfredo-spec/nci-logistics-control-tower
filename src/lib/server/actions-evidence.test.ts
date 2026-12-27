@@ -874,7 +874,8 @@ describe("createServiceRequestAction (AT-07)", () => {
       entity: "ServiceRequest",
       entityId: "sr-1",
     });
-    expect(sendLocalNotification).toHaveBeenCalledTimes(3);
+    // Aviso en el portal y correo; ya no se registra un WhatsApp simulado.
+    expect(sendLocalNotification).toHaveBeenCalledTimes(2);
     expect(vi.mocked(sendLocalNotification).mock.calls[0][0]).toMatchObject({
       subject: "Nueva solicitud ACME-SR-0007",
     });
