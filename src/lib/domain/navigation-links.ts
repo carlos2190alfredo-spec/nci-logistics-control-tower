@@ -14,6 +14,15 @@ export type NavigationPlace = {
 
 export type NavigationLinks = { googleMaps: string; waze: string };
 
+/** Las paradas con coordenadas, como lugares que se reconocen por su dirección (ADR-086). */
+export function stopPlaces(
+  stops: readonly { addressText: string; latitude: number | null; longitude: number | null }[],
+): NavigationPlace[] {
+  return stops
+    .filter((stop) => hasValidCoordinates(stop.latitude, stop.longitude))
+    .map((stop) => ({ name: stop.addressText, address: stop.addressText, latitude: stop.latitude, longitude: stop.longitude }));
+}
+
 /** Google admite hasta 2 048 caracteres por URL; un destino de texto nunca necesita tantos. */
 const MAX_QUERY_LENGTH = 200;
 

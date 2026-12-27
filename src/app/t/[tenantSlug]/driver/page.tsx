@@ -13,7 +13,8 @@ import { LocationConsentCard } from "@/components/offline/location-consent-card"
 import { LiveLocationConsentCard } from "@/components/offline/live-location-consent-card";
 import { LiveLocationDevice } from "@/components/offline/live-location-device";
 import { LiveLocationSharing } from "@/components/offline/live-location-sharing";
-import { TripNavigationLinks } from "@/components/offline/trip-navigation-links";
+import { StopNavigationLinks, TripNavigationLinks } from "@/components/offline/trip-navigation-links";
+import { stopPlaces } from "@/lib/domain/navigation-links";
 import { TripSiteInfo } from "@/components/trips/trip-site-info";
 import { tripSiteEntries } from "@/lib/domain/site-info";
 import { TRIP_STOP_TYPE_LABEL } from "@/lib/domain/trip-stops";
@@ -91,7 +92,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
       stops: {
         where: { tenantId: tenant.id },
         orderBy: { sequence: "asc" },
-        select: { type: true, label: true, addressText: true, contactName: true, contactPhone: true, instructions: true },
+        select: { type: true, label: true, addressText: true, contactName: true, contactPhone: true, instructions: true, latitude: true, longitude: true },
       },
       fileAttachments: { where: { rejectedAt: { not: null } }, select: { id: true } },
       events: { orderBy: { createdAt: "desc" }, take: 5 },
@@ -244,6 +245,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                           <li key={index}>
                             <span className="font-semibold text-foreground">{TRIP_STOP_TYPE_LABEL[stop.type]}</span>
                             <span className="break-words text-muted-foreground"> · {stop.label ? `${stop.label}, ` : ""}{stop.addressText}</span>
+                            {navigationOn ? <StopNavigationLinks stop={stop} /> : null}
                           </li>
                         ))}
                       </ol>
@@ -253,7 +255,8 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                   <TripSiteInfo entries={tripSiteEntries(trip.serviceRequest, trip.stops)} testId={`driver-site-info-${trip.id}`} />
 
                   {navigationOn ? (
-                    <TripNavigationLinks destination={trip.destination} origin={trip.origin} places={navigationPlaces} />
+                    /* Una parada con coordenadas y la misma dirección que la recogida o la entrega afina ese enlace. */
+                    <TripNavigationLinks destination={trip.destination} origin={trip.origin} places={[...stopPlaces(trip.stops), ...navigationPlaces]} />
                   ) : null}
 
                   {next.length ? (
