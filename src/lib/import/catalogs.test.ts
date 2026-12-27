@@ -30,11 +30,13 @@ describe("IMPORT_KIND_LABEL e isImportKind", () => {
       vehicles: "Vehículos",
       equipment: "Equipos",
       locations: "Lugares",
+      drivers: "Conductores",
+      rates: "Tarifas",
     });
-    expect([...IMPORT_KINDS]).toEqual(["customers", "vehicles", "equipment", "locations"]);
+    expect([...IMPORT_KINDS]).toEqual(["customers", "vehicles", "equipment", "locations", "drivers", "rates"]);
   });
 
-  it("isImportKind solo acepta los cuatro tipos", () => {
+  it("isImportKind solo acepta los tipos conocidos", () => {
     for (const kind of IMPORT_KINDS) expect(isImportKind(kind)).toBe(true);
     for (const bad of ["users", "Customers", "", null, undefined, 3, ["customers"]]) expect(isImportKind(bad)).toBe(false);
   });
@@ -671,5 +673,21 @@ describe("IMPORT_TEMPLATES", () => {
 
   it("los datos de ejemplo no chocan entre sí (no hay repetidos dentro de la propia plantilla)", () => {
     for (const kind of IMPORT_KINDS) expect(run(kind, IMPORT_TEMPLATES[kind].csv).duplicatesInFile).toBe(0);
+  });
+});
+
+describe("validateImport: conductores y tarifas", () => {
+  it("conductores: exige nombre, código y licencia; el teléfono es opcional; el código no se repite", () => {
+    const result = run("drivers", "Nombre,Código,Licencia,Teléfono\nAna Ruiz,C-1,L-1,\nBeto Sol,c-1,L-2,6000\nX,C-3,,\n");
+    expect(result.valid.map((row) => row.data)).toEqual([{ name: "Ana Ruiz", code: "C-1", license: "L-1", phone: null }]);
+    expect(result.invalid.map((row) => row.line)).toEqual([3, 4]);
+    expect(result.duplicatesInFile).toBe(1);
+  });
+
+  it("tarifas: el monto se convierte a centavos sin coma flotante y rechaza lo que no sea un monto positivo", () => {
+    const result = run("rates", 'Cliente,Servicio,Tarifa\nUno,FCL,"1,250.50"\nDos,FCL,0\nTres,FCL,abc\nuno,fcl,99\n');
+    expect(result.valid.map((row) => row.data)).toEqual([{ customer: "Uno", service: "FCL", amount: 125_050 }]);
+    expect(result.invalid.map((row) => row.line)).toEqual([3, 4, 5]);
+    expect(result.duplicatesInFile).toBe(1);
   });
 });

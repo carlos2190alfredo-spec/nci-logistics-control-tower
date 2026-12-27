@@ -27,6 +27,7 @@
 
 import { z } from "zod";
 import { durationSecondsFromHours, TRIP_DURATION_ERROR } from "@/lib/domain/trip-duration";
+import { parseMoneyToMinor } from "@/lib/finance/billing";
 import { FIELD_LIMITS, type LengthRange } from "./limits";
 import {
   DEFAULT_EQUIPMENT_TYPE,
@@ -514,6 +515,38 @@ export const serviceTypeInputSchema = strictShape({
   requiresContainerData: z.boolean({ error: "Indique si el servicio pide datos del contenedor." }).default(false),
 });
 export type ServiceTypeInput = z.output<typeof serviceTypeInputSchema>;
+
+// ---------------------------------------------------------------------------
+// Importación de conductores y tarifas
+// ---------------------------------------------------------------------------
+
+/** Mismos límites que el formulario «Crear conductor». */
+export const driverImportSchema = strictShape({
+  name: requiredText(subject("el nombre del conductor"), { min: 2, max: 100 }),
+  code: requiredText(subject("el código del conductor"), { min: 2, max: 20 }),
+  license: requiredText(subject("el número de licencia"), { min: 2, max: 50 }),
+  phone: optionalText(subject("el teléfono"), 30),
+});
+export type DriverImportInput = z.output<typeof driverImportSchema>;
+
+const RATE_AMOUNT_ERROR = "Use un monto positivo con hasta 2 decimales, p. ej. 1250.50 (máximo 1,000,000.00).";
+
+/** Tarifa por cliente y servicio, escritos por su nombre o código. `amount` sale en centavos. */
+export const rateImportSchema = strictShape({
+  customer: requiredText(subject("el cliente"), { min: 1, max: FIELD_LIMITS.customer.name.max }),
+  service: requiredText(subject("el tipo de servicio"), { min: 1, max: FIELD_LIMITS.serviceType.name.max }),
+  amount: z
+    .string({ error: () => RATE_AMOUNT_ERROR })
+    .transform((value, ctx): number => {
+      const minor = parseMoneyToMinor(value);
+      if (minor === null) {
+        ctx.addIssue({ code: "custom", message: RATE_AMOUNT_ERROR });
+        return z.NEVER;
+      }
+      return minor;
+    }),
+});
+export type RateImportInput = z.output<typeof rateImportSchema>;
 
 // ---------------------------------------------------------------------------
 // Usuarios del portal de un cliente
