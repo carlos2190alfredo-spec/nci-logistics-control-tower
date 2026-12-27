@@ -1,5 +1,11 @@
 # SESSION LOG
 
+## 2026-12-27 — Pantallas que faltaban (sesión principal y dos subagentes)
+
+- Un subagente de viajes y portal y otro de administración y módulos, cada uno en su copia; la sesión principal juntó, revisó y corrigió.
+- Correcciones de la revisión: editar un documento no puede soltar un bloqueo de despacho; la marca ya no pide colores que nada muestra; el límite de documentos dice «solo aviso»; al cambiar la ruta las estimaciones quedan `STALE`.
+- Bases locales temporales `nci_testdb` y `nci_uidb`, borradas. La nube no se tocó.
+
 ## 2026-12-26 — Blindaje entre empresas (sesión principal)
 
 - Disparadores de mismo tenant en las tablas que faltaban, índices por viaje y consulta del inicio acotada.

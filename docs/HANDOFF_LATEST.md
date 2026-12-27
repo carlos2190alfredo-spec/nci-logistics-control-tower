@@ -1,5 +1,12 @@
 # HANDOFF LATEST
 
+## 2026-12-27 — Pantallas que faltaban (rama `feat/pendientes-producto`)
+
+- Dieciséis funciones (ADR-085). Contiene los commits de `fix/blindaje-datos` (#62): al fusionarlo entra también ese, así que **primero respaldo, `pnpm db:precheck` y `pnpm db:deploy`** en Neon.
+- Probado en local; no en la nube ni con teléfono y cámara reales.
+- Sin decidir: correos automáticos al cliente y al conductor (hoy no se envían al confirmar, rechazar, pedir información ni asignar).
+- Sin pantalla por depender del dueño, de un abogado o de un gasto: reglas regulatorias (`ComplianceRule`), páginas de privacidad y términos, respaldo diario y alertas, correo real.
+
 ## 2026-12-26 — Blindaje entre empresas (rama `fix/blindaje-datos`)
 
 - Resto de DB-08 y DB-10. Migraciones `20261227000000_same_tenant_links_and_trip_indexes` y `20261227010000_fleet_status_known`, **sin aplicar en Neon**.

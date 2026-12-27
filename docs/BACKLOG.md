@@ -30,6 +30,9 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 - Sigue abierto: confirmar con la terminal o la naviera cómo se cuentan los días de demora (FIN-04).
 
 ### Producto
+- ~~Pantallas que faltaban para corregir y administrar~~ (ADR-085, 2026-12-27; en PR).
+- Correos automáticos al cliente y al conductor: sin decidir.
+- Logotipo por empresa, coordenadas de paradas y estado propio «anulado» de un cargo: piden migración o un proveedor de mapas.
 - ~~Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.~~ (ADR-080).
 - Integraciones reales y WhatsApp.
 - ~~WebAuthn/FIDO2 como segundo factor adicional (MFA-VULN-008)~~ (ADR-074).

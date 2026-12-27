@@ -1,6 +1,8 @@
 # CURRENT STATE
 
-Fecha: 2026-12-26
+Fecha: 2026-12-27
+
+> **En PR (rama `feat/pendientes-producto`, incluye el #62, sin tocar la nube) — pantallas que faltaban (ADR-085, 2026-12-27):** corregir un viaje antes de salir, duración, paradas, fotos desde operaciones, servicios autorizados del conductor, avisos en el portal, importar conductores y tarifas por CSV, contraseña con sesión abierta, reenviar o anular invitaciones, marca, edición de contenedores, carga peligrosa, cumplimiento y mantenimiento, y límites de plan. La migración es solo la del #62.
 
 > **En PR (rama `fix/blindaje-datos`, CON migración, sin aplicar en la nube) — blindaje entre empresas:** la base rechaza en 23 tablas más una fila que apunte a otra empresa (DB-08), índices por viaje y el inicio carga solo lo que muestra (DB-10). El estado de la flota queda restringido por `CHECK` y un documento de cumplimiento exige una unidad existente. Adendas en ADR-067 y ADR-064.
 
