@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   db: {
     tenantBranding: { findUnique: vi.fn(), upsert: vi.fn() },
+    customerAccount: { findFirst: vi.fn() },
+    trip: { findFirst: vi.fn() },
+    container: { findFirst: vi.fn(), updateMany: vi.fn() },
+    containerCharge: { findFirst: vi.fn(), updateMany: vi.fn() },
     $transaction: vi.fn(),
   },
   audit: vi.fn(),
@@ -20,9 +24,12 @@ vi.mock("@/lib/server/auth", () => {
   return { requireTenantRole: vi.fn(session), requireTenantPermission: vi.fn(session) };
 });
 
+import { updateContainerAction, voidContainerChargeAction } from "@/lib/server/container-actions";
 import { updateBrandingAction } from "@/lib/server/settings-actions";
 
 const idle = { status: "idle" } as const;
+const ID = "11111111-1111-4111-8111-111111111111";
+const OTHER = "22222222-2222-4222-8222-222222222222";
 function form(fields: Record<string, string>) {
   const data = new FormData();
   for (const [key, value] of Object.entries(fields)) data.set(key, value);
@@ -58,5 +65,80 @@ describe("marca de la empresa", () => {
     const result = await updateBrandingAction("acme", idle, form({ ...brand, ...override }));
     expect(result).toMatchObject({ status: "error", fieldErrors: { [field]: expect.any(String) } });
     expect(db.tenantBranding.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("corregir un contenedor", () => {
+  const fields = { containerId: ID, reference: "CT-1", operationType: "IMPORTACION", size: "S40", type: "SECO" };
+  beforeEach(() => {
+    db.container.findFirst.mockResolvedValue({ id: ID, reference: "CT-0" });
+    db.customerAccount.findFirst.mockResolvedValue({ id: ID });
+    db.trip.findFirst.mockResolvedValue({ id: OTHER, customerAccountId: ID });
+  });
+
+  it("guarda el BL y el viaje, y toma el cliente del viaje", async () => {
+    const result = await updateContainerAction("acme", idle, form({ ...fields, billOfLading: "BL-9", tripReference: "v-1", returnDeadline: "2026-05-04" }));
+    expect(result).toMatchObject({ status: "success" });
+    expect(db.container.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, tenantId: "tenant-1" },
+      data: expect.objectContaining({ billOfLading: "BL-9", tripId: OTHER, customerAccountId: ID, returnDeadline: new Date("2026-05-04") }),
+    });
+    expect(db.trip.findFirst.mock.calls[0][0].where.tenantId).toBe("tenant-1");
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "container.update" }), db);
+  });
+
+  it.each([
+    ["un cliente de otra empresa", () => db.customerAccount.findFirst.mockResolvedValue(null), { customerAccountId: OTHER }, "customerAccountId"],
+    ["un viaje de otra empresa", () => db.trip.findFirst.mockResolvedValue(null), { tripReference: "AJENO" }, "tripReference"],
+    [
+      "un viaje de otro cliente",
+      () => db.trip.findFirst.mockResolvedValue({ id: OTHER, customerAccountId: OTHER }),
+      { customerAccountId: ID, tripReference: "V-2" },
+      "tripReference",
+    ],
+  ])("no enlaza %s", async (_case, arrange, extra, field) => {
+    arrange();
+    const result = await updateContainerAction("acme", idle, form({ ...fields, ...extra }));
+    expect(result).toMatchObject({ status: "error", fieldErrors: { [field]: expect.any(String) } });
+    expect(db.container.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("no toca un contenedor que no es de la empresa", async () => {
+    db.container.findFirst.mockResolvedValue(null);
+    await expect(updateContainerAction("acme", idle, form(fields))).resolves.toMatchObject({ status: "error" });
+    expect(db.container.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("anular un cargo de contenedor", () => {
+  const charge = { id: ID, containerId: OTHER, status: "CERRADO", actualAmount: "150", billable: true, notes: "patio", endAt: null };
+  const voidIt = () => voidContainerChargeAction("acme", idle, form({ chargeId: ID, reason: "duplicado" }));
+  beforeEach(() => {
+    db.containerCharge.findFirst.mockResolvedValue(charge);
+    db.containerCharge.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it("lo deja cerrado en cero con el motivo, sin borrarlo", async () => {
+    await expect(voidIt()).resolves.toMatchObject({ status: "success" });
+    expect(db.containerCharge.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, tenantId: "tenant-1", status: { not: "CONCILIADO" } },
+      data: expect.objectContaining({ status: "CERRADO", actualAmount: "0", billable: false, notes: "Anulado: duplicado · patio" }),
+    });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "container.charge.void" }), db);
+  });
+
+  it.each([
+    ["ya pasado a un viaje", { status: "CONCILIADO" }],
+    ["ya anulado", { actualAmount: "0", notes: "Anulado: error" }],
+  ])("no toca un cargo %s", async (_case, override) => {
+    db.containerCharge.findFirst.mockResolvedValue({ ...charge, ...override });
+    await expect(voidIt()).resolves.toMatchObject({ status: "error" });
+    expect(db.containerCharge.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("si se pasó al viaje mientras tanto, no lo anula ni lo anota", async () => {
+    db.containerCharge.updateMany.mockResolvedValue({ count: 0 });
+    await expect(voidIt()).resolves.toMatchObject({ status: "error" });
+    expect(audit).not.toHaveBeenCalled();
   });
 });

@@ -189,6 +189,8 @@ const ACTIONS: Record<string, string> = {
   "auth.password_changed": "Contraseña cambiada",
   "invitation.resend": "Invitación reenviada",
   "tenant.branding.update": "Marca de la empresa cambiada",
+  "container.update": "Contenedor editado",
+  "container.charge.void": "Cargo de contenedor anulado",
 };
 
 const ENTITIES: Record<string, string> = {

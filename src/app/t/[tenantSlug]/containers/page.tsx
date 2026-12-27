@@ -10,7 +10,6 @@ import {
   Field,
   PageHeader,
   Pagination,
-  SelectField,
   StatusBadge,
   SubmitButton,
   TableBody,
@@ -18,10 +17,10 @@ import {
   TableHead,
   TableHeaderCell,
   TableRow,
-  TextArea,
   ServerForm,
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
+import { ContainerFields, getContainerLinkOptions } from "@/components/tenant/container-fields";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
 import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
@@ -65,6 +64,7 @@ export default async function ContainersPage({
     parsePagination(await searchParams).page,
   );
   const canManage = hasPermission(membership.role, "tenant.containers.manage");
+  const linkOptions = canManage ? await getContainerLinkOptions(tenant.id) : null;
 
   return (
     <AppShell
@@ -108,45 +108,15 @@ export default async function ContainersPage({
           </Card>
         </div>
 
-        {canManage ? (
+        {linkOptions ? (
           <Collapsible icon={<Plus />} summary="Registrar contenedor" tone="default">
             <ServerForm
               action={createContainerAction.bind(null, tenantSlug)}
               className="grid gap-3 sm:grid-cols-2"
             >
-              <Field label="Referencia" name="reference" placeholder="EMPRESA-CT-0001" required />
-              <SelectField label="Operación" name="operationType">
-                <option value="IMPORTACION">Importación</option>
-                <option value="EXPORTACION">Exportación</option>
-                <option value="TRANSITO">Tránsito</option>
-                <option value="REEXPORTACION">Reexportación</option>
-                <option value="MOVIMIENTO_NACIONAL">Movimiento nacional</option>
-              </SelectField>
-              <SelectField label="Tamaño" name="size">
-                <option value="S40">40&apos;</option>
-                <option value="S20">20&apos;</option>
-                <option value="S45">45&apos;</option>
-                <option value="OTRO">Otro</option>
-              </SelectField>
-              <SelectField label="Tipo" name="type">
-                <option value="SECO">Seco</option>
-                <option value="REFRIGERADO">Refrigerado</option>
-                <option value="OPEN_TOP">Open top</option>
-                <option value="FLAT_RACK">Flat rack</option>
-                <option value="TANQUE">Tanque</option>
-                <option value="ESPECIAL">Especial</option>
-              </SelectField>
-              <Field label="Número de contenedor" name="containerNumber" placeholder="MSCU1234567" required={false} />
-              <Field label="Naviera" name="shippingLine" placeholder="MSC" required={false} />
-              <Field label="Terminal" name="terminal" placeholder="MIT" required={false} />
-              <Field label="Booking" name="booking" required={false} />
-              <Field label="Sello" name="sealNumber" required={false} />
+              <ContainerFields options={linkOptions} />
               <Field help="En terminal, desde que está disponible." label="Días libres de demora" min="0" name="demurrageFreeDays" required={false} type="number" />
               <Field help="Con el equipo, desde el gate-out." label="Días libres de detención" min="0" name="detentionFreeDays" required={false} type="number" />
-              <Field label="Fecha límite de devolución" name="returnDeadline" required={false} type="date" />
-              <div className="sm:col-span-2">
-                <TextArea label="Observaciones" name="notes" />
-              </div>
               <div className="sm:col-span-2">
                 <SubmitButton>Registrar contenedor</SubmitButton>
               </div>

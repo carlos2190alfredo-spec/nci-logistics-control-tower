@@ -12,7 +12,7 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { BILLED_TRIP_MESSAGE, lockBilledTrip } from "@/lib/server/billed-trip";
-import { CHARGE_SIDES, chargeEntry } from "@/lib/containers/charge-entry";
+import { CHARGE_SIDES, VOIDED_CHARGE_PREFIX, chargeEntry, isVoidedCharge } from "@/lib/containers/charge-entry";
 import { BILLING_CURRENCY, isBillableIncome } from "@/lib/finance/billing";
 import { escapeLikePattern } from "@/lib/server/like";
 import { containerChargeLabel } from "@/lib/ui/containers";
@@ -38,7 +38,7 @@ function parseDate(v?: string | null): Date | null {
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
 }
-const createSchema = z.object({
+const containerShape = {
   reference: requiredText("la referencia", 2, 80),
   operationType: choice(OPERATION_TYPES, "el tipo de operación"),
   size: z.enum(SIZES).default("S40"),
@@ -47,12 +47,45 @@ const createSchema = z.object({
   shippingLine: optionalText("la naviera", 80),
   terminal: optionalText("la terminal", 80),
   booking: optionalText("el booking", 80),
+  billOfLading: optionalText("el BL", 80),
   sealNumber: optionalText("el sello", 40),
-  demurrageFreeDays: z.string().optional(),
-  detentionFreeDays: z.string().optional(),
   returnDeadline: z.string().optional(),
   notes: optionalText("las observaciones", 1000),
+  customerAccountId: z.string().uuid("Seleccione un cliente de la lista.").optional(),
+  tripReference: optionalText("la referencia del viaje", 40),
+};
+const createSchema = z.object({
+  ...containerShape,
+  demurrageFreeDays: z.string().optional(),
+  detentionFreeDays: z.string().optional(),
 });
+const updateSchema = z.object({ containerId: z.string().uuid(), ...containerShape });
+
+type ContainerLinks =
+  | { ok: false; field: "customerAccountId" | "tripReference"; error: string }
+  | { ok: true; data: { customerAccountId: string | null; tripId: string | null } };
+
+/** Cliente y viaje del formulario, comprobados contra la empresa. Sin cliente elegido se toma el del viaje. */
+async function resolveContainerLinks(
+  tenantId: string,
+  customerAccountId: string | undefined,
+  tripReference: string | undefined,
+): Promise<ContainerLinks> {
+  const db = getDb();
+  const customer = customerAccountId
+    ? await db.customerAccount.findFirst({ where: { id: customerAccountId, tenantId }, select: { id: true } })
+    : null;
+  if (customerAccountId && !customer) return { ok: false, field: "customerAccountId", error: "El cliente no existe en su empresa." };
+  const trip = tripReference
+    ? await db.trip.findFirst({
+        where: { tenantId, reference: { equals: escapeLikePattern(tripReference), mode: "insensitive" } },
+        select: { id: true, customerAccountId: true },
+      })
+    : null;
+  if (tripReference && !trip) return { ok: false, field: "tripReference", error: "El viaje no existe en su empresa." };
+  if (trip && customer && trip.customerAccountId !== customer.id) return { ok: false, field: "tripReference", error: "Ese viaje es de otro cliente." };
+  return { ok: true, data: { customerAccountId: customer?.id ?? trip?.customerAccountId ?? null, tripId: trip?.id ?? null } };
+}
 
 export async function createContainerAction(
   tenantSlug: string,
@@ -68,6 +101,8 @@ export async function createContainerAction(
   const form = parseForm(createSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
+  const links = await resolveContainerLinks(tenant.id, parsed.customerAccountId, parsed.tripReference);
+  if (!links.ok) return actionError(links.error, { fieldErrors: { [links.field]: links.error } });
 
   let created;
   try {
@@ -83,7 +118,9 @@ export async function createContainerAction(
           shippingLine: parsed.shippingLine ?? null,
           terminal: parsed.terminal ?? null,
           booking: parsed.booking ?? null,
+          billOfLading: parsed.billOfLading ?? null,
           sealNumber: parsed.sealNumber ?? null,
+          ...links.data,
           demurrageFreeDays: parseFreeDays(parsed.demurrageFreeDays ?? "") ?? null,
           detentionFreeDays: parseFreeDays(parsed.detentionFreeDays ?? "") ?? null,
           returnDeadline: parseDate(parsed.returnDeadline),
@@ -110,6 +147,67 @@ export async function createContainerAction(
 
   revalidatePath(`/t/${tenantSlug}/containers`);
   redirect(`/t/${tenantSlug}/containers/${created.id}`);
+}
+
+/** Corrige los datos del registro. Fechas, estado, liberación y cargos tienen su propia acción. */
+export async function updateContainerAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  await requireModuleEnabled(tenant.id, "containers");
+  if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede editar contenedores.");
+
+  formData.set("containerId", toRecordId(formData.get("containerId")));
+  const form = parseForm(updateSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const { containerId, customerAccountId, tripReference, returnDeadline, ...fields } = form.data;
+
+  const db = getDb();
+  const container = await db.container.findFirst({ where: { id: containerId, tenantId: tenant.id } });
+  if (!container) return actionError("El contenedor no existe en su empresa.");
+  const links = await resolveContainerLinks(tenant.id, customerAccountId, tripReference);
+  if (!links.ok) return actionError(links.error, { fieldErrors: { [links.field]: links.error } });
+
+  const data = {
+    reference: fields.reference,
+    operationType: fields.operationType,
+    size: fields.size,
+    type: fields.type,
+    containerNumber: fields.containerNumber ?? null,
+    shippingLine: fields.shippingLine ?? null,
+    terminal: fields.terminal ?? null,
+    booking: fields.booking ?? null,
+    billOfLading: fields.billOfLading ?? null,
+    sealNumber: fields.sealNumber ?? null,
+    returnDeadline: parseDate(returnDeadline),
+    notes: fields.notes ?? null,
+    ...links.data,
+  };
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.container.updateMany({ where: { id: container.id, tenantId: tenant.id }, data });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: membership.role,
+        action: "container.update",
+        entity: "Container",
+        entityId: container.id,
+        before: Object.fromEntries(Object.keys(data).map((key) => [key, container[key as keyof typeof data]])),
+        after: data,
+      }, tx);
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    const message = "Ya existe un contenedor con esa referencia.";
+    return actionError(message, { fieldErrors: { reference: message } });
+  }
+
+  revalidatePath(`/t/${tenantSlug}/containers`);
+  revalidatePath(`/t/${tenantSlug}/containers/${container.id}`);
+  return actionOk("Contenedor actualizado.");
 }
 
 const transitionSchema = z.object({
@@ -459,9 +557,10 @@ export async function transferContainerChargeAction(
   const billable = kind === "INGRESO";
   const outcome = await db.$transaction(async (tx) => {
     if (isBillableIncome({ kind, category, billable }) && (await lockBilledTrip(tx, tenant.id, trip.id))) return "billed";
-    // Condicional a que siga cerrado: dos pestañas registran una sola línea.
+    // Condicional a que siga cerrado y con el mismo monto: dos pestañas registran una sola línea, y un cargo
+    // anulado entre la lectura y esta escritura no llega a las cuentas.
     const claimed = await tx.containerCharge.updateMany({
-      where: { id: charge.id, tenantId: tenant.id, status: "CERRADO" },
+      where: { id: charge.id, tenantId: tenant.id, status: "CERRADO", actualAmount: amount },
       data: { status: "CONCILIADO" },
     });
     if (claimed.count === 0) return "taken";
@@ -494,9 +593,73 @@ export async function transferContainerChargeAction(
     return "saved";
   });
   if (outcome === "billed") return actionError(BILLED_TRIP_MESSAGE);
-  if (outcome === "taken") return actionError("Ese cargo ya se pasó al viaje.");
+  if (outcome === "taken") return actionError("Ese cargo ya se pasó al viaje o se anuló. Recargue la página.");
 
   revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
   revalidatePath(`/t/${tenantSlug}/finance`);
   return actionOk(`Registrado en el viaje ${trip.reference}.`);
+}
+
+const voidSchema = z.object({
+  chargeId: z.string().uuid(),
+  reason: requiredText("el motivo de la anulación", 3, 200),
+});
+
+/**
+ * Anula un cargo que todavía no está en las cuentas de un viaje. No se borra: queda cerrado en cero con el motivo
+ * (no hay un estado propio en la base), y así no se puede pasar al viaje ni volver a cerrar.
+ */
+export async function voidContainerChargeAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  await requireModuleEnabled(tenant.id, "containers");
+  if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede anular cargos.");
+
+  formData.set("chargeId", toRecordId(formData.get("chargeId")));
+  const form = parseForm(voidSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const { chargeId, reason } = form.data;
+
+  const db = getDb();
+  const charge = await db.containerCharge.findFirst({ where: { id: chargeId, tenantId: tenant.id } });
+  if (!charge) return actionError("El cargo no existe.");
+  const transferred = "Ese cargo ya está en las cuentas del viaje; la corrección se registra en Finanzas.";
+  if (charge.status === "CONCILIADO") return actionError(transferred);
+  if (isVoidedCharge(charge)) return actionError("El cargo ya está anulado.");
+
+  const voided = await db.$transaction(async (tx) => {
+    const result = await tx.containerCharge.updateMany({
+      where: { id: charge.id, tenantId: tenant.id, status: { not: "CONCILIADO" } },
+      data: {
+        status: "CERRADO",
+        actualAmount: "0",
+        billable: false,
+        endAt: charge.endAt ?? new Date(),
+        notes: [`${VOIDED_CHARGE_PREFIX}${reason}`, charge.notes].filter(Boolean).join(" · "),
+      },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "container.charge.void",
+      entity: "ContainerCharge",
+      entityId: charge.id,
+      before: {
+        status: charge.status,
+        actualAmount: charge.actualAmount === null ? null : String(charge.actualAmount),
+        billable: charge.billable,
+      },
+      after: { status: "CERRADO", actualAmount: "0", reason },
+    }, tx);
+    return true;
+  });
+  if (!voided) return actionError(transferred);
+
+  revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
+  return actionOk("Cargo anulado.");
 }
