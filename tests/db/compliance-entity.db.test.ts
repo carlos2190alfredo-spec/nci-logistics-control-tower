@@ -88,7 +88,8 @@ describe("editar un documento que bloquea (BD real)", () => {
         status: "PENDIENTE", blocksDispatch: true, expiresAt: new Date("2026-01-15T00:00:00Z"),
       },
     });
-    for (const release of [{ expiresAt: "2030-01-01" }, { blocksDispatch: "" }, { entityType: "TERMINAL", entityId: "MIT" }]) {
+    const releases: Record<string, string>[] = [{ expiresAt: "2030-01-01" }, { blocksDispatch: "" }, { entityType: "TERMINAL", entityId: "MIT" }];
+    for (const release of releases) {
       expect(await edit(doc.id, release)).toMatchObject({ status: "error", message: expect.stringContaining("bloqueando") });
     }
     expect((await edit(doc.id, { number: "LC-9" })).status).toBe("success");

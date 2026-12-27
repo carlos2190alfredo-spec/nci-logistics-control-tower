@@ -69,7 +69,8 @@ describe("la matriz de permisos es la única fuente", () => {
   it("nadie escribe su propia regla de roles fuera de la matriz", () => {
     expect(files.length).toBeGreaterThan(200);
     expect(files.filter(({ file }) => file !== MATRIX).flatMap(({ file, source }) => findRoleRules(file, source))).toEqual([]);
-  });
+    // Recorre todo `src`: con la máquina cargada pasa de los 5 s por defecto.
+  }, 30_000);
 
   it("la comprobación sí detecta lo que prohíbe", () => {
     const bad = `
