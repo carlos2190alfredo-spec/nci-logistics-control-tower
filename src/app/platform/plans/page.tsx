@@ -4,9 +4,13 @@ import { AppShell } from "@/components/shell/app-shell";
 import {
   Card,
   CardHeader,
+  Collapsible,
   DataTable,
+  Field,
   PageHeader,
+  ServerForm,
   StatusBadge,
+  SubmitButton,
   TableBody,
   TableCell,
   TableHead,
@@ -17,9 +21,18 @@ import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { PLAN_FEATURE_LABEL, PLAN_FEATURES, planIncludes } from "@/lib/server/plan-features";
+import { updatePlanLimitsAction } from "@/lib/server/plan-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Planes", robots: { index: false } };
+
+const LIMIT_FIELDS = [
+  { name: "maxUsers", label: "Usuarios" },
+  { name: "maxDrivers", label: "Conductores" },
+  { name: "maxVehicles", label: "Vehículos" },
+  { name: "maxCustomers", label: "Clientes" },
+  { name: "maxDocuments", label: "Documentos" },
+] as const;
 
 export default async function PlatformPlansPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
@@ -82,6 +95,42 @@ export default async function PlatformPlansPage() {
                 ))}
               </TableBody>
             </DataTable>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader
+            description="El cambio vale para todas las empresas del plan. Bajar un límite no borra ni desactiva nada: quien ya lo supera no puede agregar más. El de documentos solo avisa."
+            icon={<Settings />}
+            title="Editar límites"
+          />
+          <div className="mt-4 grid gap-3">
+            {plans.map((plan) => (
+              <Collapsible key={plan.id} summary={`Límites de ${plan.name}`} tone="default">
+                <ServerForm
+                  action={updatePlanLimitsAction}
+                  className="grid gap-3 sm:grid-cols-5"
+                  resetOnSuccess={false}
+                  testId={`plan-limits-${plan.code}`}
+                >
+                  <input name="planId" type="hidden" value={plan.id} />
+                  {LIMIT_FIELDS.map((field) => (
+                    <Field
+                      defaultValue={String(plan[field.name])}
+                      key={`${field.name}:${plan[field.name]}`}
+                      label={field.label}
+                      max="1000000"
+                      min="1"
+                      name={field.name}
+                      type="number"
+                    />
+                  ))}
+                  <div className="sm:col-span-5">
+                    <SubmitButton>Guardar límites</SubmitButton>
+                  </div>
+                </ServerForm>
+              </Collapsible>
+            ))}
           </div>
         </Card>
       </div>

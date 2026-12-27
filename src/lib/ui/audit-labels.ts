@@ -193,6 +193,7 @@ const ACTIONS: Record<string, string> = {
   "container.charge.void": "Cargo de contenedor anulado",
   "compliance.document.update": "Documento de cumplimiento editado",
   "maintenance.update": "Orden de mantenimiento editada",
+  "platform.plan.limits_update": "Límites de un plan cambiados",
 };
 
 const ENTITIES: Record<string, string> = {
@@ -227,6 +228,7 @@ const ENTITIES: Record<string, string> = {
   Session: "Sesión",
   SyncActionReceipt: "Envío sin señal",
   Tenant: "Empresa",
+  TenantPlan: "Plan",
   TenantAiSetting: "Ajustes de IA",
   TenantBranding: "Marca de la empresa",
   TenantFeature: "Módulo",

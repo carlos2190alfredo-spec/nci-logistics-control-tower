@@ -71,6 +71,7 @@ const GATED: Record<string, string[]> = {
   "maintenance-actions": ["transitionMaintenanceOrderAction"],
   "mfa-actions": ["activateMfaAction"],
   "account-actions": ["changePasswordAction"],
+  "plan-actions": ["updatePlanLimitsAction"],
 };
 
 /** Desde la firma hasta la siguiente declaración de primer nivel. */

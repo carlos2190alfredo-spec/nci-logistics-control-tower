@@ -12,27 +12,32 @@ const mocks = vi.hoisted(() => ({
     complianceDocument: { findFirst: vi.fn(), updateMany: vi.fn() },
     driver: { findFirst: vi.fn() },
     maintenanceOrder: { findFirst: vi.fn(), updateMany: vi.fn() },
+    tenantPlan: { findUnique: vi.fn(), update: vi.fn() },
     $transaction: vi.fn(),
   },
   audit: vi.fn(),
+  requirePlatformRole: vi.fn(),
+  requireRecentIdentity: vi.fn(),
 }));
-const { db, audit } = mocks;
+const { db, audit, requirePlatformRole, requireRecentIdentity } = mocks;
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); } }));
 vi.mock("@/lib/server/db", () => ({ getDb: () => mocks.db }));
 vi.mock("@/lib/server/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/server/modules", () => ({ requireModuleEnabled: vi.fn() }));
+vi.mock("@/lib/server/recent-identity", () => ({ requireRecentIdentity: mocks.requireRecentIdentity }));
 vi.mock("@/lib/server/hazmat-data", () => ({ computeHazmatReadiness: vi.fn(async () => ({ state: "CUMPLE" })) }));
 vi.mock("@/lib/server/auth", () => {
   const session = async () => ({ user: { id: "user-1" }, tenant: { id: "tenant-1", name: "Acme" }, membership: { role: "TENANT_OWNER" } });
-  return { requireTenantRole: vi.fn(session), requireTenantPermission: vi.fn(session) };
+  return { requireTenantRole: vi.fn(session), requireTenantPermission: vi.fn(session), requirePlatformRole: mocks.requirePlatformRole };
 });
 
 import { updateComplianceDocumentAction } from "@/lib/server/compliance-actions";
 import { updateContainerAction, voidContainerChargeAction } from "@/lib/server/container-actions";
 import { updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
 import { updateMaintenanceOrderAction } from "@/lib/server/maintenance-actions";
+import { updatePlanLimitsAction } from "@/lib/server/plan-actions";
 import { updateBrandingAction } from "@/lib/server/settings-actions";
 
 const idle = { status: "idle" } as const;
@@ -308,5 +313,50 @@ describe("editar una orden de mantenimiento", () => {
     db.maintenanceOrder.findFirst.mockResolvedValue(found);
     await expect(updateMaintenanceOrderAction("acme", idle, form(fields))).resolves.toMatchObject({ status: "error" });
     expect(db.maintenanceOrder.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("límites de plan (plataforma)", () => {
+  const plan = { id: ID, code: "STARTER", name: "Starter", maxUsers: 12, maxDrivers: 10, maxVehicles: 10, maxCustomers: 6, maxDocuments: 250 };
+  const fields = { planId: ID, maxUsers: "12", maxDrivers: "10", maxVehicles: "3", maxCustomers: "6", maxDocuments: "250" };
+  beforeEach(() => {
+    requirePlatformRole.mockResolvedValue({ id: "admin-1", platformRole: "PLATFORM_SUPER_ADMIN" });
+    requireRecentIdentity.mockResolvedValue(null);
+    db.tenantPlan.findUnique.mockResolvedValue(plan);
+  });
+
+  it("guarda los topes, también al bajarlos, y deja constancia del cambio sin tocar datos de empresas", async () => {
+    await expect(updatePlanLimitsAction(idle, form(fields))).resolves.toMatchObject({ status: "success" });
+    expect(requirePlatformRole).toHaveBeenCalledWith(["PLATFORM_SUPER_ADMIN"]);
+    expect(db.tenantPlan.update).toHaveBeenCalledWith({
+      where: { id: ID },
+      data: { maxUsers: 12, maxDrivers: 10, maxVehicles: 3, maxCustomers: 6, maxDocuments: 250 },
+    });
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "platform.plan.limits_update",
+        before: { code: "STARTER", maxVehicles: 10 },
+        after: { code: "STARTER", maxVehicles: 3 },
+      }),
+      db,
+    );
+  });
+
+  it("sin ser dueño de la plataforma no escribe", async () => {
+    requirePlatformRole.mockRejectedValue(new Error("REDIRECT:/login"));
+    await expect(updatePlanLimitsAction(idle, form(fields))).rejects.toThrow("REDIRECT");
+    expect(db.tenantPlan.update).not.toHaveBeenCalled();
+  });
+
+  it("sin identidad reciente no escribe", async () => {
+    requireRecentIdentity.mockResolvedValue({ status: "error", message: "confirme que es usted" });
+    await expect(updatePlanLimitsAction(idle, form(fields))).resolves.toMatchObject({ status: "error" });
+    expect(db.tenantPlan.update).not.toHaveBeenCalled();
+  });
+
+  it.each([["0"], ["-1"], ["2.5"], ["muchos"], [""], ["10000000"]])("rechaza el tope «%s»", async (value) => {
+    const result = await updatePlanLimitsAction(idle, form({ ...fields, maxUsers: value }));
+    expect(result).toMatchObject({ status: "error", fieldErrors: { maxUsers: expect.any(String) } });
+    expect(db.tenantPlan.update).not.toHaveBeenCalled();
   });
 });
