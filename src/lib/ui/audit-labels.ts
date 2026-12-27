@@ -14,8 +14,6 @@ const ACTIONS: Record<string, string> = {
   "auth.identity_confirmed": "Identidad confirmada",
   "auth.login": "Inicio de sesión",
   "auth.logout": "Cierre de sesión",
-  "auth.password_change_failed": "Contraseña actual incorrecta al cambiarla",
-  "auth.password_changed": "Contraseña cambiada",
   "auth.password_reset_completed": "Contraseña restablecida",
   "auth.password_reset_requested": "Pidió restablecer la contraseña",
   "auth.sessions.revoke_all": "Cerró todas sus sesiones",
@@ -92,7 +90,6 @@ const ACTIONS: Record<string, string> = {
   "invitation.create": "Invitación enviada",
   "invitation.email_failed": "No salió el correo de invitación",
   "invitation.revoke": "Invitación anulada",
-  "invitation.resend": "Invitación reenviada",
   "live_position.consent.accept": "Conductor aceptó compartir ubicación en vivo",
   "live_position.consent.revoke": "Conductor retiró la ubicación en vivo",
   "live_position.device.create": "Código de teléfono creado",
@@ -187,6 +184,11 @@ const ACTIONS: Record<string, string> = {
   "vehicle.odometer": "Odómetro anotado",
   "vehicle.reactivate": "Vehículo reactivado",
   "vehicle.update": "Vehículo editado",
+  // Administración y módulos.
+  "auth.password_change_failed": "Contraseña actual incorrecta al cambiarla",
+  "auth.password_changed": "Contraseña cambiada",
+  "invitation.resend": "Invitación reenviada",
+  "tenant.branding.update": "Marca de la empresa cambiada",
 };
 
 const ENTITIES: Record<string, string> = {
