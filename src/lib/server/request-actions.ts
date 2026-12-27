@@ -120,7 +120,7 @@ export async function confirmRequestAsTripAction(
     channel: "PORTAL",
     recipient: request.customerAccount.name,
     subject: `Servicio confirmado ${trip.reference}`,
-    body: `Tu servicio fue confirmado para ${trip.origin} -> ${trip.destination}.`,
+    body: `Su servicio fue confirmado para ${trip.origin} → ${trip.destination}.`,
   });
   revalidateRequestViews(tenantSlug);
   return actionOk(`Solicitud convertida en el viaje ${trip.reference}.`);
