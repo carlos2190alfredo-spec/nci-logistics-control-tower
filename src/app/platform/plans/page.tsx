@@ -65,10 +65,10 @@ export default async function PlatformPlansPage() {
                   <TableHeaderCell>Plan</TableHeaderCell>
                   <TableHeaderCell>Código</TableHeaderCell>
                   <TableHeaderCell className="text-right">Máx. usuarios</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Max conductores</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Max vehículos</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Max clientes</TableHeaderCell>
-                  <TableHeaderCell className="text-right">Max documentos</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Máx. conductores</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Máx. vehículos</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Máx. clientes</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Máx. documentos</TableHeaderCell>
                   <TableHeaderCell>No incluye</TableHeaderCell>
                   {INTEGRATIONS_AVAILABLE ? <TableHeaderCell>Integraciones</TableHeaderCell> : null}
                   <TableHeaderCell className="text-right">Empresas</TableHeaderCell>
