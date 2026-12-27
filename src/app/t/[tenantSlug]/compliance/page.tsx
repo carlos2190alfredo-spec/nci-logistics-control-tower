@@ -1,4 +1,4 @@
-import { ShieldCheck, TriangleAlert, FileWarning, Pencil, Plus } from "lucide-react";
+import { ShieldCheck, TriangleAlert, FileWarning, ListChecks, Pencil, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
   Card,
@@ -27,7 +27,9 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { hasPlanFeature } from "@/lib/server/plan-features";
 import { getPlanUsage } from "@/lib/server/plan-limits";
 import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
-import { parsePagination } from "@/lib/pagination/parse";
+import { pageBounds, parsePagination } from "@/lib/pagination/parse";
+import { getMissingDocuments } from "@/lib/server/compliance-rules-data";
+import { lightWithMissing, missingReasonLabel } from "@/lib/compliance/rules";
 import {
   createComplianceDocumentAction,
   updateComplianceDocumentAction,
@@ -129,6 +131,10 @@ export default async function CompliancePage({
       ? await getDb().complianceDocument.findFirst({ where: { id: query.editar, tenantId: tenant.id } })
       : null;
   const canVerify = hasPermission(membership.role, "tenant.compliance.verify");
+  // Lo que piden las reglas de la empresa y no está vigente (ADR-086). Las que bloquean van primero.
+  const missing = await getMissingDocuments(tenant.id);
+  const light = lightWithMissing(overview.light, missing);
+  const missingPage = pageBounds(missing.length, typeof query.faltantes === "string" ? Number.parseInt(query.faltantes, 10) || 1 : 1);
   const decisionsFor = (doc: (typeof overview.rows)[number]) => {
     if (doc.status === "REEMPLAZADO" || doc.status === "NO_APLICABLE") return [];
     const out: { value: string; label: string }[] = [];
@@ -152,7 +158,15 @@ export default async function CompliancePage({
       <div className="anim-page grid gap-6">
         <PageHeader
           actions={
-            pdfIncluded ? (
+            <>
+            <Link
+              className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+              href={`/t/${tenantSlug}/compliance/rules`}
+            >
+              <ListChecks aria-hidden className="size-4" />
+              Reglas de documentos
+            </Link>
+            {pdfIncluded ? (
               <a
                 className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
                 download
@@ -163,7 +177,8 @@ export default async function CompliancePage({
               </a>
             ) : (
               <span className="text-sm text-muted-foreground">Reporte PDF: no incluido en su plan</span>
-            )
+            )}
+            </>
           }
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
@@ -172,8 +187,8 @@ export default async function CompliancePage({
           description="Registro documental, vencimientos y habilitación operativa."
           meta={
             <StatusBadge
-              label={`Semáforo: ${complianceLightLabel[overview.light]}`}
-              tone={complianceLightTone[overview.light]}
+              label={`Semáforo: ${complianceLightLabel[light]}`}
+              tone={complianceLightTone[light]}
             />
           }
           title="Cumplimiento y documentos"
@@ -258,6 +273,59 @@ export default async function CompliancePage({
                 </Link>
               </div>
             </ServerForm>
+          </Card>
+        ) : null}
+
+        {missing.length ? (
+          <Card>
+            <CardHeader
+              description={`${missing.length} según las reglas de su empresa. Se quitan al registrar y verificar el documento.`}
+              icon={<TriangleAlert />}
+              title="Documentos que faltan"
+            />
+            <div className="mt-4 overflow-x-auto">
+              <DataTable caption="Documentos exigidos que faltan">
+                <TableHead>
+                  <tr>
+                    <TableHeaderCell>Entidad</TableHeaderCell>
+                    <TableHeaderCell>Documento exigido</TableHeaderCell>
+                    <TableHeaderCell>Situación</TableHeaderCell>
+                    <TableHeaderCell>Severidad</TableHeaderCell>
+                    <TableHeaderCell>Bloquea</TableHeaderCell>
+                  </tr>
+                </TableHead>
+                <TableBody>
+                  {missing.slice(missingPage.skip, missingPage.skip + missingPage.take).map(({ rule, unit, reason }) => (
+                    <TableRow data-testid="compliance-missing" key={`${rule.id}:${unit.code}`}>
+                      <TableCell>
+                        <span className="font-medium text-foreground">{complianceEntityLabel[unit.entityType]}</span>
+                        <span className="block text-xs text-muted-foreground">{unit.code}</span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="font-medium text-foreground">{rule.documentType}</span>
+                        <span className="block text-xs text-muted-foreground">{`Regla: ${rule.name}`}</span>
+                      </TableCell>
+                      <TableCell>{missingReasonLabel[reason]}</TableCell>
+                      <TableCell>
+                        <StatusBadge label={complianceSeverityLabel[rule.severity]} tone={complianceSeverityTone[rule.severity]} />
+                      </TableCell>
+                      <TableCell>{rule.blocks ? "Sí" : "No"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </DataTable>
+            </div>
+            <div className="mt-4">
+              <Pagination
+                buildUrl={(target) => `/t/${tenantSlug}/compliance?page=${overview.page}&faltantes=${target}`}
+                hasNext={missingPage.page < missingPage.pageCount}
+                hasPrev={missingPage.page > 1}
+                page={missingPage.page}
+                pageSize={missingPage.pageSize}
+                total={missing.length}
+                totalPages={missingPage.pageCount}
+              />
+            </div>
           </Card>
         ) : null}
 

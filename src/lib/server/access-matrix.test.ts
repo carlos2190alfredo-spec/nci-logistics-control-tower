@@ -111,6 +111,7 @@ const PAGES: Entry[] = [
   ["/", "OAMDS", page(() => import("@/app/t/[tenantSlug]/page"))],
   ["/activity", "OAMDS", page(() => import("@/app/t/[tenantSlug]/activity/page"))],
   ["/compliance", "OAMS", page(() => import("@/app/t/[tenantSlug]/compliance/page"))],
+  ["/compliance/rules", "OAMS", page(() => import("@/app/t/[tenantSlug]/compliance/rules/page"))],
   ["/containers", "OAMDS", page(() => import("@/app/t/[tenantSlug]/containers/page"))],
   ["/containers/[id]", "OAMDS", page(() => import("@/app/t/[tenantSlug]/containers/[containerId]/page"), { containerId: ID })],
   ["/customers", "OAMDS", page(() => import("@/app/t/[tenantSlug]/customers/page"))],
@@ -174,6 +175,7 @@ const ai = () => import("@/lib/server/ai-actions");
 const billing = () => import("@/lib/server/billing-actions");
 const catalog = () => import("@/lib/server/catalog-actions");
 const compliance = () => import("@/lib/server/compliance-actions");
+const rules = () => import("@/lib/server/compliance-rule-actions");
 const containers = () => import("@/lib/server/container-actions");
 const copilot = () => import("@/lib/server/copilot-actions");
 const customers = () => import("@/lib/server/customer-actions");
@@ -252,6 +254,9 @@ const ACTIONS: Entry[] = [
   ["resendCustomerAccessAction", "OA", load(customerUsers, "resendCustomerAccessAction", "acme", ID)],
   ["createComplianceDocumentAction", "OAS", bound(compliance, "createComplianceDocumentAction")],
   ["verifyComplianceDocumentAction", "OAS", bound(compliance, "verifyComplianceDocumentAction")],
+  ["createComplianceRuleAction", "OAS", bound(rules, "createComplianceRuleAction")],
+  ["updateComplianceRuleAction", "OAS", bound(rules, "updateComplianceRuleAction")],
+  ["setComplianceRuleActiveAction", "OAS", bound(rules, "setComplianceRuleActiveAction")],
   ["approveComplianceExceptionAction", "OAS", bound(exceptions, "approveComplianceExceptionAction")],
   ["revokeComplianceExceptionAction", "OAS", bound(exceptions, "revokeComplianceExceptionAction")],
   ["createContainerAction", "OAMD", bound(containers, "createContainerAction")],

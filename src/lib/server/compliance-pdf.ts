@@ -16,6 +16,8 @@ export type CompliancePdfInput = {
   light: ComplianceLight;
   counts: Record<string, number>;
   blockingCount: number;
+  /** Documentos que piden las reglas de la empresa y no están vigentes (ADR-086). */
+  missing?: { total: number; blocking: number };
   documents: EvaluatedDocument<ComplianceDocumentRow>[];
   generatedAt: Date;
 };
@@ -84,6 +86,8 @@ export async function generateCompliancePdf(input: CompliancePdfInput): Promise<
     ["Rechazados", input.counts.RECHAZADO ?? 0],
     ["Suspendidos", input.counts.SUSPENDIDO ?? 0],
     ["Bloquean despacho ahora", input.blockingCount],
+    ["Exigidos por reglas de la empresa que faltan", input.missing?.total ?? 0],
+    ["De ellos, bloquean la asignación", input.missing?.blocking ?? 0],
   ];
   for (const [k, v] of rows) doc.text(`${k}: ${v}`);
   doc.moveDown();

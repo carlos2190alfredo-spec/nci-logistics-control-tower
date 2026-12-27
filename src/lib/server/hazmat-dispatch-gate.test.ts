@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   complianceException: { findMany: vi.fn(async () => []) },
   complianceDocument: { findMany: vi.fn(async () => []) },
+  complianceRule: { findMany: vi.fn(async () => []) },
   hazmatShipment: { findMany: vi.fn() },
 }));
 

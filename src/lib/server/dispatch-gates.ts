@@ -1,7 +1,9 @@
 import type { Driver, Equipment, Prisma, Vehicle } from "@/generated/prisma";
 import { blockingDocumentsNow, unverifiedDocumentsNow } from "@/lib/compliance/eligibility";
+import { missingNames } from "@/lib/compliance/rules";
 import { hasActiveException } from "@/lib/compliance/exceptions";
 import { isDriverAuthorized } from "@/lib/domain/driver-authorizations";
+import { findMissingForUnits, getRulesInForce } from "@/lib/server/compliance-rules-data";
 import { getDb } from "@/lib/server/db";
 import { findBlockingOrderCodes } from "@/lib/server/maintenance-data";
 
@@ -103,6 +105,23 @@ export async function checkDispatchGates(
     if (unverified.length > 0) {
       unverifiedNotice = ` Aviso: documentos sin verificar: ${unverified.map((doc) => `${doc.name} (${doc.entityId})`).join(", ")}.`;
     }
+
+    // Reglas de la empresa (ADR-086): lo que falta avisa; solo impide asignar si la regla dice «bloquea».
+    const missing = await findMissingForUnits(
+      tenantId,
+      await getRulesInForce(tenantId, now),
+      [
+        { entityType: "CONDUCTOR", code: driver.code },
+        { entityType: "VEHICULO", code: vehicle.code, plate: vehicle.plate },
+        ...(equipment ? [{ entityType: "EQUIPO" as const, code: equipment.code }] : []),
+      ],
+      now,
+    );
+    const required = missing.filter(({ rule }) => rule.blocks);
+    if (required.length > 0) {
+      return blocked(`Faltan documentos vigentes que una regla de su empresa exige: ${missingNames(required)}. Regístrelos y verifíquelos, o registre una excepción aprobada.`);
+    }
+    if (missing.length > 0) unverifiedNotice += ` Aviso: faltan documentos exigidos: ${missingNames(missing)}.`;
   }
 
   // Carga peligrosa enlazada al viaje: sin la aprobación de la orden no se asigna. No admite excepción.

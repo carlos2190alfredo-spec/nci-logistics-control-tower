@@ -195,6 +195,10 @@ const ACTIONS: Record<string, string> = {
   "container.update": "Contenedor editado",
   "container.charge.void": "Cargo de contenedor anulado",
   "compliance.document.update": "Documento de cumplimiento editado",
+  "compliance.rule.create": "Regla de documentos creada",
+  "compliance.rule.update": "Regla de documentos editada",
+  "compliance.rule.deactivate": "Regla de documentos desactivada",
+  "compliance.rule.reactivate": "Regla de documentos reactivada",
   "maintenance.update": "Orden de mantenimiento editada",
   "platform.plan.limits_update": "Límites de un plan cambiados",
 };
@@ -205,6 +209,7 @@ const ENTITIES: Record<string, string> = {
   Catalog: "Catálogo",
   ComplianceDocument: "Documento de cumplimiento",
   ComplianceException: "Excepción",
+  ComplianceRule: "Regla de documentos",
   Container: "Contenedor",
   ContainerCharge: "Cargo de contenedor",
   CustomerAccount: "Cliente",
