@@ -48,6 +48,7 @@ const ACTIONS: Record<string, string> = {
   "document.download": "Documento descargado",
   "driver.availability_exception.created": "Ausencia de conductor registrada",
   "driver.availability_exception.deleted": "Ausencia de conductor eliminada",
+  "driver.authorizations.update": "Servicios autorizados de un conductor cambiados",
   "driver.create": "Conductor creado",
   "driver.link_user": "Conductor unido a su cuenta",
   "driver.recommendation.generated": "Sugerencia de conductor generada",
