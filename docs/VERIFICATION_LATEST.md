@@ -1,5 +1,34 @@
 # VERIFICATION LATEST
 
+## 2026-12-27 — Pantallas que faltaban (rama `feat/pendientes-producto`)
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm typecheck`, `pnpm lint` | Correctos (el primer intento marcó un tipo en una prueba; corregido) |
+| `pnpm test` | 2750/2751; la restante superó el tiempo por la carga, pasó sola y ahora tiene más margen |
+| `pnpm db:seed` + `pnpm test:db` | 451/451 |
+| `prisma migrate diff`, `pnpm db:precheck` local | Sin diferencias; «Se puede migrar» |
+| Pantallas nuevas en `pnpm dev` (1440 px; portal también a 390 px) | 18 pantallas abiertas sin errores del servidor. Un aviso de hidratación en el detalle de contenedor apareció una vez y no se repitió |
+| Acciones en el navegador, con datos de ejemplo | 13/13: corregir viaje, parada, foto, autorizaciones, contenedor, anular cargo, documento bloqueante, mantenimiento, carga peligrosa, marca, invitaciones, contraseña y límite de plan |
+| Foto de operaciones | Con `IMAGE_CDR_RELEASE_WITHOUT_AV=true` queda disponible e interna; el cliente no la ve |
+| Importar CSV y confirmar solicitud con duración | Solo pruebas automáticas; no se recorrieron en pantalla |
+| E2E completa y build | Las corre la CI del PR |
+| Neon | No se tocó |
+
+## 2026-12-26 — Blindaje entre empresas (rama `fix/blindaje-datos`)
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm typecheck`, `pnpm lint` | Correctos |
+| `pnpm test` | 2612/2612; repetida tras los últimos cambios, 2611/2612 y la restante pasó sola (superó el tiempo por la carga) |
+| `pnpm prisma migrate deploy` en base local vacía | Todas aplicadas (la primera versión de la migración falló por un disparador repetido y se corrigió) |
+| `prisma migrate diff` contra `schema.prisma` | Sin diferencias |
+| `pnpm db:seed` + `pnpm test:db` | 431/431 |
+| `pnpm db:precheck` sobre los datos de ejemplo | «Se puede migrar» |
+| `EXPLAIN` de eventos por viaje (5000 viajes) | Usa `trip_events_trip_id_idx` (costo 262; antes 827) |
+| Página de inicio en el navegador | No vista; la recorre la E2E de la CI |
+| Neon | No se tocó |
+
 ## 2026-12-26 — Botón «Pasar al viaje» (FIN-05, misma rama)
 
 | Verificación | Resultado |

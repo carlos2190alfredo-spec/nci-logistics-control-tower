@@ -22,14 +22,14 @@ type Props = {
 
 export default async function TenantLayout(props: Props) {
   const { tenantSlug } = await props.params;
-  const { user, tenant } = await requireTenantAccess(tenantSlug);
+  const { user, tenant, hasPortalAccess } = await requireTenantAccess(tenantSlug);
   const [support, modules] = await Promise.all([getActiveSupportSession(tenant.id), getModuleAccess(tenant.id)]);
 
   return (
     <GenericOfflineProvider
       owner={{ userId: user.id, tenantId: tenant.id, tenantSlug: tenant.slug }}
     >
-      <TenantModulesProvider enabled={modules.enabled} notInPlan={modules.notInPlan}>
+      <TenantModulesProvider enabled={modules.enabled} notInPlan={modules.notInPlan} portalAccess={hasPortalAccess}>
         {support ? <SupportSessionBanner support={support} /> : null}
         {props.children}
       </TenantModulesProvider>

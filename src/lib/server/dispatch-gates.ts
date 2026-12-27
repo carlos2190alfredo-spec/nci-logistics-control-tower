@@ -1,6 +1,7 @@
 import type { Driver, Equipment, Prisma, Vehicle } from "@/generated/prisma";
 import { blockingDocumentsNow, unverifiedDocumentsNow } from "@/lib/compliance/eligibility";
 import { hasActiveException } from "@/lib/compliance/exceptions";
+import { isDriverAuthorized } from "@/lib/domain/driver-authorizations";
 import { getDb } from "@/lib/server/db";
 import { findBlockingOrderCodes } from "@/lib/server/maintenance-data";
 
@@ -33,8 +34,7 @@ export async function checkDispatchGates(
   const unavailable = unavailableNames(vehicle, equipment, driver, { vehicle: vehicle.code, equipment: equipment?.code ?? null, driver: driver.code });
   if (unavailable.length > 0) return blocked(`No disponible: ${unavailable.join(", ")}.`);
 
-  const authorizations = Array.isArray(driver.authorizations) ? driver.authorizations.map(String) : [];
-  if (authorizations.length > 0 && !authorizations.includes(serviceType.code)) {
+  if (!isDriverAuthorized(driver.authorizations, serviceType.code)) {
     return blocked(`El conductor ${driver.code} no está autorizado para el servicio "${serviceType.name}".`);
   }
 
@@ -103,6 +103,16 @@ export async function checkDispatchGates(
     if (unverified.length > 0) {
       unverifiedNotice = ` Aviso: documentos sin verificar: ${unverified.map((doc) => `${doc.name} (${doc.entityId})`).join(", ")}.`;
     }
+  }
+
+  // Carga peligrosa enlazada al viaje: sin la aprobación de la orden no se asigna. No admite excepción.
+  const pendingHazmat = await db.hazmatShipment.findMany({
+    where: { tenantId, tripId, approvedAt: null, status: { notIn: ["CANCELADA", "EXPEDIENTE_CERRADO"] } },
+    select: { reference: true },
+  });
+  if (pendingHazmat.length > 0) {
+    const references = pendingHazmat.map((order) => order.reference).join(", ");
+    return blocked(`Carga peligrosa sin aprobar en este viaje: ${references}. Apruebe la orden antes de asignar.`);
   }
 
   return { ok: true, maintenanceExempt, unverifiedNotice };

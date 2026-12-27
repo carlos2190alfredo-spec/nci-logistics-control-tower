@@ -15,12 +15,12 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 - ~~Mensaje del conductor visible al cliente sin revisión~~: operaciones lo aprueba (ADR-077, PR #45).
 
 ### Cuentas y planes
-- Funciones de plan que no se aplican (AUTZ-06). Propuesta: aplicarlas al vender planes distintos.
+- ~~Funciones de plan que no se aplican (AUTZ-06).~~ Hecho en ADR-084 (PR #58).
 - ~~Revalidación reciente (ADR-019) sin usar en acciones sensibles (SEG-08).~~ Hecho en ADR-078 (PR #49). Por decisión del dueño (2026-12-24) no se pide al aprobar excepciones de cumplimiento ni en las acciones de plataforma sobre empresas. Las constancias viejas de `mfa_challenges` ya se purgan (mantenimiento diario).
 - ~~Un código TOTP se puede reutilizar dentro de su ventana (SEG-07).~~ Hecho en ADR-076 (PR #46 fusionado y desplegado, migración aplicada en Neon el 2026-12-24; dato de la sesión principal).
 
 ### Datos y modelo
-- Estado de activos como enum y documentos de cumplimiento enlazados por UUID: piden migración.
+- ~~Estado de activos y enlace de los documentos de cumplimiento~~ (2026-12-26): estado restringido por `CHECK`; el documento exige una unidad existente (adenda de ADR-064). No se pasa a UUID.
 - ~~Unir facturación y rentabilidad (FIN-13).~~ (ADR-081; en PR, falta migrar la nube).
 
 ### Decidido el 2026-12-26
@@ -30,6 +30,9 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 - Sigue abierto: confirmar con la terminal o la naviera cómo se cuentan los días de demora (FIN-04).
 
 ### Producto
+- ~~Pantallas que faltaban para corregir y administrar~~ (ADR-085, 2026-12-27; en PR).
+- Correos automáticos al cliente y al conductor: sin decidir.
+- Logotipo por empresa, coordenadas de paradas y estado propio «anulado» de un cargo: piden migración o un proveedor de mapas.
 - ~~Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.~~ (ADR-080).
 - Integraciones reales y WhatsApp.
 - ~~WebAuthn/FIDO2 como segundo factor adicional (MFA-VULN-008)~~ (ADR-074).

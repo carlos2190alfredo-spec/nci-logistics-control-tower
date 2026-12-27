@@ -6,6 +6,7 @@ import { OPERATIONS_INBOX_REQUEST_STATUSES } from "@/lib/domain/request-state-ma
 import { isUuid } from "@/lib/ids";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
+import { isOperationsPhotoKey, OPERATIONS_OBJECT_KEY_SEGMENT } from "@/lib/domain/proof-evidence";
 import { LIST_PAGE_SIZE, pageBounds } from "@/lib/pagination/parse";
 
 export { LIST_PAGE_SIZE };
@@ -38,6 +39,7 @@ export async function getTenantRequests(viewer: TenantViewer) {
 }
 
 const TERMINAL_TRIP_STATUSES: TripStatus[] = ["CLOSED", "CANCELLED"];
+const OVERVIEW_TRIP_CARDS = 3;
 
 const activeTripInclude = {
   customerAccount: true,
@@ -78,10 +80,26 @@ function redactExceptionReasons<T extends { events: { reason: string | null }[] 
   return trips.map((trip) => ({ ...trip, events: trip.events.map((event) => ({ ...event, reason: null })) }));
 }
 
-export async function getTenantActiveTrips(viewer: TenantViewer) {
-  assertCanViewOperations(viewer);
-  const trips = await getDb().trip.findMany({ where: activeTripWhere(viewer, null), include: activeTripInclude, orderBy: activeTripOrder });
-  return redactExceptionReasons(viewer, trips);
+/**
+ * El inicio pinta tres viajes; de los demás solo necesita estos datos para contar y avisar. Cargar cada viaje activo
+ * con sus eventos y documentos crecía con los que nadie cierra (DB-10).
+ */
+async function overviewTrips(viewer: TenantViewer) {
+  const db = getDb();
+  const where = activeTripWhere(viewer, null);
+  return Promise.all([
+    db.trip.findMany({
+      where,
+      orderBy: activeTripOrder,
+      select: { id: true, reference: true, status: true, scheduledAt: true, proof: { select: { status: true } } },
+    }),
+    db.trip.findMany({
+      where,
+      orderBy: activeTripOrder,
+      take: OVERVIEW_TRIP_CARDS,
+      include: { customerAccount: { select: { name: true } }, driver: { select: { name: true } }, vehicle: { select: { plate: true } } },
+    }),
+  ]);
 }
 
 /** Totales reales por estado de los viajes activos (una sola consulta): alimenta pestañas, tablero y paginador. */
@@ -201,8 +219,12 @@ export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { 
     include: {
       customerAccount: true,
       documents: {
-        where: { proofId: { not: null }, ...(canViewEvidence ? {} : { id: { in: [] } }) },
-        select: { id: true, filename: true, mimeType: true },
+        // La evidencia de la entrega y las fotos que adjuntó operaciones.
+        where: {
+          OR: [{ proofId: { not: null } }, { objectKey: { contains: OPERATIONS_OBJECT_KEY_SEGMENT } }],
+          ...(canViewEvidence ? {} : { id: { in: [] } }),
+        },
+        select: { id: true, filename: true, mimeType: true, proofId: true, objectKey: true },
         orderBy: { createdAt: "asc" },
       },
     },
@@ -210,7 +232,11 @@ export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { 
     skip: bounds.skip,
     take: bounds.take,
   });
-  return { trips, total, page: bounds.page, pageCount: bounds.pageCount, pageSize: bounds.pageSize };
+  const readable = trips.map((trip) => ({
+    ...trip,
+    documents: trip.documents.filter((document) => document.proofId || isOperationsPhotoKey(document.objectKey)),
+  }));
+  return { trips: readable, total, page: bounds.page, pageCount: bounds.pageCount, pageSize: bounds.pageSize };
 }
 
 export type IncidentListView = "open" | "resolved" | "review";
@@ -302,10 +328,10 @@ export async function getTenantNotifications(viewer: TenantViewer, take = 30) {
 
 export async function getTenantOverview(viewer: TenantViewer) {
   assertCanViewOperations(viewer);
-  const [requests, activeTrips, closedTrips, vehicles, equipment, drivers, incidents, openIncidentCount, notifications] =
+  const [requests, [activeTrips, firstTrips], closedTrips, vehicles, equipment, drivers, incidents, openIncidentCount, notifications] =
     await Promise.all([
       getTenantRequests(viewer),
-      getTenantActiveTrips(viewer),
+      overviewTrips(viewer),
       getTenantClosedTrips(viewer, 6),
       getTenantVehicles(viewer),
       getTenantEquipment(viewer),
@@ -323,6 +349,7 @@ export async function getTenantOverview(viewer: TenantViewer) {
   return {
     requests,
     activeTrips,
+    firstTrips,
     closedTrips,
     vehicles,
     equipment,

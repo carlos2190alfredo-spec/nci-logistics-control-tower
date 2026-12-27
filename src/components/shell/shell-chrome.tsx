@@ -19,6 +19,8 @@ export type ShellNavItem = {
   exact?: boolean;
   /** Módulo opcional (ADR-039): el ítem se oculta si el tenant lo tiene apagado. */
   module?: OptionalModuleKey;
+  /** Solo para quien tiene acceso al portal del cliente en esta empresa: al resto el portal lo devuelve al inicio. */
+  portalOnly?: boolean;
   /** Lo pone el menú: el plan no incluye el módulo (AUTZ-06). Se muestra marcado y su pantalla lo explica. */
   notInPlan?: boolean;
   /**
@@ -128,8 +130,8 @@ function revealActiveItem(scrollBox: HTMLElement | null) {
 }
 
 /**
- * Grupos visibles: oculta los ítems de módulos opcionales apagados y los grupos que quedan vacíos; los de módulos que
- * el plan no incluye se quedan, marcados.
+ * Grupos visibles: oculta los ítems de módulos opcionales apagados, el portal a quien no puede entrar y los grupos que
+ * quedan vacíos; los de módulos que el plan no incluye se quedan, marcados.
  */
 function useVisibleGroups(allGroups: ShellNavGroup[]) {
   const modules = useTenantModules();
@@ -138,6 +140,7 @@ function useVisibleGroups(allGroups: ShellNavGroup[]) {
     .map((group) => ({
       ...group,
       items: group.items
+        .filter((item) => !item.portalOnly || modules.portalAccess)
         .filter((item) => !item.module || modules.enabled.has(item.module) || modules.notInPlan.has(item.module))
         .map((item) => (item.module && modules.notInPlan.has(item.module) ? { ...item, notInPlan: true } : item)),
     }))

@@ -62,6 +62,8 @@ const PERMISSION_MAP = {
   "tenant.evidence.approve": [OWNER, ADMIN, OPS],
   // Fotos, archivos y firma de la entrega (ADR-059): datos de terceros; solo mando operativo.
   "tenant.evidence.view": [OWNER, ADMIN, OPS],
+  // Adjuntar a un viaje fotos de documentos (albarán, BL) desde operaciones: quien además puede abrirlas.
+  "tenant.trips.attach": [OWNER, ADMIN, OPS],
 
   // --- Incidentes, ruta y ayudas de despacho ---
   "tenant.incidents.report": [OWNER, ADMIN, OPS, DISPATCH, SAFETY, DRIVER],

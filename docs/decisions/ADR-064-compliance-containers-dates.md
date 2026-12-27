@@ -82,3 +82,10 @@ Revertir: el código anterior ignora las columnas nuevas.
 ## Adenda 2026-12-26 (FIN-05): el cargo cerrado pasa al viaje
 
 Decisión del dueño: un botón, no un traspaso automático. En un cargo cerrado, el propietario o el administrador indica la referencia del viaje y si lo cobra al cliente (ingreso) o lo paga la empresa (costo). Se crea la línea financiera y el cargo pasa a `CONCILIADO`, así que no se repite; sin migración. Si el viaje ya está facturado, un ingreso se rechaza (ADR-081). Si se anula la línea, el cargo sigue conciliado y la corrección se registra en Finanzas.
+
+## Adenda 2026-12-26 — el documento se registra contra una unidad que existe
+
+Las guardas enlazan por código o placa y el alta aceptaba cualquier texto: un código mal escrito dejaba un documento
+bloqueante que no bloqueaba nada. Ahora conductor, vehículo (código o placa) y equipo se comprueban contra la flota de
+la empresa y se guarda el valor tal como está allí. Los demás tipos siguen libres. No se cambia a UUID: el código es
+inmutable. Los documentos ya guardados no se tocan.

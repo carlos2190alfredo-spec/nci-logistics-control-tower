@@ -2,7 +2,7 @@ import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import { Gauge, Palette, ToggleRight } from "lucide-react";
 import { TenantShell } from "@/components/shell/tenant-shell";
 import { Badge, Card, CardHeader, Field, PageHeader, ServerForm, SubmitButton } from "@/components/ui";
-import { updateSupportMailAction } from "@/lib/server/settings-actions";
+import { updateBrandingAction, updateSupportMailAction } from "@/lib/server/settings-actions";
 import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { ModulesCard } from "@/components/tenant/modules-card";
@@ -32,18 +32,6 @@ function UsageBar({ label, used, max }: { label: string; used: number; max: numb
           className={cn("h-full rounded-full transition-[width] duration-300", nearLimit ? "bg-warning" : "bg-primary")}
           style={{ width: `${percent}%` }}
         />
-      </div>
-    </div>
-  );
-}
-
-function ColorSwatch({ label, value }: { label: string; value?: string | null }) {
-  return (
-    <div className="flex items-center gap-3 rounded-lg border border-border p-3">
-      <span aria-hidden className="size-9 shrink-0 rounded-lg border border-border-strong shadow-xs" style={{ backgroundColor: value ?? "#e2e8f0" }} />
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-foreground">{label}</p>
-        <p className="font-mono text-xs uppercase text-muted-foreground">{value ?? "Sin definir"}</p>
       </div>
     </div>
   );
@@ -87,21 +75,30 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
               title="Identidad visual"
             />
             <div className="mt-4 grid gap-3">
-              <div className="rounded-lg border border-border bg-surface-sunken/60 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-faint-foreground">Wordmark</p>
-                <p className="mt-1 text-lg font-bold text-foreground">{fullTenant.branding?.wordmark ?? tenant.name}</p>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <ColorSwatch label="Primario" value={fullTenant.branding?.primary} />
-                <ColorSwatch label="Secundario" value={fullTenant.branding?.secondary} />
-                <ColorSwatch label="Acento" value={fullTenant.branding?.accent} />
-              </div>
-              <dl className="grid gap-2 text-sm">
-                <div className="flex flex-wrap justify-between gap-2">
-                  <dt className="text-muted-foreground">Pie de página</dt>
-                  <dd className="font-medium text-foreground">{fullTenant.branding?.footerText}</dd>
-                </div>
-              </dl>
+              <ServerForm action={updateBrandingAction.bind(null, tenantSlug)} className="grid gap-3" resetOnSuccess={false} testId="branding-form">
+                <Field
+                  defaultValue={fullTenant.branding?.wordmark ?? tenant.name}
+                  help="Encabeza el portal de sus clientes y sus documentos PDF."
+                  label="Nombre visible"
+                  maxLength={60}
+                  name="wordmark"
+                />
+                <Field
+                  defaultValue={fullTenant.branding?.primary ?? "#0f2d46"}
+                  inputClassName="h-11 cursor-pointer p-1"
+                  label="Color principal"
+                  name="primary"
+                  type="color"
+                />
+                <p className="text-sm text-muted-foreground">Elija un color oscuro: lleva texto blanco encima y se usa como color de texto en los PDF.</p>
+                <Field
+                  defaultValue={fullTenant.branding?.footerText ?? "Tecnología desarrollada por NCI Automation"}
+                  label="Pie de página del portal"
+                  maxLength={200}
+                  name="footerText"
+                />
+                <SubmitButton>Guardar marca</SubmitButton>
+              </ServerForm>
               <ServerForm action={updateSupportMailAction.bind(null, tenantSlug)} className="grid gap-2" resetOnSuccess={false}>
                 <Field
                   defaultValue={isUnconfiguredSupportMail(fullTenant.branding?.supportMail) ? "" : fullTenant.branding?.supportMail}

@@ -2,15 +2,22 @@ import Link from "next/link";
 import { normalizeFleetCode } from "@/lib/fleet/asset-code";
 import { assetLabel } from "@/lib/fleet/asset-label";
 import { summarizeCargo } from "@/lib/domain/cargo-summary";
-import { ArrowRight, Ban, Brain, CalendarClock, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Route, TriangleAlert, Truck, User } from "lucide-react";
+import { ArrowRight, Ban, Brain, CalendarClock, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Pencil, Route, TriangleAlert, Truck, User } from "lucide-react";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
 import { dispatchPhaseOf, tripStateLayers } from "@/lib/domain/dispatch-phase";
 import { IN_ROUTE_REASSIGNABLE_STATUSES, isInRouteReassignEvent, wasUploadedAfterChange } from "@/lib/domain/reassign";
 import { ASSIGNABLE_TRIP_STATUSES, ETA_EDITABLE_TRIP_STATUSES, exceptionStatuses, nextStatuses } from "@/lib/domain/state-machine";
 import { TripExceptionFields } from "@/components/operations/trip-exception-fields";
-import { proofApprovalBlock } from "@/lib/domain/proof-evidence";
+import { TripStopsForm } from "@/components/operations/trip-stops-form";
+import { TRIP_STOP_TYPE_LABEL } from "@/lib/domain/trip-stops";
+import { isOperationsPhotoKey, proofApprovalBlock } from "@/lib/domain/proof-evidence";
+import { TripPhotoForm } from "@/components/operations/trip-photo-form";
 import { toTenantLocalInput } from "@/lib/datetime";
 import { isRescheduleEvent, RESCHEDULABLE_TRIP_STATUSES } from "@/lib/domain/reschedule";
+import { CORRECTABLE_TRIP_STATUSES, isCorrectionEvent } from "@/lib/domain/trip-correction";
+import { FIELD_LIMITS } from "@/lib/catalog/limits";
+import { durationHoursValue, TRIP_DURATION_HELP, TRIP_DURATION_HOURS } from "@/lib/domain/trip-duration";
+import { correctTripAction } from "@/lib/server/trip-correction-actions";
 import { reassignInRouteAction } from "@/lib/server/reassign-actions";
 import { rescheduleTripAction } from "@/lib/server/reschedule-actions";
 import { setTripEtaAction } from "@/lib/server/trip-eta-actions";
@@ -65,6 +72,7 @@ type Resource = { id: string; code: string };
 type Vehicle = Resource & { type: string; plate: string };
 type Equipment = Resource & { type: string };
 type Driver = Resource & { name: string };
+type CatalogOption = { id: string; name: string; active: boolean };
 
 /** Verbo de la accion de excepcion, en vez del nombre del estado destino. */
 const exceptionActionLabel: Partial<Record<TripStatus, string>> = {
@@ -89,6 +97,10 @@ export function TripOperationsCard({
   complianceEnabled = false,
   blockedAssets,
   highlighted = false,
+  customers,
+  serviceTypes,
+  isDemo = false,
+  canCalculateRoute = false,
 }: {
   trip: OperationsTrip;
   tenantSlug: string;
@@ -108,12 +120,26 @@ export function TripOperationsCard({
   complianceEnabled?: boolean;
   /** Resalta la tarjeta (p. ej. el viaje recien creado desde "Nuevo viaje"); se calcula en el servidor. */
   highlighted?: boolean;
+  /** Listas para corregir el viaje; solo se cargan para quien puede hacerlo. */
+  customers?: CatalogOption[];
+  serviceTypes?: CatalogOption[];
+  /** ADR-058: solo una empresa de demostración ve estimaciones simuladas. */
+  isDemo?: boolean;
+  /** Hay un proveedor que puede estimar para esta empresa. */
+  canCalculateRoute?: boolean;
 }) {
   const next = nextStatuses(trip.status, role);
   const exceptions = exceptionStatuses(trip.status, role);
   // Cada formulario sale solo a quien su acción acepta (AUTZ-07); quien autoriza sigue siendo el servidor.
   const canAssign = ASSIGNABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.assign");
-  const canEstimateRoute = hasPermission(role, "tenant.routes.manage");
+  const canManageRoute = hasPermission(role, "tenant.routes.manage");
+  const canEditStops = canManageRoute && CORRECTABLE_TRIP_STATUSES.includes(trip.status);
+  const stops = trip.stops ?? [];
+  const estimates = (trip.routeEstimates ?? []).filter(
+    (estimate) => estimate.status !== "STALE" && (isDemo || estimate.provider === "GOOGLE_ROUTES"),
+  );
+  const canEstimateRoute =
+    canManageRoute && canCalculateRoute && stops.filter((stop) => stop.latitude != null && stop.longitude != null).length >= 2;
   const canSuggestDriver = hasPermission(role, "tenant.driverSuggestions.manage");
   const canApproveEvidence = hasPermission(role, "tenant.evidence.approve");
   const canReassignInRoute =
@@ -123,8 +149,14 @@ export function TripOperationsCard({
     RESCHEDULABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.reschedule");
   const canSetEta =
     ETA_EDITABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.eta");
+  const correction =
+    customers && serviceTypes && CORRECTABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.create")
+      ? { customers, serviceTypes }
+      : null;
   const proofDocuments = trip.proof ? trip.documents.filter((document) => document.proofId === trip.proof?.id) : [];
   const canViewEvidence = hasPermission(role, "tenant.evidence.view");
+  const canAttachPhoto = trip.status !== "CANCELLED" && hasPermission(role, "tenant.trips.attach");
+  const tripPhotos = canViewEvidence ? trip.documents.filter((document) => !document.proofId && isOperationsPhotoKey(document.objectKey)) : [];
   // La firma solo viaja en el HTML mientras hay algo que revisar; después queda dentro del POD.
   const signatureToReview =
     canViewEvidence && trip.proof?.status === "SUBMITTED" && trip.proof.signatureSvg.startsWith("data:image/png;base64,")
@@ -239,7 +271,7 @@ export function TripOperationsCard({
                   isLast={eventIndex === trip.events.length - 1}
                   key={event.id}
                   meta={event.reason ? `${formatDateShort(event.createdAt)} · Motivo: ${event.reason}` : formatDateShort(event.createdAt)}
-                  title={isRescheduleEvent(event) ? "Reprogramado" : isInRouteReassignEvent(event) ? event.note : tripStatusLabel[event.toStatus]}
+                  title={isRescheduleEvent(event) ? "Reprogramado" : isInRouteReassignEvent(event) || isCorrectionEvent(event) ? event.note : tripStatusLabel[event.toStatus]}
                   tone={tripStatusTone[event.toStatus]}
                 />
               ))}
@@ -387,6 +419,56 @@ export function TripOperationsCard({
           </ActionForm>
         ) : null}
 
+        {correction ? (
+          <Collapsible icon={<Pencil />} summary="Corregir datos del viaje">
+            <ActionForm action={correctTripAction.bind(null, tenantSlug)} className="grid gap-2.5">
+              <input name="tripId" type="hidden" value={trip.id} />
+              <Field defaultValue={trip.origin} key={`o-${trip.origin}`} label="Origen" maxLength={FIELD_LIMITS.trip.origin.max} name="origin" />
+              <Field
+                defaultValue={trip.destination}
+                key={`d-${trip.destination}`}
+                label="Destino"
+                maxLength={FIELD_LIMITS.trip.destination.max}
+                name="destination"
+              />
+              <SelectField defaultValue={trip.customerAccountId} key={`c-${trip.customerAccountId}`} label="Cliente" name="customerAccountId">
+                {correction.customers
+                  .filter((item) => item.active || item.id === trip.customerAccountId)
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </SelectField>
+              <SelectField defaultValue={trip.serviceTypeId} key={`s-${trip.serviceTypeId}`} label="Tipo de servicio" name="serviceTypeId">
+                {correction.serviceTypes
+                  .filter((item) => item.active || item.id === trip.serviceTypeId)
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </SelectField>
+              <Field
+                defaultValue={durationHoursValue(trip.expectedDuration)}
+                help={TRIP_DURATION_HELP}
+                key={`h-${trip.expectedDuration}`}
+                label="Duración estimada (horas)"
+                max={TRIP_DURATION_HOURS.max}
+                min={TRIP_DURATION_HOURS.min}
+                name="durationHours"
+                required={false}
+                step="any"
+                type="number"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Solo antes de que el viaje salga. El cliente y el tipo de servicio no se cambian si ya hay cobro, movimientos o evidencia.
+              </p>
+              <SubmitButton variant="secondary">Guardar la corrección</SubmitButton>
+            </ActionForm>
+          </Collapsible>
+        ) : null}
+
         {canReschedule ? (
           <Collapsible icon={<CalendarClock />} summary="Reprogramar">
             <ActionForm action={rescheduleTripAction.bind(null, tenantSlug)} className="grid gap-2.5">
@@ -422,13 +504,65 @@ export function TripOperationsCard({
           </Collapsible>
         ) : null}
 
-        {/* Estimacion de ruta: solo con paradas o una estimación previa; hoy no hay pantalla para crear paradas. */}
-        {(trip.stops?.length ?? 0) >= 2 || (trip.routeEstimates?.length ?? 0) > 0 ? (
+        {canAttachPhoto || tripPhotos.length > 0 ? (
+          <Collapsible icon={<FileCheck2 />} summary={tripPhotos.length ? `Fotos del viaje (${tripPhotos.length})` : "Fotos del viaje"}>
+            {tripPhotos.length ? (
+              <ul className="mb-3 grid gap-1">
+                {tripPhotos.map((document) => (
+                  <li key={document.id}>
+                    {/* <a> y no <Link>: cada apertura queda auditada, no debe precargarse. */}
+                    <a
+                      className="inline-flex min-h-10 items-center break-all text-sm font-semibold text-primary hover:underline"
+                      href={`/api/t/${tenantSlug}/evidence/${document.id}`}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      {document.filename}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {canAttachPhoto ? <TripPhotoForm tenantSlug={tenantSlug} tripId={trip.id} /> : null}
+          </Collapsible>
+        ) : null}
+
+        {canEditStops || stops.length > 0 ? (
+          <Collapsible icon={<MapPin />} summary={stops.length ? `Paradas (${stops.length})` : "Paradas"}>
+            {canEditStops ? (
+              <TripStopsForm
+                stops={stops.map((stop) => ({
+                  id: stop.id,
+                  type: stop.type ?? "DELIVERY",
+                  label: stop.label ?? "",
+                  addressText: stop.addressText ?? "",
+                  contactName: stop.contactName ?? "",
+                  contactPhone: stop.contactPhone ?? "",
+                  instructions: stop.instructions ?? "",
+                }))}
+                tenantSlug={tenantSlug}
+                tripId={trip.id}
+              />
+            ) : (
+              <ol className="grid gap-1.5 text-sm">
+                {stops.map((stop) => (
+                  <li key={stop.id}>
+                    <span className="font-semibold text-foreground">{TRIP_STOP_TYPE_LABEL[stop.type]}</span>
+                    <span className="text-muted-foreground"> · {stop.label ? `${stop.label}, ` : ""}{stop.addressText}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Collapsible>
+        ) : null}
+
+        {/* Estimacion de ruta: solo si hay una que se pueda mostrar o calcular. */}
+        {canEstimateRoute || estimates.length > 0 ? (
         <Collapsible icon={<Route />} summary="Estimación de ruta">
-          {trip.routeEstimates && trip.routeEstimates.length > 0 ? (
+          {estimates.length > 0 ? (
             <div className="grid gap-2 text-sm">
               {(() => {
-                const latest = trip.routeEstimates[trip.routeEstimates.length - 1];
+                const latest = estimates[estimates.length - 1];
                 return (
                   <>
                     <div className="flex items-center justify-between">
@@ -479,12 +613,12 @@ export function TripOperationsCard({
           ) : (
             <p className="text-sm text-muted-foreground">Sin estimación de ruta todavía.</p>
           )}
-          {canEstimateRoute && trip.stops && trip.stops.length >= 2 ? (
+          {canEstimateRoute ? (
             <ActionForm action={calculateRouteEstimateAction} className="mt-3">
               <input name="tenantSlug" type="hidden" value={tenantSlug} />
               <input name="tripId" type="hidden" value={trip.id} />
               <SubmitButton variant="secondary">
-                {trip.routeEstimates && trip.routeEstimates.length > 0 ? "Recalcular ruta" : "Calcular estimación"}
+                {estimates.length > 0 ? "Recalcular ruta" : "Calcular estimación"}
               </SubmitButton>
             </ActionForm>
           ) : null}

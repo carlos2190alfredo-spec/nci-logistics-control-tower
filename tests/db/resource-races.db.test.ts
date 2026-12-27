@@ -11,6 +11,10 @@ vi.mock("@/lib/server/auth", async (importOriginal) => ({
   requireTenantRole: vi.fn(() => auth()),
   requireTenantPermission: vi.fn(() => auth()),
 }));
+vi.mock("@/lib/server/audit", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/server/audit")>();
+  return { ...original, audit: vi.fn(original.audit) };
+});
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
@@ -20,6 +24,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 
 import { idleActionResult } from "@/lib/server/action-result";
+import { audit } from "@/lib/server/audit";
 import { assignTripAction } from "@/lib/server/actions";
 import { generateDriverRecommendationAction } from "@/lib/server/driver-recommendation-actions";
 import { linkDriverUserAction } from "@/lib/server/driver-link-actions";
@@ -179,14 +184,16 @@ describe("reemplazar sin perder ni duplicar (DB-14)", () => {
       { type: "PICKUP", sequence: 0, addressText: `${label} origen`, ...extra },
       { type: "DELIVERY", sequence: 1, addressText: `${label} destino` },
     ]);
-  const save = (tripId: string, value: string) => saveTripStopsAction(form({ tenantSlug: tenant.slug, tripId, stops: value }));
+  const save = (tripId: string, value: string) =>
+    saveTripStopsAction(idleActionResult, form({ tenantSlug: tenant.slug, tripId, stops: value }));
   const stopTexts = async (tripId: string) =>
     (await db.tripStop.findMany({ where: { tripId }, orderBy: { sequence: "asc" } })).map((stop) => stop.addressText);
 
   it("si el guardado falla, quedan las paradas anteriores", async () => {
     const journey = await trip();
     await save(journey.id, stops("A"));
-    await expect(save(journey.id, stops("B", { timeWindowStart: "no-es-fecha" }))).rejects.toThrow();
+    vi.mocked(audit).mockRejectedValueOnce(new Error("sin auditoría"));
+    await expect(save(journey.id, stops("B"))).rejects.toThrow("sin auditoría");
     expect(await stopTexts(journey.id)).toEqual(["A origen", "A destino"]);
   });
 

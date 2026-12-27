@@ -61,3 +61,16 @@
 - DB-08 en el resto de tablas con `tenant_id` sin relación (`TripEvent`, `TripLocation`, `ProofOfDelivery`,
   contactos y membresías de cliente, recibos) y los estados de recursos como texto libre.
 - Envío de correo en segundo plano: sigue siendo síncrono dentro de la petición.
+
+## Adenda 2026-12-26 — resto de DB-08 e índices de DB-10
+
+- El mismo disparador `nci_same_tenant` cubre ahora las demás referencias entre tablas de una empresa (23 tablas más; ubicación en vivo ya lo tenía).
+  La lista vive en `scripts/lib/db-integrity.ts` (`TENANT_LINKS`); `db:precheck` la comprueba y una prueba de base
+  falla si aparece una columna sin disparador. Quedan fuera los recibos (`offline_command_receipts`,
+  `attachment_receipts`), que anotan también intentos rechazados, y las referencias a `users`, que no son de una empresa.
+- Índices por `trip_id` en eventos, ubicaciones, paradas, documentos, adjuntos, incidentes y asignaciones.
+- El inicio carga completos solo los tres viajes que muestra; del resto, lo justo para contar y avisar.
+- Migración `20261227000000_same_tenant_links_and_trip_indexes`: aplicar antes de desplegar no es obligatorio (el
+  código no depende de ella), pero primero `pnpm db:precheck`. Crea los índices sin `CONCURRENTLY`: las tablas son pequeñas.
+- Migración `20261227010000_fleet_status_known`: `CHECK` en el estado de vehículos, equipos y conductores
+  (las listas cerradas que la aplicación conoce). `CHECK` y no enum: el código funciona igual antes y después de aplicarla.

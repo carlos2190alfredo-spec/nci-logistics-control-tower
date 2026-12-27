@@ -33,7 +33,8 @@ import { getTenantAdminNavGroups } from "@/lib/ui/tenant-admin-nav";
  * puede abrirlas (ADR-080). La visibilidad de cada enlace operativo sale del mismo mapa
  * de permisos que protege las paginas en el servidor (`hasPermission`); la de
  * administracion, de la lista de roles de cada pagina. Los items con `module` se ocultan
- * en el cliente cuando el tenant tiene ese modulo opcional apagado (`ShellChrome`).
+ * en el cliente cuando el tenant tiene ese modulo opcional apagado (`ShellChrome`); el del portal (`portalOnly`)
+ * solo se muestra a quien ademas es usuario del portal, porque al resto lo devuelve al inicio.
  */
 export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellNavGroup[] {
   const base = `/t/${tenantSlug}`;
@@ -74,7 +75,7 @@ export function getTenantNavGroups(tenantSlug: string, role: TenantRole): ShellN
       shortLabel: "Clientes",
       items: [
         ...when(can("tenant.catalogs.view"), { label: "Clientes", href: `${base}/customers`, icon: <Users /> }),
-        ...when(canView, { label: "Portal cliente", href: `${base}/portal`, icon: <Monitor /> }),
+        ...when(canView, { label: "Portal cliente", href: `${base}/portal`, icon: <Monitor />, portalOnly: true }),
       ],
     },
     {

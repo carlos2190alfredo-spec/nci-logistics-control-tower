@@ -222,7 +222,7 @@ describe("confirmRequestAsTripAction", () => {
       channel: "PORTAL",
       recipient: "Cliente Portuario",
       subject: "Servicio confirmado ACME-TR-0013",
-      body: "Tu servicio fue confirmado para Manzanillo International Terminal -> Puerto de Balboa.",
+      body: "Su servicio fue confirmado para Manzanillo International Terminal → Puerto de Balboa.",
     });
     // La auditoria va antes que cualquier notificacion.
     expect(vi.mocked(audit).mock.invocationCallOrder[0]).toBeLessThan(

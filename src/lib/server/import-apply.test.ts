@@ -16,8 +16,19 @@ function fakeTx(opts: {
   locations?: Row[];
   maxCustomers?: number;
   maxVehicles?: number;
+  drivers?: Row[];
+  maxDrivers?: number;
+  services?: Row[];
+  rateCards?: Row[];
 }) {
-  const created = { customers: [] as Row[], vehicles: [] as Row[], equipment: [] as Row[], locations: [] as Row[] };
+  const created = {
+    customers: [] as Row[],
+    vehicles: [] as Row[],
+    equipment: [] as Row[],
+    locations: [] as Row[],
+    drivers: [] as Row[],
+    rates: [] as Row[],
+  };
   const order: string[] = [];
   const customers = opts.customers ?? [];
   const vehicles = opts.vehicles ?? [];
@@ -28,8 +39,26 @@ function fakeTx(opts: {
     }),
     tenant: {
       findUnique: vi.fn(async () => ({
-        plan: { name: "Starter", maxUsers: 9, maxDrivers: 9, maxVehicles: opts.maxVehicles ?? 100, maxCustomers: opts.maxCustomers ?? 100, maxDocuments: 9 },
+        isDemo: false,
+        features: [],
+        plan: { code: "STARTER", name: "Starter", maxUsers: 9, maxDrivers: opts.maxDrivers ?? 9, maxVehicles: opts.maxVehicles ?? 100, maxCustomers: opts.maxCustomers ?? 100, maxDocuments: 9 },
       })),
+    },
+    driver: {
+      findMany: vi.fn(async () => opts.drivers ?? []),
+      count: vi.fn(async () => (opts.drivers ?? []).length),
+      createMany: vi.fn(async ({ data }: { data: Row[] }) => {
+        created.drivers.push(...data);
+        return { count: data.length };
+      }),
+    },
+    serviceType: { findMany: vi.fn(async () => opts.services ?? []) },
+    rateCard: {
+      findMany: vi.fn(async () => opts.rateCards ?? []),
+      createMany: vi.fn(async ({ data }: { data: Row[] }) => {
+        created.rates.push(...data);
+        return { count: data.length };
+      }),
     },
     customerAccount: {
       findMany: vi.fn(async () => customers),
@@ -177,5 +206,61 @@ describe("applyCatalogImport", () => {
     });
     expect(outcome).toEqual({ created: 1, skippedExisting: 1 });
     expect(created.locations[0]).toMatchObject({ tenantId: TENANT, name: "Puerto", latitude: 8.95 });
+  });
+
+  const driverRow = (line: number, code: string): ImportValidRow<"drivers"> => ({
+    line,
+    data: { name: `Conductor ${code}`, code, license: `L-${code}`, phone: null } as never,
+  });
+
+  it("conductores: omite códigos que ya existen, escribe tenantId y respeta el cupo del plan", async () => {
+    const { tx, created } = fakeTx({ drivers: [{ code: "C-1" }] });
+    const outcome = await applyCatalogImport(tx, { tenantId: TENANT, kind: "drivers", rows: [driverRow(2, "c-1"), driverRow(3, "C-2")] });
+    expect(outcome).toEqual({ created: 1, skippedExisting: 1 });
+    expect(created.drivers).toEqual([{ tenantId: TENANT, code: "C-2", name: "Conductor C-2", license: "L-C-2", phone: null }]);
+
+    const full = fakeTx({ drivers: [{ code: "C-1" }], maxDrivers: 2 });
+    await expect(
+      applyCatalogImport(full.tx, { tenantId: TENANT, kind: "drivers", rows: [driverRow(2, "C-2"), driverRow(3, "C-3")] }),
+    ).rejects.toBeInstanceOf(PlanLimitError);
+    expect(full.raw.driver.createMany).not.toHaveBeenCalled();
+  });
+
+  it("tarifas: resuelve cliente y servicio por código o nombre dentro de la empresa, sin pisar ni adivinar", async () => {
+    const { tx, created, raw } = fakeTx({
+      customers: [
+        { id: "c1", code: "CLI-0001", name: "Importadora Panamá" },
+        { id: "c2", code: "CLI-0002", name: "Repetido" },
+        { id: "c3", code: "CLI-0003", name: "Repetido" },
+      ],
+      services: [
+        { id: "s1", code: "FCL", name: "Contenedor lleno" },
+        { id: "s2", code: "SUELTA", name: "Carga suelta" },
+      ],
+      rateCards: [{ customerAccountId: "c1", serviceTypeId: "s2" }],
+    });
+    const rate = (line: number, customer: string, service: string, amount = 25_000): ImportValidRow<"rates"> => ({
+      line,
+      data: { customer, service, amount },
+    });
+    const outcome = await applyCatalogImport(tx, {
+      tenantId: TENANT,
+      kind: "rates",
+      actorId: "u1",
+      rows: [
+        rate(2, "importadora panama", "fcl"),
+        rate(3, "CLI-0001", "Carga suelta"),
+        rate(4, "Repetido", "FCL"),
+        rate(5, "No existe", "FCL"),
+        rate(6, "CLI-0002", "Contenedor lleno", 100),
+        rate(7, "CLI-0001", "Contenedor lleno", 999),
+      ],
+    });
+    expect(outcome).toMatchObject({ created: 2, skippedExisting: 2, unresolved: [4, 5] });
+    expect(created.rates).toEqual([
+      { tenantId: TENANT, customerAccountId: "c1", serviceTypeId: "s1", amountMinor: 25_000, currency: "USD", createdById: "u1" },
+      { tenantId: TENANT, customerAccountId: "c2", serviceTypeId: "s1", amountMinor: 100, currency: "USD", createdById: "u1" },
+    ]);
+    expect(raw.customerAccount.findMany).toHaveBeenCalledWith({ where: { tenantId: TENANT, active: true }, select: expect.anything() });
   });
 });

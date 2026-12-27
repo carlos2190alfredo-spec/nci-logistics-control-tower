@@ -9,6 +9,21 @@ import { escapeLikePattern } from "@/lib/server/like";
  */
 export type PortalScope = { tenantId: string; customerAccountId: string };
 
+/**
+ * Avisos que el cliente puede leer: los de canal PORTAL dirigidos a él («customer» o el nombre de su cuenta). Los de
+ * operaciones y los de asignación al conductor usan el mismo canal y no se muestran.
+ */
+export function portalNoticeFilter(scope: PortalScope, customerName: string): Prisma.NotificationDeliveryWhereInput {
+  return {
+    tenantId: scope.tenantId,
+    customerAccountId: scope.customerAccountId,
+    channel: "PORTAL",
+    recipient: { in: ["customer", customerName] },
+    // Un conductor con el mismo nombre que la cuenta no debe colar el aviso interno de asignación.
+    NOT: { subject: { startsWith: "Viaje asignado " } },
+  };
+}
+
 export function portalListFilters(scope: PortalScope, query: string | null) {
   const own = { tenantId: scope.tenantId, customerAccountId: scope.customerAccountId };
   const text = query ? escapeLikePattern(query) : null;

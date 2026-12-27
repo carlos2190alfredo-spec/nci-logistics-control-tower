@@ -60,7 +60,7 @@ describe("requireRecentIdentity", () => {
 /** El inventario de ADR-078: si una acción entra o sale de aquí, se decide en el ADR. */
 const GATED: Record<string, string[]> = {
   "tenant-user-actions": ["createTenantUserAction", "updateTenantUserAction", "toggleMembershipAction"],
-  "invitation-actions": ["createInvitation"],
+  "invitation-actions": ["createInvitation", "resendInvitation"],
   "customer-user-actions": ["createCustomerUserAction", "setCustomerAccessActiveAction"],
   "tenant-actions": ["createTenantFullAction"],
   "integration-actions": ["saveIntegrationConfigAction", "toggleIntegrationAction"],
@@ -70,6 +70,8 @@ const GATED: Record<string, string[]> = {
   actions: ["transitionTripAction"],
   "maintenance-actions": ["transitionMaintenanceOrderAction"],
   "mfa-actions": ["activateMfaAction"],
+  "account-actions": ["changePasswordAction"],
+  "plan-actions": ["updatePlanLimitsAction"],
 };
 
 /** Desde la firma hasta la siguiente declaración de primer nivel. */
