@@ -37,6 +37,11 @@ describe("getTenantNavGroups (ADR-038)", () => {
     }
   });
 
+  it("el enlace del portal queda marcado para mostrarse solo a quien tiene acceso al portal", () => {
+    const items = getTenantNavGroups("acme", "TENANT_OWNER").flatMap((group) => group.items);
+    expect(items.filter((item) => item.portalOnly).map((item) => item.href)).toEqual(["/t/acme/portal"]);
+  });
+
   it("solo el menú existente contiene «portal cliente» (los E2E exigen un único enlace)", () => {
     const matches = labels("TENANT_OWNER").filter((label) => label.toLowerCase().includes("portal cliente"));
     expect(matches).toEqual(["Portal cliente"]);

@@ -93,7 +93,9 @@ test("operations dashboard, customer portal, and navigation load", async ({ page
   await login(page, ...users.panatruckOperations);
   await expect(page).toHaveURL(/\/t\/panatruck-demo$/);
   await expect(page.getByText("Mapa y seguimiento").first()).toBeVisible();
-  await page.getByRole("link", { name: "Portal cliente" }).click();
+  // Operaciones no es usuario del portal: no se le ofrece el enlace y la ruta directa lo devuelve al inicio.
+  await expect(page.getByRole("link", { name: "Portal cliente" })).toHaveCount(0);
+  await gotoSettled(page, "/t/panatruck-demo/portal");
   await expect(page).toHaveURL(/\/t\/panatruck-demo$/);
   await expect(page.getByText("Cliente Portuario Panama - CUSTOMER_ADMIN")).toHaveCount(0);
 });

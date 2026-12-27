@@ -317,7 +317,7 @@ export async function requireTenantAccess(tenantSlug: string) {
 
   if (!tenantMembership && !customerMembership) redirect("/login");
 
-  return { user, tenant };
+  return { user, tenant, hasPortalAccess: customerMembership !== null };
 }
 
 export type TenantAccessResult =
