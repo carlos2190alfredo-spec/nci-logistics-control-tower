@@ -1,5 +1,10 @@
 # HANDOFF LATEST
 
+## 2026-12-27 — #63 y #62 en Production
+
+- Fusionado (`bbefe54`) y migrado en Neon con respaldo previo. No quedan migraciones pendientes.
+- Falta recorrer Production con sesión iniciada: la hace el dueño (MFA), porque el agente no escribe contraseñas.
+
 ## 2026-12-27 — Pantallas que faltaban (rama `feat/pendientes-producto`)
 
 - Dieciséis funciones (ADR-085). Contiene los commits de `fix/blindaje-datos` (#62): al fusionarlo entra también ese, así que **primero respaldo, `pnpm db:precheck` y `pnpm db:deploy`** en Neon.

@@ -1,5 +1,17 @@
 # VERIFICATION LATEST
 
+## 2026-12-27 — Fusión y despliegue de #63 (con #62)
+
+| Verificación | Resultado |
+|---|---|
+| CI de #63: dependencias, lint/tipos/pruebas/build, E2E de Playwright, Vercel | En verde |
+| Respaldo de Neon | 3 archivos, sumas verificadas |
+| `pnpm db:precheck` en Neon | «Se puede migrar» |
+| `pnpm db:deploy` | 2 migraciones aplicadas; 0 tablas sin RLS; esquema al día |
+| Vercel tras la fusión | Éxito |
+| Production: `/login`, liveness, `health?scope=core` | 200 |
+| Production con sesión iniciada | No se probó |
+
 ## 2026-12-27 — Pantallas que faltaban (rama `feat/pendientes-producto`)
 
 | Verificación | Resultado |

@@ -1,5 +1,9 @@
 # SESSION LOG
 
+## 2026-12-27 — Fusión de las pantallas que faltaban (sesión principal)
+
+- El dueño aprobó: respaldo, migración de Neon y fusión de #63 con las pruebas en verde. Production respondió 200.
+
 ## 2026-12-27 — Pantallas que faltaban (sesión principal y dos subagentes)
 
 - Un subagente de viajes y portal y otro de administración y módulos, cada uno en su copia; la sesión principal juntó, revisó y corrigió.
