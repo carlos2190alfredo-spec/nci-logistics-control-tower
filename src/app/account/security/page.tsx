@@ -3,7 +3,10 @@ import { ShieldCheck, Key, Smartphone, ArrowRight, AlertTriangle } from "lucide-
 import { requireAuthenticatedUser, requiresMfaForRole } from "@/lib/server/auth";
 import { userHasMfaActive, getRemainingRecoveryCodes } from "@/lib/server/mfa";
 import { PasskeyManager } from "@/components/security/passkey-manager";
+import { Field, ServerForm, SubmitButton } from "@/components/ui";
 import { Card } from "@/components/ui/card";
+import { changePasswordAction } from "@/lib/server/account-actions";
+import { RESET_MAX_PASSWORD_LENGTH, RESET_MIN_PASSWORD_LENGTH } from "@/lib/server/password-reset";
 import { listPasskeys } from "@/lib/server/passkeys";
 import { formatDate } from "@/lib/utils";
 
@@ -130,6 +133,32 @@ export default async function AccountSecurityPage() {
             }))}
           />
         ) : null}
+
+        <Card className="grid gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10">
+              <Key aria-hidden className="size-4 text-primary" />
+            </div>
+            <div>
+              <p className="font-semibold text-foreground">Contraseña</p>
+              <p className="text-sm text-muted-foreground">Al cambiarla se cierran las demás sesiones abiertas.</p>
+            </div>
+          </div>
+          <ServerForm action={changePasswordAction} className="grid gap-3">
+            <Field autoComplete="current-password" label="Contraseña actual" name="currentPassword" type="password" />
+            <Field
+              autoComplete="new-password"
+              help={`Entre ${RESET_MIN_PASSWORD_LENGTH} y ${RESET_MAX_PASSWORD_LENGTH} caracteres.`}
+              label="Contraseña nueva"
+              maxLength={RESET_MAX_PASSWORD_LENGTH}
+              minLength={RESET_MIN_PASSWORD_LENGTH}
+              name="password"
+              type="password"
+            />
+            <Field autoComplete="new-password" label="Repita la contraseña nueva" name="confirmation" type="password" />
+            <SubmitButton>Cambiar contraseña</SubmitButton>
+          </ServerForm>
+        </Card>
 
         <Card className="grid gap-3">
           <div className="flex items-center gap-3">

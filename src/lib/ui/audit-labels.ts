@@ -14,6 +14,8 @@ const ACTIONS: Record<string, string> = {
   "auth.identity_confirmed": "Identidad confirmada",
   "auth.login": "Inicio de sesión",
   "auth.logout": "Cierre de sesión",
+  "auth.password_change_failed": "Contraseña actual incorrecta al cambiarla",
+  "auth.password_changed": "Contraseña cambiada",
   "auth.password_reset_completed": "Contraseña restablecida",
   "auth.password_reset_requested": "Pidió restablecer la contraseña",
   "auth.sessions.revoke_all": "Cerró todas sus sesiones",

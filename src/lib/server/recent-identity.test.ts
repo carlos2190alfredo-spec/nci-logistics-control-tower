@@ -70,6 +70,7 @@ const GATED: Record<string, string[]> = {
   actions: ["transitionTripAction"],
   "maintenance-actions": ["transitionMaintenanceOrderAction"],
   "mfa-actions": ["activateMfaAction"],
+  "account-actions": ["changePasswordAction"],
 };
 
 /** Desde la firma hasta la siguiente declaración de primer nivel. */
