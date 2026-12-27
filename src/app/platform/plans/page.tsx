@@ -31,7 +31,7 @@ const LIMIT_FIELDS = [
   { name: "maxDrivers", label: "Conductores" },
   { name: "maxVehicles", label: "Vehículos" },
   { name: "maxCustomers", label: "Clientes" },
-  { name: "maxDocuments", label: "Documentos" },
+  { name: "maxDocuments", label: "Documentos (solo aviso)" },
 ] as const;
 
 export default async function PlatformPlansPage() {

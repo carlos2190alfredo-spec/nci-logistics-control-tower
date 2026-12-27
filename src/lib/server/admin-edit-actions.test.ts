@@ -55,11 +55,11 @@ beforeEach(() => {
 });
 
 describe("marca de la empresa", () => {
-  const brand = { wordmark: " Acme Cargo ", primary: "#0F2D46", secondary: "#2563eb", accent: "#f97316", footerText: "Acme, Colón" };
+  const brand = { wordmark: " Acme Cargo ", primary: "#0F2D46", footerText: "Acme, Colón" };
 
   it("guarda en la empresa de la sesión y lo anota", async () => {
     await expect(updateBrandingAction("acme", idle, form({ ...brand, tenantId: "otra" }))).resolves.toMatchObject({ status: "success" });
-    const saved = { wordmark: "Acme Cargo", primary: "#0f2d46", secondary: "#2563eb", accent: "#f97316", footerText: "Acme, Colón" };
+    const saved = { wordmark: "Acme Cargo", primary: "#0f2d46", footerText: "Acme, Colón" };
     expect(db.tenantBranding.upsert).toHaveBeenCalledWith({
       where: { tenantId: "tenant-1" },
       update: saved,
@@ -76,8 +76,8 @@ describe("marca de la empresa", () => {
 
   it.each([
     [{ primary: "rojo" }, "primary"],
-    [{ accent: "#fff" }, "accent"],
-    [{ secondary: "url(javascript:alert(1))" }, "secondary"],
+    [{ primary: "#fff" }, "primary"],
+    [{ primary: "url(javascript:alert(1))" }, "primary"],
     [{ wordmark: "" }, "wordmark"],
     [{ footerText: "x".repeat(201) }, "footerText"],
   ])("rechaza sin guardar (%#)", async (override, field) => {

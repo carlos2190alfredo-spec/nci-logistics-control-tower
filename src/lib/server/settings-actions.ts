@@ -70,13 +70,11 @@ function hexColor(label: string) {
 
 const brandingSchema = z.object({
   wordmark: requiredText("el nombre visible", 2, 60),
-  primary: hexColor("el color primario"),
-  secondary: hexColor("el color secundario"),
-  accent: hexColor("el color de acento"),
+  primary: hexColor("el color principal"),
   footerText: requiredText("el pie de página", 2, 200),
 });
 
-/** Nombre visible, colores y pie de página que ven los clientes de la empresa en su portal y en los PDF. */
+/** Nombre visible, color principal y pie de página que ven los clientes de la empresa en su portal y en los PDF. */
 export async function updateBrandingAction(
   tenantSlug: string,
   _previous: ActionResult,
@@ -89,7 +87,7 @@ export async function updateBrandingAction(
   await getDb().$transaction(async (tx) => {
     const before = await tx.tenantBranding.findUnique({
       where: { tenantId: tenant.id },
-      select: { wordmark: true, primary: true, secondary: true, accent: true, footerText: true },
+      select: { wordmark: true, primary: true, footerText: true },
     });
     await tx.tenantBranding.upsert({
       where: { tenantId: tenant.id },

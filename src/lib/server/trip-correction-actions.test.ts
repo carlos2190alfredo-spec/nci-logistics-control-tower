@@ -13,6 +13,7 @@ const { tx, audit, requireTenantPermission } = vi.hoisted(() => ({
     hazmatShipment: { count: vi.fn() },
     trackingLink: { count: vi.fn() },
     tripEvent: { create: vi.fn() },
+    tripRouteEstimate: { updateMany: vi.fn() },
   },
   audit: vi.fn(),
   requireTenantPermission: vi.fn(),

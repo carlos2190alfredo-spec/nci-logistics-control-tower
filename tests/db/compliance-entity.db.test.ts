@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { idleActionResult } from "@/lib/server/action-result";
-import { createComplianceDocumentAction } from "@/lib/server/compliance-actions";
+import { createComplianceDocumentAction, updateComplianceDocumentAction } from "@/lib/server/compliance-actions";
 
 const db = connectTestDb();
 const users: string[] = [];
@@ -69,5 +69,31 @@ describe("entidad de un documento de cumplimiento (BD real)", () => {
 
   it("los demás tipos siguen siendo texto libre", async () => {
     expect((await register("TERMINAL", "MIT", "ZZ terminal")).status).toBe("success");
+  });
+});
+
+describe("editar un documento que bloquea (BD real)", () => {
+  async function edit(documentId: string, extra: Record<string, string>) {
+    actAs(owner);
+    const data = new FormData();
+    const base = { documentId, entityType: "CONDUCTOR", entityId: "DR-1", documentType: "Licencia", name: "ZZ vencida", expiresAt: "2026-01-15", blocksDispatch: "on" };
+    for (const [key, value] of Object.entries({ ...base, ...extra })) if (value !== "") data.set(key, value);
+    return (await updateComplianceDocumentAction(a.slug, idleActionResult, data)) as { status: string; message?: string };
+  }
+
+  it("no deja soltar el bloqueo, pero sí corregir lo demás", async () => {
+    const doc = await db.complianceDocument.create({
+      data: {
+        tenantId: a.id, entityType: "CONDUCTOR", entityId: "DR-1", documentType: "Licencia", name: "ZZ vencida",
+        status: "PENDIENTE", blocksDispatch: true, expiresAt: new Date("2026-01-15T00:00:00Z"),
+      },
+    });
+    for (const release of [{ expiresAt: "2030-01-01" }, { blocksDispatch: "" }, { entityType: "TERMINAL", entityId: "MIT" }]) {
+      expect(await edit(doc.id, release)).toMatchObject({ status: "error", message: expect.stringContaining("bloqueando") });
+    }
+    expect((await edit(doc.id, { number: "LC-9" })).status).toBe("success");
+    const saved = await db.complianceDocument.findUniqueOrThrow({ where: { id: doc.id } });
+    expect(saved).toMatchObject({ number: "LC-9", blocksDispatch: true, entityId: "DR-1" });
+    expect(saved.expiresAt?.toISOString()).toBe("2026-01-15T00:00:00.000Z");
   });
 });

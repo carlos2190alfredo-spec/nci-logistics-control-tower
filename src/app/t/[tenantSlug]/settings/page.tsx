@@ -37,13 +37,6 @@ function UsageBar({ label, used, max }: { label: string; used: number; max: numb
   );
 }
 
-/** Los mismos valores iniciales que la tabla `tenant_branding`. */
-const BRAND_COLORS = [
-  { name: "primary", label: "Primario", fallback: "#0f2d46" },
-  { name: "secondary", label: "Secundario", fallback: "#2563eb" },
-  { name: "accent", label: "Acento", fallback: "#f97316" },
-] as const;
-
 export default async function TenantSettingsPage({ params }: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
@@ -90,19 +83,14 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
                   maxLength={60}
                   name="wordmark"
                 />
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {BRAND_COLORS.map((color) => (
-                    <Field
-                      defaultValue={fullTenant.branding?.[color.name] ?? color.fallback}
-                      inputClassName="h-11 cursor-pointer p-1"
-                      key={color.name}
-                      label={color.label}
-                      name={color.name}
-                      type="color"
-                    />
-                  ))}
-                </div>
-                <p className="text-sm text-muted-foreground">Elija un primario oscuro: lleva texto blanco encima y se usa como color de texto en los PDF.</p>
+                <Field
+                  defaultValue={fullTenant.branding?.primary ?? "#0f2d46"}
+                  inputClassName="h-11 cursor-pointer p-1"
+                  label="Color principal"
+                  name="primary"
+                  type="color"
+                />
+                <p className="text-sm text-muted-foreground">Elija un color oscuro: lleva texto blanco encima y se usa como color de texto en los PDF.</p>
                 <Field
                   defaultValue={fullTenant.branding?.footerText ?? "Tecnología desarrollada por NCI Automation"}
                   label="Pie de página del portal"

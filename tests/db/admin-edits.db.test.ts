@@ -70,7 +70,7 @@ afterAll(async () => {
 });
 
 describe("marca de la empresa (BD real)", () => {
-  const brand = { wordmark: "ZZ Marca", primary: "#101010", secondary: "#202020", accent: "#303030", footerText: "ZZ pie" };
+  const brand = { wordmark: "ZZ Marca", primary: "#101010", footerText: "ZZ pie" };
 
   it("crea la fila si no existía, la actualiza después y no toca la de otra empresa", async () => {
     expect(await db.tenantBranding.findUnique({ where: { tenantId: a.id } })).toBeNull();

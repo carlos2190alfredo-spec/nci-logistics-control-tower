@@ -215,6 +215,10 @@ export async function correctTripAction(
           : {}),
       },
     });
+    // Lo calculado para la ruta anterior deja de valer.
+    if (routeChanged) {
+      await tx.tripRouteEstimate.updateMany({ where: { tenantId: tenant.id, tripId: trip.id }, data: { status: "STALE" } });
+    }
     // La solicitud del portal queda como la escribió el cliente; la que anotó operaciones se corrige con el viaje.
     if (trip.serviceRequest && trip.serviceRequest.source !== "PORTAL") {
       await tx.serviceRequest.updateMany({ where: { id: trip.serviceRequest.id, tenantId: tenant.id }, data: next });

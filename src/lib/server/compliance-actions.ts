@@ -13,6 +13,7 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
+import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
 import { computeExpiry } from "@/lib/compliance/expiry";
 
 const ENTITY_TYPES = [
@@ -175,6 +176,16 @@ export async function updateComplianceDocumentAction(
   if (changed.length === 0) return actionOk("No había cambios.");
 
   const reverify = VERIFIED_STATES.includes(doc.status);
+  // Un bloqueo solo se levanta con el documento renovado y verificado (ADR-064): editar no puede soltarlo, ni
+  // cambiando la fecha, ni quitando la marca, ni pasándolo a otra unidad.
+  const now = new Date();
+  const after = { ...doc, ...data, status: reverify ? ("PENDIENTE" as const) : doc.status };
+  const moved = data.entityType !== doc.entityType || data.entityId.toLowerCase() !== doc.entityId.toLowerCase();
+  if (blockingDocumentsNow([doc], now).length > 0 && (moved || blockingDocumentsNow([after], now).length === 0)) {
+    return actionError(
+      "Este documento está bloqueando el despacho. Registre el renovado, verifíquelo y marque este como reemplazado.",
+    );
+  }
   const saved = await db.$transaction(async (tx) => {
     const result = await tx.complianceDocument.updateMany({
       where: { id: doc.id, tenantId: tenant.id, status: doc.status },

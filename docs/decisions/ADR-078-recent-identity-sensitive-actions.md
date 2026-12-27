@@ -75,3 +75,7 @@ conductores y avanza pasos del conductor, que no incluyen cancelar.
 - Comprobarlo en el proxy o en la pantalla: no protege una llamada directa a la acción.
 - Pedirlo en cada acción: fatiga, y con códigos de un solo uso obligaría a esperar entre una y otra.
 - Guardar la marca en `sessions`: pide migrar Neon; `mfa_challenges` ya existe para esto (ADR-019).
+
+## Adenda 2026-12-27 (ADR-085)
+
+También piden confirmar identidad: reenviar una invitación (`resendInvitation`), cambiar la contraseña (`changePasswordAction`) y cambiar los límites de un plan (`updatePlanLimitsAction`).
