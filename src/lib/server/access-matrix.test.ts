@@ -209,7 +209,7 @@ const ACTIONS: Entry[] = [
   ["createTrackingLinkAction", "OAMD", bound(() => import("@/lib/server/tracking-actions"), "createTrackingLinkAction")],
   ["revokeTrackingLinkAction", "OAMD", bound(() => import("@/lib/server/tracking-actions"), "revokeTrackingLinkAction")],
   ["calculateRouteEstimateAction", "OAMD", formed(() => import("@/lib/server/route-actions"), "calculateRouteEstimateAction")],
-  ["saveTripStopsAction", "OAMD", load(() => import("@/lib/server/route-actions"), "saveTripStopsAction", form())],
+  ["saveTripStopsAction", "OAMD", formed(() => import("@/lib/server/route-actions"), "saveTripStopsAction")],
   ["generateDriverRecommendationAction", "OAMD", formed(() => import("@/lib/server/driver-recommendation-actions"), "generateDriverRecommendationAction")],
   ["followUpIncidentAction", "OAMD", bound(incidents, "followUpIncidentAction")],
   ["approveCustomerMessageAction", "OAMD", bound(incidents, "approveCustomerMessageAction")],

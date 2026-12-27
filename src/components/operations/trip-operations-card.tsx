@@ -8,6 +8,8 @@ import { dispatchPhaseOf, tripStateLayers } from "@/lib/domain/dispatch-phase";
 import { IN_ROUTE_REASSIGNABLE_STATUSES, isInRouteReassignEvent, wasUploadedAfterChange } from "@/lib/domain/reassign";
 import { ASSIGNABLE_TRIP_STATUSES, ETA_EDITABLE_TRIP_STATUSES, exceptionStatuses, nextStatuses } from "@/lib/domain/state-machine";
 import { TripExceptionFields } from "@/components/operations/trip-exception-fields";
+import { TripStopsForm } from "@/components/operations/trip-stops-form";
+import { TRIP_STOP_TYPE_LABEL } from "@/lib/domain/trip-stops";
 import { proofApprovalBlock } from "@/lib/domain/proof-evidence";
 import { toTenantLocalInput } from "@/lib/datetime";
 import { isRescheduleEvent, RESCHEDULABLE_TRIP_STATUSES } from "@/lib/domain/reschedule";
@@ -96,6 +98,8 @@ export function TripOperationsCard({
   highlighted = false,
   customers,
   serviceTypes,
+  isDemo = false,
+  canCalculateRoute = false,
 }: {
   trip: OperationsTrip;
   tenantSlug: string;
@@ -118,12 +122,23 @@ export function TripOperationsCard({
   /** Listas para corregir el viaje; solo se cargan para quien puede hacerlo. */
   customers?: CatalogOption[];
   serviceTypes?: CatalogOption[];
+  /** ADR-058: solo una empresa de demostración ve estimaciones simuladas. */
+  isDemo?: boolean;
+  /** Hay un proveedor que puede estimar para esta empresa. */
+  canCalculateRoute?: boolean;
 }) {
   const next = nextStatuses(trip.status, role);
   const exceptions = exceptionStatuses(trip.status, role);
   // Cada formulario sale solo a quien su acción acepta (AUTZ-07); quien autoriza sigue siendo el servidor.
   const canAssign = ASSIGNABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.assign");
-  const canEstimateRoute = hasPermission(role, "tenant.routes.manage");
+  const canManageRoute = hasPermission(role, "tenant.routes.manage");
+  const canEditStops = canManageRoute && CORRECTABLE_TRIP_STATUSES.includes(trip.status);
+  const stops = trip.stops ?? [];
+  const estimates = (trip.routeEstimates ?? []).filter(
+    (estimate) => estimate.status !== "STALE" && (isDemo || estimate.provider === "GOOGLE_ROUTES"),
+  );
+  const canEstimateRoute =
+    canManageRoute && canCalculateRoute && stops.filter((stop) => stop.latitude != null && stop.longitude != null).length >= 2;
   const canSuggestDriver = hasPermission(role, "tenant.driverSuggestions.manage");
   const canApproveEvidence = hasPermission(role, "tenant.evidence.approve");
   const canReassignInRoute =
@@ -486,13 +501,42 @@ export function TripOperationsCard({
           </Collapsible>
         ) : null}
 
-        {/* Estimacion de ruta: solo con paradas o una estimación previa; hoy no hay pantalla para crear paradas. */}
-        {(trip.stops?.length ?? 0) >= 2 || (trip.routeEstimates?.length ?? 0) > 0 ? (
+        {canEditStops || stops.length > 0 ? (
+          <Collapsible icon={<MapPin />} summary={stops.length ? `Paradas (${stops.length})` : "Paradas"}>
+            {canEditStops ? (
+              <TripStopsForm
+                stops={stops.map((stop) => ({
+                  id: stop.id,
+                  type: stop.type ?? "DELIVERY",
+                  label: stop.label ?? "",
+                  addressText: stop.addressText ?? "",
+                  contactName: stop.contactName ?? "",
+                  contactPhone: stop.contactPhone ?? "",
+                  instructions: stop.instructions ?? "",
+                }))}
+                tenantSlug={tenantSlug}
+                tripId={trip.id}
+              />
+            ) : (
+              <ol className="grid gap-1.5 text-sm">
+                {stops.map((stop) => (
+                  <li key={stop.id}>
+                    <span className="font-semibold text-foreground">{TRIP_STOP_TYPE_LABEL[stop.type]}</span>
+                    <span className="text-muted-foreground"> · {stop.label ? `${stop.label}, ` : ""}{stop.addressText}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Collapsible>
+        ) : null}
+
+        {/* Estimacion de ruta: solo si hay una que se pueda mostrar o calcular. */}
+        {canEstimateRoute || estimates.length > 0 ? (
         <Collapsible icon={<Route />} summary="Estimación de ruta">
-          {trip.routeEstimates && trip.routeEstimates.length > 0 ? (
+          {estimates.length > 0 ? (
             <div className="grid gap-2 text-sm">
               {(() => {
-                const latest = trip.routeEstimates[trip.routeEstimates.length - 1];
+                const latest = estimates[estimates.length - 1];
                 return (
                   <>
                     <div className="flex items-center justify-between">
@@ -543,12 +587,12 @@ export function TripOperationsCard({
           ) : (
             <p className="text-sm text-muted-foreground">Sin estimación de ruta todavía.</p>
           )}
-          {canEstimateRoute && trip.stops && trip.stops.length >= 2 ? (
+          {canEstimateRoute ? (
             <ActionForm action={calculateRouteEstimateAction} className="mt-3">
               <input name="tenantSlug" type="hidden" value={tenantSlug} />
               <input name="tripId" type="hidden" value={trip.id} />
               <SubmitButton variant="secondary">
-                {trip.routeEstimates && trip.routeEstimates.length > 0 ? "Recalcular ruta" : "Calcular estimación"}
+                {estimates.length > 0 ? "Recalcular ruta" : "Calcular estimación"}
               </SubmitButton>
             </ActionForm>
           ) : null}

@@ -46,25 +46,50 @@ function trip(status: TripStatus): OperationsTrip {
       : [],
     events: [],
     assignments: [],
-    stops: [{ id: "s1" }, { id: "s2" }],
+    stops: [
+      { id: "s1", type: "PICKUP", label: null, addressText: "Muelle 1", latitude: 9.3, longitude: -79.9 },
+      { id: "s2", type: "DELIVERY", label: null, addressText: "Bodega 2", latitude: 8.9, longitude: -79.5 },
+    ],
     routeEstimates: [],
     driverRecommendations: [],
   } as unknown as OperationsTrip;
 }
 
+function render(value: OperationsTrip, role: TenantRole, props: { isDemo?: boolean; canCalculateRoute?: boolean } = { canCalculateRoute: true }) {
+  return renderToStaticMarkup(
+    createElement(
+      GenericOfflineProvider,
+      { owner: { userId: "u1", tenantId: "t1" } } as never,
+      createElement(TripOperationsCard, { trip: value, tenantSlug: "acme", role, vehicles: [], equipment: [], drivers: [], ...props }),
+    ),
+  );
+}
+
 function offered(status: TripStatus, text: string) {
   return Object.keys(ROLES)
-    .filter((code) =>
-      renderToStaticMarkup(
-        createElement(
-          GenericOfflineProvider,
-          { owner: { userId: "u1", tenantId: "t1" } } as never,
-          createElement(TripOperationsCard, { trip: trip(status), tenantSlug: "acme", role: ROLES[code]!, vehicles: [], equipment: [], drivers: [] }),
-        ),
-      ).includes(text),
-    )
+    .filter((code) => render(trip(status), ROLES[code]!).includes(text))
     .join("");
 }
+
+describe("paradas y estimación de ruta", () => {
+  const estimated = (provider: string, status = "ESTIMATED") =>
+    ({ ...trip("SCHEDULED"), routeEstimates: [{ provider, status, distanceMeters: 80_000, routeSummary: "Resumen de ruta" }] }) as unknown as OperationsTrip;
+
+  it("las paradas se editan antes de salir y después solo se leen", () => {
+    expect(offered("SCHEDULED", "Guardar paradas")).toBe("OAMD");
+    expect(offered("IN_TRANSIT", "Guardar paradas")).toBe("");
+    expect(offered("IN_TRANSIT", "Muelle 1")).toBe("OAMDS");
+  });
+
+  it("ADR-058: una empresa real no ve estimaciones simuladas ni el botón si no hay proveedor real", () => {
+    const real = render(estimated("SIMULATED"), "TENANT_OWNER", {});
+    expect(real).not.toContain("Resumen de ruta");
+    expect(real).not.toContain("Estimación de ruta");
+    expect(render(estimated("SIMULATED"), "TENANT_OWNER", { isDemo: true })).toContain("Resumen de ruta");
+    expect(render(estimated("GOOGLE_ROUTES"), "TENANT_OWNER", {})).toContain("Resumen de ruta");
+    expect(render(estimated("GOOGLE_ROUTES", "STALE"), "TENANT_OWNER", {})).not.toContain("Resumen de ruta");
+  });
+});
 
 describe("tarjeta del viaje por rol", () => {
   it.each<[TripStatus, string, string]>([

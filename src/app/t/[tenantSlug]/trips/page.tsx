@@ -3,6 +3,7 @@ import { Plus, Route } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import { Alert, EmptyState, PageHeader, Pagination, StatusBadge, buttonStyles } from "@/components/ui";
 import { TripOperationsCard } from "@/components/operations/trip-operations-card";
+import { getRouteMode } from "@/lib/routes/route-service";
 import { TrackingPanel } from "@/components/operations/tracking-panel";
 import { DriverPositionPanel } from "@/components/operations/driver-position-panel";
 import { requireTenantPermission } from "@/lib/server/auth";
@@ -160,6 +161,8 @@ export default async function TenantTripsPage({
               <div className="grid gap-2" key={trip.id}>
                 <TripOperationsCard
                   blockedAssets={blockedAssets}
+                  canCalculateRoute={tenant.isDemo || getRouteMode() === "google"}
+                  isDemo={tenant.isDemo}
                   complianceEnabled={enabledModules.includes("compliance")}
                   customers={customers}
                   drivers={drivers}

@@ -1,7 +1,9 @@
 "use server";
 
 import { toRecordId } from "@/lib/ids";
-import { actionError, idleActionResult, type ActionResult } from "@/lib/server/action-result";
+import { CORRECTABLE_TRIP_STATUSES } from "@/lib/domain/trip-correction";
+import { parseTripStops } from "@/lib/domain/trip-stops";
+import { actionError, actionOk, idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
@@ -59,6 +61,8 @@ export async function calculateRouteEstimateAction(_previous: ActionResult, form
     departureTime: trip.scheduledAt,
   };
   const provider = createRouteProvider();
+  // ADR-058: a una empresa real nunca se le calcula ni guarda una estimación simulada.
+  if (!tenant.isDemo && provider.name !== "GOOGLE_ROUTES") return actionError("La estimación de ruta no está disponible.");
   const providerRequestHash = provider.requestHash(request);
 
   // INT-10: lo ya calculado no se vuelve a pedir; Google cobra cada llamada.
@@ -138,83 +142,76 @@ export async function calculateRouteEstimateAction(_previous: ActionResult, form
   return idleActionResult;
 }
 
-export async function saveTripStopsAction(formData: FormData) {
+/**
+ * Reemplaza las paradas del viaje por la lista recibida, solo antes de que salga. Las coordenadas y los horarios no se
+ * piden en pantalla: se conservan de la parada que ya existía (las coordenadas, solo si la dirección no cambió).
+ */
+export async function saveTripStopsAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
-  const tripId = String(formData.get("tripId") ?? "");
-  const stopsJson = String(formData.get("stops") ?? "[]");
+  const tripId = toRecordId(formData.get("tripId"));
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.routes.manage");
 
-  const db = getDb();
-
-  const trip = await db.trip.findFirstOrThrow({
-    where: { id: tripId, tenantId: tenant.id },
-  });
-
-  let stops: Array<{
-    type: string;
-    sequence: number;
-    label?: string;
-    addressText: string;
-    latitude?: number;
-    longitude?: number;
-    placeId?: string;
-    contactName?: string;
-    contactPhone?: string;
-    instructions?: string;
-    timeWindowStart?: string;
-    timeWindowEnd?: string;
-  }>;
-
-  try {
-    stops = JSON.parse(stopsJson);
-  } catch {
-    return;
-  }
-
-  if (!Array.isArray(stops) || stops.length === 0) {
-    return;
-  }
-
-  const validTypes = ["START", "PICKUP", "DELIVERY", "RETURN", "OTHER"];
-  for (const s of stops) {
-    if (!validTypes.includes(s.type)) return;
-    if (!s.addressText) return;
-    if (s.latitude != null && (s.latitude < -90 || s.latitude > 90)) return;
-    if (s.longitude != null && (s.longitude < -180 || s.longitude > 180)) return;
-  }
+  const input = parseTripStops(formData.get("stops"));
+  if (!input.ok) return actionError(input.message);
 
   // DB-14: reemplazo entero o nada, y un guardado a la vez por viaje.
-  await db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM trips WHERE id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR NO KEY UPDATE`;
-    await tx.tripStop.deleteMany({ where: { tenantId: tenant.id, tripId: trip.id } });
-    await tx.tripStop.createMany({
-      data: stops.map((s, i) => ({
-        tenantId: tenant.id,
-        tripId: trip.id,
-        type: s.type as "START" | "PICKUP" | "DELIVERY" | "RETURN" | "OTHER",
-        sequence: s.sequence ?? i,
-        label: s.label,
-        addressText: s.addressText,
-        latitude: s.latitude,
-        longitude: s.longitude,
-        placeId: s.placeId,
-        contactName: s.contactName,
-        contactPhone: s.contactPhone,
-        instructions: s.instructions,
-        timeWindowStart: s.timeWindowStart ? new Date(s.timeWindowStart) : undefined,
-        timeWindowEnd: s.timeWindowEnd ? new Date(s.timeWindowEnd) : undefined,
-      })),
+  const problem = await getDb().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM trips WHERE id = ${tripId}::uuid AND tenant_id = ${tenant.id}::uuid FOR NO KEY UPDATE`;
+    const trip = await tx.trip.findFirst({
+      where: { id: tripId, tenantId: tenant.id },
+      select: { status: true, stops: { where: { tenantId: tenant.id }, orderBy: { sequence: "asc" } } },
     });
+    if (!trip) return "El viaje no existe o no pertenece a esta empresa.";
+    if (!CORRECTABLE_TRIP_STATUSES.includes(trip.status)) return "El viaje ya salió: sus paradas no se pueden cambiar.";
+
+    const existing = new Map(trip.stops.map((stop) => [stop.id, stop]));
+    const data = input.stops.map((stop, index) => {
+      const previous = stop.id ? existing.get(stop.id) : undefined;
+      // Cada parada se reutiliza una sola vez y conserva su id: la pantalla abierta la sigue reconociendo.
+      if (previous) existing.delete(previous.id);
+      const samePlace = previous?.addressText === stop.addressText ? previous : undefined;
+      return {
+        ...(previous ? { id: previous.id } : {}),
+        tenantId: tenant.id,
+        tripId,
+        type: stop.type,
+        sequence: index + 1,
+        label: stop.label,
+        addressText: stop.addressText,
+        contactName: stop.contactName,
+        contactPhone: stop.contactPhone,
+        instructions: stop.instructions,
+        latitude: samePlace?.latitude ?? null,
+        longitude: samePlace?.longitude ?? null,
+        placeId: samePlace?.placeId ?? null,
+        plannedArrivalAt: previous?.plannedArrivalAt ?? null,
+        plannedDepartureAt: previous?.plannedDepartureAt ?? null,
+        timeWindowStart: previous?.timeWindowStart ?? null,
+        timeWindowEnd: previous?.timeWindowEnd ?? null,
+      };
+    });
+
+    await tx.tripStop.deleteMany({ where: { tenantId: tenant.id, tripId } });
+    if (data.length > 0) await tx.tripStop.createMany({ data });
+    // Si la ruta cambió, las estimaciones calculadas con las paradas anteriores dejan de valer.
+    const route = (stops: { latitude: number | null; longitude: number | null }[]) =>
+      JSON.stringify(stops.filter((stop) => stop.latitude != null && stop.longitude != null).map((stop) => [stop.latitude, stop.longitude]));
+    if (route(trip.stops) !== route(data)) {
+      await tx.tripRouteEstimate.updateMany({ where: { tenantId: tenant.id, tripId }, data: { status: "STALE" } });
+    }
     await audit({
       tenantId: tenant.id,
       actorId: user.id,
       actorRole: membership.role,
       action: "trip.stops.saved",
       entity: "Trip",
-      entityId: trip.id,
-      after: { stopCount: stops.length },
+      entityId: tripId,
+      after: { stopCount: data.length },
     }, tx);
+    return null;
   });
+  if (problem) return actionError(problem);
 
-  revalidatePath(`/t/${tenantSlug}`);
+  revalidatePath(`/t/${tenantSlug}`, "layout");
+  return actionOk(input.stops.length === 0 ? "Se quitaron las paradas del viaje." : "Paradas guardadas.");
 }

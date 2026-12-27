@@ -24,7 +24,7 @@ export async function generateDriverRecommendationAction(_previous: ActionResult
     where: { id: tripId, tenantId: tenant.id },
     include: {
       serviceType: true,
-      routeEstimates: { orderBy: { createdAt: "desc" }, take: 1 },
+      routeEstimates: { where: { status: "ESTIMATED" }, orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
   if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
