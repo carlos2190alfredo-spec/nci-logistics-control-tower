@@ -7,11 +7,13 @@ import { parseForm } from "@/lib/catalog/form";
 import { FIELD_LIMITS } from "@/lib/catalog/limits";
 import { isDriverAuthorized } from "@/lib/domain/driver-authorizations";
 import { CORRECTABLE_TRIP_STATUSES, CORRECTION_NOTE_PREFIX } from "@/lib/domain/trip-correction";
+import { durationHoursValue, durationSecondsFromHours, TRIP_DURATION_ERROR } from "@/lib/domain/trip-duration";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requiredText } from "@/lib/server/form-schemas";
+import { findResourceConflict } from "@/lib/server/resource-conflicts";
 import { tripStatusLabel } from "@/lib/ui/status";
 
 const schema = z.object({
@@ -20,6 +22,7 @@ const schema = z.object({
   destination: requiredText("el destino", FIELD_LIMITS.trip.destination.min, FIELD_LIMITS.trip.destination.max),
   customerAccountId: z.string({ error: "Seleccione el cliente." }).uuid("Seleccione el cliente."),
   serviceTypeId: z.string({ error: "Seleccione el tipo de servicio." }).uuid("Seleccione el tipo de servicio."),
+  durationHours: z.string().trim().optional(),
 });
 
 /** Los puntos de demostración llevan el texto del origen y del destino como etiqueta. */
@@ -33,7 +36,7 @@ function relabelRoutePoints(points: Prisma.JsonValue, labels: Map<string, string
 }
 
 /**
- * Corrige origen, destino, cliente y tipo de servicio antes de que el viaje salga. El cliente y el tipo de servicio
+ * Corrige origen, destino, cliente, tipo de servicio y duración estimada antes de que el viaje salga. El cliente y el tipo de servicio
  * solo mientras no haya cobro, movimientos ni evidencia. No toca el estado ni los recursos asignados: si el servicio
  * nuevo no es compatible con ellos, se rechaza.
  */
@@ -51,6 +54,7 @@ export async function correctTripAction(
     destination: input.destination,
     customerAccountId: input.customerAccountId,
     serviceTypeId: input.serviceTypeId,
+    durationHours: input.durationHours ?? "",
   };
   const reject = (message: string, field?: keyof typeof values) =>
     actionError(message, { ...(field ? { fieldErrors: { [field]: message } } : {}), values });
@@ -66,6 +70,9 @@ export async function correctTripAction(
         customerAccount: { select: { name: true } },
         serviceType: { select: { name: true } },
         serviceRequest: { select: { id: true, source: true } },
+        vehicle: { select: { id: true, code: true } },
+        equipment: { select: { id: true, code: true } },
+        driver: { select: { id: true, code: true } },
         billingMark: { select: { id: true } },
         proof: { select: { id: true } },
         _count: { select: { financialEntries: true, documents: true, fileAttachments: true, incidents: true } },
@@ -80,7 +87,15 @@ export async function correctTripAction(
     const destinationChanged = input.destination !== trip.destination;
     const customerChanged = input.customerAccountId !== trip.customerAccountId;
     const serviceChanged = input.serviceTypeId !== trip.serviceTypeId;
-    if (!originChanged && !destinationChanged && !customerChanged && !serviceChanged) {
+    // Vacía o sin tocar: se conserva la guardada (el campo la muestra redondeada).
+    let duration = trip.expectedDuration;
+    if (input.durationHours && input.durationHours !== durationHoursValue(trip.expectedDuration)) {
+      const seconds = durationSecondsFromHours(input.durationHours);
+      if (seconds === null) return { error: reject(TRIP_DURATION_ERROR, "durationHours") };
+      duration = seconds;
+    }
+    const durationChanged = duration !== trip.expectedDuration;
+    if (!originChanged && !destinationChanged && !customerChanged && !serviceChanged && !durationChanged) {
       return { error: reject("No hay cambios que guardar.") };
     }
 
@@ -123,6 +138,35 @@ export async function correctTripAction(
       customerName = customer.name;
     }
 
+    // Mismo orden de bloqueo que la asignación (viaje -> vehículo -> equipo -> conductor).
+    const { vehicle, equipment, driver } = trip;
+    if (serviceChanged || durationChanged) {
+      if (vehicle) await tx.$queryRaw`SELECT id FROM vehicles WHERE id = ${vehicle.id}::uuid FOR UPDATE`;
+      if (equipment) await tx.$queryRaw`SELECT id FROM equipment WHERE id = ${equipment.id}::uuid FOR UPDATE`;
+      if (driver) await tx.$queryRaw`SELECT id FROM drivers WHERE id = ${driver.id}::uuid FOR UPDATE`;
+    }
+
+    // Solo alargar puede crear un choque de agenda.
+    if (duration > trip.expectedDuration) {
+      const conflict = await findResourceConflict(tx, {
+        tenantId: tenant.id,
+        tripId: trip.id,
+        vehicle,
+        equipment,
+        driver,
+        requested: { start: trip.scheduledAt, durationSeconds: duration },
+        now: new Date(),
+      });
+      if (conflict) {
+        return {
+          error: reject(
+            `Conflicto de agenda: con esa duración, ${conflict.resource} choca con el viaje ${conflict.reference}.`,
+            "durationHours",
+          ),
+        };
+      }
+    }
+
     let serviceName = trip.serviceType.name;
     if (serviceChanged) {
       const field = "serviceTypeId" as const;
@@ -137,13 +181,12 @@ export async function correctTripAction(
         return { error: reject(`El servicio "${service.name}" necesita equipo y el viaje se asignó sin él. Asigne primero un equipo.`, field) };
       }
       if (trip.driverId) {
-        await tx.$queryRaw`SELECT id FROM drivers WHERE id = ${trip.driverId}::uuid FOR UPDATE`;
-        const driver = await tx.driver.findFirst({
+        const assigned = await tx.driver.findFirst({
           where: { id: trip.driverId, tenantId: tenant.id },
           select: { code: true, authorizations: true },
         });
-        if (driver && !isDriverAuthorized(driver.authorizations, service.code)) {
-          return { error: reject(`El conductor ${driver.code} no está autorizado para "${service.name}". Cambie el conductor primero.`, field) };
+        if (assigned && !isDriverAuthorized(assigned.authorizations, service.code)) {
+          return { error: reject(`El conductor ${assigned.code} no está autorizado para "${service.name}". Cambie el conductor primero.`, field) };
         }
       }
     }
@@ -159,6 +202,7 @@ export async function correctTripAction(
       where: { id: trip.id },
       data: {
         ...next,
+        ...(durationChanged ? { expectedDuration: duration } : {}),
         // La llegada estimada era para la ruta anterior: se borra en vez de dejarla vieja (ADR-058).
         ...(routeChanged ? { eta: null } : {}),
         ...(routeChanged && tenant.isDemo
@@ -181,6 +225,9 @@ export async function correctTripAction(
       destinationChanged ? { key: "destination", label: "destino", before: trip.destination, after: input.destination } : null,
       customerChanged ? { key: "customer", label: "cliente", before: trip.customerAccount.name, after: customerName } : null,
       serviceChanged ? { key: "serviceType", label: "tipo de servicio", before: trip.serviceType.name, after: serviceName } : null,
+      durationChanged
+        ? { key: "durationHours", label: "duración estimada", before: durationHoursValue(trip.expectedDuration), after: durationHoursValue(duration) }
+        : null,
     ].filter((change) => change !== null);
     await tx.tripEvent.create({
       data: {

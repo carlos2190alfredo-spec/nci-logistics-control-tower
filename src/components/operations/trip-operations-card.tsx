@@ -13,6 +13,7 @@ import { toTenantLocalInput } from "@/lib/datetime";
 import { isRescheduleEvent, RESCHEDULABLE_TRIP_STATUSES } from "@/lib/domain/reschedule";
 import { CORRECTABLE_TRIP_STATUSES, isCorrectionEvent } from "@/lib/domain/trip-correction";
 import { FIELD_LIMITS } from "@/lib/catalog/limits";
+import { durationHoursValue, TRIP_DURATION_HELP, TRIP_DURATION_HOURS } from "@/lib/domain/trip-duration";
 import { correctTripAction } from "@/lib/server/trip-correction-actions";
 import { reassignInRouteAction } from "@/lib/server/reassign-actions";
 import { rescheduleTripAction } from "@/lib/server/reschedule-actions";
@@ -430,6 +431,18 @@ export function TripOperationsCard({
                     </option>
                   ))}
               </SelectField>
+              <Field
+                defaultValue={durationHoursValue(trip.expectedDuration)}
+                help={TRIP_DURATION_HELP}
+                key={`h-${trip.expectedDuration}`}
+                label="Duración estimada (horas)"
+                max={TRIP_DURATION_HOURS.max}
+                min={TRIP_DURATION_HOURS.min}
+                name="durationHours"
+                required={false}
+                step="any"
+                type="number"
+              />
               <p className="text-[11px] text-muted-foreground">
                 Solo antes de que el viaje salga. El cliente y el tipo de servicio no se cambian si ya hay cobro, movimientos o evidencia.
               </p>

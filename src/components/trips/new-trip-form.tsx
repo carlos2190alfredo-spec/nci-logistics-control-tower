@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CheckboxField, Field, FormSection, SelectField, ServerForm, SubmitButton, TextArea } from "@/components/ui";
+import { TRIP_DURATION_HELP, TRIP_DURATION_HOURS } from "@/lib/domain/trip-duration";
 import type { ActionResult } from "@/lib/server/action-result";
 
 export type NewTripCustomer = { id: string; name: string; contactName: string | null; contactPhone: string | null };
@@ -88,6 +89,16 @@ export function NewTripForm({ action, customers, serviceTypes, places, clientReq
           min={minScheduledAt}
           name="scheduledAt"
           type="datetime-local"
+        />
+        <Field
+          help={`${TRIP_DURATION_HELP} Si la deja vacía se cuenta 1 hora.`}
+          label="Duración estimada (horas)"
+          max={TRIP_DURATION_HOURS.max}
+          min={TRIP_DURATION_HOURS.min}
+          name="durationHours"
+          required={false}
+          step="any"
+          type="number"
         />
         <SelectField
           defaultValue="NORMAL"

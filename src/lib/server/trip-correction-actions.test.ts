@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { tx, audit, requireTenantPermission } = vi.hoisted(() => ({
   tx: {
     $queryRaw: vi.fn(),
-    trip: { findFirst: vi.fn(), update: vi.fn() },
+    trip: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     customerAccount: { findFirst: vi.fn() },
     serviceType: { findFirst: vi.fn() },
     serviceRequest: { updateMany: vi.fn() },
@@ -43,6 +43,11 @@ const trip = {
   vehicleId: "v-1",
   equipmentId: null,
   driverId: "d-1",
+  vehicle: { id: "v-1", code: "V-1" },
+  equipment: null,
+  driver: { id: "d-1", code: "C-1" },
+  scheduledAt: new Date("2099-03-01T08:00:00Z"),
+  expectedDuration: 3600,
   eta: new Date("2099-03-01T13:00:00Z"),
   routePoints: [],
   customerAccount: { name: "Cliente uno" },
@@ -75,6 +80,7 @@ beforeEach(() => {
   });
   tx.$queryRaw.mockResolvedValue([{ id: ID }]);
   tx.trip.findFirst.mockResolvedValue(trip);
+  tx.trip.findMany.mockResolvedValue([]);
   tx.customerAccount.findFirst.mockResolvedValue({ name: "Cliente dos" });
   tx.serviceType.findFirst.mockResolvedValue({ name: "Contenedor", code: "CONT", requiresEquipment: false });
   tx.driver.findFirst.mockResolvedValue({ code: "C-1", authorizations: [] });
@@ -169,6 +175,36 @@ describe("correctTripAction", () => {
       status: "error",
       fieldErrors: { serviceTypeId: expect.stringContaining("C-1") },
     });
+    nothingWritten();
+  });
+
+  it("guarda la duración en segundos sin tocar la llegada estimada", async () => {
+    await expect(run({ durationHours: "2,5" })).resolves.toMatchObject({ status: "success" });
+    expect(tx.trip.update.mock.calls[0][0].data).toMatchObject({ expectedDuration: 9000 });
+    expect(tx.trip.update.mock.calls[0][0].data).not.toHaveProperty("eta");
+  });
+
+  it("alargar la duración revisa choques de agenda", async () => {
+    tx.trip.findMany.mockResolvedValue([
+      {
+        reference: "TRP-9",
+        vehicleId: null,
+        equipmentId: null,
+        driverId: "d-1",
+        scheduledAt: new Date("2099-03-01T20:00:00Z"),
+        expectedDuration: 3600,
+        status: "ASSIGNED",
+      },
+    ]);
+    await expect(run({ durationHours: "24" })).resolves.toMatchObject({
+      status: "error",
+      fieldErrors: { durationHours: expect.stringContaining("TRP-9") },
+    });
+    nothingWritten();
+  });
+
+  it.each(["0", "-2", "1000", "dos"])("duración «%s» no es válida", async (durationHours) => {
+    await expect(run({ durationHours })).resolves.toMatchObject({ status: "error", fieldErrors: { durationHours: expect.any(String) } });
     nothingWritten();
   });
 

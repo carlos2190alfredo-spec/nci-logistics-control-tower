@@ -26,6 +26,7 @@
  */
 
 import { z } from "zod";
+import { durationSecondsFromHours, TRIP_DURATION_ERROR } from "@/lib/domain/trip-duration";
 import { FIELD_LIMITS, type LengthRange } from "./limits";
 import {
   DEFAULT_EQUIPMENT_TYPE,
@@ -583,6 +584,20 @@ function cleanContainer(raw: RawContainer | undefined): NewTripContainer | undef
   return hasContent ? container : undefined;
 }
 
+/** Duración estimada escrita en horas; vacía = sin dato. Salida: segundos o `undefined`. */
+const tripDurationField = z
+  .string({ error: () => TRIP_DURATION_ERROR })
+  .nullish()
+  .transform((value, ctx): number | undefined => {
+    if (value == null || value.trim() === "") return undefined;
+    const seconds = durationSecondsFromHours(value);
+    if (seconds === null) {
+      ctx.addIssue({ code: "custom", message: TRIP_DURATION_ERROR });
+      return z.NEVER;
+    }
+    return seconds;
+  });
+
 export const newTripInputSchema = strictShape({
   customerAccountId: uuidField(subject("el cliente")),
   serviceTypeId: uuidField(subject("el tipo de servicio")),
@@ -590,6 +605,7 @@ export const newTripInputSchema = strictShape({
   destination: requiredText(subject("el destino del viaje"), FIELD_LIMITS.trip.destination),
   /** `datetime-local` (hora de pared de Panamá). Aquí solo se valida el texto; el instante lo calcula el servidor. */
   scheduledAt: localDateTimeField(subject("la fecha y hora del servicio")),
+  durationHours: tripDurationField,
   priority: choiceWithDefault(subject("la prioridad"), TRIP_PRIORITIES, "NORMAL"),
   contactName: optionalText(subject("el nombre de contacto"), FIELD_LIMITS.trip.contactName.max),
   contactPhone: optionalText(subject("el teléfono de contacto"), FIELD_LIMITS.trip.contactPhone.max),
