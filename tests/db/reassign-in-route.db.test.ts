@@ -265,7 +265,7 @@ describe("incidentes del conductor anterior", () => {
     // mensaje dentro.
     const operations = { tenantId: tenant.id, customerAccountId: trip.customerAccountId, channel: "PORTAL", recipient: "operations" };
     expect(vi.mocked(sendLocalNotification).mock.calls).toEqual([
-      [{ ...operations, subject: `Incidencia offline ${trip.reference}`, body: "El conductor anterior reportó una incidencia, subida tras el cambio: Retraso." }],
+      [{ ...operations, subject: `Incidencia ${trip.reference}`, body: "El conductor anterior reportó una incidencia, subida tras el cambio: Retraso." }],
       [{ ...operations, subject: `Mensaje para el cliente por revisar ${trip.reference}`, body: expect.not.stringContaining("Vamos con retraso") }],
     ]);
     expect(await db.tripEvent.count({ where: { tripId: trip.id } })).toBe(events);

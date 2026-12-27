@@ -49,7 +49,6 @@ Extras si hay tiempo: Ctrl/Cmd + K, importar clientes por CSV, invitar a otro us
 - **Foto de entrega:** sin ninguna foto ni archivo no se entrega. Sin señal la foto queda guardada en el teléfono, pero la evidencia no se puede enviar hasta recuperar la conexión y que la foto diga «Listo».
 - **Contacto e instrucciones del sitio:** se ven con conexión; la vista sin señal del conductor no los guarda.
 - **Foto y firma:** el formulario de evidencia aparece a partir de «Entrega en curso». Hay que llegar a ese paso con señal; sin ella no aparece.
-- **«WhatsApp simulado»:** Actividad y Resumen pueden mostrar este texto. Es un registro de ejemplo; no se envía ningún mensaje.
 - **PDF como evidencia:** el campo de la app del conductor lo permite, pero queda retenido. En la demostración, solo fotos: sin una foto, la entrega no se puede aprobar.
 - **Salud del servicio:** `/api/internal/health` responde 503 porque el antivirus está apagado. No afecta a los usuarios.
 - **Velocidad:** la pantalla de Viajes activos es la más pesada; con pocos viajes responde bien. Con muchos viajes de prueba puede tardar unos segundos.

@@ -260,7 +260,7 @@ export function TripOperationsCard({
               Asignación de recursos
             </p>
             <input name="tripId" type="hidden" value={trip.id} />
-            <div className="grid gap-2.5 sm:grid-cols-3">
+            <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
               <SelectField defaultValue={trip.vehicleId ?? ""} label="Vehículo" name="vehicleId">
                 {vehicles.map((vehicle) => {
                   const isBlocked = blockedAssets?.has(`VEHICULO:${normalizeFleetCode(vehicle.code)}`) ?? false;
@@ -301,7 +301,7 @@ export function TripOperationsCard({
           <Collapsible icon={<Truck />} summary="Cambiar unidad o conductor">
             <ActionForm action={reassignInRouteAction.bind(null, tenantSlug)} className="grid gap-2.5">
               <input name="tripId" type="hidden" value={trip.id} />
-              <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
                 <SelectField defaultValue={trip.vehicleId ?? ""} label="Vehículo" name="vehicleId">
                   {vehicles.map((vehicle) => {
                     const isBlocked = blockedAssets?.has(`VEHICULO:${normalizeFleetCode(vehicle.code)}`) ?? false;

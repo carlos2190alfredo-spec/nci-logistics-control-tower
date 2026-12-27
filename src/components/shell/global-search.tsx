@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CornerDownLeft, FileText, Route as RouteIcon, Search, Truck, UserRound, Users, X } from "lucide-react";
+import { CornerDownLeft, FileText, Lock, Route as RouteIcon, Search, Truck, UserRound, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ShellNavGroup } from "@/components/shell/shell-chrome";
 import type { SearchHit, SearchHitKind } from "@/lib/server/global-search";
@@ -14,7 +14,7 @@ import type { SearchHit, SearchHitKind } from "@/lib/server/global-search";
  * sesión en el servidor; aquí solo se escribe el texto. Patrón WAI-ARIA combobox + listbox.
  */
 
-type Row = { id: string; label: string; detail?: string; href: string; icon: ReactNode; section: "Ir a" | "Registros" };
+type Row = { id: string; label: string; detail?: string; href: string; icon: ReactNode; section: "Ir a" | "Registros"; notInPlan?: boolean };
 
 const hitIcon: Record<SearchHitKind, ReactNode> = {
   trip: <RouteIcon />,
@@ -128,6 +128,7 @@ export function GlobalSearch({ groups, endpoint }: { groups: ShellNavGroup[]; en
         href: item.href,
         icon: item.icon,
         section: "Ir a" as const,
+        notInPlan: item.notInPlan,
       }));
     const records: Row[] =
       remote.status === "ready"
@@ -271,7 +272,9 @@ export function GlobalSearch({ groups, endpoint }: { groups: ShellNavGroup[]; en
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{row.label}</span>
                         {row.detail ? <span className="block truncate text-xs text-muted-foreground">{row.detail}</span> : null}
+                        {row.notInPlan ? <span className="block text-xs text-muted-foreground">No incluido en su plan</span> : null}
                       </span>
+                      {row.notInPlan ? <Lock aria-hidden className="size-3.5 shrink-0 text-faint-foreground" /> : null}
                       {index === safeActive ? <CornerDownLeft aria-hidden className="size-3.5 shrink-0 text-faint-foreground" /> : null}
                     </div>
                   </li>

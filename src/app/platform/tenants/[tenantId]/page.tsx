@@ -209,7 +209,7 @@ export default async function TenantDetailPage({
             <Card>
               <CardHeader icon={<ShieldCheck />} title="Módulos y límites del plan" />
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                <DItem label="Max usuarios" value={String(tenant.plan.maxUsers)} />
+                <DItem label="Máx. usuarios" value={String(tenant.plan.maxUsers)} />
                 <DItem label="Max conductores" value={String(tenant.plan.maxDrivers)} />
                 <DItem label="Max vehículos" value={String(tenant.plan.maxVehicles)} />
                 <DItem label="Max clientes" value={String(tenant.plan.maxCustomers)} />

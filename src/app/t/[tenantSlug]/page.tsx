@@ -128,7 +128,7 @@ export default async function TenantControlTowerPage({
             ) : null
           }
           breadcrumbs={[{ label: tenant.name }, { label: "Resumen" }]}
-          description={`Operación en tiempo real: ${activeTrips.length} servicios en curso y ${requests.length} solicitudes por atender.`}
+          description={`Operación en tiempo real: ${activeTrips.length} ${activeTrips.length === 1 ? "servicio" : "servicios"} en curso y ${requests.length} ${requests.length === 1 ? "solicitud" : "solicitudes"} por atender.`}
           meta={<StatusBadge label="Operación en vivo" pulse tone="success" />}
           title={tenant.name}
         />
@@ -176,7 +176,7 @@ export default async function TenantControlTowerPage({
             value={openIncidentCount}
           />
           <MetricCard
-            hint={`${drivers.length} conductores · ${equipment.length} equipos`}
+            hint={`${drivers.length} ${drivers.length === 1 ? "conductor" : "conductores"} · ${equipment.length} ${equipment.length === 1 ? "equipo" : "equipos"}`}
             icon={<Truck />}
             label="Flota disponible"
             value={vehicles.length}

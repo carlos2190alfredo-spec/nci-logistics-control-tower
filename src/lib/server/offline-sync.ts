@@ -421,10 +421,10 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
     customerAccountId: trip.customerAccountId,
     channel: "PORTAL",
     recipient: "operations",
-    subject: `Incidencia offline ${trip.reference}`,
+    subject: `Incidencia ${trip.reference}`,
     body: late
       ? `El conductor anterior reportó una incidencia, subida tras el cambio: ${category}.`
-      : `Conductor reporto incidencia sincronizada offline: ${category}.`,
+      : `El conductor reportó una incidencia: ${category}.`,
   });
   if (customerMessage && (late || !publishesCustomerMessage(ctx.role, customerMessage))) {
     await notifyCustomerMessageToReview({ tenantId: ctx.tenantId, customerAccountId: trip.customerAccountId, tripReference: trip.reference });

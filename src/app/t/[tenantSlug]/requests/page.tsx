@@ -55,7 +55,7 @@ export default async function TenantRequestsPage({
             ) : (
               <div className="col-span-full">
                 <EmptyState
-                  description="Las solicitudes creadas por sus clientes apareceran aquí."
+                  description="Las solicitudes creadas por sus clientes aparecerán aquí."
                   icon={<Inbox />}
                   title="No hay solicitudes pendientes"
                 />

@@ -5,6 +5,10 @@
 - Un subagente comprobó en el código qué hallazgos seguían abiertos; se corrigieron los que no pedían decisión ni migración.
 - Base local temporal `nci_testdb` creada y borrada. La nube no se tocó.
 
+## 2026-12-26 — Detalles menores del ensayo (sesión principal)
+
+- Textos, búsqueda, listas de asignación, cola sin señal, asunto de la incidencia y avisos simulados de WhatsApp. Sin tocar la nube.
+
 ## 2026-12-26 — Ensayo local de la demostración (subagente)
 
 - Guion recorrido con cada rol en local; base `nci_ensayo_main` (5433), conservada con dos empresas de ensayo. Sin cambios de código y sin tocar la nube.

@@ -191,7 +191,11 @@ export default async function TenantTripsPage({
                 </Link>
               ) : undefined
             }
-            description="Registre un pedido con «Nuevo viaje» o confirme una solicitud de un cliente."
+            description={
+              canCreate
+                ? "Registre un pedido con «Nuevo viaje» o confirme una solicitud de un cliente."
+                : "Cuando operaciones registre un pedido o confirme una solicitud, aparecerá aquí."
+            }
             icon={<Route />}
             title="No hay viajes activos"
           />
