@@ -71,6 +71,19 @@ function offered(status: TripStatus, text: string) {
     .join("");
 }
 
+describe("fotos que adjunta operaciones", () => {
+  it("adjuntar y ver solo para quien puede abrir evidencia; no para un viaje cancelado", () => {
+    expect(offered("SCHEDULED", "Adjuntar foto")).toBe("OAM");
+    expect(offered("CANCELLED", "Adjuntar foto")).toBe("");
+    const withPhoto = {
+      ...trip("SCHEDULED"),
+      documents: [{ id: "d9", proofId: null, objectKey: "tenants/acme/trips/ACME-TR-0001/operations/1-ab-albaran.jpg", filename: "albaran.jpg" }],
+    } as unknown as OperationsTrip;
+    expect(render(withPhoto, "TENANT_OWNER")).toContain("albaran.jpg");
+    expect(render(withPhoto, "DISPATCHER")).not.toContain("albaran.jpg");
+  });
+});
+
 describe("paradas y estimación de ruta", () => {
   const estimated = (provider: string, status = "ESTIMATED") =>
     ({ ...trip("SCHEDULED"), routeEstimates: [{ provider, status, distanceMeters: 80_000, routeSummary: "Resumen de ruta" }] }) as unknown as OperationsTrip;

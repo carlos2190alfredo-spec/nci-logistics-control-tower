@@ -132,7 +132,11 @@ export default async function TenantHistoryPage({
                                 rel="noopener noreferrer"
                                 target="_blank"
                               >
-                                {document.mimeType === "application/pdf" ? "Descargar POD" : `Ver evidencia ${index + 1}`}
+                                {!document.proofId
+                                  ? `Foto adjunta ${index + 1}`
+                                  : document.mimeType === "application/pdf"
+                                    ? "Descargar POD"
+                                    : `Ver evidencia ${index + 1}`}
                               </a>
                             ))}
                           </div>

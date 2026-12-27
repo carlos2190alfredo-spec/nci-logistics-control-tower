@@ -10,7 +10,8 @@ import { ASSIGNABLE_TRIP_STATUSES, ETA_EDITABLE_TRIP_STATUSES, exceptionStatuses
 import { TripExceptionFields } from "@/components/operations/trip-exception-fields";
 import { TripStopsForm } from "@/components/operations/trip-stops-form";
 import { TRIP_STOP_TYPE_LABEL } from "@/lib/domain/trip-stops";
-import { proofApprovalBlock } from "@/lib/domain/proof-evidence";
+import { isOperationsPhotoKey, proofApprovalBlock } from "@/lib/domain/proof-evidence";
+import { TripPhotoForm } from "@/components/operations/trip-photo-form";
 import { toTenantLocalInput } from "@/lib/datetime";
 import { isRescheduleEvent, RESCHEDULABLE_TRIP_STATUSES } from "@/lib/domain/reschedule";
 import { CORRECTABLE_TRIP_STATUSES, isCorrectionEvent } from "@/lib/domain/trip-correction";
@@ -154,6 +155,8 @@ export function TripOperationsCard({
       : null;
   const proofDocuments = trip.proof ? trip.documents.filter((document) => document.proofId === trip.proof?.id) : [];
   const canViewEvidence = hasPermission(role, "tenant.evidence.view");
+  const canAttachPhoto = trip.status !== "CANCELLED" && hasPermission(role, "tenant.trips.attach");
+  const tripPhotos = canViewEvidence ? trip.documents.filter((document) => !document.proofId && isOperationsPhotoKey(document.objectKey)) : [];
   // La firma solo viaja en el HTML mientras hay algo que revisar; después queda dentro del POD.
   const signatureToReview =
     canViewEvidence && trip.proof?.status === "SUBMITTED" && trip.proof.signatureSvg.startsWith("data:image/png;base64,")
@@ -498,6 +501,29 @@ export function TripOperationsCard({
                 reference={trip.reference}
               />
             </ActionForm>
+          </Collapsible>
+        ) : null}
+
+        {canAttachPhoto || tripPhotos.length > 0 ? (
+          <Collapsible icon={<FileCheck2 />} summary={tripPhotos.length ? `Fotos del viaje (${tripPhotos.length})` : "Fotos del viaje"}>
+            {tripPhotos.length ? (
+              <ul className="mb-3 grid gap-1">
+                {tripPhotos.map((document) => (
+                  <li key={document.id}>
+                    {/* <a> y no <Link>: cada apertura queda auditada, no debe precargarse. */}
+                    <a
+                      className="inline-flex min-h-10 items-center break-all text-sm font-semibold text-primary hover:underline"
+                      href={`/api/t/${tenantSlug}/evidence/${document.id}`}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      {document.filename}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {canAttachPhoto ? <TripPhotoForm tenantSlug={tenantSlug} tripId={trip.id} /> : null}
           </Collapsible>
         ) : null}
 

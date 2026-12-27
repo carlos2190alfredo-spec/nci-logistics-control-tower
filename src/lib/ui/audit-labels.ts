@@ -173,6 +173,7 @@ const ACTIONS: Record<string, string> = {
   "trip.reassign_in_route": "Cambio de unidad o conductor en ruta",
   "trip.reschedule": "Viaje reprogramado",
   "trip.stops.saved": "Paradas guardadas",
+  "trip.photo.upload": "Foto adjuntada a un viaje",
   "trip.transition": "Avance de un viaje",
   "user.activate": "Usuario activado",
   "user.change_denied": "Cambio de usuario rechazado",
