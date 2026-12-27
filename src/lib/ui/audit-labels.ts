@@ -90,6 +90,7 @@ const ACTIONS: Record<string, string> = {
   "invitation.create": "Invitación enviada",
   "invitation.email_failed": "No salió el correo de invitación",
   "invitation.revoke": "Invitación anulada",
+  "invitation.resend": "Invitación reenviada",
   "live_position.consent.accept": "Conductor aceptó compartir ubicación en vivo",
   "live_position.consent.revoke": "Conductor retiró la ubicación en vivo",
   "live_position.device.create": "Código de teléfono creado",

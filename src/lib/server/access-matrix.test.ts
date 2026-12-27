@@ -273,6 +273,7 @@ const ACTIONS: Entry[] = [
   ["createInvitation", "OA", load(invitations, "createInvitation", "acme", "a@b.test", "DISPATCHER")],
   ["listPendingInvitations", "OA", load(invitations, "listPendingInvitations", "acme")],
   ["revokeInvitation", "OA", load(invitations, "revokeInvitation", "acme", ID)],
+  ["resendInvitation", "OA", load(invitations, "resendInvitation", "acme", ID)],
   ["createTenantUserAction", "OA", bound(users, "createTenantUserAction")],
   ["updateTenantUserAction", "OA", bound(users, "updateTenantUserAction")],
   ["toggleMembershipAction", "OA", formed(users, "toggleMembershipAction")],
