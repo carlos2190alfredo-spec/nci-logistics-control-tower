@@ -201,6 +201,7 @@ const ACTIONS: Entry[] = [
   ["setTripEtaAction", "OMD", bound(() => import("@/lib/server/trip-eta-actions"), "setTripEtaAction")],
   ["rescheduleTripAction", "OAMD", bound(() => import("@/lib/server/reschedule-actions"), "rescheduleTripAction")],
   ["reassignInRouteAction", "OAMD", bound(() => import("@/lib/server/reassign-actions"), "reassignInRouteAction")],
+  ["correctTripAction", "OMD", bound(() => import("@/lib/server/trip-correction-actions"), "correctTripAction")],
   ["createTripByOperationsAction", "OMD", bound(() => import("@/lib/server/trip-create-actions"), "createTripByOperationsAction")],
   ["confirmRequestAsTripAction", "OMD", bound(() => import("@/lib/server/request-actions"), "confirmRequestAsTripAction")],
   ["reviewRequestAction", "OMD", bound(() => import("@/lib/server/request-actions"), "reviewRequestAction")],

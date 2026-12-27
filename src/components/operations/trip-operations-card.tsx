@@ -2,7 +2,7 @@ import Link from "next/link";
 import { normalizeFleetCode } from "@/lib/fleet/asset-code";
 import { assetLabel } from "@/lib/fleet/asset-label";
 import { summarizeCargo } from "@/lib/domain/cargo-summary";
-import { ArrowRight, Ban, Brain, CalendarClock, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Route, TriangleAlert, Truck, User } from "lucide-react";
+import { ArrowRight, Ban, Brain, CalendarClock, CircleAlert, ClipboardCheck, FileCheck2, MapPin, Pencil, Route, TriangleAlert, Truck, User } from "lucide-react";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
 import { dispatchPhaseOf, tripStateLayers } from "@/lib/domain/dispatch-phase";
 import { IN_ROUTE_REASSIGNABLE_STATUSES, isInRouteReassignEvent, wasUploadedAfterChange } from "@/lib/domain/reassign";
@@ -11,6 +11,9 @@ import { TripExceptionFields } from "@/components/operations/trip-exception-fiel
 import { proofApprovalBlock } from "@/lib/domain/proof-evidence";
 import { toTenantLocalInput } from "@/lib/datetime";
 import { isRescheduleEvent, RESCHEDULABLE_TRIP_STATUSES } from "@/lib/domain/reschedule";
+import { CORRECTABLE_TRIP_STATUSES, isCorrectionEvent } from "@/lib/domain/trip-correction";
+import { FIELD_LIMITS } from "@/lib/catalog/limits";
+import { correctTripAction } from "@/lib/server/trip-correction-actions";
 import { reassignInRouteAction } from "@/lib/server/reassign-actions";
 import { rescheduleTripAction } from "@/lib/server/reschedule-actions";
 import { setTripEtaAction } from "@/lib/server/trip-eta-actions";
@@ -65,6 +68,7 @@ type Resource = { id: string; code: string };
 type Vehicle = Resource & { type: string; plate: string };
 type Equipment = Resource & { type: string };
 type Driver = Resource & { name: string };
+type CatalogOption = { id: string; name: string; active: boolean };
 
 /** Verbo de la accion de excepcion, en vez del nombre del estado destino. */
 const exceptionActionLabel: Partial<Record<TripStatus, string>> = {
@@ -89,6 +93,8 @@ export function TripOperationsCard({
   complianceEnabled = false,
   blockedAssets,
   highlighted = false,
+  customers,
+  serviceTypes,
 }: {
   trip: OperationsTrip;
   tenantSlug: string;
@@ -108,6 +114,9 @@ export function TripOperationsCard({
   complianceEnabled?: boolean;
   /** Resalta la tarjeta (p. ej. el viaje recien creado desde "Nuevo viaje"); se calcula en el servidor. */
   highlighted?: boolean;
+  /** Listas para corregir el viaje; solo se cargan para quien puede hacerlo. */
+  customers?: CatalogOption[];
+  serviceTypes?: CatalogOption[];
 }) {
   const next = nextStatuses(trip.status, role);
   const exceptions = exceptionStatuses(trip.status, role);
@@ -123,6 +132,10 @@ export function TripOperationsCard({
     RESCHEDULABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.reschedule");
   const canSetEta =
     ETA_EDITABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.eta");
+  const correction =
+    customers && serviceTypes && CORRECTABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.create")
+      ? { customers, serviceTypes }
+      : null;
   const proofDocuments = trip.proof ? trip.documents.filter((document) => document.proofId === trip.proof?.id) : [];
   const canViewEvidence = hasPermission(role, "tenant.evidence.view");
   // La firma solo viaja en el HTML mientras hay algo que revisar; después queda dentro del POD.
@@ -239,7 +252,7 @@ export function TripOperationsCard({
                   isLast={eventIndex === trip.events.length - 1}
                   key={event.id}
                   meta={event.reason ? `${formatDateShort(event.createdAt)} · Motivo: ${event.reason}` : formatDateShort(event.createdAt)}
-                  title={isRescheduleEvent(event) ? "Reprogramado" : isInRouteReassignEvent(event) ? event.note : tripStatusLabel[event.toStatus]}
+                  title={isRescheduleEvent(event) ? "Reprogramado" : isInRouteReassignEvent(event) || isCorrectionEvent(event) ? event.note : tripStatusLabel[event.toStatus]}
                   tone={tripStatusTone[event.toStatus]}
                 />
               ))}
@@ -385,6 +398,44 @@ export function TripOperationsCard({
               <SubmitButton variant="secondary">Avanzar</SubmitButton>
             </div>
           </ActionForm>
+        ) : null}
+
+        {correction ? (
+          <Collapsible icon={<Pencil />} summary="Corregir datos del viaje">
+            <ActionForm action={correctTripAction.bind(null, tenantSlug)} className="grid gap-2.5">
+              <input name="tripId" type="hidden" value={trip.id} />
+              <Field defaultValue={trip.origin} key={`o-${trip.origin}`} label="Origen" maxLength={FIELD_LIMITS.trip.origin.max} name="origin" />
+              <Field
+                defaultValue={trip.destination}
+                key={`d-${trip.destination}`}
+                label="Destino"
+                maxLength={FIELD_LIMITS.trip.destination.max}
+                name="destination"
+              />
+              <SelectField defaultValue={trip.customerAccountId} key={`c-${trip.customerAccountId}`} label="Cliente" name="customerAccountId">
+                {correction.customers
+                  .filter((item) => item.active || item.id === trip.customerAccountId)
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </SelectField>
+              <SelectField defaultValue={trip.serviceTypeId} key={`s-${trip.serviceTypeId}`} label="Tipo de servicio" name="serviceTypeId">
+                {correction.serviceTypes
+                  .filter((item) => item.active || item.id === trip.serviceTypeId)
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </SelectField>
+              <p className="text-[11px] text-muted-foreground">
+                Solo antes de que el viaje salga. El cliente y el tipo de servicio no se cambian si ya hay cobro, movimientos o evidencia.
+              </p>
+              <SubmitButton variant="secondary">Guardar la corrección</SubmitButton>
+            </ActionForm>
+          </Collapsible>
         ) : null}
 
         {canReschedule ? (

@@ -18,6 +18,7 @@ import {
   getTenantVehicles,
 } from "@/lib/server/tenant-dashboard-data";
 import { getTripsEligibility } from "@/lib/server/compliance-data";
+import { getDb } from "@/lib/server/db";
 import { getBlockedAssets } from "@/lib/server/maintenance-data";
 import { DispatchBoard } from "@/components/operations/dispatch-board";
 import { DispatchPhaseTabs } from "@/components/operations/dispatch-phase-tabs";
@@ -85,6 +86,12 @@ export default async function TenantTripsPage({
   const tripPositions = positionsEnabled ? await getTripPositions(tenant.id, trips.map((t) => t.id)) : new Map();
 
   const canCreate = hasPermission(membership.role, "tenant.trips.create");
+  // Listas para «Corregir datos del viaje»: solo para quien puede usarlo.
+  const catalogQuery = { where: { tenantId: tenant.id }, select: { id: true, name: true, active: true }, orderBy: { name: "asc" as const } };
+  const [customers, serviceTypes] =
+    canCreate && trips.length
+      ? await Promise.all([getDb().customerAccount.findMany(catalogQuery), getDb().serviceType.findMany(catalogQuery)])
+      : [undefined, undefined];
   const pageUrl = (target: number) => `/t/${tenantSlug}/trips?${phase ? `fase=${phase}&` : ""}page=${target}`;
 
   return (
@@ -154,12 +161,14 @@ export default async function TenantTripsPage({
                 <TripOperationsCard
                   blockedAssets={blockedAssets}
                   complianceEnabled={enabledModules.includes("compliance")}
+                  customers={customers}
                   drivers={drivers}
                   eligibilityLight={eligibility.get(trip.id)}
                   equipment={equipment}
                   highlighted={createdReference !== null && trip.reference === createdReference}
                   index={i}
                   role={membership.role}
+                  serviceTypes={serviceTypes}
                   tenantSlug={tenantSlug}
                   trip={trip}
                   vehicles={vehicles}

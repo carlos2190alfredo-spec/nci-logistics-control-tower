@@ -166,6 +166,7 @@ const ACTIONS: Record<string, string> = {
   "trip.billing_mark.annul": "Marca de cobro anulada",
   "trip.cancel": "Viaje cancelado",
   "trip.create": "Viaje creado",
+  "trip.correct": "Datos de un viaje corregidos",
   "trip.eta.update": "Hora de llegada cambiada",
   "trip.exception": "Excepción en un viaje",
   "trip.reassign_in_route": "Cambio de unidad o conductor en ruta",

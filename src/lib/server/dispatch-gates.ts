@@ -1,6 +1,7 @@
 import type { Driver, Equipment, Prisma, Vehicle } from "@/generated/prisma";
 import { blockingDocumentsNow, unverifiedDocumentsNow } from "@/lib/compliance/eligibility";
 import { hasActiveException } from "@/lib/compliance/exceptions";
+import { isDriverAuthorized } from "@/lib/domain/driver-authorizations";
 import { getDb } from "@/lib/server/db";
 import { findBlockingOrderCodes } from "@/lib/server/maintenance-data";
 
@@ -33,8 +34,7 @@ export async function checkDispatchGates(
   const unavailable = unavailableNames(vehicle, equipment, driver, { vehicle: vehicle.code, equipment: equipment?.code ?? null, driver: driver.code });
   if (unavailable.length > 0) return blocked(`No disponible: ${unavailable.join(", ")}.`);
 
-  const authorizations = Array.isArray(driver.authorizations) ? driver.authorizations.map(String) : [];
-  if (authorizations.length > 0 && !authorizations.includes(serviceType.code)) {
+  if (!isDriverAuthorized(driver.authorizations, serviceType.code)) {
     return blocked(`El conductor ${driver.code} no está autorizado para el servicio "${serviceType.name}".`);
   }
 

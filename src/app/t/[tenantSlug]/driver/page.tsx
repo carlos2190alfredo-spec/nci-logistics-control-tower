@@ -34,6 +34,7 @@ import { getDb } from "@/lib/server/db";
 import { EVIDENCE_SUBMITTABLE_STATUSES, nextStatuses } from "@/lib/domain/state-machine";
 import { isInRouteReassignEvent } from "@/lib/domain/reassign";
 import { isRescheduleEvent } from "@/lib/domain/reschedule";
+import { isCorrectionEvent } from "@/lib/domain/trip-correction";
 import { tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
@@ -283,7 +284,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                       <ul className="mt-2 grid gap-1 text-xs text-muted-foreground">
                         {trip.events.map((event) => (
                           <li className="tabular-nums" key={event.id}>
-                            {formatDate(event.createdAt)} — {isRescheduleEvent(event) ? event.note : isInRouteReassignEvent(event) ? "Cambio de unidad o conductor" : tripStatusLabel[event.toStatus]}
+                            {formatDate(event.createdAt)} — {isRescheduleEvent(event) || isCorrectionEvent(event) ? event.note : isInRouteReassignEvent(event) ? "Cambio de unidad o conductor" : tripStatusLabel[event.toStatus]}
                           </li>
                         ))}
                       </ul>
