@@ -55,7 +55,7 @@ describe("getStartupCounts", () => {
       data: [
         { tenantId: a.id, code: "V1", plate: "V1", type: "CAMION" },
         { tenantId: a.id, code: "V2", plate: "V2", type: "CAMION", status: "INACTIVE" },
-        { tenantId: a.id, code: "V3", plate: "V3", type: "CAMION", status: "MAINTENANCE" },
+        { tenantId: a.id, code: "V3", plate: "V3", type: "CAMION", status: "OUT_OF_SERVICE" },
       ],
     });
     await db.equipment.createMany({
@@ -161,7 +161,7 @@ describe("flota", () => {
         data: [
           { tenantId: t.id, code: "T-01", plate: "AB-1111", type: "Cabezal" },
           { tenantId: t.id, code: "T-02", plate: "CD-2222", type: "Camión", status: "INACTIVE" },
-          { tenantId: t.id, code: "T-03", plate: "EF-3333", type: "Pickup", status: "MAINTENANCE" },
+          { tenantId: t.id, code: "T-03", plate: "EF-3333", type: "Pickup", status: "OUT_OF_SERVICE" },
         ],
       });
       await db.equipment.createMany({

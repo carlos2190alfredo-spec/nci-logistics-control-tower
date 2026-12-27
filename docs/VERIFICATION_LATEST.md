@@ -5,10 +5,10 @@
 | Verificación | Resultado |
 |---|---|
 | `pnpm typecheck`, `pnpm lint` | Correctos |
-| `pnpm test` | 2612/2612 |
+| `pnpm test` | 2612/2612; repetida tras los últimos cambios, 2611/2612 y la restante pasó sola (superó el tiempo por la carga) |
 | `pnpm prisma migrate deploy` en base local vacía | Todas aplicadas (la primera versión de la migración falló por un disparador repetido y se corrigió) |
 | `prisma migrate diff` contra `schema.prisma` | Sin diferencias |
-| `pnpm db:seed` + `pnpm test:db` | 427/427 |
+| `pnpm db:seed` + `pnpm test:db` | 431/431 |
 | `pnpm db:precheck` sobre los datos de ejemplo | «Se puede migrar» |
 | `EXPLAIN` de eventos por viaje (5000 viajes) | Usa `trip_events_trip_id_idx` (costo 262; antes 827) |
 | Página de inicio en el navegador | No vista; la recorre la E2E de la CI |

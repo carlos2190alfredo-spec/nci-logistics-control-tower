@@ -68,8 +68,8 @@ export const TENANT_LINKS: Record<string, (keyof typeof LINK_PARENTS)[]> = {
   driver_assignment_recommendations: ["trip_id", "driver_id"],
 };
 
-const UNIT_STATUSES = ["AVAILABLE", "INACTIVE"];
-const DRIVER_STATUSES = [...UNIT_STATUSES, "ON_TRIP", "OFF_DUTY"];
+const UNIT_STATUSES = ["AVAILABLE", "OUT_OF_SERVICE", "INACTIVE"];
+const DRIVER_STATUSES = ["AVAILABLE", "ON_TRIP", "OFF_DUTY", "INACTIVE"];
 const unknownStatus = (table: string, known = UNIT_STATUSES) => ({
   check: `${table}: estado desconocido`,
   sql: `SELECT count(*)::int AS rows FROM "${table}" WHERE status NOT IN (${known.map((status) => `'${status}'`).join(", ")})`,
