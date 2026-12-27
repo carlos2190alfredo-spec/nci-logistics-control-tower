@@ -102,7 +102,8 @@ export async function updateBrandingAction(
       actorRole: membership.role,
       action: "tenant.branding.update",
       entity: "TenantBranding",
-      before,
+      // Sin fila previa no hay «antes»: Prisma no admite `null` suelto en una columna JSON.
+      before: before ?? undefined,
       after: parsed.data,
     }, tx);
   });

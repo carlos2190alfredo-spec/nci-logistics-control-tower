@@ -68,6 +68,12 @@ describe("marca de la empresa", () => {
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "tenant.branding.update", tenantId: "tenant-1" }), db);
   });
 
+  it("sin marca previa no anota un «antes» nulo, que la base rechazaría", async () => {
+    db.tenantBranding.findUnique.mockResolvedValueOnce(null);
+    await expect(updateBrandingAction("acme", idle, form(brand))).resolves.toMatchObject({ status: "success" });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ before: undefined }), db);
+  });
+
   it.each([
     [{ primary: "rojo" }, "primary"],
     [{ accent: "#fff" }, "accent"],
