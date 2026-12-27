@@ -105,6 +105,16 @@ export async function checkDispatchGates(
     }
   }
 
+  // Carga peligrosa enlazada al viaje: sin la aprobación de la orden no se asigna. No admite excepción.
+  const pendingHazmat = await db.hazmatShipment.findMany({
+    where: { tenantId, tripId, approvedAt: null, status: { notIn: ["CANCELADA", "EXPEDIENTE_CERRADO"] } },
+    select: { reference: true },
+  });
+  if (pendingHazmat.length > 0) {
+    const references = pendingHazmat.map((order) => order.reference).join(", ");
+    return blocked(`Carga peligrosa sin aprobar en este viaje: ${references}. Apruebe la orden antes de asignar.`);
+  }
+
   return { ok: true, maintenanceExempt, unverifiedNotice };
 }
 
