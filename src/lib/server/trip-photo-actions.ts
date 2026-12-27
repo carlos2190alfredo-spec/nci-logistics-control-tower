@@ -9,6 +9,7 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
+import { assertWithinPlanLimit, PlanLimitError } from "@/lib/server/plan-limits";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { getStorageBucket, UploadRejectedError, validateUploadedFile } from "@/lib/server/storage";
 
@@ -45,6 +46,14 @@ export async function uploadTripPhotoAction(tenantSlug: string, _previous: Actio
     throw error;
   }
   const { filename, buffer, mimeType } = validated;
+  // Tope de documentos del plan (ADR-086): solo para lo que sube la oficina, y antes de guardar el archivo. Dos
+  // subidas a la vez con un solo cupo pueden pasar ambas: es preferible a dejar un archivo guardado sin documento.
+  try {
+    await db.$transaction((tx) => assertWithinPlanLimit(tx, { tenantId: tenant.id, resource: "documents", adding: 1 }));
+  } catch (error) {
+    if (!(error instanceof PlanLimitError)) throw error;
+    return actionError(`No se adjuntó la foto. ${error.message} Las fotos del conductor y los comprobantes de entrega se siguen guardando.`);
+  }
   const targetKey = `tenants/${tenant.slug}/trips/${trip.reference}${OPERATIONS_OBJECT_KEY_SEGMENT}${Date.now()}-${randomUUID().slice(0, 8)}-${filename}`;
   const result = await processUploadThroughPipeline({
     tenantId: tenant.id,

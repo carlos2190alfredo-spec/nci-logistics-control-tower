@@ -134,7 +134,9 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
                 ) : null}
                 {atDocumentLimit ? (
                   <p className="text-sm text-warning-strong" data-testid="document-limit-warning">
-                    Alcanzó el número de documentos de su plan. No se bloquea nada; para ampliarlo, escriba a NCI Automation.
+                    Alcanzó el número de documentos de su plan: ya no se pueden adjuntar fotos de oficina a los viajes. Las fotos
+                    del conductor, los comprobantes de entrega y cumplimiento no se bloquean. Para ampliarlo, escriba a NCI
+                    Automation.
                   </p>
                 ) : null}
               </div>

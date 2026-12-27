@@ -113,7 +113,7 @@ export default async function CompliancePage({
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.view");
   await requireModuleEnabled(tenant.id, "compliance");
   const pdfIncluded = await hasPlanFeature(tenant.id, "reports");
-  // Los documentos solo avisan al llegar al tope del plan (AUTZ-06): nunca se bloquea una carga.
+  // El tope de documentos del plan solo frena las fotos que sube la oficina (ADR-086); aquí no se bloquea nada.
   const planUsage = await getPlanUsage(getDb(), tenant.id);
 
   const canManage = hasPermission(membership.role, "tenant.compliance.manage");
@@ -196,8 +196,9 @@ export default async function CompliancePage({
 
         {planUsage.usage.documents >= planUsage.plan.maxDocuments ? (
           <p className="text-sm text-warning-strong" data-testid="document-limit-warning">
-            Alcanzó el número de documentos de su plan ({planUsage.plan.maxDocuments}). Puede seguir cargando documentos; para
-            ampliar el plan, escriba a NCI Automation.
+            Alcanzó el número de documentos de su plan ({planUsage.plan.maxDocuments}). Ya no se pueden adjuntar fotos de
+            oficina a los viajes. Los documentos de cumplimiento, las fotos del conductor y los comprobantes de entrega se
+            siguen guardando. Para ampliar el plan, escriba a NCI Automation.
           </p>
         ) : null}
 
