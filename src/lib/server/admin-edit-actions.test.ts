@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     hazmatShipment: { findFirst: vi.fn(), updateMany: vi.fn() },
     complianceDocument: { findFirst: vi.fn(), updateMany: vi.fn() },
     driver: { findFirst: vi.fn() },
+    maintenanceOrder: { findFirst: vi.fn(), updateMany: vi.fn() },
     $transaction: vi.fn(),
   },
   audit: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("@/lib/server/auth", () => {
 import { updateComplianceDocumentAction } from "@/lib/server/compliance-actions";
 import { updateContainerAction, voidContainerChargeAction } from "@/lib/server/container-actions";
 import { updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
+import { updateMaintenanceOrderAction } from "@/lib/server/maintenance-actions";
 import { updateBrandingAction } from "@/lib/server/settings-actions";
 
 const idle = { status: "idle" } as const;
@@ -278,5 +280,33 @@ describe("editar un documento de cumplimiento", () => {
     db.complianceDocument.findFirst.mockResolvedValue(found);
     await expect(edit({ name: "Otro" })).resolves.toMatchObject({ status: "error" });
     expect(db.complianceDocument.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("editar una orden de mantenimiento", () => {
+  const order = { id: ID, status: "PROGRAMADO", description: "Cambio de aceite", provider: null, scheduledAt: new Date("2026-06-01") };
+  const fields = { orderId: ID, description: "Cambio de aceite y filtros", provider: "Taller Sur", scheduledAt: "2026-06-03" };
+  beforeEach(() => {
+    db.maintenanceOrder.findFirst.mockResolvedValue(order);
+    db.maintenanceOrder.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it("guarda descripción, proveedor y fecha en la empresa de la sesión", async () => {
+    await expect(updateMaintenanceOrderAction("acme", idle, form(fields))).resolves.toMatchObject({ status: "success" });
+    expect(db.maintenanceOrder.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, tenantId: "tenant-1", status: "PROGRAMADO" },
+      data: { description: fields.description, provider: "Taller Sur", scheduledAt: new Date("2026-06-03") },
+    });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "maintenance.update" }), db);
+  });
+
+  it.each([
+    ["completada", { ...order, status: "COMPLETADO" }],
+    ["cancelada", { ...order, status: "CANCELADO" }],
+    ["de otra empresa", null],
+  ])("no toca una orden %s", async (_case, found) => {
+    db.maintenanceOrder.findFirst.mockResolvedValue(found);
+    await expect(updateMaintenanceOrderAction("acme", idle, form(fields))).resolves.toMatchObject({ status: "error" });
+    expect(db.maintenanceOrder.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -192,6 +192,7 @@ const ACTIONS: Record<string, string> = {
   "container.update": "Contenedor editado",
   "container.charge.void": "Cargo de contenedor anulado",
   "compliance.document.update": "Documento de cumplimiento editado",
+  "maintenance.update": "Orden de mantenimiento editada",
 };
 
 const ENTITIES: Record<string, string> = {

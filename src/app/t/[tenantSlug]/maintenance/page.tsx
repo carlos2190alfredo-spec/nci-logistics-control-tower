@@ -1,4 +1,4 @@
-import { Wrench, Ban, ClipboardList, Plus, CalendarClock, Gauge } from "lucide-react";
+import { Wrench, Ban, ClipboardList, Plus, CalendarClock, Gauge, Pencil } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
   Card,
@@ -29,7 +29,12 @@ import {
   fixMaintenanceOrderCodeAction,
   recordOdometerAction,
   transitionMaintenanceOrderAction,
+  updateMaintenanceOrderAction,
 } from "@/lib/server/maintenance-actions";
+import { getDb } from "@/lib/server/db";
+import { isUuid } from "@/lib/ids";
+import { eventDay } from "@/lib/datetime";
+import Link from "next/link";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -58,7 +63,7 @@ export default async function MaintenancePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { aviso } = await searchParams;
+  const { aviso, editar } = await searchParams;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.view");
   await requireModuleEnabled(tenant.id, "maintenance");
 
@@ -71,6 +76,13 @@ export default async function MaintenancePage({
   ]);
   const counts = summarizeMaintenance(orders);
   const canManage = hasPermission(membership.role, "tenant.maintenance.manage");
+  // La orden que se edita se busca siempre dentro de la empresa, y solo si sigue abierta.
+  const editing =
+    canManage && typeof editar === "string" && isUuid(editar)
+      ? await getDb().maintenanceOrder.findFirst({
+          where: { id: editar, tenantId: tenant.id, status: { in: ["PROGRAMADO", "EN_PROGRESO"] } },
+        })
+      : null;
 
   return (
     <AppShell
@@ -261,6 +273,38 @@ export default async function MaintenancePage({
           </Collapsible>
         ) : null}
 
+        {editing ? (
+          <Card>
+            <CardHeader icon={<Pencil />} title={`Editar orden de ${maintenanceAssetLabel[editing.assetType]} ${editing.assetCode}`} />
+            <ServerForm
+              action={updateMaintenanceOrderAction.bind(null, tenantSlug)}
+              className="mt-4 grid gap-3 sm:grid-cols-2"
+              key={editing.id}
+              resetOnSuccess={false}
+              testId="maintenance-edit"
+            >
+              <input name="orderId" type="hidden" value={editing.id} />
+              <Field defaultValue={editing.provider ?? ""} label="Proveedor" maxLength={120} name="provider" required={false} />
+              <Field
+                defaultValue={editing.scheduledAt ? eventDay(editing.scheduledAt) : ""}
+                label="Fecha programada"
+                name="scheduledAt"
+                required={false}
+                type="date"
+              />
+              <div className="sm:col-span-2">
+                <TextArea defaultValue={editing.description} label="Descripción" maxLength={500} name="description" required />
+              </div>
+              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                <SubmitButton>Guardar cambios</SubmitButton>
+                <Link className="text-sm font-semibold text-primary hover:underline" href={`/t/${tenantSlug}/maintenance`}>
+                  Cerrar
+                </Link>
+              </div>
+            </ServerForm>
+          </Card>
+        ) : null}
+
         <Card>
           <CardHeader description="Órdenes registradas." icon={<Wrench />} title="Órdenes" />
           <div className="mt-4 overflow-x-auto">
@@ -295,7 +339,14 @@ export default async function MaintenancePage({
                         {canManage ? (
                           <TableCell>
                             {isOpen ? (
-                              <div className="flex flex-wrap gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Link
+                                  aria-label={`Editar la orden de ${o.assetCode}`}
+                                  className="px-1 text-xs font-semibold text-primary hover:underline"
+                                  href={`/t/${tenantSlug}/maintenance?editar=${o.id}`}
+                                >
+                                  Editar
+                                </Link>
                                 {o.status === "PROGRAMADO" ? (
                                   <ActionForm action={transitionMaintenanceOrderAction.bind(null, tenantSlug)}>
                                     <input name="orderId" type="hidden" value={o.id} />
