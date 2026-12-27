@@ -191,6 +191,7 @@ const ACTIONS: Record<string, string> = {
   "tenant.branding.update": "Marca de la empresa cambiada",
   "container.update": "Contenedor editado",
   "container.charge.void": "Cargo de contenedor anulado",
+  "compliance.document.update": "Documento de cumplimiento editado",
 };
 
 const ENTITIES: Record<string, string> = {

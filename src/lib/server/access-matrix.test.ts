@@ -289,6 +289,7 @@ const ACTIONS: Entry[] = [
   ["updateBrandingAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateBrandingAction")],
   ["updateContainerAction", "OAMD", bound(containers, "updateContainerAction")],
   ["voidContainerChargeAction", "OAMD", bound(containers, "voidContainerChargeAction")],
+  ["updateComplianceDocumentAction", "OAS", bound(() => import("@/lib/server/compliance-actions"), "updateComplianceDocumentAction")],
   ["acceptLocationConsentAction", "R", bound(() => import("@/lib/server/driver-position-actions"), "acceptLocationConsentAction")],
   ["revokeLocationConsentAction", "R", bound(() => import("@/lib/server/driver-position-actions"), "revokeLocationConsentAction")],
   ["acceptLiveConsentAction", "R", bound(live, "acceptLiveConsentAction")],

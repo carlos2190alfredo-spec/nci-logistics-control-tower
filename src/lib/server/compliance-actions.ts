@@ -1,5 +1,7 @@
 "use server";
 
+import { toRecordId } from "@/lib/ids";
+import { eventDay } from "@/lib/datetime";
 import { escapeLikePattern } from "@/lib/server/like";
 import { parseForm } from "@/lib/catalog/form";
 import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
@@ -116,6 +118,88 @@ export async function createComplianceDocumentAction(
 
   revalidatePath(`/t/${tenantSlug}/compliance`);
   return actionOk("Documento registrado.");
+}
+
+const updateSchema = createSchema.extend({ documentId: z.string().uuid() });
+
+/** Estados que dan el documento por comprobado: al editarlo vuelve a «Pendiente». */
+const VERIFIED_STATES: string[] = ["VIGENTE", "PROXIMO_A_VENCER", "VENCIDO"];
+
+/**
+ * Corrige los datos de un documento. Uno verificado vuelve a «Pendiente»; uno rechazado o suspendido conserva su
+ * estado, para que editar no levante un bloqueo.
+ */
+export async function updateComplianceDocumentAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.manage");
+  await requireModuleEnabled(tenant.id, "compliance");
+  if (!hasPermission(membership.role, "tenant.compliance.manage")) return actionError("Su rol no puede editar documentos.");
+
+  formData.set("documentId", toRecordId(formData.get("documentId")));
+  const form = parseForm(updateSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
+
+  const db = getDb();
+  const doc = await db.complianceDocument.findFirst({ where: { id: parsed.documentId, tenantId: tenant.id } });
+  if (!doc) return actionError("El documento no existe.");
+  if (doc.status === "REEMPLAZADO") return actionError("Un documento reemplazado no se edita.");
+  const entityId = await resolveEntity(tenant.id, parsed.entityType, parsed.entityId);
+  if (entityId === null) {
+    const message = UNKNOWN_ENTITY[parsed.entityType]!;
+    return actionError(message, { fieldErrors: { entityId: message } });
+  }
+
+  // Sin cambio de día se conserva el instante que ya estaba guardado.
+  const date = (typed: string | undefined, previous: Date | null) =>
+    typed && previous && eventDay(previous) === typed ? previous : parseDate(typed);
+  const data = {
+    entityType: parsed.entityType,
+    entityId,
+    documentType: parsed.documentType,
+    name: parsed.name,
+    number: parsed.number ?? null,
+    issuingAuthority: parsed.issuingAuthority ?? null,
+    holder: parsed.holder ?? null,
+    issuedAt: date(parsed.issuedAt, doc.issuedAt),
+    expiresAt: date(parsed.expiresAt, doc.expiresAt),
+    criticality: parsed.criticality,
+    blocksDispatch: parsed.blocksDispatch,
+    notes: parsed.notes ?? null,
+  };
+  const comparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
+  const changed = (Object.keys(data) as (keyof typeof data)[]).filter((key) => comparable(doc[key]) !== comparable(data[key]));
+  if (changed.length === 0) return actionOk("No había cambios.");
+
+  const reverify = VERIFIED_STATES.includes(doc.status);
+  const saved = await db.$transaction(async (tx) => {
+    const result = await tx.complianceDocument.updateMany({
+      where: { id: doc.id, tenantId: tenant.id, status: doc.status },
+      data: {
+        ...data,
+        ...(reverify ? { status: "PENDIENTE" as const, verifiedById: null, verifiedAt: null, validationSource: null } : {}),
+      },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "compliance.document.update",
+      entity: "ComplianceDocument",
+      entityId: doc.id,
+      before: { status: doc.status, ...Object.fromEntries(changed.map((key) => [key, doc[key]])) },
+      after: { status: reverify ? "PENDIENTE" : doc.status, ...Object.fromEntries(changed.map((key) => [key, data[key]])) },
+    }, tx);
+    return true;
+  });
+  if (!saved) return actionError("El documento cambió mientras lo editaba. Recargue la página.");
+
+  revalidatePath(`/t/${tenantSlug}/compliance`);
+  return actionOk(reverify ? "Documento actualizado. Vuelve a Pendiente: hay que verificarlo de nuevo." : "Documento actualizado.");
 }
 
 const verifySchema = z.object({

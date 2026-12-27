@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
     container: { findFirst: vi.fn(), updateMany: vi.fn() },
     containerCharge: { findFirst: vi.fn(), updateMany: vi.fn() },
     hazmatShipment: { findFirst: vi.fn(), updateMany: vi.fn() },
+    complianceDocument: { findFirst: vi.fn(), updateMany: vi.fn() },
+    driver: { findFirst: vi.fn() },
     $transaction: vi.fn(),
   },
   audit: vi.fn(),
@@ -26,6 +28,7 @@ vi.mock("@/lib/server/auth", () => {
   return { requireTenantRole: vi.fn(session), requireTenantPermission: vi.fn(session) };
 });
 
+import { updateComplianceDocumentAction } from "@/lib/server/compliance-actions";
 import { updateContainerAction, voidContainerChargeAction } from "@/lib/server/container-actions";
 import { updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
 import { updateBrandingAction } from "@/lib/server/settings-actions";
@@ -205,5 +208,75 @@ describe("corregir una orden de carga peligrosa", () => {
     const result = await updateHazmatShipmentAction("acme", idle, form({ ...same, ...extra }));
     expect(result).toMatchObject({ status: "error", fieldErrors: { [field]: expect.any(String) } });
     expect(db.hazmatShipment.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("editar un documento de cumplimiento", () => {
+  const doc = {
+    id: ID,
+    status: "VIGENTE",
+    entityType: "CONDUCTOR",
+    entityId: "DR-1",
+    documentType: "Licencia",
+    name: "Licencia C",
+    number: null,
+    issuingAuthority: null,
+    holder: null,
+    issuedAt: null,
+    expiresAt: new Date("2027-01-01"),
+    criticality: "MEDIA",
+    blocksDispatch: true,
+    notes: null,
+  };
+  const same = {
+    documentId: ID,
+    entityType: "CONDUCTOR",
+    entityId: "dr-1",
+    documentType: "Licencia",
+    name: "Licencia C",
+    expiresAt: "2027-01-01",
+    criticality: "MEDIA",
+    blocksDispatch: "on",
+  };
+  const edit = (extra: Record<string, string>) => updateComplianceDocumentAction("acme", idle, form({ ...same, ...extra }));
+  beforeEach(() => {
+    db.complianceDocument.findFirst.mockResolvedValue(doc);
+    db.complianceDocument.updateMany.mockResolvedValue({ count: 1 });
+    db.driver.findFirst.mockResolvedValue({ code: "DR-1" });
+  });
+
+  it("uno verificado vuelve a Pendiente y pierde la firma", async () => {
+    await expect(edit({ expiresAt: "2028-01-01" })).resolves.toMatchObject({ status: "success" });
+    expect(db.complianceDocument.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, tenantId: "tenant-1", status: "VIGENTE" },
+      data: expect.objectContaining({ status: "PENDIENTE", verifiedById: null, verifiedAt: null, expiresAt: new Date("2028-01-01") }),
+    });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "compliance.document.update" }), db);
+  });
+
+  it.each(["SUSPENDIDO", "RECHAZADO"])("uno en %s conserva el estado", async (status) => {
+    db.complianceDocument.findFirst.mockResolvedValue({ ...doc, status });
+    await expect(edit({ name: "Licencia C1" })).resolves.toMatchObject({ status: "success" });
+    expect(db.complianceDocument.updateMany.mock.calls[0][0].data).not.toHaveProperty("status");
+  });
+
+  it("sin cambios no pierde la verificación", async () => {
+    await expect(edit({})).resolves.toMatchObject({ status: "success" });
+    expect(db.complianceDocument.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("no acepta un conductor que no existe en la empresa", async () => {
+    db.driver.findFirst.mockResolvedValue(null);
+    await expect(edit({ entityId: "DR-9" })).resolves.toMatchObject({ status: "error", fieldErrors: { entityId: expect.any(String) } });
+    expect(db.complianceDocument.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["de otra empresa", null],
+    ["reemplazado", { ...doc, status: "REEMPLAZADO" }],
+  ])("no toca un documento %s", async (_case, found) => {
+    db.complianceDocument.findFirst.mockResolvedValue(found);
+    await expect(edit({ name: "Otro" })).resolves.toMatchObject({ status: "error" });
+    expect(db.complianceDocument.updateMany).not.toHaveBeenCalled();
   });
 });
