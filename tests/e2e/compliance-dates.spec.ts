@@ -252,6 +252,13 @@ test("CONT-001 un contenedor en terminal muestra sus relojes y el cargo calcula 
     })
     .toBe("CERRADO 201");
 
+  // FIN-05: el cargo cerrado pasa como ingreso a las cuentas del viaje que se indique.
+  await charge.getByLabel("Referencia del viaje").fill("ZZ-BLOQ");
+  await charge.getByRole("button", { name: "Pasar al viaje" }).click();
+  await expect(charge).toContainText("en las cuentas del viaje");
+  const line = await db.tripFinancialEntry.findFirstOrThrow({ where: { tenantId: tenant.id, tripId: tripBlockedId } });
+  expect(`${line.kind} ${line.category} ${line.amount}`).toBe("INGRESO DEMURRAGE_FACTURABLE 201");
+
   // Tras avanzar, el desplegable propone el siguiente paso y nunca se queda en «Cancelado».
   const next = page.locator('select[name="nextStatus"]:visible');
   await page.getByRole("button", { name: "Avanzar estado" }).locator("visible=true").click();

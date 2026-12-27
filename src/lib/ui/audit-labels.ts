@@ -27,6 +27,7 @@ const ACTIONS: Record<string, string> = {
   "compliance.report.pdf": "Reporte de cumplimiento descargado",
   "container.charge.close": "Cargo de contenedor cerrado",
   "container.charge.create": "Cargo de contenedor registrado",
+  "container.charge.transfer": "Cargo de contenedor pasado a un viaje",
   "container.create": "Contenedor registrado",
   "container.dates.update": "Fechas de contenedor cambiadas",
   "container.release.update": "Liberación de contenedor actualizada",

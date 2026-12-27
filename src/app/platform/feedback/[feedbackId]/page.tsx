@@ -135,7 +135,7 @@ export default async function PlatformFeedbackDetailPage({
               <CardHeader description="Conversación sobre este reporte." icon={<MessageSquare />} title="Comentarios" />
               <div className="mt-4">
                 {feedback.comments.length === 0 ? (
-                  <p className="text-sm text-faint-foreground py-4 text-center">Sin comentarios aun.</p>
+                  <p className="text-sm text-faint-foreground py-4 text-center">Sin comentarios aún.</p>
                 ) : (
                   <div className="grid gap-0">
                     {feedback.comments.map((c, i) => (

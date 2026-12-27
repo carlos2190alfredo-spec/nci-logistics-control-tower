@@ -78,3 +78,7 @@ Revertir: el código anterior ignora las columnas nuevas.
 - Las excepciones de cumplimiento ya guardadas conservan la hora que se interpretó entonces.
 - El horario y las ausencias informan al recomendador; la asignación no los exige.
 - La duración prevista de un viaje es de 1 h salvo que se cargue otra; la separación de 6 h sigue siendo el piso.
+
+## Adenda 2026-12-26 (FIN-05): el cargo cerrado pasa al viaje
+
+Decisión del dueño: un botón, no un traspaso automático. En un cargo cerrado, el propietario o el administrador indica la referencia del viaje y si lo cobra al cliente (ingreso) o lo paga la empresa (costo). Se crea la línea financiera y el cargo pasa a `CONCILIADO`, así que no se repite; sin migración. Si el viaje ya está facturado, un ingreso se rechaza (ADR-081). Si se anula la línea, el cargo sigue conciliado y la corrección se registra en Finanzas.

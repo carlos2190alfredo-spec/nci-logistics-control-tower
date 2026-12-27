@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-26 — Restos de la auditoría (sesión principal)
+
+- Un subagente comprobó en el código qué hallazgos seguían abiertos; se corrigieron los que no pedían decisión ni migración.
+- Base local temporal `nci_testdb` creada y borrada. La nube no se tocó.
+
 ## 2026-12-26 — Detalles menores del ensayo (sesión principal)
 
 - Textos, búsqueda, listas de asignación, cola sin señal, asunto de la incidencia y avisos simulados de WhatsApp. Sin tocar la nube.

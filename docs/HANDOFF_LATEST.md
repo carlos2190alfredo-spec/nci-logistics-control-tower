@@ -1,5 +1,13 @@
 # HANDOFF LATEST
 
+## 2026-12-26 — Restos de la auditoría (rama `fix/pendientes-auditoria`)
+
+- El dueño aprobó fusionar #60 y #61 con las pruebas en verde. #60 entró en `d73844f` y Production respondió 200. Sin probar con sesión.
+- FIN-08, UI-11, COD-14, DB-15 (excepciones), FIN-05 (botón «Pasar al viaje») y DB-09 (`test:db` en la CI). Sin migración ni variables.
+- El dueño decidió dejar como están COD-21, AUTZ-05 y COD-10; solo queda FIN-04 (confirmar la regla de días).
+- Revisión del código: no queda ningún hallazgo P0 o P1 abierto.
+- Sin hacer porque piden migración: DB-08 y el índice de DB-10. SEG-07: desactivar MFA aunque el rol lo exija se dejó igual (es la forma de cambiar de teléfono).
+
 ## 2026-12-26 — Detalles menores del ensayo (rama `fix/detalles-ensayo`)
 
 - Corrige los menores de la entrada siguiente, con la aprobación del dueño. Sin migración.
@@ -83,7 +91,6 @@
   - En administración quedan códigos técnicos de acciones y entidades de auditoría, y la palabra «tenant»; en plataforma, «TRIAL» y códigos de servicios.
 
 ---
-
 
 ## 2026-12-25 — Tres pendientes técnicos (rama `claude/cierre-pendientes-s1`)
 

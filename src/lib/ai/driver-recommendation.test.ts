@@ -140,9 +140,9 @@ describe("recommendDriverForTrip", () => {
         makeDriver({ id: "d3", name: "C", code: "C" }),
       ],
       driverStats: [
-        { driverId: "d1", incidentsLast30d: 5, tripsToday: 4, lastPwaSyncAt: null },
-        { driverId: "d2", incidentsLast30d: 0, tripsToday: 0, lastPwaSyncAt: new Date() },
-        { driverId: "d3", incidentsLast30d: 1, tripsToday: 2, lastPwaSyncAt: null },
+        { driverId: "d1", incidentsLast30d: 5, tripsToday: 4 },
+        { driverId: "d2", incidentsLast30d: 0, tripsToday: 0 },
+        { driverId: "d3", incidentsLast30d: 1, tripsToday: 2 },
       ],
     });
     const result = recommendDriverForTrip(input);
@@ -157,7 +157,7 @@ describe("recommendDriverForTrip", () => {
     const result = recommendDriverForTrip(makeInput({
       plannedStartAt: tuesdayTrip,
       workSchedules: [makeSchedule("driver-1", "TUESDAY")],
-      driverStats: [{ driverId: "driver-1", incidentsLast30d: 0, tripsToday: 0, lastPwaSyncAt: new Date() }],
+      driverStats: [{ driverId: "driver-1", incidentsLast30d: 0, tripsToday: 0 }],
     }));
     expect(result.riskLevel).toBe("LOW");
   });
@@ -171,18 +171,20 @@ describe("recommendDriverForTrip", () => {
 
   it("penalizes driver with many incidents", () => {
     const input = makeInput({
-      driverStats: [{ driverId: "driver-1", incidentsLast30d: 5, tripsToday: 0, lastPwaSyncAt: null }],
+      driverStats: [{ driverId: "driver-1", incidentsLast30d: 5, tripsToday: 0 }],
     });
     const result = recommendDriverForTrip(input);
     expect(result.recommended?.warnings.some((w) => w.includes("incidencias"))).toBe(true);
   });
 
-  it("rewards recent PWA sync", () => {
-    const input = makeInput({
-      driverStats: [{ driverId: "driver-1", incidentsLast30d: 0, tripsToday: 0, lastPwaSyncAt: new Date() }],
-    });
-    const result = recommendDriverForTrip(input);
-    expect(result.recommended?.reasons.some((r) => r.includes("PWA sincronizada"))).toBe(true);
+  it("gives each driver its own risk level", () => {
+    const result = recommendDriverForTrip(makeInput({
+      plannedStartAt: new Date("2026-07-14T12:00:00Z"), // martes 07:00 en Panamá
+      drivers: [makeDriver(), makeDriver({ id: "d2", name: "B", code: "B", status: "INACTIVE" })],
+      workSchedules: [makeSchedule("driver-1", "TUESDAY")],
+    }));
+    expect(result.recommended?.riskLevel).toBe("LOW");
+    expect(result.disqualified[0]?.riskLevel).toBe("HIGH");
   });
 
   it("generates explanation text", () => {

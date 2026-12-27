@@ -23,7 +23,6 @@ generateDriverRecommendationAction(formData)
 | Vehiculo compatible | +15 |
 | Sin incidencias recientes (0) | +10 |
 | Baja carga del dia | +10 (escalado) |
-| PWA sincronizada (<1h) | +5 |
 | Turno extra registrado | +5 |
 
 ### Penalizaciones
@@ -34,7 +33,6 @@ generateDriverRecommendationAction(formData)
 | Conductor inactivo | -20 + descalificacion |
 | Muchas incidencias (>3 en 30d) | -15 |
 | Sin horario configurado | -10 |
-| PWA sin sync 24h+ | -10 |
 | Vehiculo incompatible | -10 |
 | En horario de descanso | -10 |
 

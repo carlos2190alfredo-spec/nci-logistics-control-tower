@@ -34,6 +34,14 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+      # Almacén S3 para las pruebas con base de datos (mismo que en E2E, ADR-041).
+      minio:
+        image: adobe/s3mock:5
+        env:
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: nci-logistics-ci
+        ports:
+          - 9000:9090
+
     env:
       DATABASE_URL: postgresql://nci:nci_local_password@localhost:5433/nci_logistics?schema=public
       NEXT_PUBLIC_APP_URL: http://localhost:3000
@@ -84,6 +92,19 @@ jobs:
 
       - name: Unit tests
         run: pnpm test
+
+      # Aislamiento entre empresas, RLS y carreras contra PostgreSQL real (DB-09). Solo corren con la base local.
+      - name: Database tests
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:9000/ >/dev/null && break
+            sleep 2
+          done
+          pnpm storage:init
+          pnpm db:seed
+          pnpm test:db
+        env:
+          APP_ENV: local
 
       - name: Security check
         run: pnpm security:check

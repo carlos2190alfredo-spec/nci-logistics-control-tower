@@ -23,6 +23,12 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 - Estado de activos como enum y documentos de cumplimiento enlazados por UUID: piden migración.
 - ~~Unir facturación y rentabilidad (FIN-13).~~ (ADR-081; en PR, falta migrar la nube).
 
+### Decidido el 2026-12-26
+- Cargos de contenedor (FIN-05): botón «Pasar al viaje» (adenda de ADR-064).
+- Paradas de ruta (COD-21) y modo soporte (AUTZ-05): se dejan como están.
+- Hora de entrega al reenviar la evidencia (COD-10): se conserva la del primer envío.
+- Sigue abierto: confirmar con la terminal o la naviera cómo se cuentan los días de demora (FIN-04).
+
 ### Producto
 - ~~Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.~~ (ADR-080).
 - Integraciones reales y WhatsApp.
