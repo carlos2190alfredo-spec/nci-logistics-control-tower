@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     trip: { findFirst: vi.fn() },
     container: { findFirst: vi.fn(), updateMany: vi.fn() },
     containerCharge: { findFirst: vi.fn(), updateMany: vi.fn() },
+    hazmatShipment: { findFirst: vi.fn(), updateMany: vi.fn() },
     $transaction: vi.fn(),
   },
   audit: vi.fn(),
@@ -19,12 +20,14 @@ vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error
 vi.mock("@/lib/server/db", () => ({ getDb: () => mocks.db }));
 vi.mock("@/lib/server/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/server/modules", () => ({ requireModuleEnabled: vi.fn() }));
+vi.mock("@/lib/server/hazmat-data", () => ({ computeHazmatReadiness: vi.fn(async () => ({ state: "CUMPLE" })) }));
 vi.mock("@/lib/server/auth", () => {
   const session = async () => ({ user: { id: "user-1" }, tenant: { id: "tenant-1", name: "Acme" }, membership: { role: "TENANT_OWNER" } });
   return { requireTenantRole: vi.fn(session), requireTenantPermission: vi.fn(session) };
 });
 
 import { updateContainerAction, voidContainerChargeAction } from "@/lib/server/container-actions";
+import { updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
 import { updateBrandingAction } from "@/lib/server/settings-actions";
 
 const idle = { status: "idle" } as const;
@@ -140,5 +143,67 @@ describe("anular un cargo de contenedor", () => {
     db.containerCharge.updateMany.mockResolvedValue({ count: 0 });
     await expect(voidIt()).resolves.toMatchObject({ status: "error" });
     expect(audit).not.toHaveBeenCalled();
+  });
+});
+
+describe("corregir una orden de carga peligrosa", () => {
+  const shipment = {
+    id: ID,
+    status: "PROGRAMADA",
+    approvedAt: new Date("2026-01-01"),
+    productName: "Diesel",
+    unNumber: "UN1202",
+    hazardClass: "CLASE_3_LIQUIDOS_INFLAMABLES",
+    quantity: "1000",
+    unit: "galones",
+    customerAccountId: null,
+    tripId: null,
+    driverCode: null,
+    vehicleCode: null,
+    tankCode: null,
+    safetyDataSheetRef: null,
+    authorizedRoute: null,
+    authorizedSchedule: null,
+    contingencyPlanRef: null,
+    loadPoint: null,
+    deliveryPoint: null,
+  };
+  const same = { shipmentId: ID, productName: "Diesel", unNumber: "UN1202", hazardClass: "CLASE_3_LIQUIDOS_INFLAMABLES", quantity: "1000.000", unit: "galones" };
+  beforeEach(() => {
+    db.hazmatShipment.findFirst.mockResolvedValue(shipment);
+    db.hazmatShipment.updateMany.mockResolvedValue({ count: 1 });
+    db.customerAccount.findFirst.mockResolvedValue({ id: ID });
+    db.trip.findFirst.mockResolvedValue({ id: OTHER, customerAccountId: ID });
+  });
+
+  it("sin cambios no retira la aprobación", async () => {
+    await expect(updateHazmatShipmentAction("acme", idle, form(same))).resolves.toMatchObject({ status: "success" });
+    expect(db.hazmatShipment.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["el producto", { productName: "Jet-A" }, { productName: "Jet-A" }],
+    ["el número UN", { unNumber: "UN1863" }, { unNumber: "UN1863" }],
+    ["la clase", { hazardClass: "CLASE_2_GASES" }, { hazardClass: "CLASE_2_GASES" }],
+    ["la cantidad", { quantity: "1200.5" }, { quantity: "1200.5" }],
+    ["el viaje", { tripReference: "V-1" }, { tripId: OTHER, customerAccountId: ID }],
+  ])("cambiar %s retira la aprobación", async (_case, extra, saved) => {
+    await expect(updateHazmatShipmentAction("acme", idle, form({ ...same, ...extra }))).resolves.toMatchObject({ status: "success" });
+    expect(db.hazmatShipment.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, tenantId: "tenant-1", status: "PROGRAMADA" },
+      data: expect.objectContaining({ ...saved, approvedAt: null, approvedById: null, status: "ELEGIBILIDAD_CALCULADA" }),
+    });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "hazmat.update" }), db);
+  });
+
+  it.each([
+    [{ quantity: "mucho" }, "quantity"],
+    [{ productName: "" }, "productName"],
+    [{ tripReference: "AJENO" }, "tripReference"],
+  ])("rechaza sin guardar (%#)", async (extra, field) => {
+    db.trip.findFirst.mockResolvedValue(null);
+    const result = await updateHazmatShipmentAction("acme", idle, form({ ...same, ...extra }));
+    expect(result).toMatchObject({ status: "error", fieldErrors: { [field]: expect.any(String) } });
+    expect(db.hazmatShipment.updateMany).not.toHaveBeenCalled();
   });
 });

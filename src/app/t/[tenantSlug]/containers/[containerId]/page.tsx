@@ -38,7 +38,8 @@ import {
   updateContainerAction,
   voidContainerChargeAction,
 } from "@/lib/server/container-actions";
-import { ContainerFields, getContainerLinkOptions } from "@/components/tenant/container-fields";
+import { ContainerFields } from "@/components/tenant/container-fields";
+import { getCustomerTripOptions } from "@/lib/server/customer-trip-link";
 import { VOIDED_CHARGE_PREFIX, isVoidedCharge } from "@/lib/containers/charge-entry";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { nextContainerStatuses } from "@/lib/containers/lifecycle";
@@ -87,7 +88,7 @@ export default async function ContainerDetailPage({
     container.customerAccountId
       ? getDb().customerAccount.findFirst({ where: { id: container.customerAccountId, tenantId: tenant.id }, select: { name: true } })
       : null,
-    canManage ? getContainerLinkOptions(tenant.id, container) : null,
+    canManage ? getCustomerTripOptions(tenant.id, container) : null,
   ]);
   const nextStates = nextContainerStatuses(container.status);
   const now = new Date();

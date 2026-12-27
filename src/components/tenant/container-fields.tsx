@@ -1,24 +1,9 @@
 import { Field, SelectField, TextArea } from "@/components/ui";
 import { eventDay } from "@/lib/datetime";
 import { containerOperationLabel, containerSizeLabel, containerTypeLabel } from "@/lib/ui/containers";
-import { getDb } from "@/lib/server/db";
+import { CustomerTripFields } from "@/components/tenant/customer-trip-fields";
+import type { CustomerTripOptions } from "@/lib/server/customer-trip-link";
 import type { Container } from "@/generated/prisma";
-
-/** Clientes y viajes entre los que se puede elegir. El tenantId llega de la sesión, nunca del navegador. */
-export async function getContainerLinkOptions(tenantId: string, current?: Pick<Container, "customerAccountId" | "tripId">) {
-  const db = getDb();
-  const tripSelect = { id: true, reference: true, origin: true, destination: true } as const;
-  const [customers, trips, currentTrip] = await Promise.all([
-    db.customerAccount.findMany({
-      where: { tenantId, OR: [{ active: true }, ...(current?.customerAccountId ? [{ id: current.customerAccountId }] : [])] },
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    }),
-    db.trip.findMany({ where: { tenantId }, select: tripSelect, orderBy: { scheduledAt: "desc" }, take: 100 }),
-    current?.tripId ? db.trip.findFirst({ where: { id: current.tripId, tenantId }, select: tripSelect }) : null,
-  ]);
-  return { customers, trips, currentTrip };
-}
 
 /** Datos del registro de un contenedor, iguales al crearlo y al corregirlo. */
 export function ContainerFields({
@@ -26,9 +11,8 @@ export function ContainerFields({
   options,
 }: {
   container?: Container;
-  options: Awaited<ReturnType<typeof getContainerLinkOptions>>;
+  options: CustomerTripOptions;
 }) {
-  const listId = container ? "container-trips-edit" : "container-trips-new";
   return (
     <>
       <Field defaultValue={container?.reference} label="Referencia" maxLength={80} name="reference" placeholder="EMPRESA-CT-0001" required />
@@ -47,25 +31,11 @@ export function ContainerFields({
           <option key={value} value={value}>{label}</option>
         ))}
       </SelectField>
-      <SelectField allowEmpty defaultValue={container?.customerAccountId ?? ""} label="Cliente" name="customerAccountId" placeholder="Sin cliente">
-        {options.customers.map((customer) => (
-          <option key={customer.id} value={customer.id}>{customer.name}</option>
-        ))}
-      </SelectField>
-      <Field
-        defaultValue={options.currentTrip?.reference ?? ""}
-        help="Opcional. Escriba o elija la referencia."
-        label="Viaje"
-        list={listId}
-        maxLength={40}
-        name="tripReference"
-        required={false}
+      <CustomerTripFields
+        customerAccountId={container?.customerAccountId}
+        listId={container ? "container-trips-edit" : "container-trips-new"}
+        options={options}
       />
-      <datalist id={listId}>
-        {options.trips.map((trip) => (
-          <option key={trip.id} value={trip.reference}>{`${trip.origin} → ${trip.destination}`}</option>
-        ))}
-      </datalist>
       <Field defaultValue={container?.containerNumber ?? ""} label="Número de contenedor" maxLength={20} name="containerNumber" placeholder="MSCU1234567" required={false} />
       <Field defaultValue={container?.shippingLine ?? ""} label="Naviera" maxLength={80} name="shippingLine" placeholder="MSC" required={false} />
       <Field defaultValue={container?.terminal ?? ""} label="Terminal" maxLength={80} name="terminal" placeholder="MIT" required={false} />

@@ -20,7 +20,8 @@ import {
   ServerForm,
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
-import { ContainerFields, getContainerLinkOptions } from "@/components/tenant/container-fields";
+import { ContainerFields } from "@/components/tenant/container-fields";
+import { getCustomerTripOptions } from "@/lib/server/customer-trip-link";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
 import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
@@ -64,7 +65,7 @@ export default async function ContainersPage({
     parsePagination(await searchParams).page,
   );
   const canManage = hasPermission(membership.role, "tenant.containers.manage");
-  const linkOptions = canManage ? await getContainerLinkOptions(tenant.id) : null;
+  const linkOptions = canManage ? await getCustomerTripOptions(tenant.id) : null;
 
   return (
     <AppShell

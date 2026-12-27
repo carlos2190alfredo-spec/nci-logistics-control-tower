@@ -13,6 +13,7 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { computeHazmatReadiness } from "@/lib/server/hazmat-data";
+import { resolveCustomerTripLink } from "@/lib/server/customer-trip-link";
 import {
   HAZMAT_DISPATCH_STATUS,
   canApproveHazmat,
@@ -50,6 +51,8 @@ const createSchema = z.object({
   authorizedSchedule: optionalText("el horario autorizado", 120),
   contingencyPlanRef: optionalText("el plan de contingencia", 200),
   notes: optionalText("las observaciones", 1000),
+  customerAccountId: z.string().uuid("Seleccione un cliente de la lista.").optional(),
+  tripReference: optionalText("la referencia del viaje", 40),
 });
 
 function num(v?: string): number | null {
@@ -72,6 +75,8 @@ export async function createHazmatShipmentAction(
   const form = parseForm(createSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
+  const links = await resolveCustomerTripLink(tenant.id, parsed.customerAccountId, parsed.tripReference);
+  if (!links.ok) return actionError(links.error, { fieldErrors: { [links.field]: links.error } });
 
   try {
     await getDb().$transaction(async (tx) => {
@@ -96,6 +101,7 @@ export async function createHazmatShipmentAction(
           authorizedSchedule: parsed.authorizedSchedule ?? null,
           contingencyPlanRef: parsed.contingencyPlanRef ?? null,
           notes: parsed.notes ?? null,
+          ...links.data,
           status: "ORDEN_RECIBIDA",
           complianceState: "NO_VERIFICADO",
         },
@@ -309,10 +315,31 @@ export async function transitionHazmatAction(
 // ---------------------------------------------------------------------------
 // Corregir la orden antes del despacho. Cambiar datos retira la aprobación.
 // ---------------------------------------------------------------------------
-const EDITABLE_TEXT = [
-  "driverCode", "vehicleCode", "tankCode", "safetyDataSheetRef", "authorizedRoute",
-  "authorizedSchedule", "contingencyPlanRef", "loadPoint", "deliveryPoint",
-] as const;
+const correction = (label: string) => optionalText(label, 200);
+
+const updateSchema = z.object({
+  shipmentId: z.string().uuid(),
+  productName: requiredText("el producto", 2, 120),
+  unNumber: optionalText("el número UN", 16),
+  hazardClass: z.enum(HAZARD_CLASSES, { error: "Seleccione la clase de peligro." }),
+  quantity: z
+    .string()
+    .trim()
+    .regex(/^\d{1,11}(\.\d{1,3})?$/, "Escriba la cantidad como número, con hasta 3 decimales.")
+    .optional(),
+  unit: optionalText("la unidad", 20),
+  customerAccountId: z.string().uuid("Seleccione un cliente de la lista.").optional(),
+  tripReference: optionalText("la referencia del viaje", 40),
+  driverCode: correction("el código de conductor"),
+  vehicleCode: correction("el código de vehículo"),
+  tankCode: correction("el código de tanque"),
+  safetyDataSheetRef: correction("la hoja de seguridad"),
+  authorizedRoute: correction("la ruta autorizada"),
+  authorizedSchedule: correction("el horario autorizado"),
+  contingencyPlanRef: correction("el plan de contingencia"),
+  loadPoint: correction("el punto de carga"),
+  deliveryPoint: correction("el punto de entrega"),
+});
 
 export async function updateHazmatShipmentAction(
   tenantSlug: string,
@@ -322,23 +349,45 @@ export async function updateHazmatShipmentAction(
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.hazmat.manage");
   await requireModuleEnabled(tenant.id, "hazmat");
   if (!hasPermission(membership.role, "tenant.hazmat.manage")) return actionError("Su rol no puede editar la orden.");
-  const input = idSchema.safeParse({ shipmentId: formData.get("shipmentId") });
-  if (!input.success) return actionError("Solicitud no válida.");
+  const form = parseForm(updateSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
 
   const db = getDb();
-  const shipment = await db.hazmatShipment.findFirst({ where: { id: input.data.shipmentId, tenantId: tenant.id } });
+  const shipment = await db.hazmatShipment.findFirst({ where: { id: parsed.shipmentId, tenantId: tenant.id } });
   if (!shipment) return actionError("La orden no existe.");
   if (!hazmatEditable(shipment.status)) return actionError("La orden ya se despachó o está cerrada: no admite cambios.");
 
-  const read = (key: (typeof EDITABLE_TEXT)[number]) => String(formData.get(key) ?? "").trim().slice(0, 200) || null;
-  const data = Object.fromEntries(EDITABLE_TEXT.map((key) => [key, read(key)])) as Record<
-    (typeof EDITABLE_TEXT)[number],
-    string | null
-  >;
-  const changed = EDITABLE_TEXT.filter((key) => data[key] !== shipment[key]);
+  const links = await resolveCustomerTripLink(tenant.id, parsed.customerAccountId, parsed.tripReference);
+  if (!links.ok) return actionError(links.error, { fieldErrors: { [links.field]: links.error } });
+
+  const data = {
+    productName: parsed.productName,
+    unNumber: parsed.unNumber ?? null,
+    hazardClass: parsed.hazardClass,
+    quantity: parsed.quantity ?? null,
+    unit: parsed.unit ?? null,
+    driverCode: parsed.driverCode ?? null,
+    vehicleCode: parsed.vehicleCode ?? null,
+    tankCode: parsed.tankCode ?? null,
+    safetyDataSheetRef: parsed.safetyDataSheetRef ?? null,
+    authorizedRoute: parsed.authorizedRoute ?? null,
+    authorizedSchedule: parsed.authorizedSchedule ?? null,
+    contingencyPlanRef: parsed.contingencyPlanRef ?? null,
+    loadPoint: parsed.loadPoint ?? null,
+    deliveryPoint: parsed.deliveryPoint ?? null,
+    ...links.data,
+  };
+  const before = { ...shipment, quantity: shipment.quantity === null ? null : String(shipment.quantity) };
+  // La cantidad se compara como número: «10» y «10.000» son la misma.
+  const same = (key: keyof typeof data) =>
+    key === "quantity" && before.quantity !== null && data.quantity !== null
+      ? Number(before.quantity) === Number(data.quantity)
+      : before[key] === data[key];
+  const changed = (Object.keys(data) as (keyof typeof data)[]).filter((key) => !same(key));
   if (changed.length === 0) return actionOk("No había cambios.");
 
-  const readiness = await computeHazmatReadiness(tenant.id, { ...shipment, ...data });
+  const readiness = await computeHazmatReadiness(tenant.id, { ...shipment, ...data, quantity: shipment.quantity });
   const withdraw = Boolean(shipment.approvedAt);
   const revertStatus = withdraw || hazmatNeedsApproval(shipment.status) || shipment.status === "APROBACION_OPERACIONAL";
   const saved = await db.$transaction(async (tx) => {
@@ -359,7 +408,7 @@ export async function updateHazmatShipmentAction(
       action: "hazmat.update",
       entity: "HazmatShipment",
       entityId: shipment.id,
-      before: Object.fromEntries(changed.map((key) => [key, shipment[key]])),
+      before: Object.fromEntries(changed.map((key) => [key, before[key]])),
       after: { ...Object.fromEntries(changed.map((key) => [key, data[key]])), approvalWithdrawn: withdraw },
     }, tx);
     return true;

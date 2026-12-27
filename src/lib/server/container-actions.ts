@@ -12,6 +12,7 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { BILLED_TRIP_MESSAGE, lockBilledTrip } from "@/lib/server/billed-trip";
+import { resolveCustomerTripLink } from "@/lib/server/customer-trip-link";
 import { CHARGE_SIDES, VOIDED_CHARGE_PREFIX, chargeEntry, isVoidedCharge } from "@/lib/containers/charge-entry";
 import { BILLING_CURRENCY, isBillableIncome } from "@/lib/finance/billing";
 import { escapeLikePattern } from "@/lib/server/like";
@@ -61,32 +62,6 @@ const createSchema = z.object({
 });
 const updateSchema = z.object({ containerId: z.string().uuid(), ...containerShape });
 
-type ContainerLinks =
-  | { ok: false; field: "customerAccountId" | "tripReference"; error: string }
-  | { ok: true; data: { customerAccountId: string | null; tripId: string | null } };
-
-/** Cliente y viaje del formulario, comprobados contra la empresa. Sin cliente elegido se toma el del viaje. */
-async function resolveContainerLinks(
-  tenantId: string,
-  customerAccountId: string | undefined,
-  tripReference: string | undefined,
-): Promise<ContainerLinks> {
-  const db = getDb();
-  const customer = customerAccountId
-    ? await db.customerAccount.findFirst({ where: { id: customerAccountId, tenantId }, select: { id: true } })
-    : null;
-  if (customerAccountId && !customer) return { ok: false, field: "customerAccountId", error: "El cliente no existe en su empresa." };
-  const trip = tripReference
-    ? await db.trip.findFirst({
-        where: { tenantId, reference: { equals: escapeLikePattern(tripReference), mode: "insensitive" } },
-        select: { id: true, customerAccountId: true },
-      })
-    : null;
-  if (tripReference && !trip) return { ok: false, field: "tripReference", error: "El viaje no existe en su empresa." };
-  if (trip && customer && trip.customerAccountId !== customer.id) return { ok: false, field: "tripReference", error: "Ese viaje es de otro cliente." };
-  return { ok: true, data: { customerAccountId: customer?.id ?? trip?.customerAccountId ?? null, tripId: trip?.id ?? null } };
-}
-
 export async function createContainerAction(
   tenantSlug: string,
   _previous: ActionResult,
@@ -101,7 +76,7 @@ export async function createContainerAction(
   const form = parseForm(createSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
-  const links = await resolveContainerLinks(tenant.id, parsed.customerAccountId, parsed.tripReference);
+  const links = await resolveCustomerTripLink(tenant.id, parsed.customerAccountId, parsed.tripReference);
   if (!links.ok) return actionError(links.error, { fieldErrors: { [links.field]: links.error } });
 
   let created;
@@ -167,7 +142,7 @@ export async function updateContainerAction(
   const db = getDb();
   const container = await db.container.findFirst({ where: { id: containerId, tenantId: tenant.id } });
   if (!container) return actionError("El contenedor no existe en su empresa.");
-  const links = await resolveContainerLinks(tenant.id, customerAccountId, tripReference);
+  const links = await resolveCustomerTripLink(tenant.id, customerAccountId, tripReference);
   if (!links.ok) return actionError(links.error, { fieldErrors: { [links.field]: links.error } });
 
   const data = {
