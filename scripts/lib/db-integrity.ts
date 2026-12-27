@@ -68,6 +68,13 @@ export const TENANT_LINKS: Record<string, (keyof typeof LINK_PARENTS)[]> = {
   driver_assignment_recommendations: ["trip_id", "driver_id"],
 };
 
+const UNIT_STATUSES = ["AVAILABLE", "INACTIVE"];
+const DRIVER_STATUSES = [...UNIT_STATUSES, "ON_TRIP", "OFF_DUTY"];
+const unknownStatus = (table: string, known = UNIT_STATUSES) => ({
+  check: `${table}: estado desconocido`,
+  sql: `SELECT count(*)::int AS rows FROM "${table}" WHERE status NOT IN (${known.map((status) => `'${status}'`).join(", ")})`,
+});
+
 export const DATA_CHECKS = [
   {
     check: "conductores: cuenta repetida en la empresa (grupos)",
@@ -80,6 +87,9 @@ export const DATA_CHECKS = [
   ...Object.entries(TENANT_LINKS).flatMap(([child, columns]) =>
     columns.map((column) => crossTenant(child, column, LINK_PARENTS[column])),
   ),
+  unknownStatus("vehicles"),
+  unknownStatus("equipment"),
+  unknownStatus("drivers", DRIVER_STATUSES),
   negative("trip_financial_entries", ["amount"]),
   negative("rate_cards", ["amount_minor"]),
   negative("maintenance_orders", ["cost"]),

@@ -2,7 +2,8 @@
 
 ## 2026-12-26 — Blindaje entre empresas (rama `fix/blindaje-datos`)
 
-- Resto de DB-08 y DB-10. Migración `20261227000000_same_tenant_links_and_trip_indexes`, **sin aplicar en Neon**.
+- Resto de DB-08 y DB-10. Migraciones `20261227000000_same_tenant_links_and_trip_indexes` y `20261227010000_fleet_status_known`, **sin aplicar en Neon**.
+- El alta de documentos de cumplimiento rechaza códigos o placas que no existen en la flota.
 - Antes de aplicarla: respaldo y `pnpm db:precheck` (solo lectura). Con una sola fila cruzada falla entera y no cambia nada.
 - De la auditoría ya solo queda FIN-04 (confirmar cómo se cuentan los días).
 

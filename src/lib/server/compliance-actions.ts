@@ -36,6 +36,27 @@ const createSchema = z.object({
   notes: optionalText("las observaciones", 1000),
 });
 
+/**
+ * Las guardas de despacho enlazan estos documentos por código o placa (ADR-064): uno mal escrito no bloquearía nunca y
+ * nadie lo sabría. Devuelve el valor tal como está en la flota, `null` si no existe, y lo escrito para los demás tipos.
+ */
+async function resolveEntity(tenantId: string, entityType: (typeof ENTITY_TYPES)[number], written: string) {
+  const db = getDb();
+  const same = { equals: escapeLikePattern(written), mode: "insensitive" as const };
+  const where = { tenantId, code: same };
+  if (entityType === "CONDUCTOR") return (await db.driver.findFirst({ where, select: { code: true } }))?.code ?? null;
+  if (entityType === "EQUIPO") return (await db.equipment.findFirst({ where, select: { code: true } }))?.code ?? null;
+  if (entityType !== "VEHICULO") return written;
+  const byCode = await db.vehicle.findFirst({ where, select: { code: true } });
+  return byCode?.code ?? (await db.vehicle.findFirst({ where: { tenantId, plate: same }, select: { plate: true } }))?.plate ?? null;
+}
+
+const UNKNOWN_ENTITY: Partial<Record<(typeof ENTITY_TYPES)[number], string>> = {
+  CONDUCTOR: "No hay un conductor con ese código.",
+  VEHICULO: "No hay un vehículo con ese código o placa.",
+  EQUIPO: "No hay un equipo con ese código.",
+};
+
 function parseDate(v?: string): Date | null {
   if (!v) return null;
   const d = new Date(v);
@@ -57,13 +78,18 @@ export async function createComplianceDocumentAction(
   const form = parseForm(createSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
+  const entityId = await resolveEntity(tenant.id, parsed.entityType, parsed.entityId);
+  if (entityId === null) {
+    const message = UNKNOWN_ENTITY[parsed.entityType]!;
+    return actionError(message, { fieldErrors: { entityId: message } });
+  }
 
   await getDb().$transaction(async (tx) => {
     const created = await tx.complianceDocument.create({
       data: {
         tenantId: tenant.id,
         entityType: parsed.entityType,
-        entityId: parsed.entityId,
+        entityId,
         documentType: parsed.documentType,
         name: parsed.name,
         number: parsed.number ?? null,

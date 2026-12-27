@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-26
 
-> **En PR (rama `fix/blindaje-datos`, CON migración, sin aplicar en la nube) — blindaje entre empresas:** la base rechaza en 23 tablas más una fila que apunte a otra empresa (DB-08), índices por viaje y el inicio carga solo lo que muestra (DB-10). Adenda en ADR-067.
+> **En PR (rama `fix/blindaje-datos`, CON migración, sin aplicar en la nube) — blindaje entre empresas:** la base rechaza en 23 tablas más una fila que apunte a otra empresa (DB-08), índices por viaje y el inicio carga solo lo que muestra (DB-10). El estado de la flota queda restringido por `CHECK` y un documento de cumplimiento exige una unidad existente. Adendas en ADR-067 y ADR-064.
 
 > **PR #61 fusionado en `main` (`c06cb5e`, sin migración; salud 200, sin prueba con sesión) — restos de la auditoría:** el PDF de cumplimiento se fecha en hora de Panamá; tildes en el CSV de contenedores y en Feedback; un cargo de contenedor cerrado se puede pasar a las cuentas de un viaje; cada sugerencia de conductor lleva su propio riesgo y se quita el criterio de sincronización, que nunca se aplicaba; la pantalla muestra todas las excepciones vigentes (ya no las vencidas, ni corta en 50); la CI corre `test:db`.
 

@@ -170,3 +170,13 @@ describe("ninguna referencia entre empresas queda sin vigilar (DB-08)", () => {
     await expect(db.tripStop.create({ data: { tenantId: b.id, tripId: tripA, type: "PICKUP", sequence: 1, addressText: "x" } })).rejects.toThrow(/otra empresa/);
   });
 });
+
+describe("estado de la flota (DB-08)", () => {
+  it("solo admite los estados que la aplicación escribe", async () => {
+    await db.driver.update({ where: { id: driverA }, data: { status: "OFF_DUTY" } });
+    await db.driver.update({ where: { id: driverA }, data: { status: "AVAILABLE" } });
+    await expect(db.vehicle.update({ where: { id: vehicleA }, data: { status: "OTRO" } })).rejects.toThrow();
+    await expect(db.driver.update({ where: { id: driverA }, data: { status: "OTRO" } })).rejects.toThrow();
+    await expect(db.equipment.create({ data: { tenantId: a.id, code: "INT-E", type: "CHASIS", status: "OTRO" } })).rejects.toThrow();
+  });
+});

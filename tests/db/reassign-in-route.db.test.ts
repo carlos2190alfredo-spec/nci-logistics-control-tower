@@ -184,7 +184,7 @@ describe("cambio en ruta", () => {
     expect(await change(trip.id)).toMatchObject({ status: "error", message: expect.stringContaining("Licencia") });
     await db.complianceDocument.delete({ where: { id: doc.id } });
 
-    await db.vehicle.update({ where: { id: vehicle.v2 }, data: { status: "MAINTENANCE" } });
+    await db.vehicle.update({ where: { id: vehicle.v2 }, data: { status: "INACTIVE" } });
     expect(await change(trip.id, { vehicleId: vehicle.v2 })).toMatchObject({ status: "error", message: expect.stringContaining("No disponible: vehículo V2") });
     await db.vehicle.update({ where: { id: vehicle.v2 }, data: { status: "AVAILABLE" } });
 

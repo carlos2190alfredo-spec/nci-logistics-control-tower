@@ -186,7 +186,7 @@ export default async function CompliancePage({
                   </option>
                 ))}
               </SelectField>
-              <Field help="ID o código de la entidad (placa, código de conductor, etc.)." label="Entidad" name="entityId" placeholder="DRV-001" required />
+              <Field help="Conductor o equipo: su código. Vehículo: código o placa." label="Entidad" name="entityId" placeholder="DRV-001" required />
               <Field label="Tipo de documento" name="documentType" placeholder="Licencia, PPC, Seguro…" required />
               <Field label="Nombre" name="name" placeholder="Licencia categoría C" required />
               <Field label="Número" name="number" placeholder="LC-123456" required={false} />

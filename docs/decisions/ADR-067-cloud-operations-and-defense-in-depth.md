@@ -72,3 +72,5 @@
 - El inicio carga completos solo los tres viajes que muestra; del resto, lo justo para contar y avisar.
 - Migración `20261227000000_same_tenant_links_and_trip_indexes`: aplicar antes de desplegar no es obligatorio (el
   código no depende de ella), pero primero `pnpm db:precheck`. Crea los índices sin `CONCURRENTLY`: las tablas son pequeñas.
+- Migración `20261227010000_fleet_status_known`: `CHECK` en el estado de vehículos, equipos y conductores
+  (disponible o inactivo; el conductor además en viaje o fuera de servicio). `CHECK` y no enum: el código funciona igual antes y después de aplicarla.
