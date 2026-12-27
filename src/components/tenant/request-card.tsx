@@ -1,4 +1,5 @@
-import { ActionForm, Badge, Collapsible, SelectField, StatusBadge, SubmitButton, TextArea } from "@/components/ui";
+import { ActionForm, Badge, Collapsible, Field, SelectField, StatusBadge, SubmitButton, TextArea } from "@/components/ui";
+import { TRIP_DURATION_HELP, TRIP_DURATION_HOURS } from "@/lib/domain/trip-duration";
 import { requestStatusLabel, requestStatusTone } from "@/lib/ui/status";
 import { formatDateShort } from "@/lib/utils";
 import { confirmRequestAsTripAction, reviewRequestAction } from "@/lib/server/request-actions";
@@ -56,6 +57,16 @@ export function RequestCard({
       {canConvert ? (
         <ActionForm action={confirmRequestAsTripAction.bind(null, tenantSlug)} className="mt-3 grid gap-2">
           <input name="requestId" type="hidden" value={request.id} />
+          <Field
+            help={TRIP_DURATION_HELP}
+            label="Duración estimada (horas)"
+            max={TRIP_DURATION_HOURS.max}
+            min={TRIP_DURATION_HOURS.min}
+            name="durationHours"
+            required={false}
+            step="any"
+            type="number"
+          />
           <SubmitButton className="w-full">Confirmar y convertir</SubmitButton>
         </ActionForm>
       ) : null}

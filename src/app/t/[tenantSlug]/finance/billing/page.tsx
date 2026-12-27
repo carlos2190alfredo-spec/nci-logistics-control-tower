@@ -1,6 +1,7 @@
 import { Download, Receipt } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import { AnnulMarkForm, MarkBilledForm, RateCardForm } from "@/components/finance/billing-forms";
+import { CsvImportPanel } from "@/components/import/csv-import-panel";
 import {
   Alert,
   Card,
@@ -233,6 +234,9 @@ export default async function BillingPage({
                 customers={customers.map((c) => ({ value: c.id, label: c.name }))}
                 services={services.map((s) => ({ value: s.id, label: s.name }))}
               />
+              <div className="mt-4">
+                <CsvImportPanel canImport kind="rates" tenantSlug={tenantSlug} />
+              </div>
             </div>
           ) : null}
           {rates.length === 0 ? (

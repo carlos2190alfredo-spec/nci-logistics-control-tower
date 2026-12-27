@@ -23,6 +23,14 @@ export function isPodObjectKey(objectKey: string): boolean {
   return objectKey.replace(/^tenants?\/[^/]+/, "").includes(POD_OBJECT_KEY_SEGMENT);
 }
 
+/** Fotos que operaciones adjunta a un viaje: `tenants/<slug>/trips/<ref>/operations/...`. */
+export const OPERATIONS_OBJECT_KEY_SEGMENT = "/operations/";
+
+export function isOperationsPhotoKey(objectKey: string): boolean {
+  // Se exige la posición exacta: una empresa llamada «operations» no convierte sus evidencias en estas (CR-05).
+  return /^tenants\/[^/]+\/trips\/[^/]+\/operations\/[^/]+$/.test(objectKey);
+}
+
 type EvidenceDocumentRow = {
   id: string;
   proofId: string | null;

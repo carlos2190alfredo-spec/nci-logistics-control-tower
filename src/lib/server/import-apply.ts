@@ -1,5 +1,6 @@
 import { createCodeAllocator } from "@/lib/catalog/codes";
 import { MAX_EQUIPMENT_PER_TENANT, MAX_LOCATIONS_PER_TENANT } from "@/lib/catalog/limits";
+import { BILLING_CURRENCY } from "@/lib/finance/billing";
 import { CUSTOMER_CODE_PREFIX } from "@/lib/catalog/codes";
 import { comparableKey } from "@/lib/catalog/normalize";
 import type { ImportData, ImportKind, ImportValidRow } from "@/lib/import/catalogs";
@@ -11,9 +12,17 @@ import { lockTenantForCreate, type Tx } from "@/lib/server/trip-creation";
  * su transaccion. Nada del archivo decide el tenant: `tenantId` viene de la sesion y se escribe en TODAS las filas.
  *
  * - Las filas que ya existen (por codigo, placa o nombre, sin distinguir mayusculas ni tildes) se OMITEN, no se pisan.
- * - Los limites del plan (clientes y vehiculos) y los topes fijos son "todo o nada": si no caben, no se importa nada.
+ * - Los limites del plan (clientes, vehiculos y conductores) y los topes fijos son "todo o nada": si no caben, no se
+ *   importa nada.
  */
-export type ImportOutcome = { created: number; skippedExisting: number };
+export type ImportOutcome = {
+  created: number;
+  skippedExisting: number;
+  /** Tarifas: líneas cuyo cliente o servicio no existe en la empresa (o hay varios con ese nombre). */
+  unresolved?: number[];
+  /** Tarifas creadas, para la auditoría. */
+  rates?: { customer: string; service: string; amountMinor: number }[];
+};
 
 const BATCH = 500;
 
@@ -40,9 +49,22 @@ function assertAllWritten(written: number, expected: number): void {
   }
 }
 
+type Named = { id: string; code: string; name: string };
+
+/** Busca por código y, si no, por nombre. Un nombre que comparten dos registros no resuelve ninguno. */
+function lookupByCodeOrName(rows: Named[]): (text: string) => Named | null {
+  const codes = new Map(rows.map((row) => [comparableKey(row.code), row]));
+  const names = new Map<string, Named | null>();
+  for (const row of rows) {
+    const key = comparableKey(row.name);
+    names.set(key, names.has(key) ? null : row);
+  }
+  return (text) => codes.get(comparableKey(text)) ?? names.get(comparableKey(text)) ?? null;
+}
+
 export async function applyCatalogImport<K extends ImportKind>(
   tx: Tx,
-  input: { tenantId: string; kind: K; rows: ImportValidRow<K>[] },
+  input: { tenantId: string; kind: K; rows: ImportValidRow<K>[]; actorId?: string },
 ): Promise<ImportOutcome> {
   const { tenantId, kind } = input;
   await lockTenantForCreate(tx, tenantId);
@@ -162,6 +184,72 @@ export async function applyCatalogImport<K extends ImportKind>(
       );
       assertAllWritten(written, toCreate.length);
       return { created: written, skippedExisting: rows.length - toCreate.length };
+    }
+    case "drivers": {
+      const rows = input.rows as ImportValidRow<"drivers">[];
+      const existing = await tx.driver.findMany({ where: { tenantId }, select: { code: true } });
+      const taken = new Set(existing.map((row) => comparableKey(row.code)));
+      const toCreate: ImportData["drivers"][] = [];
+      for (const { data } of rows) {
+        if (taken.has(comparableKey(data.code))) continue;
+        toCreate.push(data);
+        taken.add(comparableKey(data.code));
+      }
+      if (toCreate.length > 0) await assertWithinPlanLimit(tx, { tenantId, resource: "drivers", adding: toCreate.length });
+      const written = await chunked(toCreate, (batch) =>
+        tx.driver.createMany({
+          skipDuplicates: true,
+          data: batch.map((data) => ({ tenantId, code: data.code, name: data.name, license: data.license, phone: data.phone })),
+        }),
+      );
+      assertAllWritten(written, toCreate.length);
+      return { created: written, skippedExisting: rows.length - toCreate.length };
+    }
+    case "rates": {
+      const rows = input.rows as ImportValidRow<"rates">[];
+      const select = { id: true, code: true, name: true } as const;
+      const customer = lookupByCodeOrName(await tx.customerAccount.findMany({ where: { tenantId, active: true }, select }));
+      const service = lookupByCodeOrName(await tx.serviceType.findMany({ where: { tenantId, active: true }, select }));
+      const existing = await tx.rateCard.findMany({ where: { tenantId }, select: { customerAccountId: true, serviceTypeId: true } });
+      const taken = new Set(existing.map((row) => `${row.customerAccountId}:${row.serviceTypeId}`));
+      const toCreate: { customer: Named; service: Named; amountMinor: number }[] = [];
+      const unresolved: number[] = [];
+      let skippedExisting = 0;
+      for (const { line, data } of rows) {
+        const account = customer(data.customer);
+        const type = service(data.service);
+        if (!account || !type) {
+          unresolved.push(line);
+          continue;
+        }
+        const pair = `${account.id}:${type.id}`;
+        if (taken.has(pair)) {
+          skippedExisting += 1;
+          continue;
+        }
+        taken.add(pair);
+        toCreate.push({ customer: account, service: type, amountMinor: data.amount });
+      }
+      const written = await chunked(toCreate, (batch) =>
+        tx.rateCard.createMany({
+          skipDuplicates: true,
+          data: batch.map((rate) => ({
+            tenantId,
+            customerAccountId: rate.customer.id,
+            serviceTypeId: rate.service.id,
+            amountMinor: rate.amountMinor,
+            currency: BILLING_CURRENCY,
+            createdById: input.actorId,
+          })),
+        }),
+      );
+      assertAllWritten(written, toCreate.length);
+      return {
+        created: written,
+        skippedExisting,
+        unresolved,
+        rates: toCreate.map((rate) => ({ customer: rate.customer.name, service: rate.service.name, amountMinor: rate.amountMinor })),
+      };
     }
     default:
       throw new RangeError("Tipo de importación no válido.");

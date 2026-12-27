@@ -260,3 +260,28 @@ describe("equipos y lugares", () => {
     expect(await db.location.count({ where: { tenantId: tenant.id } })).toBe(MAX_LOCATIONS_PER_TENANT);
   });
 });
+
+describe("conductores y tarifas", () => {
+  it("importa conductores omitiendo códigos existentes", async () => {
+    const tenant = await freshTenant();
+    await db.driver.create({ data: { tenantId: tenant.id, code: "C-1", name: "Ya está", license: "L-0" } });
+    const outcome = await importCsv(tenant, "drivers", "Nombre,Código,Licencia,Teléfono\nAna Ruiz,c-1,L-1,\nBeto Sol,C-2,L-2,6000\n");
+    expect(outcome).toMatchObject({ created: 1, skippedExisting: 1 });
+    expect(await db.driver.count({ where: { tenantId: tenant.id } })).toBe(2);
+  });
+
+  it("las tarifas solo se enlazan con clientes y servicios de la propia empresa", async () => {
+    const tenant = await freshTenant();
+    const other = await freshTenant();
+    for (const t of [tenant, other]) {
+      await db.customerAccount.create({ data: { tenantId: t.id, code: "CLI-0001", name: "Uno" } });
+    }
+    await db.customerAccount.create({ data: { tenantId: other.id, code: "CLI-0002", name: "Ajeno" } });
+    await db.serviceType.create({ data: { tenantId: tenant.id, code: "FCL", name: "Contenedor lleno" } });
+    const outcome = await importCsv(tenant, "rates", "Cliente,Servicio,Tarifa\nUno,FCL,250.50\nAjeno,FCL,10\n");
+    expect(outcome).toMatchObject({ created: 1, unresolved: [3] });
+    expect(await db.rateCard.findMany({ where: { tenantId: tenant.id }, select: { amountMinor: true, currency: true } })).toEqual([
+      { amountMinor: 25_050, currency: "USD" },
+    ]);
+  });
+});

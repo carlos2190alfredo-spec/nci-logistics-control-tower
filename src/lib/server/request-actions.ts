@@ -2,6 +2,7 @@
 
 import { toRecordId } from "@/lib/ids";
 import { tenantLocalDate } from "@/lib/datetime";
+import { durationSecondsFromHours, TRIP_DURATION_ERROR } from "@/lib/domain/trip-duration";
 import { revalidatePath } from "next/cache";
 import type { Prisma, ServiceRequest, ServiceRequestStatus } from "@/generated/prisma";
 import { MIN_REASON_LENGTH } from "@/lib/domain/state-machine";
@@ -53,6 +54,11 @@ export async function confirmRequestAsTripAction(
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.requests.manage");
   const requestId = toRecordId(formData.get("requestId"));
+  const durationText = String(formData.get("durationHours") ?? "").trim();
+  const expectedDurationSec = durationText ? durationSecondsFromHours(durationText) : undefined;
+  if (expectedDurationSec === null) {
+    return actionError(TRIP_DURATION_ERROR, { fieldErrors: { durationHours: TRIP_DURATION_ERROR } });
+  }
   const db = getDb();
   const request = await db.serviceRequest.findFirst({
     where: { id: requestId, tenantId: tenant.id },
@@ -77,7 +83,7 @@ export async function confirmRequestAsTripAction(
       // Referencia por MAXIMO del sufijo bajo el bloqueo del tenant (ADR-038): sin carreras ni
       // dependencia del numero de filas. Todo con `tx`; nada de `getDb()` dentro de la transaccion.
       await lockTenantForCreate(tx, tenant.id);
-      const created = await createTripFromRequest(tx, { tenant, actorId: user.id, request });
+      const created = await createTripFromRequest(tx, { tenant, actorId: user.id, request, expectedDurationSec });
       await audit({
         tenantId: tenant.id,
         actorId: user.id,
@@ -114,7 +120,7 @@ export async function confirmRequestAsTripAction(
     channel: "PORTAL",
     recipient: request.customerAccount.name,
     subject: `Servicio confirmado ${trip.reference}`,
-    body: `Tu servicio fue confirmado para ${trip.origin} -> ${trip.destination}.`,
+    body: `Su servicio fue confirmado para ${trip.origin} → ${trip.destination}.`,
   });
   revalidateRequestViews(tenantSlug);
   return actionOk(`Solicitud convertida en el viaje ${trip.reference}.`);

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { safeFilename, getSignedReadUrl } from "@/lib/server/storage";
-import { isEvidenceFileReadable } from "@/lib/domain/proof-evidence";
+import { isEvidenceFileReadable, isOperationsPhotoKey } from "@/lib/domain/proof-evidence";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFrom } from "@/lib/server/http-security";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 /**
  * Evidencia de entrega para el centro de control (ADR-059): operaciones la mira antes de aprobarla.
  * El tenant sale de la ruta, la sesión y la membresía; solo sirve documentos ligados a una prueba de
- * entrega de ese tenant. El portal del cliente usa su propia ruta (`documents/`), con otras reglas.
+ * entrega de ese tenant y las fotos que operaciones adjunta a sus viajes. El portal del cliente usa su propia ruta (`documents/`), con otras reglas.
  */
 export async function GET(
   request: Request,
@@ -41,9 +41,10 @@ export async function GET(
 
   const db = getDb();
   const document = await db.document.findFirst({
-    where: { id: documentId, tenantId: tenant.id, tripId: { not: null }, proofId: { not: null } },
+    where: { id: documentId, tenantId: tenant.id, tripId: { not: null } },
   });
-  if (!document) return notFound();
+  // Solo la evidencia de la entrega y las fotos que adjunta operaciones.
+  if (!document || (!document.proofId && !isOperationsPhotoKey(document.objectKey))) return notFound();
 
   const attachment = await db.fileAttachment.findFirst({
     where: { tenantId: tenant.id, objectKey: document.objectKey },

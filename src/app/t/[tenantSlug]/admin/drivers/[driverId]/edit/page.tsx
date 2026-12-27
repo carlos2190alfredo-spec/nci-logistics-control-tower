@@ -1,11 +1,12 @@
 import { isUuid } from "@/lib/ids";
-import { Edit } from "lucide-react";
+import { Edit, ShieldCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Alert,
   Card,
   CardHeader,
+  CheckboxField,
   Field,
   PageHeader,
   SelectField,
@@ -15,6 +16,8 @@ import {
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { updateDriverAction } from "@/lib/server/tenant-user-actions";
+import { updateDriverAuthorizationsAction } from "@/lib/server/driver-authorization-actions";
+import { driverAuthorizationCodes } from "@/lib/domain/driver-authorizations";
 import { linkDriverUserAction } from "@/lib/server/driver-link-actions";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +58,15 @@ export default async function EditDriverPage({
     (await db.driver.findMany({ where: { tenantId: tenant.id, userId: { not: null }, id: { not: driverId } }, select: { userId: true } })).map((row) => row.userId),
   );
   const candidates = driverUsers.map((row) => row.user).filter((account) => !linkedElsewhere.has(account.id));
+  const authorized = new Set(driverAuthorizationCodes(driver.authorizations));
+  // Los apagados solo salen si el conductor ya los tenía, para no quitarlos sin querer.
+  const serviceTypes = (
+    await db.serviceType.findMany({
+      where: { tenantId: tenant.id },
+      select: { code: true, name: true, active: true },
+      orderBy: { name: "asc" },
+    })
+  ).filter((service) => service.active || authorized.has(service.code));
 
   return (
     <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
@@ -89,6 +101,35 @@ export default async function EditDriverPage({
             </SelectField>
             <SubmitButton>Guardar cambios</SubmitButton>
           </ServerForm>
+        </Card>
+
+        <Card className="max-w-lg">
+          <CardHeader
+            description="Marque lo que puede hacer. Si no marca ninguno, se le puede asignar cualquier servicio."
+            icon={<ShieldCheck />}
+            title="Servicios autorizados"
+          />
+          {serviceTypes.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">Todavía no hay tipos de servicio.</p>
+          ) : (
+            <ServerForm
+              action={updateDriverAuthorizationsAction.bind(null, tenantSlug, driverId)}
+              className="mt-4 grid gap-1"
+              resetOnSuccess={false}
+              testId="driver-authorizations"
+            >
+              {serviceTypes.map((service) => (
+                <CheckboxField
+                  defaultChecked={authorized.has(service.code)}
+                  key={service.code}
+                  label={service.active ? service.name : `${service.name} (apagado)`}
+                  name="serviceCode"
+                  value={service.code}
+                />
+              ))}
+              <SubmitButton>Guardar autorizaciones</SubmitButton>
+            </ServerForm>
+          )}
         </Card>
 
         <Card className="max-w-lg">

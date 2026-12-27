@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { portalListFilters } from "@/lib/server/portal-search";
+import { portalListFilters, portalNoticeFilter } from "@/lib/server/portal-search";
 
 const scope = { tenantId: "empresa-1", customerAccountId: "cliente-1" };
+
+describe("portalNoticeFilter", () => {
+  it("solo los avisos de la empresa y del cliente dirigidos a él, nunca los de operaciones o del conductor", () => {
+    expect(portalNoticeFilter(scope, "Cliente Uno")).toEqual({
+      ...scope,
+      channel: "PORTAL",
+      recipient: { in: ["customer", "Cliente Uno"] },
+      NOT: { subject: { startsWith: "Viaje asignado " } },
+    });
+  });
+});
 
 describe("portalListFilters (ADR-080)", () => {
   it("con y sin búsqueda, las cuatro listas quedan atadas a la empresa y al cliente de la membresía", () => {

@@ -1,4 +1,5 @@
 import {
+  Bell,
   CalendarClock,
   CheckCircle2,
   Container,
@@ -54,7 +55,7 @@ import { hasPlanFeature } from "@/lib/server/plan-features";
 import { PlanNotIncludedNotice } from "@/components/tenant/plan-not-included";
 import { getDb } from "@/lib/server/db";
 import { normalizeSearchQuery, SEARCH_MAX_LENGTH, SEARCH_MIN_LENGTH } from "@/lib/server/global-search";
-import { portalListFilters } from "@/lib/server/portal-search";
+import { portalListFilters, portalNoticeFilter } from "@/lib/server/portal-search";
 import {
   customerRoleLabel,
   incidentStatusLabel,
@@ -79,7 +80,7 @@ function documentLabel(filename: string) {
 }
 
 /** Tamaño de página de cada lista del portal. Todas se recorren enteras (ADR-065). */
-const PORTAL_PAGE_SIZE = { solicitudes: 10, servicios: 10, incidencias: 8, documentos: 9 } as const;
+const PORTAL_PAGE_SIZE = { solicitudes: 10, servicios: 10, incidencias: 8, documentos: 9, avisos: 5 } as const;
 type PortalList = keyof typeof PORTAL_PAGE_SIZE;
 const NO_MATCH_HINT = "Pruebe con otra referencia o quite la búsqueda.";
 
@@ -223,6 +224,8 @@ export default async function CustomerPortalPage({
   const query = normalizeSearchQuery(rawQuery);
   const everything = portalListFilters(own, null);
   const matching = portalListFilters(own, query);
+  // Los avisos no entran en la búsqueda.
+  const notices = portalNoticeFilter(own, customerAccount.name);
   const tripInclude = {
     events: {
       where: { visibleToCustomer: true },
@@ -231,7 +234,7 @@ export default async function CustomerPortalPage({
     },
     proof: true,
   };
-  const [serviceTypes, requestCount, tripCount, incidentMatches, documentMatches, incidentCount, documentCount, activeCount, completedCount] =
+  const [serviceTypes, requestCount, tripCount, incidentMatches, documentMatches, incidentCount, documentCount, activeCount, completedCount, noticeCount] =
     await Promise.all([
       db.serviceType.findMany({ where: { tenantId: tenant.id, active: true }, orderBy: { name: "asc" } }),
       db.serviceRequest.count({ where: matching.requests }),
@@ -242,6 +245,7 @@ export default async function CustomerPortalPage({
       db.document.count({ where: everything.documents }),
       db.trip.count({ where: { ...own, status: { notIn: ["CLOSED", "CANCELLED"] } } }),
       db.trip.count({ where: { ...own, status: "CLOSED" } }),
+      db.notificationDelivery.count({ where: notices }),
     ]);
 
   const totals: Record<PortalList, number> = {
@@ -249,6 +253,7 @@ export default async function CustomerPortalPage({
     servicios: tripCount,
     incidencias: incidentMatches,
     documentos: documentMatches,
+    avisos: noticeCount,
   };
   const pageOf = (list: PortalList) => {
     const pageSize = PORTAL_PAGE_SIZE[list];
@@ -261,9 +266,10 @@ export default async function CustomerPortalPage({
     servicios: pageOf("servicios"),
     incidencias: pageOf("incidencias"),
     documentos: pageOf("documentos"),
+    avisos: pageOf("avisos"),
   };
 
-  const [requests, trips, incidents, documents, activeTrip] = await Promise.all([
+  const [requests, trips, incidents, documents, activeTrip, noticeRows] = await Promise.all([
     db.serviceRequest.findMany({
       where: matching.requests,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -293,6 +299,13 @@ export default async function CustomerPortalPage({
     db.trip
       .findFirst({ where: { ...own, status: { notIn: ["CLOSED", "CANCELLED"] } }, orderBy: { scheduledAt: "desc" } })
       .then((open) => open ?? db.trip.findFirst({ where: own, orderBy: { scheduledAt: "desc" } })),
+    db.notificationDelivery.findMany({
+      where: notices,
+      select: { id: true, subject: true, body: true, createdAt: true },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: pages.avisos.skip,
+      take: pages.avisos.take,
+    }),
   ]);
   const basePath = `/t/${tenantSlug}/portal`;
   /** Cambiar de página en una lista conserva la página de las otras. */
@@ -347,6 +360,7 @@ export default async function CustomerPortalPage({
           tabLabel: canRequest ? undefined : "Incidencias",
         },
         { label: "Documentos", href: `${basePath}#documentos`, icon: <FileText />, tabLabel: "Documentos" },
+        { label: "Avisos", href: `${basePath}#avisos`, icon: <Bell /> },
       ],
     },
   ];
@@ -800,6 +814,28 @@ export default async function CustomerPortalPage({
             </Card>
 
             <div className="grid min-w-0 content-start gap-6">
+              <Card className="scroll-mt-20" data-testid="portal-notices" id="avisos">
+                <CardHeader
+                  description="Confirmaciones, cambios y respuestas sobre sus solicitudes."
+                  icon={<Bell />}
+                  title="Avisos"
+                />
+                <div className="mt-4 grid gap-2.5">
+                  {noticeRows.length ? (
+                    noticeRows.map((notice) => (
+                      <div className="rounded-lg border border-border p-3.5" key={notice.id}>
+                        <p className="break-words text-sm font-semibold text-foreground">{notice.subject}</p>
+                        <p className="mt-1 whitespace-pre-line break-words text-sm text-muted-foreground">{notice.body}</p>
+                        <p className="mt-1.5 text-xs tabular-nums text-faint-foreground">{formatDate(notice.createdAt)}</p>
+                      </div>
+                    ))
+                  ) : (
+                    <EmptyState compact description="Aquí verá lo que su transportista le comunique." icon={<Bell />} title="Sin avisos" />
+                  )}
+                </div>
+                {listPagination("avisos")}
+              </Card>
+
               <Card className="scroll-mt-20" id="incidencias">
                 <CardHeader
                   description="Novedades comunicadas por su transportista."

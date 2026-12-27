@@ -6,6 +6,7 @@ import { OPERATIONS_INBOX_REQUEST_STATUSES } from "@/lib/domain/request-state-ma
 import { isUuid } from "@/lib/ids";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
+import { isOperationsPhotoKey, OPERATIONS_OBJECT_KEY_SEGMENT } from "@/lib/domain/proof-evidence";
 import { LIST_PAGE_SIZE, pageBounds } from "@/lib/pagination/parse";
 
 export { LIST_PAGE_SIZE };
@@ -218,8 +219,12 @@ export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { 
     include: {
       customerAccount: true,
       documents: {
-        where: { proofId: { not: null }, ...(canViewEvidence ? {} : { id: { in: [] } }) },
-        select: { id: true, filename: true, mimeType: true },
+        // La evidencia de la entrega y las fotos que adjuntó operaciones.
+        where: {
+          OR: [{ proofId: { not: null } }, { objectKey: { contains: OPERATIONS_OBJECT_KEY_SEGMENT } }],
+          ...(canViewEvidence ? {} : { id: { in: [] } }),
+        },
+        select: { id: true, filename: true, mimeType: true, proofId: true, objectKey: true },
         orderBy: { createdAt: "asc" },
       },
     },
@@ -227,7 +232,11 @@ export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { 
     skip: bounds.skip,
     take: bounds.take,
   });
-  return { trips, total, page: bounds.page, pageCount: bounds.pageCount, pageSize: bounds.pageSize };
+  const readable = trips.map((trip) => ({
+    ...trip,
+    documents: trip.documents.filter((document) => document.proofId || isOperationsPhotoKey(document.objectKey)),
+  }));
+  return { trips: readable, total, page: bounds.page, pageCount: bounds.pageCount, pageSize: bounds.pageSize };
 }
 
 export type IncidentListView = "open" | "resolved" | "review";

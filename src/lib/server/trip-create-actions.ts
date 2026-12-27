@@ -113,6 +113,7 @@ export async function createTripByOperationsAction(
             actorId: user.id,
             request,
             scheduledAt,
+            expectedDurationSec: input.durationHours,
             initialNote: "Servicio programado por su transportista.",
           });
           await audit({

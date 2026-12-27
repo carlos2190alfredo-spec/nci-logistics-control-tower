@@ -1,5 +1,5 @@
 /**
- * Importación por CSV de los catálogos: clientes, vehículos, equipos y lugares (módulo puro).
+ * Importación por CSV de los catálogos: clientes, vehículos, equipos, lugares, conductores y tarifas (módulo puro).
  *
  * Toma el resultado de `parseCsv`, reconoce las columnas por sus nombres habituales en español e inglés
  * (sin importar mayúsculas, tildes, espacios, guiones ni guiones bajos), valida cada fila con los MISMOS
@@ -16,26 +16,32 @@ import { z } from "zod";
 import { comparableKey, normalizeText, stripDiacritics } from "@/lib/catalog/normalize";
 import {
   customerInputSchema,
+  driverImportSchema,
   equipmentInputSchema,
   locationInputSchema,
+  rateImportSchema,
   safeParseInput,
   vehicleInputSchema,
   type CustomerInput,
+  type DriverImportInput,
   type EquipmentInput,
   type LocationInput,
+  type RateImportInput,
   type VehicleInput,
 } from "@/lib/catalog/schemas";
 import { parseCsv, type CsvRow } from "./csv";
 
-export type ImportKind = "customers" | "vehicles" | "equipment" | "locations";
+export type ImportKind = "customers" | "vehicles" | "equipment" | "locations" | "drivers" | "rates";
 
-export const IMPORT_KINDS: readonly ImportKind[] = ["customers", "vehicles", "equipment", "locations"];
+export const IMPORT_KINDS: readonly ImportKind[] = ["customers", "vehicles", "equipment", "locations", "drivers", "rates"];
 
 export const IMPORT_KIND_LABEL: Record<ImportKind, string> = {
   customers: "Clientes",
   vehicles: "Vehículos",
   equipment: "Equipos",
   locations: "Lugares",
+  drivers: "Conductores",
+  rates: "Tarifas",
 };
 
 export function isImportKind(value: unknown): value is ImportKind {
@@ -141,6 +147,35 @@ export const IMPORT_COLUMNS: Record<ImportKind, readonly ImportColumn[]> = {
     column("latitude", "Latitud", ["latitud", "lat"], { also: ["latitude"] }),
     column("longitude", "Longitud", ["longitud", "lng", "lon"], { also: ["longitude", "long"] }),
   ],
+  drivers: [
+    column("name", "Nombre", ["nombre", "conductor", "name"], {
+      required: true,
+      also: ["nombre del conductor", "nombre completo", "chofer", "driver"],
+    }),
+    column("code", "Código", ["código", "code"], {
+      required: true,
+      also: ["código del conductor", "código conductor", "número de empleado"],
+    }),
+    column("license", "Licencia", ["licencia", "license"], {
+      required: true,
+      also: ["número de licencia", "licencia de conducir"],
+    }),
+    column("phone", "Teléfono", ["teléfono", "tel", "celular", "phone"], { also: ["móvil"] }),
+  ],
+  rates: [
+    column("customer", "Cliente", ["cliente", "customer"], {
+      required: true,
+      also: ["nombre del cliente", "código del cliente"],
+    }),
+    column("service", "Servicio", ["servicio", "tipo de servicio", "service"], {
+      required: true,
+      also: ["código del servicio", "service type"],
+    }),
+    column("amount", "Tarifa", ["tarifa", "monto", "amount"], {
+      required: true,
+      also: ["precio", "importe", "rate", "price"],
+    }),
+  ],
 };
 
 const SCHEMAS: Record<ImportKind, z.ZodType> = {
@@ -148,6 +183,8 @@ const SCHEMAS: Record<ImportKind, z.ZodType> = {
   vehicles: vehicleInputSchema,
   equipment: equipmentInputSchema,
   locations: locationInputSchema,
+  drivers: driverImportSchema,
+  rates: rateImportSchema,
 };
 
 /** Datos normalizados que produce la validación de cada tipo (la salida de los esquemas). */
@@ -156,6 +193,8 @@ export type ImportData = {
   vehicles: VehicleInput;
   equipment: EquipmentInput;
   locations: LocationInput;
+  drivers: DriverImportInput;
+  rates: RateImportInput;
 };
 
 // ---------------------------------------------------------------------------
@@ -188,6 +227,8 @@ const ALIAS_INDEX: Record<ImportKind, ReadonlyMap<string, ImportColumn>> = {
   vehicles: buildAliasIndex("vehicles"),
   equipment: buildAliasIndex("equipment"),
   locations: buildAliasIndex("locations"),
+  drivers: buildAliasIndex("drivers"),
+  rates: buildAliasIndex("rates"),
 };
 
 export type HeaderMapping = {
@@ -337,6 +378,17 @@ function uniqueKeys(kind: ImportKind, data: ImportData[ImportKind]): { key: stri
       return [{ key: `code:${(data as EquipmentInput).code}`, label: labelOf(kind, "code") }];
     case "locations":
       return [{ key: `name:${comparableKey((data as LocationInput).name)}`, label: labelOf(kind, "name") }];
+    case "drivers":
+      return [{ key: `code:${comparableKey((data as DriverImportInput).code)}`, label: labelOf(kind, "code") }];
+    case "rates": {
+      const rate = data as RateImportInput;
+      return [
+        {
+          key: `pair:${comparableKey(rate.customer)}|${comparableKey(rate.service)}`,
+          label: `${labelOf(kind, "customer")} y ${labelOf(kind, "service")}`,
+        },
+      ];
+    }
   }
 }
 
@@ -369,6 +421,10 @@ function primaryKey(kind: ImportKind, data: ImportData[ImportKind]): string {
       return (data as EquipmentInput).code;
     case "locations":
       return comparableKey((data as LocationInput).name);
+    case "drivers":
+      return comparableKey((data as DriverImportInput).code);
+    case "rates":
+      return `${comparableKey((data as RateImportInput).customer)}|${comparableKey((data as RateImportInput).service)}`;
   }
 }
 
@@ -529,6 +585,22 @@ export const IMPORT_TEMPLATES: Record<ImportKind, { filename: string; csv: strin
     [
       ["EJEMPLO-EQ-1", "Chasis portacontenedor 40'"],
       ["EJEMPLO-EQ-2", "Plataforma"],
+    ],
+  ),
+  drivers: buildTemplate(
+    "plantilla-conductores.csv",
+    ["Nombre", "Código", "Licencia", "Teléfono"],
+    [
+      ["EJEMPLO Conductor Uno", "EJEMPLO-C1", "LIC-EJEMPLO-1", "6000-0001"],
+      ["EJEMPLO Conductor Dos", "EJEMPLO-C2", "LIC-EJEMPLO-2", ""],
+    ],
+  ),
+  rates: buildTemplate(
+    "plantilla-tarifas.csv",
+    ["Cliente", "Servicio", "Tarifa"],
+    [
+      ["EJEMPLO Cliente Uno S.A.", "EJEMPLO Servicio", "250.00"],
+      ["EJEMPLO Cliente Dos S.A.", "EJEMPLO Servicio", "1250.50"],
     ],
   ),
   locations: buildTemplate(

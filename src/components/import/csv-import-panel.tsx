@@ -14,6 +14,7 @@ import {
   type ImportValidation,
 } from "@/lib/import/catalogs";
 import { decodeCsvBytes, formatFileSize, parseCsv } from "@/lib/import/csv";
+import { formatMinor } from "@/lib/finance/billing";
 import { importCatalogCsvAction } from "@/lib/server/import-actions";
 
 export type CsvImportKind = ImportKind;
@@ -41,6 +42,12 @@ function previewCells(kind: ImportKind, data: ImportData[ImportKind]): string[] 
       return pick("code", "type");
     case "locations":
       return pick("name", "address");
+    case "drivers":
+      return pick("name", "code", "license", "phone");
+    case "rates": {
+      const rate = data as ImportData["rates"];
+      return [rate.customer, rate.service, formatMinor(rate.amount)];
+    }
   }
 }
 
@@ -49,6 +56,8 @@ const PREVIEW_HEADERS: Record<ImportKind, string[]> = {
   vehicles: ["Placa", "Unidad", "Tipo"],
   equipment: ["Código", "Tipo"],
   locations: ["Lugar", "Dirección"],
+  drivers: ["Conductor", "Código", "Licencia", "Teléfono"],
+  rates: ["Cliente", "Servicio", "Tarifa"],
 };
 
 /**

@@ -16,6 +16,7 @@ import { LiveLocationSharing } from "@/components/offline/live-location-sharing"
 import { TripNavigationLinks } from "@/components/offline/trip-navigation-links";
 import { TripSiteInfo } from "@/components/trips/trip-site-info";
 import { tripSiteEntries } from "@/lib/domain/site-info";
+import { TRIP_STOP_TYPE_LABEL } from "@/lib/domain/trip-stops";
 import { hasActiveConsent } from "@/lib/domain/driver-position";
 import { formatPositionAge } from "@/lib/domain/live-location";
 import { getDriverLiveState } from "@/lib/server/live-location";
@@ -34,6 +35,7 @@ import { getDb } from "@/lib/server/db";
 import { EVIDENCE_SUBMITTABLE_STATUSES, nextStatuses } from "@/lib/domain/state-machine";
 import { isInRouteReassignEvent } from "@/lib/domain/reassign";
 import { isRescheduleEvent } from "@/lib/domain/reschedule";
+import { isCorrectionEvent } from "@/lib/domain/trip-correction";
 import { tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
@@ -89,7 +91,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
       stops: {
         where: { tenantId: tenant.id },
         orderBy: { sequence: "asc" },
-        select: { label: true, addressText: true, contactName: true, contactPhone: true, instructions: true },
+        select: { type: true, label: true, addressText: true, contactName: true, contactPhone: true, instructions: true },
       },
       fileAttachments: { where: { rejectedAt: { not: null } }, select: { id: true } },
       events: { orderBy: { createdAt: "desc" }, take: 5 },
@@ -234,6 +236,20 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                     </div>
                   </div>
 
+                  {trip.stops.length ? (
+                    <section aria-label="Paradas del viaje" className="mt-3 rounded-xl border border-border bg-surface p-3.5" data-testid={`driver-stops-${trip.id}`}>
+                      <p className="text-sm font-bold text-foreground">Paradas</p>
+                      <ol className="mt-2 grid list-decimal gap-1.5 pl-5 text-sm">
+                        {trip.stops.map((stop, index) => (
+                          <li key={index}>
+                            <span className="font-semibold text-foreground">{TRIP_STOP_TYPE_LABEL[stop.type]}</span>
+                            <span className="break-words text-muted-foreground"> · {stop.label ? `${stop.label}, ` : ""}{stop.addressText}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  ) : null}
+
                   <TripSiteInfo entries={tripSiteEntries(trip.serviceRequest, trip.stops)} testId={`driver-site-info-${trip.id}`} />
 
                   {navigationOn ? (
@@ -283,7 +299,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                       <ul className="mt-2 grid gap-1 text-xs text-muted-foreground">
                         {trip.events.map((event) => (
                           <li className="tabular-nums" key={event.id}>
-                            {formatDate(event.createdAt)} — {isRescheduleEvent(event) ? event.note : isInRouteReassignEvent(event) ? "Cambio de unidad o conductor" : tripStatusLabel[event.toStatus]}
+                            {formatDate(event.createdAt)} — {isRescheduleEvent(event) || isCorrectionEvent(event) ? event.note : isInRouteReassignEvent(event) ? "Cambio de unidad o conductor" : tripStatusLabel[event.toStatus]}
                           </li>
                         ))}
                       </ul>

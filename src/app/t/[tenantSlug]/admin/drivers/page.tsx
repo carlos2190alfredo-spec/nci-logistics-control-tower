@@ -2,6 +2,7 @@ import { escapeLikePattern } from "@/lib/server/like";
 import Link from "next/link";
 import { PlusCircle, Truck } from "lucide-react";
 import { TenantShell } from "@/components/shell/tenant-shell";
+import { CsvImportPanel } from "@/components/import/csv-import-panel";
 import {
   Card,
   CardHeader,
@@ -17,6 +18,7 @@ import {
   TableRow,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
@@ -100,6 +102,8 @@ export default async function TenantDriversPage({
             Crear conductor
           </Link>
         </div>
+
+        <CsvImportPanel canImport={hasPermission(membership.role, "tenant.drivers.manage")} kind="drivers" tenantSlug={tenantSlug} />
 
         <Card>
           <CardHeader description="Conductores de la empresa con su estado y viajes." icon={<Truck />} title="Conductores" />
