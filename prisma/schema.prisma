@@ -22,6 +22,12 @@ enum TenantRole {
   DISPATCHER
   SAFETY_MANAGER
   DRIVER
+  COMPLIANCE
+  MAINTENANCE
+  FINANCE
+  CUSTOMER_SERVICE
+  SUPERVISOR
+  AUDITOR
 }
 
 enum CustomerRole {
@@ -441,6 +447,7 @@ model Vehicle {
   trips       Trip[]
   assignments TripAssignment[]
 
+  capacityKg Int? @map("capacity_kg")
   @@unique([tenantId, code])
   @@unique([tenantId, plate])
   @@map("vehicles")
@@ -456,6 +463,8 @@ model Equipment {
   trips       Trip[]
   assignments TripAssignment[]
 
+  capacityKg             Int?     @map("capacity_kg")
+  compatibleVehicleTypes String[] @default([]) @map("compatible_vehicle_types")
   @@unique([tenantId, code])
   @@map("equipment")
 }
@@ -673,6 +682,10 @@ model Incident {
   customerAccount     CustomerAccount? @relation(fields: [customerAccountId], references: [id])
   trip                Trip?            @relation(fields: [tripId], references: [id])
 
+  rootCause        String?   @map("root_cause")
+  correctiveAction String?   @map("corrective_action")
+  dueAt            DateTime? @map("due_at")
+  resolvedAt       DateTime? @map("resolved_at")
   @@index([tenantId, status])
   @@index([tripId])
   @@map("incidents")
