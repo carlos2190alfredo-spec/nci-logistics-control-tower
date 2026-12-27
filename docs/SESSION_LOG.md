@@ -1,5 +1,10 @@
 # SESSION LOG
 
+## 2026-12-26 — Blindaje entre empresas (sesión principal)
+
+- Disparadores de mismo tenant en las tablas que faltaban, índices por viaje y consulta del inicio acotada.
+- Base local temporal `nci_testdb`. La nube no se tocó.
+
 ## 2026-12-26 — Restos de la auditoría (sesión principal)
 
 - Un subagente comprobó en el código qué hallazgos seguían abiertos; se corrigieron los que no pedían decisión ni migración.

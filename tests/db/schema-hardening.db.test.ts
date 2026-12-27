@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { checkExposure, precheckData, type Finding } from "../../scripts/lib/db-integrity";
+import { checkExposure, LINK_PARENTS, precheckData, TENANT_LINKS, type Finding } from "../../scripts/lib/db-integrity";
 import { connectTestDb } from "./helpers/db";
 import {
   createBasics,
@@ -137,5 +137,36 @@ describe("chequeo previo y posterior de la migración (solo lectura)", () => {
     const rows = (findings: Finding[]) => findings.find((finding) => finding.check === "trips.vehicle_id de otra empresa")!.rows;
     expect(rows(during)).toBe(rows(before) + 1);
     expect((await checkExposure(db)).tablesWithoutRls).toEqual([]);
+  });
+});
+
+describe("ninguna referencia entre empresas queda sin vigilar (DB-08)", () => {
+  it("cada columna que apunta a otra tabla de la empresa tiene su disparador", async () => {
+    // Los recibos anotan también intentos rechazados (incluido un id ajeno): no se vigilan.
+    const receipts = ["offline_command_receipts.trip_id", "offline_command_receipts.driver_id", "attachment_receipts.file_attachment_id"];
+    const columns = await db.$queryRawUnsafe<{ link: string }[]>(
+      `SELECT c.table_name || '.' || c.column_name AS link FROM information_schema.columns c
+       WHERE c.table_schema = 'public' AND c.column_name = ANY($1)
+         AND EXISTS (SELECT 1 FROM information_schema.columns t WHERE t.table_schema = 'public' AND t.table_name = c.table_name AND t.column_name = 'tenant_id')`,
+      Object.keys(LINK_PARENTS),
+    );
+    const listed = Object.entries(TENANT_LINKS).flatMap(([table, names]) => names.map((name) => `${table}.${name}`));
+    expect(columns.map((row) => row.link).filter((link) => !receipts.includes(link)).sort()).toEqual(listed.sort());
+
+    const triggers = await db.$queryRawUnsafe<{ definition: string; table: string }[]>(
+      `SELECT c.relname::text AS table, pg_get_triggerdef(t.oid) AS definition FROM pg_trigger t
+       JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal`,
+    );
+    const guarded = new Set(
+      triggers.flatMap(({ table, definition }) =>
+        [...definition.split("nci_same_tenant(")[1]?.matchAll(/'(\w+)', '\w+'/g) ?? []].map((match) => `${table}.${match[1]}`),
+      ),
+    );
+    expect(listed.filter((link) => !guarded.has(link))).toEqual([]);
+  });
+
+  it("rechaza un evento y una parada que apunten al viaje de otra empresa", async () => {
+    await expect(db.tripEvent.create({ data: { tenantId: b.id, tripId: tripA, toStatus: "CONFIRMED" } })).rejects.toThrow(/otra empresa/);
+    await expect(db.tripStop.create({ data: { tenantId: b.id, tripId: tripA, type: "PICKUP", sequence: 1, addressText: "x" } })).rejects.toThrow(/otra empresa/);
   });
 });

@@ -2,7 +2,9 @@
 
 Fecha: 2026-12-26
 
-> **PR #61 (rama `fix/pendientes-auditoria`, sin migración), fusión aprobada por el dueño — restos de la auditoría:** el PDF de cumplimiento se fecha en hora de Panamá; tildes en el CSV de contenedores y en Feedback; un cargo de contenedor cerrado se puede pasar a las cuentas de un viaje; cada sugerencia de conductor lleva su propio riesgo y se quita el criterio de sincronización, que nunca se aplicaba; la pantalla muestra todas las excepciones vigentes (ya no las vencidas, ni corta en 50); la CI corre `test:db`.
+> **En PR (rama `fix/blindaje-datos`, CON migración, sin aplicar en la nube) — blindaje entre empresas:** la base rechaza en 23 tablas más una fila que apunte a otra empresa (DB-08), índices por viaje y el inicio carga solo lo que muestra (DB-10). Adenda en ADR-067.
+
+> **PR #61 fusionado en `main` (`c06cb5e`, sin migración; salud 200, sin prueba con sesión) — restos de la auditoría:** el PDF de cumplimiento se fecha en hora de Panamá; tildes en el CSV de contenedores y en Feedback; un cargo de contenedor cerrado se puede pasar a las cuentas de un viaje; cada sugerencia de conductor lleva su propio riesgo y se quita el criterio de sincronización, que nunca se aplicaba; la pantalla muestra todas las excepciones vigentes (ya no las vencidas, ni corta en 50); la CI corre `test:db`.
 
 > **PR #60 fusionado en `main` (`d73844f`, sin migración; `/login`, liveness y `health?scope=core` en 200, sin prueba con sesión) — detalles menores del ensayo:** plurales y tildes; la búsqueda marca las secciones fuera del plan; las listas de asignación van en una columna en escritorio; la cola sin señal ya no muestra un código; la incidencia del conductor se registra como «Incidencia»; ya no se crean avisos de «WhatsApp simulado» al enviar una solicitud ni al aprobar una entrega.
 

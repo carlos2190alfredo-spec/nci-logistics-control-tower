@@ -17,6 +17,57 @@ const negative = (table: string, columns: string[]) => ({
   sql: `SELECT count(*)::int AS rows FROM "${table}" WHERE ${columns.map((column) => `"${column}" < 0`).join(" OR ")}`,
 });
 
+/** Columna → tabla de la misma empresa a la que apunta. */
+export const LINK_PARENTS = {
+  customer_account_id: "customer_accounts",
+  service_request_id: "service_requests",
+  service_type_id: "service_types",
+  vehicle_id: "vehicles",
+  equipment_id: "equipment",
+  driver_id: "drivers",
+  trip_id: "trips",
+  proof_id: "proofs_of_delivery",
+  stop_id: "trip_stops",
+  container_id: "containers",
+  trip_event_id: "trip_events",
+  file_attachment_id: "file_attachments",
+} as const;
+
+/**
+ * Toda referencia entre tablas de una empresa. Cada una tiene un disparador `nci_same_tenant` (ADR-067);
+ * `tests/db/schema-hardening.db.test.ts` falla si una columna nueva no está aquí o no tiene el suyo.
+ */
+export const TENANT_LINKS: Record<string, (keyof typeof LINK_PARENTS)[]> = {
+  trips: ["customer_account_id", "service_request_id", "service_type_id", "vehicle_id", "equipment_id", "driver_id"],
+  trip_assignments: ["trip_id", "vehicle_id", "equipment_id", "driver_id"],
+  trip_financial_entries: ["trip_id"],
+  documents: ["customer_account_id", "trip_id", "proof_id"],
+  customer_memberships: ["customer_account_id"],
+  customer_contacts: ["customer_account_id"],
+  service_requests: ["customer_account_id", "service_type_id"],
+  trip_events: ["trip_id"],
+  trip_locations: ["trip_id"],
+  trip_stops: ["trip_id"],
+  trip_route_estimates: ["trip_id"],
+  trip_stop_estimates: ["trip_id", "stop_id"],
+  incidents: ["customer_account_id", "trip_id"],
+  proofs_of_delivery: ["trip_id"],
+  notification_deliveries: ["customer_account_id"],
+  containers: ["customer_account_id", "trip_id"],
+  container_charges: ["container_id"],
+  hazmat_shipments: ["customer_account_id", "driver_id", "trip_id"],
+  rate_cards: ["customer_account_id", "service_type_id"],
+  trip_billing_marks: ["trip_id"],
+  tracking_links: ["trip_id"],
+  trip_status_positions: ["trip_id", "trip_event_id", "driver_id"],
+  trip_live_positions: ["trip_id", "driver_id"],
+  file_attachments: ["trip_id", "proof_id"],
+  compliance_documents: ["file_attachment_id"],
+  driver_work_schedules: ["driver_id"],
+  driver_availability_exceptions: ["driver_id"],
+  driver_assignment_recommendations: ["trip_id", "driver_id"],
+};
+
 export const DATA_CHECKS = [
   {
     check: "conductores: cuenta repetida en la empresa (grupos)",
@@ -26,25 +77,14 @@ export const DATA_CHECKS = [
     check: "membresías: más de un rol por persona y empresa (grupos)",
     sql: `SELECT count(*)::int AS rows FROM (SELECT 1 FROM tenant_memberships GROUP BY tenant_id, user_id HAVING count(*) > 1) d`,
   },
-  crossTenant("trips", "customer_account_id", "customer_accounts"),
-  crossTenant("trips", "service_request_id", "service_requests"),
-  crossTenant("trips", "service_type_id", "service_types"),
-  crossTenant("trips", "vehicle_id", "vehicles"),
-  crossTenant("trips", "equipment_id", "equipment"),
-  crossTenant("trips", "driver_id", "drivers"),
-  crossTenant("trip_assignments", "trip_id", "trips"),
-  crossTenant("trip_assignments", "vehicle_id", "vehicles"),
-  crossTenant("trip_assignments", "equipment_id", "equipment"),
-  crossTenant("trip_assignments", "driver_id", "drivers"),
-  crossTenant("trip_financial_entries", "trip_id", "trips"),
-  crossTenant("documents", "customer_account_id", "customer_accounts"),
-  crossTenant("documents", "trip_id", "trips"),
-  crossTenant("documents", "proof_id", "proofs_of_delivery"),
+  ...Object.entries(TENANT_LINKS).flatMap(([child, columns]) =>
+    columns.map((column) => crossTenant(child, column, LINK_PARENTS[column])),
+  ),
   negative("trip_financial_entries", ["amount"]),
   negative("rate_cards", ["amount_minor"]),
   negative("maintenance_orders", ["cost"]),
   negative("container_charges", ["rate_per_day", "projected_amount", "actual_amount"]),
-] as const;
+];
 
 export async function precheckData(db: Queryable): Promise<Finding[]> {
   const findings: Finding[] = [];

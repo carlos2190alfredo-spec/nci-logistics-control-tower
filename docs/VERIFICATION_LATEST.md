@@ -1,5 +1,19 @@
 # VERIFICATION LATEST
 
+## 2026-12-26 — Blindaje entre empresas (rama `fix/blindaje-datos`)
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm typecheck`, `pnpm lint` | Correctos |
+| `pnpm test` | 2612/2612 |
+| `pnpm prisma migrate deploy` en base local vacía | Todas aplicadas (la primera versión de la migración falló por un disparador repetido y se corrigió) |
+| `prisma migrate diff` contra `schema.prisma` | Sin diferencias |
+| `pnpm db:seed` + `pnpm test:db` | 427/427 |
+| `pnpm db:precheck` sobre los datos de ejemplo | «Se puede migrar» |
+| `EXPLAIN` de eventos por viaje (5000 viajes) | Usa `trip_events_trip_id_idx` (costo 262; antes 827) |
+| Página de inicio en el navegador | No vista; la recorre la E2E de la CI |
+| Neon | No se tocó |
+
 ## 2026-12-26 — Botón «Pasar al viaje» (FIN-05, misma rama)
 
 | Verificación | Resultado |

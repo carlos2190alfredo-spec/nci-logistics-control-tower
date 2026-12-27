@@ -613,6 +613,7 @@ model TripAssignment {
   @@index([tenantId, driverId, scheduledAt])
   @@index([tenantId, vehicleId, scheduledAt])
   @@index([tenantId, equipmentId, scheduledAt])
+  @@index([tripId])
   @@map("trip_assignments")
 }
 
@@ -632,6 +633,7 @@ model TripEvent {
   statusPosition    TripStatusPosition?
 
   @@index([tenantId, tripId, createdAt])
+  @@index([tripId])
   @@map("trip_events")
 }
 
@@ -646,6 +648,7 @@ model TripLocation {
   trip       Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, tripId, recordedAt])
+  @@index([tripId])
   @@map("trip_locations")
 }
 
@@ -668,6 +671,7 @@ model Incident {
   trip                Trip?            @relation(fields: [tripId], references: [id])
 
   @@index([tenantId, status])
+  @@index([tripId])
   @@map("incidents")
 }
 
@@ -691,6 +695,7 @@ model Document {
   proof             ProofOfDelivery?   @relation(fields: [proofId], references: [id])
 
   @@index([tenantId, tripId])
+  @@index([tripId])
   @@map("documents")
 }
 
@@ -1643,6 +1648,7 @@ model FileAttachment {
 
   @@index([tenantId, tripId])
   @@index([tenantId, status])
+  @@index([tripId])
   @@map("file_attachments")
 }
 
@@ -2158,6 +2164,7 @@ model TripStop {
   stopEstimates       TripStopEstimate[]
 
   @@index([tenantId, tripId, sequence])
+  @@index([tripId])
   @@map("trip_stops")
 }
 

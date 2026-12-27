@@ -20,7 +20,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/providers/notifications", () => ({ sendLocalNotification: vi.fn() }));
 
 import { customerRequestAction } from "@/lib/server/request-actions";
-import { getTenantActiveTrips } from "@/lib/server/tenant-dashboard-data";
+import { getTenantActiveTripsPage } from "@/lib/server/tenant-dashboard-data";
 import { createTenantFullAction } from "@/lib/server/tenant-actions";
 
 const db = connectTestDb();
@@ -60,7 +60,7 @@ describe("detalles de flujo", () => {
     for (const [note, at] of [["nuevo", "2026-07-02T12:00:00Z"], ["viejo", "2026-07-01T12:00:00Z"]] as const) {
       await db.tripEvent.create({ data: { tenantId: tenant.id, tripId: trip.id, toStatus: "REQUESTED", note, createdAt: new Date(at) } });
     }
-    const trips = await getTenantActiveTrips({ tenantId: tenant.id, role: "TENANT_OWNER" } as never);
+    const { trips } = await getTenantActiveTripsPage({ tenantId: tenant.id, role: "TENANT_OWNER" } as never, { page: null, phase: null, tripId: trip.id });
     expect(trips.find((item) => item.id === trip.id)?.events.map((event) => event.note)).toEqual(["viejo", "nuevo"]);
   });
 

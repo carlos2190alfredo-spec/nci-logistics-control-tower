@@ -38,6 +38,7 @@ export async function getTenantRequests(viewer: TenantViewer) {
 }
 
 const TERMINAL_TRIP_STATUSES: TripStatus[] = ["CLOSED", "CANCELLED"];
+const OVERVIEW_TRIP_CARDS = 3;
 
 const activeTripInclude = {
   customerAccount: true,
@@ -78,10 +79,26 @@ function redactExceptionReasons<T extends { events: { reason: string | null }[] 
   return trips.map((trip) => ({ ...trip, events: trip.events.map((event) => ({ ...event, reason: null })) }));
 }
 
-export async function getTenantActiveTrips(viewer: TenantViewer) {
-  assertCanViewOperations(viewer);
-  const trips = await getDb().trip.findMany({ where: activeTripWhere(viewer, null), include: activeTripInclude, orderBy: activeTripOrder });
-  return redactExceptionReasons(viewer, trips);
+/**
+ * El inicio pinta tres viajes; de los demás solo necesita estos datos para contar y avisar. Cargar cada viaje activo
+ * con sus eventos y documentos crecía con los que nadie cierra (DB-10).
+ */
+async function overviewTrips(viewer: TenantViewer) {
+  const db = getDb();
+  const where = activeTripWhere(viewer, null);
+  return Promise.all([
+    db.trip.findMany({
+      where,
+      orderBy: activeTripOrder,
+      select: { id: true, reference: true, status: true, scheduledAt: true, proof: { select: { status: true } } },
+    }),
+    db.trip.findMany({
+      where,
+      orderBy: activeTripOrder,
+      take: OVERVIEW_TRIP_CARDS,
+      include: { customerAccount: { select: { name: true } }, driver: { select: { name: true } }, vehicle: { select: { plate: true } } },
+    }),
+  ]);
 }
 
 /** Totales reales por estado de los viajes activos (una sola consulta): alimenta pestañas, tablero y paginador. */
@@ -302,10 +319,10 @@ export async function getTenantNotifications(viewer: TenantViewer, take = 30) {
 
 export async function getTenantOverview(viewer: TenantViewer) {
   assertCanViewOperations(viewer);
-  const [requests, activeTrips, closedTrips, vehicles, equipment, drivers, incidents, openIncidentCount, notifications] =
+  const [requests, [activeTrips, firstTrips], closedTrips, vehicles, equipment, drivers, incidents, openIncidentCount, notifications] =
     await Promise.all([
       getTenantRequests(viewer),
-      getTenantActiveTrips(viewer),
+      overviewTrips(viewer),
       getTenantClosedTrips(viewer, 6),
       getTenantVehicles(viewer),
       getTenantEquipment(viewer),
@@ -323,6 +340,7 @@ export async function getTenantOverview(viewer: TenantViewer) {
   return {
     requests,
     activeTrips,
+    firstTrips,
     closedTrips,
     vehicles,
     equipment,

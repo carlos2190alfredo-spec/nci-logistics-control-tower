@@ -1,5 +1,11 @@
 # HANDOFF LATEST
 
+## 2026-12-26 — Blindaje entre empresas (rama `fix/blindaje-datos`)
+
+- Resto de DB-08 y DB-10. Migración `20261227000000_same_tenant_links_and_trip_indexes`, **sin aplicar en Neon**.
+- Antes de aplicarla: respaldo y `pnpm db:precheck` (solo lectura). Con una sola fila cruzada falla entera y no cambia nada.
+- De la auditoría ya solo queda FIN-04 (confirmar cómo se cuentan los días).
+
 ## 2026-12-26 — Restos de la auditoría (rama `fix/pendientes-auditoria`)
 
 - El dueño aprobó fusionar #60 y #61 con las pruebas en verde. #60 entró en `d73844f` y Production respondió 200. Sin probar con sesión.

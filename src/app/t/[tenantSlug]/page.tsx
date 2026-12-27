@@ -67,6 +67,7 @@ export default async function TenantControlTowerPage({
   const {
     requests,
     activeTrips,
+    firstTrips,
     vehicles,
     equipment,
     drivers,
@@ -95,7 +96,7 @@ export default async function TenantControlTowerPage({
     ? await getTenantPendingMessageCount({ tenantId: tenant.id, role: membership.role })
     : 0;
   const attentionItems = buildAttentionItems({ trips: activeTrips, requests, incidents, servicesDue: servicesDue ?? [], messagesToReview });
-  const selectedTrip = activeTrips[0];
+  const selectedTrip = firstTrips[0];
   const base = `/t/${tenantSlug}`;
   const canCreateTrips = hasPermission(membership.role, "tenant.trips.create");
   const startupSteps = hasPermission(membership.role, "tenant.catalogs.manage")
@@ -283,7 +284,7 @@ export default async function TenantControlTowerPage({
             <Card>
               <div className="flex items-start justify-between gap-4">
                 <CardHeader
-                  description={`Últimas ${Math.min(activeTrips.length, 3)} de ${activeTrips.length} en curso`}
+                  description={`Últimas ${firstTrips.length} de ${activeTrips.length} en curso`}
                   icon={<Route />}
                   title="Viajes activos"
                 />
@@ -292,7 +293,7 @@ export default async function TenantControlTowerPage({
                 </Link>
               </div>
               <div className="mt-4 grid gap-3">
-                {activeTrips.slice(0, 3).map((trip) => (
+                {firstTrips.map((trip) => (
                   <Link
                     className="rounded-lg border border-border p-3.5 transition-colors hover:bg-muted/60"
                     href={`${base}/trips`}
