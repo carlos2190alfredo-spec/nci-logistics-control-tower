@@ -1,5 +1,12 @@
 # HANDOFF LATEST
 
+## 2026-12-28 — PR #65 fusionado y en Production (ADR-086)
+
+- Respaldo verificado de Neon, `pnpm db:precheck`, `pnpm db:deploy` (tres migraciones, «Tablas sin RLS: 0») y fusión
+  (`263f89c`), con aprobación del dueño.
+- Falta probarlo en Production con sesión. Siguen del dueño: textos legales, reglas de documentos y el botón de
+  demostración en la nube.
+
 ## 2026-12-28 — Producto completo sin servicios externos (rama `feat/producto-completo`)
 
 - ADR-086. Antes de fusionar: respaldo de Neon, `pnpm db:precheck` y `pnpm db:deploy` (tres migraciones:
