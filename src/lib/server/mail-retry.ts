@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
 import { trySendMail } from "@/lib/server/mail";
+import { readEmailPrefs, type EmailPrefs } from "@/lib/domain/party-mail";
 
 /**
  * Reintento de correos que no salieron (INT-12). Lo llama el mantenimiento diario. Los datos viven en la propia fila
@@ -21,6 +22,7 @@ type DeliveryMetadata = {
   attempts?: number;
   deliveryError?: { code?: string; message?: string };
   trackingLinkId?: string;
+  emailPref?: keyof EmailPrefs;
   [key: string]: unknown;
 };
 
@@ -38,6 +40,13 @@ async function trackingLinkGone(linkId: string | undefined, now: Date): Promise<
     select: { id: true },
   });
   return !link;
+}
+
+/** La empresa apagó después los correos a clientes o conductores: lo pendiente ya no se manda. */
+async function emailsTurnedOff(tenantId: string, pref: keyof EmailPrefs | undefined): Promise<boolean> {
+  if (!pref) return false;
+  const settings = await getDb().tenantSettings.findUnique({ where: { tenantId }, select: { notificationPrefs: true } });
+  return !readEmailPrefs(settings?.notificationPrefs)[pref];
 }
 
 export async function retryFailedEmails(now: Date = new Date()): Promise<MailRetrySummary> {
@@ -63,6 +72,14 @@ export async function retryFailedEmails(now: Date = new Date()): Promise<MailRet
     const metadata = row.metadata as DeliveryMetadata;
     if (!canRetry(metadata) || (await trackingLinkGone(metadata.trackingLinkId, now))) {
       await db.notificationDelivery.update({ where: { id }, data: { status: "FAILED" } });
+      continue;
+    }
+    if (await emailsTurnedOff(row.tenantId, metadata.emailPref)) {
+      // Sin más intentos, para que no ocupe el cupo de las siguientes corridas.
+      await db.notificationDelivery.update({
+        where: { id },
+        data: { status: "FAILED", metadata: toJson({ ...metadata, attempts: MAIL_MAX_ATTEMPTS }) },
+      });
       continue;
     }
 

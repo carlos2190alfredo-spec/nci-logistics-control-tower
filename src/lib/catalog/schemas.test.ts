@@ -971,17 +971,17 @@ describe("esquemas de edición: el código es inmutable", () => {
     expect(errorsOf(vehicleUpdateSchema, { plate: "NUEVA-1", code: "U-1" })[""]).toBe(
       "El formulario incluye campos que no se permiten.",
     );
-    expect(sortedPaths(vehicleUpdateSchema)).toEqual(["plate", "type"]);
+    expect(sortedPaths(vehicleUpdateSchema)).toEqual(["plate", "type", "capacityKg"]);
   });
 
-  it("equipmentUpdateSchema: solo el tipo", () => {
+  it("equipmentUpdateSchema: tipo, capacidad y compatibilidad, sin código", () => {
     expect(parseOk(equipmentUpdateSchema, { type: " Cama  baja " })).toEqual({ type: "Cama baja" });
     expect(parseOk(equipmentUpdateSchema, {})).toEqual({ type: "Equipo" });
     expect(errorsOf(equipmentUpdateSchema, { type: "t".repeat(61) }).type).toBe("El tipo de equipo no puede superar 60 caracteres.");
     expect(errorsOf(equipmentUpdateSchema, { type: "Cama baja", code: "EQ-9" })[""]).toBe(
       "El formulario incluye campos que no se permiten.",
     );
-    expect(sortedPaths(equipmentUpdateSchema)).toEqual(["type"]);
+    expect(sortedPaths(equipmentUpdateSchema)).toEqual(["type", "capacityKg", "compatibleVehicleTypes"]);
   });
 });
 
@@ -1146,7 +1146,7 @@ describe("todos los esquemas: mensajes y estabilidad", () => {
   });
 
   it("describeFormFields descubre campos en cada esquema, también los envueltos en una transformación", () => {
-    expect(describeFormFields(vehicleInputSchema).map((f) => f.path)).toEqual(["plate", "code", "type"]);
+    expect(describeFormFields(vehicleInputSchema).map((f) => f.path)).toEqual(["plate", "code", "type", "capacityKg"]);
     expect(describeFormFields(newTripInputSchema).map((f) => f.path)).toContain("container.sealNumber");
     expect(describeFormFields(locationInputSchema).map((f) => f.path)).toEqual(["name", "address", "latitude", "longitude"]);
   });

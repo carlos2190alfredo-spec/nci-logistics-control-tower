@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
     tx,
     db: { trip: { findFirst: vi.fn() }, $transaction: vi.fn(async (run: (value: typeof tx) => unknown) => run(tx)) },
     pipeline: vi.fn(),
+    limit: vi.fn(),
     validate: vi.fn(),
     audit: vi.fn(),
   };
@@ -22,6 +23,10 @@ vi.mock("@/lib/server/auth", () => ({
   })),
 }));
 vi.mock("@/lib/server/db", () => ({ getDb: () => mocks.db }));
+vi.mock("@/lib/server/plan-limits", async (original) => ({
+  ...(await original<typeof import("@/lib/server/plan-limits")>()),
+  assertWithinPlanLimit: mocks.limit,
+}));
 vi.mock("@/lib/server/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/server/rate-limit", () => ({ enforceRateLimit: vi.fn(async () => ({ allowed: true })) }));
 vi.mock("@/lib/server/file-pipeline", () => ({ processUploadThroughPipeline: mocks.pipeline }));
@@ -34,6 +39,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { isOperationsPhotoKey } from "@/lib/domain/proof-evidence";
 import { idleActionResult } from "@/lib/server/action-result";
+import { PlanLimitError } from "@/lib/server/plan-limits";
 import { uploadTripPhotoAction } from "@/lib/server/trip-photo-actions";
 
 function upload(type = "image/jpeg", name = "albaran.jpg") {
@@ -72,6 +78,14 @@ describe("uploadTripPhotoAction", () => {
     expect(result).toMatchObject({ status: "success", message: expect.stringContaining("revisión de seguridad") });
     expect(mocks.tx.document.create).not.toHaveBeenCalled();
     expect(mocks.audit).toHaveBeenCalled();
+  });
+
+  it("con el plan lleno de documentos no guarda el archivo y lo dice", async () => {
+    mocks.limit.mockRejectedValueOnce(new PlanLimitError({ resource: "documents", max: 50, used: 50, adding: 1, planName: "Starter" }));
+    const result = await upload();
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("hasta 50 documentos") });
+    expect(mocks.limit).toHaveBeenCalledWith(mocks.tx, { tenantId: TENANT, resource: "documents", adding: 1 });
+    expect(mocks.pipeline).not.toHaveBeenCalled();
   });
 
   it("no recibe PDF", async () => {

@@ -7,6 +7,7 @@ import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { ComplianceExceptionGate } from "@/generated/prisma";
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -14,11 +15,10 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { parseTenantLocal } from "@/lib/datetime";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 
-const GATES = ["COMPLIANCE", "MAINTENANCE"] as const;
 const SCOPES = ["TRIP", "ASSET"] as const;
 
 const createSchema = z.object({
-  gate: choice(GATES, "el bloqueo"),
+  gate: z.enum(ComplianceExceptionGate, { error: "Seleccione el bloqueo." }),
   scope: choice(SCOPES, "el alcance"),
   targetKey: requiredText("el objetivo", 1, 120),
   justification: requiredText("la justificación", 4, 1000),

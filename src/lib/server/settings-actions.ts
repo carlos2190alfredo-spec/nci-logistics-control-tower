@@ -1,8 +1,10 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseForm } from "@/lib/catalog/form";
+import { readEmailPrefs } from "@/lib/domain/party-mail";
 import {
   actionError,
   actionOk,
@@ -11,7 +13,12 @@ import {
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { ErrorCodes, errorMessages } from "@/lib/server/errors";
 import { requiredText } from "@/lib/server/form-schemas";
+import { ImageCdrError, reencodeImage } from "@/lib/server/image-cdr";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
+import { extensionForMime, uploadBuffer, UploadRejectedError, validateUploadedFile } from "@/lib/server/storage";
+import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 import { isValidSupportMail } from "@/lib/server/support-mail-rules";
 
 /** Correo al que llegan los avisos de operaciones y que el portal enseña como soporte (INT-11). */
@@ -60,6 +67,47 @@ export async function updateSupportMailAction(
   return actionOk("Correo de soporte guardado.");
 }
 
+/** «Enviar correos a clientes» y «a conductores». Apagados hasta que la empresa los encienda. */
+export async function updateEmailPrefsAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
+  if (!(await hasPlanFeature(tenant.id, "notifications"))) return actionError(planFeatureMessage("notifications"));
+  const next = {
+    emailCustomers: formData.get("emailCustomers") === "on",
+    emailDrivers: formData.get("emailDrivers") === "on",
+  };
+
+  await getDb().$transaction(async (tx) => {
+    const current = await tx.tenantSettings.findUnique({
+      where: { tenantId: tenant.id },
+      select: { notificationPrefs: true },
+    });
+    const stored = current?.notificationPrefs;
+    // Se conservan las demás preferencias que ya hubiera en el mismo campo.
+    const notificationPrefs = { ...(stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {}), ...next };
+    await tx.tenantSettings.upsert({
+      where: { tenantId: tenant.id },
+      update: { notificationPrefs },
+      create: { tenantId: tenant.id, notificationPrefs },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "tenant.email_prefs.update",
+      entity: "TenantSettings",
+      before: readEmailPrefs(stored),
+      after: next,
+    }, tx);
+  });
+
+  revalidatePath(`/t/${tenantSlug}/settings`);
+  return actionOk("Preferencias de correo guardadas.");
+}
+
 function hexColor(label: string) {
   return z
     .string({ error: `Elija ${label}.` })
@@ -81,6 +129,7 @@ export async function updateBrandingAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
+  if (!(await hasPlanFeature(tenant.id, "branding"))) return actionError(planFeatureMessage("branding"));
   const parsed = parseForm(brandingSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors });
 
@@ -109,4 +158,87 @@ export async function updateBrandingAction(
   revalidatePath(`/t/${tenantSlug}/settings`);
   revalidatePath(`/t/${tenantSlug}/portal`);
   return actionOk("Marca guardada.");
+}
+
+/** El logotipo se ve en un cuadro pequeño: no hace falta guardar más. */
+const LOGO_MAX_SIDE_PX = 512;
+const LOGO_TYPES_MESSAGE = "Elija una imagen PNG o JPG.";
+
+/**
+ * Guarda el logotipo de la empresa (ADR-086). Solo se almacena la salida de la reconstrucción de imágenes (ADR-054): si
+ * no se puede reconstruir, no se guarda nada y por tanto no se puede servir.
+ */
+export async function uploadTenantLogoAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
+  if (!(await hasPlanFeature(tenant.id, "branding"))) return actionError(planFeatureMessage("branding"));
+  const file = formData.get("logo");
+  if (!(file instanceof File) || (file.type !== "image/png" && file.type !== "image/jpeg")) {
+    return actionError(LOGO_TYPES_MESSAGE, { fieldErrors: { logo: LOGO_TYPES_MESSAGE } });
+  }
+  const rate = await enforceRateLimit({ scope: "tenant.logo", key: `${tenant.id}:${user.id}`, limit: 10, windowSeconds: 60 });
+  if (!rate.allowed) return actionError(errorMessages[ErrorCodes.RATE_LIMITED]);
+
+  let logo;
+  try {
+    const checked = await validateUploadedFile(file);
+    logo = await reencodeImage(checked.buffer, checked.mimeType, LOGO_MAX_SIDE_PX);
+  } catch (error) {
+    if (error instanceof UploadRejectedError) return actionError(error.message, { fieldErrors: { logo: error.message } });
+    if (error instanceof ImageCdrError) return actionError("No se pudo procesar la imagen. Pruebe con otro archivo PNG o JPG.");
+    throw error;
+  }
+
+  // La ruta la construye el servidor. El nombre es nuevo cada vez: no se sobrescribe un objeto en uso.
+  const objectKey = `tenants/${tenant.slug}/branding/logo-${randomUUID()}${extensionForMime(logo.mimeType)}`;
+  await uploadBuffer({ objectKey, body: logo.buffer, contentType: logo.mimeType });
+  const data = { logoKey: objectKey, logoMime: logo.mimeType, logoUpdatedAt: new Date() };
+
+  await getDb().$transaction(async (tx) => {
+    await tx.tenantBranding.upsert({
+      where: { tenantId: tenant.id },
+      update: data,
+      create: { tenantId: tenant.id, wordmark: tenant.name, ...data },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "tenant.logo.update",
+      entity: "TenantBranding",
+      after: { mimeType: logo.mimeType, sizeBytes: logo.buffer.length },
+    }, tx);
+  });
+
+  revalidatePath(`/t/${tenantSlug}`, "layout");
+  return actionOk("Logotipo guardado.");
+}
+
+export async function removeTenantLogoAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  _formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
+
+  await getDb().$transaction(async (tx) => {
+    const removed = await tx.tenantBranding.updateMany({
+      where: { tenantId: tenant.id, logoKey: { not: null } },
+      data: { logoKey: null, logoMime: null, logoUpdatedAt: null },
+    });
+    if (removed.count === 0) return;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "tenant.logo.remove",
+      entity: "TenantBranding",
+    }, tx);
+  });
+
+  revalidatePath(`/t/${tenantSlug}`, "layout");
+  return actionOk("Logotipo quitado. Se muestran las iniciales.");
 }

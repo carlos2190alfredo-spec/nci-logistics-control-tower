@@ -1,12 +1,14 @@
 "use server";
 
 import { toRecordId } from "@/lib/ids";
-import { actionError, idleActionResult, type ActionResult } from "@/lib/server/action-result";
+import { actionError, actionOk, idleActionResult, type ActionResult } from "@/lib/server/action-result";
+import { DISQUALIFIED_PREFIX } from "@/lib/domain/driver-suggestion";
 import { tenantCalendarDate, tenantDayBounds } from "@/lib/datetime";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { findMissingForUnits, getRulesInForce } from "@/lib/server/compliance-rules-data";
 import { recommendDriverForTrip } from "@/lib/ai/driver-recommendation";
 import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
 import { hasActiveException } from "@/lib/compliance/exceptions";
@@ -120,6 +122,8 @@ export async function generateDriverRecommendationAction(_previous: ActionResult
     where: { tenantId: tenant.id, revokedAt: null, gate: "COMPLIANCE" },
     select: { gate: true, scope: true, targetKey: true, expiresAt: true, revokedAt: true },
   });
+  const rules = (await getRulesInForce(tenant.id, now)).filter((rule) => rule.blocks && rule.entityType === "CONDUCTOR");
+  const missing = await findMissingForUnits(tenant.id, rules, drivers.map((d) => ({ entityType: "CONDUCTOR", code: d.code })), now);
   const blockReason = (d: (typeof drivers)[number]): string | undefined => {
     const authorizations = Array.isArray(d.authorizations) ? d.authorizations.map(String) : [];
     if (authorizations.length > 0 && !authorizations.includes(trip.serviceType.code)) {
@@ -129,7 +133,9 @@ export async function generateDriverRecommendationAction(_previous: ActionResult
     if (hasActiveException(exceptions, "COMPLIANCE", keys, now)) return undefined;
     const own = complianceDocs.filter((doc) => doc.entityId.trim().toLowerCase() === d.code.trim().toLowerCase());
     const blocking = blockingDocumentsNow(own, now);
-    return blocking.length > 0 ? `Documentos bloqueantes: ${blocking.map((doc) => doc.name).join(", ")}` : undefined;
+    if (blocking.length > 0) return `Documentos bloqueantes: ${blocking.map((doc) => doc.name).join(", ")}`;
+    const lacking = missing.filter(({ unit }) => unit.code === d.code);
+    return lacking.length > 0 ? `Faltan documentos exigidos: ${lacking.map(({ rule }) => rule.documentType).join(", ")}` : undefined;
   };
 
   const driverCandidates: DriverCandidate[] = drivers.map((d) => ({
@@ -210,7 +216,7 @@ export async function generateDriverRecommendationAction(_previous: ActionResult
           rank: i + 1,
           recommendationTitle: s.isEligible
             ? `Conductor ${s.driverName} — Score ${s.score}`
-            : `Descartado: ${s.driverName}`,
+            : `${DISQUALIFIED_PREFIX}${s.driverName}`,
           explanation: s.isEligible
             ? s.reasons.join(". ")
             : s.disqualificationReason ?? "No elegible",
@@ -239,4 +245,38 @@ export async function generateDriverRecommendationAction(_previous: ActionResult
 
   revalidatePath(`/t/${tenantSlug}`);
   return idleActionResult;
+}
+
+/** Descartar la sugerencia vigente: queda registrada y ya no pide motivo al asignar a otra persona. */
+export async function dismissDriverRecommendationAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.driverSuggestions.manage");
+  const recommendationId = toRecordId(formData.get("recommendationId"));
+  const db = getDb();
+  const recommendation = await db.driverAssignmentRecommendation.findFirst({
+    where: { id: recommendationId, tenantId: tenant.id },
+    select: { id: true, tripId: true, driverId: true },
+  });
+  if (!recommendation) return actionError("La sugerencia no existe o no pertenece a esta empresa.");
+
+  const dismissed = await db.$transaction(async (tx) => {
+    const result = await tx.driverAssignmentRecommendation.updateMany({
+      where: { id: recommendation.id, tenantId: tenant.id, status: "GENERATED" },
+      data: { status: "DISMISSED", dismissedAt: new Date() },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "driver.recommendation.dismissed",
+      entity: "Trip",
+      entityId: recommendation.tripId,
+      after: { recommendationId: recommendation.id, driverId: recommendation.driverId },
+    }, tx);
+    return true;
+  });
+  if (!dismissed) return actionError("Esa sugerencia ya estaba resuelta. Recargue la página.");
+
+  revalidatePath(`/t/${tenantSlug}`, "layout");
+  return actionOk("Sugerencia descartada.");
 }

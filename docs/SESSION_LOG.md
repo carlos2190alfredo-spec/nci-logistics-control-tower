@@ -752,3 +752,12 @@
 - Vercel en verde; `/login`, liveness y `health?scope=core` en 200; `billing:backfill` en modo lista, 0 marcas. Sin prueba con sesión en Production.
 - Anotado desde la sesión de permisos a partir del informe de la sesión principal; esta no lo ejecutó ni tocó la nube.
 
+---
+
+## 2026-12-28 — Producto completo (ADR-086)
+
+- El dueño pidió terminar todo para clientes reales y, sobre servicios externos, «ninguno por ahora».
+- Cuatro sesiones de agentes, como máximo dos escribiendo a la vez, en copias separadas; una tarea pesada a la vez.
+- Al juntar: conflictos en ajustes y contenedor (campo «Peso bruto» duplicado), y una prueba de permisos que había que
+  actualizar. Al revisar: el reintento de correos ignoraba los interruptores; la recomendación sin candidato decía «Pendiente».
+

@@ -1,6 +1,8 @@
 # CURRENT STATE
 
-Fecha: 2026-12-27
+Fecha: 2026-12-28
+
+> **En PR (rama `feat/producto-completo`, CON 3 migraciones, sin tocar la nube) — ADR-086:** correos a cliente y conductor (apagados por defecto), privacidad y términos (sin texto), logotipo, reglas de documentos, foto en documentos, contactos de cliente, campos de contenedor y carga peligrosa, seguimiento de incidencias, solicitudes rechazadas, seis roles nuevos, capacidad de flota, estado de suscripción y botón de demostración (solo local). Sin servicios externos, por decisión del dueño.
 
 > **Production, 2026-12-27 (con aprobación del dueño):** PR #63 fusionado en `main` (`bbefe54`), que incluye el #62. Antes: respaldo de Neon verificado, `db:precheck` sin filas cruzadas y migraciones `20261227000000_same_tenant_links_and_trip_indexes` y `20261227010000_fleet_status_known` aplicadas (0 tablas sin RLS). Vercel en verde; `/login`, liveness y `health?scope=core` en 200. Sustituye los «En PR» de `fix/blindaje-datos` y `feat/pendientes-producto`. **No se probó con sesión iniciada en Production.**
 

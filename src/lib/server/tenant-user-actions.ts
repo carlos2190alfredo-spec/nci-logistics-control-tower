@@ -62,7 +62,10 @@ async function denyMembershipChange(args: {
   redirect(`${usersPath(args.tenantSlug)}?error=${args.code.toLowerCase()}`);
 }
 
-const ASSIGNABLE_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"] as const;
+const ASSIGNABLE_ROLES = [
+  "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER",
+  "SUPERVISOR", "FINANCE", "COMPLIANCE", "MAINTENANCE", "CUSTOMER_SERVICE", "AUDITOR",
+] as const;
 
 const createUserSchema = z.object({
   name: requiredText("el nombre", 2, 100),

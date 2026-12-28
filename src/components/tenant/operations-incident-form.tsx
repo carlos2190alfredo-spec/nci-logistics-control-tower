@@ -16,9 +16,12 @@ import { idleActionResult, type ActionResult } from "@/lib/server/action-result"
 export function OperationsIncidentForm({
   tripId,
   action,
+  requiresReview,
 }: {
   tripId: string;
   action: (previous: ActionResult, formData: FormData) => Promise<ActionResult>;
+  /** El mensaje queda pendiente hasta que alguien lo publique. */
+  requiresReview: boolean;
 }) {
   const [result, submit] = useActionState(action, idleActionResult);
   return (
@@ -32,8 +35,8 @@ export function OperationsIncidentForm({
       <input name="tripId" type="hidden" value={tripId} />
       <input name="category" type="hidden" value="Retraso" />
       <TextArea
-        help="El cliente verá este mensaje en su portal."
-        label="Incidencia visible al cliente"
+        help={requiresReview ? "Operaciones lo revisa antes de que el cliente lo vea en su portal." : "El cliente verá este mensaje en su portal."}
+        label={requiresReview ? "Mensaje para el cliente" : "Incidencia visible al cliente"}
         maxLength={500}
         name="customerMessage"
       />

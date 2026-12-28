@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ShieldAlert } from "lucide-react";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { ShellChrome, type ShellNavGroup } from "@/components/shell/shell-chrome";
 
 /**
@@ -41,6 +42,7 @@ export function AppShell({
       ) : null}
       <ShellChrome brandContext={brandContext} brandName={brandName} navGroups={navGroups} screenSearch={screenSearch} topExtra={topExtra} user={user}>
         {children}
+        <LegalLinks className="mt-8" />
       </ShellChrome>
     </div>
   );

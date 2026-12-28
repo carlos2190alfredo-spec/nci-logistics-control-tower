@@ -1,7 +1,10 @@
 import type { Driver, Equipment, Prisma, Vehicle } from "@/generated/prisma";
 import { blockingDocumentsNow, unverifiedDocumentsNow } from "@/lib/compliance/eligibility";
+import { missingNames } from "@/lib/compliance/rules";
 import { hasActiveException } from "@/lib/compliance/exceptions";
 import { isDriverAuthorized } from "@/lib/domain/driver-authorizations";
+import { fleetWarnings, knownCargoKg } from "@/lib/fleet/load";
+import { findMissingForUnits, getRulesInForce } from "@/lib/server/compliance-rules-data";
 import { getDb } from "@/lib/server/db";
 import { findBlockingOrderCodes } from "@/lib/server/maintenance-data";
 
@@ -103,6 +106,23 @@ export async function checkDispatchGates(
     if (unverified.length > 0) {
       unverifiedNotice = ` Aviso: documentos sin verificar: ${unverified.map((doc) => `${doc.name} (${doc.entityId})`).join(", ")}.`;
     }
+
+    // Reglas de la empresa (ADR-086): lo que falta avisa; solo impide asignar si la regla dice «bloquea».
+    const missing = await findMissingForUnits(
+      tenantId,
+      await getRulesInForce(tenantId, now),
+      [
+        { entityType: "CONDUCTOR", code: driver.code },
+        { entityType: "VEHICULO", code: vehicle.code, plate: vehicle.plate },
+        ...(equipment ? [{ entityType: "EQUIPO" as const, code: equipment.code }] : []),
+      ],
+      now,
+    );
+    const required = missing.filter(({ rule }) => rule.blocks);
+    if (required.length > 0) {
+      return blocked(`Faltan documentos vigentes que una regla de su empresa exige: ${missingNames(required)}. Regístrelos y verifíquelos, o registre una excepción aprobada.`);
+    }
+    if (missing.length > 0) unverifiedNotice += ` Aviso: faltan documentos exigidos: ${missingNames(missing)}.`;
   }
 
   // Carga peligrosa enlazada al viaje: sin la aprobación de la orden no se asigna. No admite excepción.
@@ -115,7 +135,23 @@ export async function checkDispatchGates(
     return blocked(`Carga peligrosa sin aprobar en este viaje: ${references}. Apruebe la orden antes de asignar.`);
   }
 
+  // Capacidad y compatibilidad (ADR-086): solo avisan. El peso se consulta únicamente si alguna unidad declara capacidad.
+  const cargoKg = vehicle.capacityKg || equipment?.capacityKg ? await findCargoKg(tenantId, tripId) : null;
+  for (const warning of fleetWarnings({ vehicle, equipment, cargoKg })) unverifiedNotice += ` Aviso: ${warning}`;
+
   return { ok: true, maintenanceExempt, unverifiedNotice };
+}
+
+async function findCargoKg(tenantId: string, tripId: string): Promise<number | null> {
+  const db = getDb();
+  const [containers, shipments] = await Promise.all([
+    db.container.findMany({
+      where: { tenantId, tripId, status: { not: "CANCELADO" } },
+      select: { weightKg: true, tareKg: true, grossWeightKg: true, vgmKg: true },
+    }),
+    db.hazmatShipment.findMany({ where: { tenantId, tripId, status: { not: "CANCELADA" } }, select: { quantity: true, unit: true } }),
+  ]);
+  return knownCargoKg(containers, shipments);
 }
 
 /**

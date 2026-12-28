@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { LogOut, Shield } from "lucide-react";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { logoutAction } from "@/lib/server/actions";
 import { BrandMark } from "@/components/ui/brand";
 import { ConnectivityIndicator } from "@/components/shell/connectivity-indicator";
@@ -67,6 +68,7 @@ export function DriverShell({
       </header>
       <main className="mx-auto w-full max-w-3xl px-4 py-5 pb-16" id="contenido-principal">
         {children}
+        <LegalLinks className="mt-8" />
       </main>
     </div>
   );

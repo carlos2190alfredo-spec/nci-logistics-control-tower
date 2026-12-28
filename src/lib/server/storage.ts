@@ -159,6 +159,14 @@ export async function uploadBuffer(input: {
   );
 }
 
+/** Lee un objeto entero. Solo para archivos pequeños que el servidor entrega o incrusta él mismo (logotipo). */
+export async function readObject(objectKey: string): Promise<Buffer> {
+  const response = await getStorageClient().send(new GetObjectCommand({ Bucket: getStorageBucket(), Key: objectKey }));
+  const bytes = await response.Body?.transformToByteArray();
+  if (!bytes) throw new Error("El objeto no tiene contenido.");
+  return Buffer.from(bytes);
+}
+
 /**
  * URL firmada de lectura con TTL breve. Los llamadores deciden si redirigir
  * o proxear el contenido; los cachés HTTP no deben persistir estas URLs.

@@ -7,6 +7,7 @@ import { isInPast, parseTenantLocal, toTenantLocalInput } from "@/lib/datetime";
 import { RESCHEDULABLE_TRIP_STATUSES, RESCHEDULE_NOTE_PREFIX } from "@/lib/domain/reschedule";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
 import { sendLocalNotification } from "@/lib/providers/notifications";
+import { mailCustomerAboutTrip, mailDriverAboutTrip } from "@/lib/server/party-mail";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
@@ -137,6 +138,8 @@ export async function rescheduleTripAction(
     subject: `${trip.reference}: servicio reprogramado`,
     body: `${RESCHEDULE_NOTE_PREFIX} ${formatDate(scheduledAt)}.`,
   });
+  await mailCustomerAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "rescheduled" });
+  await mailDriverAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "rescheduled" });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   revalidatePath(`/t/${tenantSlug}/portal`);

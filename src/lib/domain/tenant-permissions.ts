@@ -16,10 +16,22 @@ const OPS = "OPERATIONS_MANAGER";
 const DISPATCH = "DISPATCHER";
 const SAFETY = "SAFETY_MANAGER";
 const DRIVER = "DRIVER";
+const SUPERVISOR = "SUPERVISOR";
+const FINANCE = "FINANCE";
+const COMPLIANCE = "COMPLIANCE";
+const MAINTENANCE = "MAINTENANCE";
+const SERVICE = "CUSTOMER_SERVICE";
+const AUDITOR = "AUDITOR";
+
+/**
+ * Todos los que trabajan en la oficina: la vista operativa y la lectura de los catálogos. Sin ella la aplicación no
+ * tiene pantalla de inicio. El conductor no está: solo usa su app.
+ */
+const OFFICE = [OWNER, ADMIN, OPS, DISPATCH, SAFETY, SUPERVISOR, FINANCE, COMPLIANCE, MAINTENANCE, SERVICE, AUDITOR] as const;
 
 const PERMISSION_MAP = {
   // --- Vista general y configuración de la empresa ---
-  "tenant.view": [OWNER, ADMIN, OPS, DISPATCH, SAFETY],
+  "tenant.view": OFFICE,
   "tenant.settings.edit": [OWNER, ADMIN],
   // Panel de administración de la empresa y sus pantallas de cuentas, seguridad y auditoría.
   "tenant.admin.view": [OWNER, ADMIN],
@@ -27,27 +39,27 @@ const PERMISSION_MAP = {
   "tenant.users.manage": [OWNER, ADMIN],
   "tenant.users.invite": [OWNER, ADMIN],
   "tenant.security.view": [OWNER, ADMIN],
-  "tenant.activity.view": [OWNER, ADMIN],
+  "tenant.activity.view": [OWNER, ADMIN, AUDITOR],
   "tenant.integrations.view": [OWNER, ADMIN],
   "tenant.integrations.manage": [OWNER],
 
   // --- Solicitudes y viajes ---
   // Revisar, aceptar, rechazar o pedir información de una solicitud del cliente.
-  "tenant.requests.manage": [OWNER, OPS, DISPATCH],
+  "tenant.requests.manage": [OWNER, OPS, DISPATCH, SUPERVISOR, SERVICE],
   // Crear viajes desde operaciones (pedidos por teléfono, WhatsApp o correo; ADR-038).
-  "tenant.trips.create": [OWNER, OPS, DISPATCH],
+  "tenant.trips.create": [OWNER, OPS, DISPATCH, SUPERVISOR],
   "tenant.trips.schedule": [OWNER, DISPATCH],
-  "tenant.trips.assign": [OWNER, ADMIN, OPS, DISPATCH],
-  "tenant.trips.reassignInRoute": [OWNER, ADMIN, OPS, DISPATCH],
-  "tenant.trips.reschedule": [OWNER, ADMIN, OPS, DISPATCH],
-  "tenant.trips.eta": [OWNER, OPS, DISPATCH],
+  "tenant.trips.assign": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR],
+  "tenant.trips.reassignInRoute": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR],
+  "tenant.trips.reschedule": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR],
+  "tenant.trips.eta": [OWNER, OPS, DISPATCH, SUPERVISOR],
   // Puerta de entrada del cambio de estado genérico; qué cambio puede hacer cada rol lo dice la máquina de estados.
-  "tenant.trips.transition": [OWNER, ADMIN, OPS, DISPATCH, SAFETY, DRIVER],
+  "tenant.trips.transition": [OWNER, ADMIN, OPS, DISPATCH, SAFETY, DRIVER, SUPERVISOR],
   // Entrega fallida, reintento y cancelación antes de cargar.
-  "tenant.trips.exception": [OWNER, ADMIN, OPS, DISPATCH],
+  "tenant.trips.exception": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR],
   // Cancelar con la carga ya subida implica devolver mercancía: solo mandos.
-  "tenant.trips.cancelLate": [OWNER, ADMIN, OPS],
-  "tenant.trips.close": [OWNER, OPS],
+  "tenant.trips.cancelLate": [OWNER, ADMIN, OPS, SUPERVISOR],
+  "tenant.trips.close": [OWNER, OPS, SUPERVISOR],
 
   // --- App y teléfono del conductor ---
   // Abrir la app del conductor, subir desde ella y avanzar los pasos del viaje.
@@ -56,66 +68,76 @@ const PERMISSION_MAP = {
   "tenant.driverDevice.share": [DRIVER],
 
   // --- Entrega y evidencia ---
-  "tenant.evidence.markPending": [OWNER, OPS, DRIVER],
+  "tenant.evidence.markPending": [OWNER, OPS, DRIVER, SUPERVISOR],
   // Registrar la entrega es del conductor (o del despacho desde su misma pantalla); quien la aprueba no la registra.
   "tenant.evidence.submit": [OWNER, DISPATCH, DRIVER],
-  "tenant.evidence.approve": [OWNER, ADMIN, OPS],
+  "tenant.evidence.approve": [OWNER, ADMIN, OPS, SUPERVISOR],
   // Fotos, archivos y firma de la entrega (ADR-059): datos de terceros; solo mando operativo.
-  "tenant.evidence.view": [OWNER, ADMIN, OPS],
+  "tenant.evidence.view": [OWNER, ADMIN, OPS, SUPERVISOR],
   // Adjuntar a un viaje fotos de documentos (albarán, BL) desde operaciones: quien además puede abrirlas.
-  "tenant.trips.attach": [OWNER, ADMIN, OPS],
+  "tenant.trips.attach": [OWNER, ADMIN, OPS, SUPERVISOR],
 
   // --- Incidentes, ruta y ayudas de despacho ---
-  "tenant.incidents.report": [OWNER, ADMIN, OPS, DISPATCH, SAFETY, DRIVER],
-  "tenant.incidents.followUp": [OWNER, ADMIN, OPS, DISPATCH],
-  "tenant.routes.manage": [OWNER, ADMIN, OPS, DISPATCH],
-  "tenant.driverSuggestions.manage": [OWNER, ADMIN, OPS, DISPATCH],
+  "tenant.incidents.report": [OWNER, ADMIN, OPS, DISPATCH, SAFETY, DRIVER, SUPERVISOR, COMPLIANCE],
+  "tenant.incidents.followUp": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR],
+  // Publicar, corregir o descartar el mensaje para el cliente que otra persona dejó pendiente (ADR-077).
+  "tenant.incidents.reviewMessage": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR, SERVICE],
+  // Quién registra una incidencia y su mensaje sale al cliente sin revisión; el de los demás espera.
+  "tenant.incidents.publishMessage": [OWNER, ADMIN, OPS, DISPATCH, SAFETY, SUPERVISOR],
+  "tenant.routes.manage": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR],
+  "tenant.driverSuggestions.manage": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR],
   // Seguimiento para el cliente final (ADR-043): crear y revocar enlaces y avisar por correo a un tercero.
-  "tenant.tracking.manage": [OWNER, ADMIN, OPS, DISPATCH],
+  "tenant.tracking.manage": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR, SERVICE],
   // Posición del conductor al cambiar de estado (ADR-044): dato personal; solo mando operativo.
-  "tenant.driverPosition.view": [OWNER, ADMIN, OPS],
+  "tenant.driverPosition.view": [OWNER, ADMIN, OPS, SUPERVISOR],
   // Ubicación en vivo durante un viaje (ADR-073): dato personal. El despachador, pendiente del dueño.
-  "tenant.livePosition.view": [OWNER, ADMIN, OPS],
+  "tenant.livePosition.view": [OWNER, ADMIN, OPS, SUPERVISOR],
 
   // --- Clientes, flota, conductores y módulos ---
   // Catálogos base (clientes, flota, lugares, tipos de servicio; ADR-038).
-  "tenant.catalogs.view": [OWNER, ADMIN, OPS, DISPATCH, SAFETY],
-  "tenant.catalogs.manage": [OWNER, ADMIN, OPS],
+  "tenant.catalogs.view": OFFICE,
+  "tenant.catalogs.manage": [OWNER, ADMIN, OPS, SUPERVISOR],
+  // Fichas de cliente y sus contactos (sin sus accesos al portal).
+  "tenant.customers.manage": [OWNER, ADMIN, OPS, SUPERVISOR, SERVICE],
+  // Vehículos y equipos.
+  "tenant.fleet.manage": [OWNER, ADMIN, OPS, SUPERVISOR, MAINTENANCE],
   // Acceso de usuarios externos (portal del cliente): solo roles con MFA obligatorio.
   "tenant.customers.portal": [OWNER, ADMIN],
-  "tenant.drivers.view": [OWNER, ADMIN, OPS],
-  "tenant.drivers.manage": [OWNER, ADMIN, OPS],
-  "tenant.compliance.view": [OWNER, ADMIN, OPS, SAFETY],
-  "tenant.compliance.manage": [OWNER, ADMIN, SAFETY],
-  "tenant.compliance.verify": [OWNER, ADMIN, SAFETY],
-  "tenant.containers.view": [OWNER, ADMIN, OPS, DISPATCH, SAFETY],
-  "tenant.containers.manage": [OWNER, ADMIN, OPS, DISPATCH],
-  "tenant.hazmat.view": [OWNER, ADMIN, OPS, DISPATCH, SAFETY],
-  "tenant.hazmat.manage": [OWNER, ADMIN, OPS, SAFETY],
+  "tenant.drivers.view": [OWNER, ADMIN, OPS, SUPERVISOR, COMPLIANCE, AUDITOR],
+  "tenant.drivers.manage": [OWNER, ADMIN, OPS, SUPERVISOR],
+  "tenant.compliance.view": [OWNER, ADMIN, OPS, SAFETY, SUPERVISOR, COMPLIANCE, AUDITOR],
+  "tenant.compliance.manage": [OWNER, ADMIN, SAFETY, COMPLIANCE],
+  "tenant.compliance.verify": [OWNER, ADMIN, SAFETY, COMPLIANCE],
+  "tenant.containers.view": [OWNER, ADMIN, OPS, DISPATCH, SAFETY, SUPERVISOR, FINANCE, AUDITOR],
+  "tenant.containers.manage": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR],
+  // Agregar, cerrar y anular cargos de contenedor, sin tocar el contenedor.
+  "tenant.containers.charges": [OWNER, ADMIN, OPS, DISPATCH, SUPERVISOR, FINANCE],
+  "tenant.hazmat.view": [OWNER, ADMIN, OPS, DISPATCH, SAFETY, SUPERVISOR, COMPLIANCE, AUDITOR],
+  "tenant.hazmat.manage": [OWNER, ADMIN, OPS, SAFETY, SUPERVISOR, COMPLIANCE],
   // Aprobar el despacho de carga peligrosa: solo mando y seguridad.
   "tenant.hazmat.approve": [OWNER, ADMIN, SAFETY],
-  "tenant.maintenance.view": [OWNER, ADMIN, OPS, SAFETY],
-  "tenant.maintenance.manage": [OWNER, ADMIN, OPS],
+  "tenant.maintenance.view": [OWNER, ADMIN, OPS, SAFETY, SUPERVISOR, MAINTENANCE, AUDITOR],
+  "tenant.maintenance.manage": [OWNER, ADMIN, OPS, SUPERVISOR, MAINTENANCE],
   // El motivo de una excepción de despacho es interno.
-  "tenant.exceptions.view": [OWNER, ADMIN, OPS, SAFETY],
+  "tenant.exceptions.view": [OWNER, ADMIN, OPS, SAFETY, SUPERVISOR, COMPLIANCE, AUDITOR],
   "tenant.exceptions.approve": [OWNER, ADMIN, SAFETY],
   // Rentabilidad, costos, ingresos, tarifas y facturas: datos comerciales sensibles.
-  "tenant.finance.view": [OWNER, ADMIN],
-  "tenant.finance.manage": [OWNER, ADMIN],
+  "tenant.finance.view": [OWNER, ADMIN, FINANCE, AUDITOR],
+  "tenant.finance.manage": [OWNER, ADMIN, FINANCE],
 
   // --- Inteligencia y feedback ---
-  "tenant.copilot.use": [OWNER, ADMIN, OPS],
+  "tenant.copilot.use": [OWNER, ADMIN, OPS, SUPERVISOR],
   "tenant.copilot.summarizeFeedback": [OWNER, ADMIN],
-  "tenant.insights.view": [OWNER, ADMIN, OPS],
-  "tenant.recommendations.view": [OWNER, ADMIN, OPS],
-  "tenant.recommendations.manage": [OWNER, ADMIN, OPS],
+  "tenant.insights.view": [OWNER, ADMIN, OPS, SUPERVISOR],
+  "tenant.recommendations.view": [OWNER, ADMIN, OPS, SUPERVISOR],
+  "tenant.recommendations.manage": [OWNER, ADMIN, OPS, SUPERVISOR],
   // Encender o apagar el motor y generar recomendaciones.
   "tenant.ai.manage": [OWNER, ADMIN],
   // Permitir que un proveedor externo de IA reciba datos de la empresa.
   "tenant.ai.externalConsent": [OWNER],
-  "tenant.feedback.submit": [OWNER, ADMIN, OPS],
-  "tenant.feedback.view": [OWNER, ADMIN, OPS],
-  "tenant.feedback.manage": [OWNER, ADMIN, OPS],
+  "tenant.feedback.submit": [OWNER, ADMIN, OPS, SUPERVISOR],
+  "tenant.feedback.view": [OWNER, ADMIN, OPS, SUPERVISOR],
+  "tenant.feedback.manage": [OWNER, ADMIN, OPS, SUPERVISOR],
 } as const satisfies Record<string, readonly TenantRole[]>;
 
 export type TenantPermission = keyof typeof PERMISSION_MAP;
@@ -134,8 +156,11 @@ export function getPermissionsForRole(role: TenantRole): TenantPermission[] {
   return TENANT_PERMISSIONS.filter((permission) => hasPermission(role, permission));
 }
 
-/** Roles de tenant que deben tener MFA verificado para operar (propietario y administrador). */
-export const MFA_REQUIRED_TENANT_ROLES: readonly TenantRole[] = ["TENANT_OWNER", "TENANT_ADMIN"];
+/**
+ * Roles de tenant que deben tener MFA verificado para operar: propietario, administrador y los demás que ven las
+ * cifras de la empresa (finanzas y auditor).
+ */
+export const MFA_REQUIRED_TENANT_ROLES: readonly TenantRole[] = ["TENANT_OWNER", "TENANT_ADMIN", "FINANCE", "AUDITOR"];
 
 /**
  * Pantalla de inicio de cada rol dentro del tenant. Quien no tiene `tenant.view`

@@ -31,7 +31,7 @@ const LIMIT_FIELDS = [
   { name: "maxDrivers", label: "Conductores" },
   { name: "maxVehicles", label: "Vehículos" },
   { name: "maxCustomers", label: "Clientes" },
-  { name: "maxDocuments", label: "Documentos (solo aviso)" },
+  { name: "maxDocuments", label: "Documentos (frena fotos de oficina)" },
 ] as const;
 
 export default async function PlatformPlansPage() {
@@ -100,7 +100,7 @@ export default async function PlatformPlansPage() {
 
         <Card>
           <CardHeader
-            description="El cambio vale para todas las empresas del plan. Bajar un límite no borra ni desactiva nada: quien ya lo supera no puede agregar más. El de documentos solo avisa."
+            description="El cambio vale para todas las empresas del plan. Bajar un límite no borra ni desactiva nada: quien ya lo supera no puede agregar más. El de documentos solo frena las fotos que sube la oficina."
             icon={<Settings />}
             title="Editar límites"
           />

@@ -431,8 +431,15 @@ describe("assertWithinPlanLimit", () => {
     }
   });
 
-  it.each(["documents", "equipment", ""])(
-    "los documentos solo avisan: '%s' falla sin tocar la base de datos",
+  it("documentos: se puede llegar al tope, no pasarlo, sin eximir a nadie", async () => {
+    const at = (documents: number) =>
+      assertWithinPlanLimit(fakeDb({ isDemo: true, counts: { documents } }).tx, { tenantId: TENANT_ID, resource: "documents", adding: 1 });
+    await expect(at(249)).resolves.toBeUndefined();
+    await expect(at(250)).rejects.toMatchObject({ resource: "documents", max: 250, used: 250 });
+  });
+
+  it.each(["equipment", "constructor", ""])(
+    "un recurso sin tope de plan falla sin tocar la base de datos: '%s'",
     async (resource) => {
       const { tx, calls } = fakeDb();
       await expect(

@@ -5,6 +5,7 @@ import { parseForm } from "@/lib/catalog/form";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
+import { KG_MESSAGE, parseKg } from "@/lib/fleet/load";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -23,6 +24,7 @@ import { canTransitionContainer, dateStampForStatus } from "@/lib/containers/lif
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { chargeTime } from "@/lib/containers/clocks";
 import { parseContainerDates, parseFreeDays } from "@/lib/containers/dates";
+import { parseTenantLocal } from "@/lib/datetime";
 import type { ContainerStatus } from "@/generated/prisma";
 
 const OPERATION_TYPES = ["IMPORTACION", "EXPORTACION", "TRANSITO", "REEXPORTACION", "MOVIMIENTO_NACIONAL"] as const;
@@ -39,7 +41,46 @@ function parseDate(v?: string | null): Date | null {
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
 }
+const weight = (label: string) =>
+  z.string().trim().regex(/^\d{1,6}$/, `${label}: escriba los kilogramos como número entero.`).optional();
+
+/** Cita, límite de retiro, pesos, temperatura, consignatario y aduana. Todos opcionales. */
+const detailShape = {
+  appointmentAt: z.string().refine((value) => parseTenantLocal(value) !== null, "Revise la fecha y la hora de la cita.").optional(),
+  pickupDeadline: z.string().optional(),
+  weightKg: weight("Peso de la carga"),
+  tareKg: weight("Tara"),
+  vgmKg: weight("VGM"),
+  temperatureC: z
+    .string()
+    .trim()
+    .regex(/^-?\d{1,3}([.,]\d{1,2})?$/, "Temperatura: escriba un número, por ejemplo -18 o 4,5.")
+    .refine((value) => Math.abs(Number(value.replace(",", "."))) <= 100, "Temperatura: entre -100 y 100 °C.")
+    .optional(),
+  consignee: optionalText("el consignatario", 160),
+  customsAgent: optionalText("el agente de aduanas", 120),
+  customsOffice: optionalText("la oficina de aduanas", 120),
+  customsRegime: optionalText("el régimen aduanero", 80),
+};
+
+function detailData(fields: z.output<z.ZodObject<typeof detailShape>>) {
+  const number = (value?: string) => (value ? Number(value.replace(",", ".")) : null);
+  return {
+    appointmentAt: fields.appointmentAt ? parseTenantLocal(fields.appointmentAt) : null,
+    pickupDeadline: parseDate(fields.pickupDeadline),
+    weightKg: number(fields.weightKg),
+    tareKg: number(fields.tareKg),
+    vgmKg: number(fields.vgmKg),
+    temperatureC: number(fields.temperatureC),
+    consignee: fields.consignee ?? null,
+    customsAgent: fields.customsAgent ?? null,
+    customsOffice: fields.customsOffice ?? null,
+    customsRegime: fields.customsRegime ?? null,
+  };
+}
+
 const containerShape = {
+  ...detailShape,
   reference: requiredText("la referencia", 2, 80),
   operationType: choice(OPERATION_TYPES, "el tipo de operación"),
   size: z.enum(SIZES).default("S40"),
@@ -50,6 +91,7 @@ const containerShape = {
   booking: optionalText("el booking", 80),
   billOfLading: optionalText("el BL", 80),
   sealNumber: optionalText("el sello", 40),
+  grossWeightKg: z.string().trim().refine((value) => !value || parseKg(value) !== null, KG_MESSAGE).optional(),
   returnDeadline: z.string().optional(),
   notes: optionalText("las observaciones", 1000),
   customerAccountId: z.string().uuid("Seleccione un cliente de la lista.").optional(),
@@ -95,11 +137,13 @@ export async function createContainerAction(
           booking: parsed.booking ?? null,
           billOfLading: parsed.billOfLading ?? null,
           sealNumber: parsed.sealNumber ?? null,
+          grossWeightKg: parseKg(parsed.grossWeightKg),
           ...links.data,
           demurrageFreeDays: parseFreeDays(parsed.demurrageFreeDays ?? "") ?? null,
           detentionFreeDays: parseFreeDays(parsed.detentionFreeDays ?? "") ?? null,
           returnDeadline: parseDate(parsed.returnDeadline),
           notes: parsed.notes ?? null,
+          ...detailData(parsed),
           status: "SOLICITUD_RECIBIDA",
         },
       });
@@ -156,8 +200,10 @@ export async function updateContainerAction(
     booking: fields.booking ?? null,
     billOfLading: fields.billOfLading ?? null,
     sealNumber: fields.sealNumber ?? null,
+    grossWeightKg: parseKg(fields.grossWeightKg),
     returnDeadline: parseDate(returnDeadline),
     notes: fields.notes ?? null,
+    ...detailData(fields),
     ...links.data,
   };
   try {
@@ -309,9 +355,9 @@ export async function addContainerChargeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
   await requireModuleEnabled(tenant.id, "containers");
-  if (!hasPermission(membership.role, "tenant.containers.manage")) {
+  if (!hasPermission(membership.role, "tenant.containers.charges")) {
     return actionError("Su rol no puede registrar cargos.");
   }
   formData.set("containerId", toRecordId(formData.get("containerId")));
@@ -427,9 +473,9 @@ export async function closeContainerChargeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
   await requireModuleEnabled(tenant.id, "containers");
-  if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede cerrar cargos.");
+  if (!hasPermission(membership.role, "tenant.containers.charges")) return actionError("Su rol no puede cerrar cargos.");
 
   const chargeId = z.string().uuid().safeParse(formData.get("chargeId"));
   if (!chargeId.success) return actionError("Solicitud no válida.");
@@ -442,6 +488,7 @@ export async function closeContainerChargeAction(
     include: { container: true },
   });
   if (!charge) return actionError("El cargo no existe.");
+  if (isVoidedCharge(charge)) return actionError("El cargo está anulado.");
 
   const now = new Date();
   const computed = chargeTime(
@@ -481,7 +528,7 @@ export async function closeContainerChargeAction(
     }, tx);
     return true;
   });
-  if (!closed) return actionError("El cargo ya estaba cerrado.");
+  if (!closed) return actionError("El cargo ya estaba cerrado o anulado.");
 
   revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
   return actionOk("Cargo cerrado.");
@@ -517,6 +564,7 @@ export async function transferContainerChargeAction(
     include: { container: { select: { id: true, reference: true, tripId: true } } },
   });
   if (!charge) return actionError("El cargo no existe.");
+  if (isVoidedCharge(charge)) return actionError("El cargo está anulado.");
   if (charge.status !== "CERRADO") return actionError("Solo se pasa al viaje un cargo cerrado que no se haya pasado antes.");
   const amount = charge.actualAmount;
   if (!amount || Number(amount) <= 0) return actionError("El cargo no tiene monto que registrar.");
@@ -581,17 +629,17 @@ const voidSchema = z.object({
 });
 
 /**
- * Anula un cargo que todavía no está en las cuentas de un viaje. No se borra: queda cerrado en cero con el motivo
- * (no hay un estado propio en la base), y así no se puede pasar al viaje ni volver a cerrar.
+ * Anula un cargo que todavía no está en las cuentas de un viaje. No se borra: queda en estado «anulado», en cero y
+ * con el motivo, y así no se puede pasar al viaje, ni cerrar, ni volver a anular.
  */
 export async function voidContainerChargeAction(
   tenantSlug: string,
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
   await requireModuleEnabled(tenant.id, "containers");
-  if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede anular cargos.");
+  if (!hasPermission(membership.role, "tenant.containers.charges")) return actionError("Su rol no puede anular cargos.");
 
   formData.set("chargeId", toRecordId(formData.get("chargeId")));
   const form = parseForm(voidSchema, formData);
@@ -607,9 +655,9 @@ export async function voidContainerChargeAction(
 
   const voided = await db.$transaction(async (tx) => {
     const result = await tx.containerCharge.updateMany({
-      where: { id: charge.id, tenantId: tenant.id, status: { not: "CONCILIADO" } },
+      where: { id: charge.id, tenantId: tenant.id, status: { notIn: ["CONCILIADO", "ANULADO"] } },
       data: {
-        status: "CERRADO",
+        status: "ANULADO",
         actualAmount: "0",
         billable: false,
         endAt: charge.endAt ?? new Date(),
@@ -629,11 +677,11 @@ export async function voidContainerChargeAction(
         actualAmount: charge.actualAmount === null ? null : String(charge.actualAmount),
         billable: charge.billable,
       },
-      after: { status: "CERRADO", actualAmount: "0", reason },
+      after: { status: "ANULADO", actualAmount: "0", reason },
     }, tx);
     return true;
   });
-  if (!voided) return actionError(transferred);
+  if (!voided) return actionError("Ese cargo ya se pasó al viaje o se anuló. Recargue la página.");
 
   revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
   return actionOk("Cargo anulado.");

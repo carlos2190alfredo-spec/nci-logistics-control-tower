@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-28 — Producto completo sin servicios externos (rama `feat/producto-completo`)
+
+- ADR-086. Antes de fusionar: respaldo de Neon, `pnpm db:precheck` y `pnpm db:deploy` (tres migraciones:
+  `20261227020000`, `20261227030000`, `20261227040000`). Con aprobación del dueño.
+- Probado en local; no en la nube ni con teléfono y cámara reales.
+- Del dueño: escribir los textos legales, cargar las reglas de documentos, y decidir si el botón de demostración debe
+  existir en la nube (crea cuentas con contraseña compartida).
+- Al desplegar, las incidencias antiguas abiertas aparecerán vencidas y los correos nuevos seguirán apagados.
+
 ## 2026-12-27 — #63 y #62 en Production
 
 - Fusionado (`bbefe54`) y migrado en Neon con respaldo previo. No quedan migraciones pendientes.

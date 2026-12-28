@@ -63,8 +63,8 @@ describe("evaluateTenantAccess (AT-04)", () => {
     expect(tenantAccessRedirect("TENANT_INACTIVE", "acme", null)).toBe("/login");
   });
 
-  it("requires verified MFA for owner and admin, and only for them", () => {
-    expect([...MFA_REQUIRED_TENANT_ROLES].sort()).toEqual(["TENANT_ADMIN", "TENANT_OWNER"]);
+  it("requires verified MFA for owner and admin, and for none of the other previous roles", () => {
+    expect([...MFA_REQUIRED_TENANT_ROLES].sort()).toEqual(["AUDITOR", "FINANCE", "TENANT_ADMIN", "TENANT_OWNER"]);
     for (const role of ALL_ROLES) {
       const decision = evaluateTenantAccess({ ...base, role, mfaVerified: false });
       if (MFA_REQUIRED_TENANT_ROLES.includes(role)) {
@@ -109,7 +109,7 @@ describe("catalog and trip creation permissions (ADR-038)", () => {
 
   it("restricts catalog management to owner, admin and operations manager", () => {
     expect([...getRolesForPermission("tenant.catalogs.manage")].sort()).toEqual(
-      ["OPERATIONS_MANAGER", "TENANT_ADMIN", "TENANT_OWNER"].sort(),
+      ["OPERATIONS_MANAGER", "SUPERVISOR", "TENANT_ADMIN", "TENANT_OWNER"].sort(),
     );
     for (const role of ["DISPATCHER", "SAFETY_MANAGER", "DRIVER"] as const) {
       expect(hasPermission(role, "tenant.catalogs.manage"), role).toBe(false);
@@ -123,7 +123,10 @@ describe("catalog and trip creation permissions (ADR-038)", () => {
   });
 
   it("lets only the roles that already convert requests create trips", () => {
-    expect(getRolesForPermission("tenant.trips.create").sort()).toEqual(getRolesForPermission("tenant.requests.manage").sort());
+    // Atención al cliente confirma solicitudes, pero no crea viajes sueltos.
+    expect(getRolesForPermission("tenant.trips.create").sort()).toEqual(
+      getRolesForPermission("tenant.requests.manage").filter((role) => role !== "CUSTOMER_SERVICE").sort(),
+    );
     for (const role of ["TENANT_ADMIN", "SAFETY_MANAGER", "DRIVER"] as const) {
       expect(hasPermission(role, "tenant.trips.create"), role).toBe(false);
     }
@@ -144,7 +147,7 @@ describe("catalog and trip creation permissions (ADR-038)", () => {
 describe("seguimiento y posición del conductor (ADR-043, ADR-044)", () => {
   it("crear enlaces de seguimiento y avisar a un tercero es de los roles de despacho, nunca del conductor ni de seguridad", () => {
     expect([...getRolesForPermission("tenant.tracking.manage")].sort()).toEqual(
-      ["DISPATCHER", "OPERATIONS_MANAGER", "TENANT_ADMIN", "TENANT_OWNER"].sort(),
+      ["CUSTOMER_SERVICE", "DISPATCHER", "OPERATIONS_MANAGER", "SUPERVISOR", "TENANT_ADMIN", "TENANT_OWNER"].sort(),
     );
     for (const role of ["SAFETY_MANAGER", "DRIVER"] as const) {
       expect(hasPermission(role, "tenant.tracking.manage"), role).toBe(false);
@@ -153,7 +156,7 @@ describe("seguimiento y posición del conductor (ADR-043, ADR-044)", () => {
 
   it("la posición del conductor (dato personal) solo la ve el mando: ni despachadores, ni seguridad, ni conductores", () => {
     expect([...getRolesForPermission("tenant.driverPosition.view")].sort()).toEqual(
-      ["OPERATIONS_MANAGER", "TENANT_ADMIN", "TENANT_OWNER"].sort(),
+      ["OPERATIONS_MANAGER", "SUPERVISOR", "TENANT_ADMIN", "TENANT_OWNER"].sort(),
     );
     for (const role of ["DISPATCHER", "SAFETY_MANAGER", "DRIVER"] as const) {
       expect(hasPermission(role, "tenant.driverPosition.view"), role).toBe(false);
@@ -163,7 +166,7 @@ describe("seguimiento y posición del conductor (ADR-043, ADR-044)", () => {
 
 describe("tenant.livePosition.view (ADR-073)", () => {
   it("la ubicación en vivo (dato personal) solo la ve el mando: ni despachadores, ni seguridad, ni conductores", () => {
-    expect([...getRolesForPermission("tenant.livePosition.view")].sort()).toEqual(["OPERATIONS_MANAGER", "TENANT_ADMIN", "TENANT_OWNER"]);
+    expect([...getRolesForPermission("tenant.livePosition.view")].sort()).toEqual(["OPERATIONS_MANAGER", "SUPERVISOR", "TENANT_ADMIN", "TENANT_OWNER"]);
     for (const role of ["DISPATCHER", "SAFETY_MANAGER", "DRIVER"] as const) {
       expect(hasPermission(role, "tenant.livePosition.view"), role).toBe(false);
     }
@@ -172,7 +175,7 @@ describe("tenant.livePosition.view (ADR-073)", () => {
 
 describe("tenant.evidence.view (ADR-059)", () => {
   it("solo el mando operativo abre fotos y firma de la entrega", () => {
-    expect(getRolesForPermission("tenant.evidence.view").sort()).toEqual(["OPERATIONS_MANAGER", "TENANT_ADMIN", "TENANT_OWNER"]);
+    expect(getRolesForPermission("tenant.evidence.view").sort()).toEqual(["OPERATIONS_MANAGER", "SUPERVISOR", "TENANT_ADMIN", "TENANT_OWNER"]);
     // Quien aprueba o rechaza debe poder ver lo que revisa.
     for (const role of ["TENANT_OWNER", "OPERATIONS_MANAGER"] as const) expect(hasPermission(role, "tenant.evidence.view"), role).toBe(true);
   });

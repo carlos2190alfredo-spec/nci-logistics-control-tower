@@ -67,6 +67,21 @@ export function computeExpiry(input: {
   return { derived: "VIGENTE", daysUntilExpiry: days, crossedThreshold: null };
 }
 
+/** Los avisos con los que nace un documento; son los mismos que el valor por defecto de la base. */
+export const DEFAULT_ALERT_DAYS = [120, 90, 60, 30, 15, 7, 3];
+
+/**
+ * «30, 15, 7» → `[30, 15, 7]`, sin repetidos y de mayor a menor. Vacío: los avisos por defecto. `null` si hay algo que
+ * no sea un número de días (0 a 3650) o más de 12.
+ */
+export function parseAlertDays(text: string): number[] | null {
+  const parts = text.split(/[\s,;]+/).filter(Boolean);
+  if (parts.length === 0) return [...DEFAULT_ALERT_DAYS];
+  if (!parts.every((part) => /^\d{1,4}$/.test(part) && Number(part) <= 3650)) return null;
+  const days = [...new Set(parts.map(Number))].sort((a, b) => b - a);
+  return days.length <= 12 ? days : null;
+}
+
 /**
  * Estados terminales fijados manualmente que tienen prioridad sobre la
  * derivación por fechas (un documento rechazado sigue rechazado aunque su

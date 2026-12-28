@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { IsthmusRoute } from "@/components/brand/isthmus-route";
 import { siteOpenGraph, siteTwitter } from "@/components/brand/site";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { LoginForm } from "@/components/login-form";
 import { ForgetDriverView } from "@/components/offline/driver-view-snapshot";
 import { isLocalEnv } from "@/lib/app-env";
@@ -93,6 +94,7 @@ export default function LoginPage() {
           <p className="mt-5 text-center text-xs text-ink-muted">
             ¿Problemas para entrar? Contacte a su administrador de flota.
           </p>
+          <LegalLinks className="mt-2" />
         </div>
       </section>
     </main>

@@ -20,6 +20,7 @@ import {
   canTransitionHazmat,
   hazmatEditable,
   hazmatNeedsApproval,
+  hazmatRecords,
 } from "@/lib/hazmat/lifecycle";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { hazmatAllowsDispatch } from "@/lib/hazmat/readiness";
@@ -51,6 +52,8 @@ const createSchema = z.object({
   authorizedSchedule: optionalText("el horario autorizado", 120),
   contingencyPlanRef: optionalText("el plan de contingencia", 200),
   notes: optionalText("las observaciones", 1000),
+  lot: optionalText("el lote", 80),
+  emergencyContacts: optionalText("los contactos de emergencia", 500),
   customerAccountId: z.string().uuid("Seleccione un cliente de la lista.").optional(),
   tripReference: optionalText("la referencia del viaje", 40),
 });
@@ -101,6 +104,8 @@ export async function createHazmatShipmentAction(
           authorizedSchedule: parsed.authorizedSchedule ?? null,
           contingencyPlanRef: parsed.contingencyPlanRef ?? null,
           notes: parsed.notes ?? null,
+          lot: parsed.lot ?? null,
+          emergencyContacts: parsed.emergencyContacts ?? null,
           ...links.data,
           status: "ORDEN_RECIBIDA",
           complianceState: "NO_VERIFICADO",
@@ -339,6 +344,8 @@ const updateSchema = z.object({
   contingencyPlanRef: correction("el plan de contingencia"),
   loadPoint: correction("el punto de carga"),
   deliveryPoint: correction("el punto de entrega"),
+  lot: optionalText("el lote", 80),
+  emergencyContacts: optionalText("los contactos de emergencia", 500),
 });
 
 export async function updateHazmatShipmentAction(
@@ -376,6 +383,8 @@ export async function updateHazmatShipmentAction(
     contingencyPlanRef: parsed.contingencyPlanRef ?? null,
     loadPoint: parsed.loadPoint ?? null,
     deliveryPoint: parsed.deliveryPoint ?? null,
+    lot: parsed.lot ?? null,
+    emergencyContacts: parsed.emergencyContacts ?? null,
     ...links.data,
   };
   const before = { ...shipment, quantity: shipment.quantity === null ? null : String(shipment.quantity) };
@@ -417,4 +426,73 @@ export async function updateHazmatShipmentAction(
 
   revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
   return actionOk(withdraw ? "Orden actualizada. La aprobación se retiró: debe aprobarse de nuevo." : "Orden actualizada.");
+}
+
+// ---------------------------------------------------------------------------
+// Cantidades reales y lote, ya en ruta. No cambian lo aprobado: la aprobación se conserva.
+// ---------------------------------------------------------------------------
+const measured = z
+  .string()
+  .trim()
+  .regex(/^\d{1,11}(\.\d{1,3})?$/, "Escriba la cantidad como número, con hasta 3 decimales.")
+  .optional();
+
+const quantitiesSchema = z.object({
+  shipmentId: z.string().uuid(),
+  dispatchedQty: measured,
+  receivedQty: measured,
+  lot: optionalText("el lote", 80),
+});
+
+export async function recordHazmatQuantitiesAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.hazmat.manage");
+  await requireModuleEnabled(tenant.id, "hazmat");
+  formData.set("shipmentId", toRecordId(formData.get("shipmentId")));
+  const form = parseForm(quantitiesSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const parsed = form.data;
+
+  const db = getDb();
+  const shipment = await db.hazmatShipment.findFirst({ where: { id: parsed.shipmentId, tenantId: tenant.id } });
+  if (!shipment) return actionError("La orden no existe.");
+  const allowed = hazmatRecords(shipment.status);
+  if (!allowed.dispatched) return actionError("Las cantidades se anotan desde que sale la unidad y hasta cerrar el expediente.");
+  if (!allowed.received && parsed.receivedQty) {
+    return actionError("La cantidad recibida se anota cuando la unidad llega al destino.", {
+      fieldErrors: { receivedQty: "Todavía no ha llegado al destino." },
+    });
+  }
+
+  const data = {
+    dispatchedQty: parsed.dispatchedQty ?? null,
+    ...(allowed.received ? { receivedQty: parsed.receivedQty ?? null } : {}),
+    lot: parsed.lot ?? null,
+  };
+  const text = (value: unknown) => (value === null || value === undefined ? null : String(value));
+  const saved = await db.$transaction(async (tx) => {
+    const result = await tx.hazmatShipment.updateMany({
+      where: { id: shipment.id, tenantId: tenant.id, status: shipment.status },
+      data,
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "hazmat.quantities",
+      entity: "HazmatShipment",
+      entityId: shipment.id,
+      before: { dispatchedQty: text(shipment.dispatchedQty), receivedQty: text(shipment.receivedQty), lot: shipment.lot },
+      after: data,
+    }, tx);
+    return true;
+  });
+  if (!saved) return actionError("La orden cambió mientras la revisaba. Recargue la página.");
+
+  revalidatePath(`/t/${tenantSlug}/hazmat/${shipment.id}`);
+  return actionOk("Cantidades guardadas.");
 }

@@ -48,6 +48,18 @@ export async function listEquipment(tenantId: string, pg: PaginationParams, stat
   return paginatedResult(items, total, pg);
 }
 
+/** Tipos de vehículo que la empresa ya usa (para escribir igual la compatibilidad de un equipo). */
+export async function listVehicleTypes(tenantId: string): Promise<string[]> {
+  const rows = await getDb().vehicle.findMany({
+    where: { tenantId, status: { not: "INACTIVE" } },
+    distinct: ["type"],
+    select: { type: true },
+    orderBy: { type: "asc" },
+    take: 20,
+  });
+  return rows.map((row) => row.type);
+}
+
 /** Conteos de las pestañas (activos = no inactivos). */
 export async function countFleet(tenantId: string) {
   const db = getDb();

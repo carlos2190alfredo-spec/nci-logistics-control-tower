@@ -24,14 +24,10 @@ export function chargeEntry(type: ContainerChargeType, side: ChargeSide): { kind
   return side === "COBRO" ? { kind: "INGRESO", category: income } : { kind: "COSTO", category: cost };
 }
 
-/** La base no tiene un estado «anulado»: un cargo anulado queda cerrado en cero, con el motivo en las observaciones. */
+/** El motivo de la anulación se guarda al inicio de las observaciones, con este prefijo. */
 export const VOIDED_CHARGE_PREFIX = "Anulado: ";
 
-export function isVoidedCharge(charge: { status: string; actualAmount: unknown; notes: string | null }): boolean {
-  return (
-    charge.status === "CERRADO" &&
-    charge.actualAmount !== null &&
-    Number(charge.actualAmount) === 0 &&
-    (charge.notes?.startsWith(VOIDED_CHARGE_PREFIX) ?? false)
-  );
+/** Un cargo anulado nunca se cobra, ni se cierra, ni se vuelve a anular (ADR-086). */
+export function isVoidedCharge(charge: { status: string }): boolean {
+  return charge.status === "ANULADO";
 }

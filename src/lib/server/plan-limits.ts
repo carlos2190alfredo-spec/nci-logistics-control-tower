@@ -13,7 +13,8 @@ import { lockTenantForCreate, type Tx } from "@/lib/server/trip-creation";
  * - Se APLICAN (`assertWithinPlanLimit`): vehículos y clientes (altas, reactivaciones y CSV) y usuarios y conductores
  *   (altas, invitaciones y reactivaciones). De usuarios y conductores quedan eximidas las empresas de demostración y
  *   las que tienen la concesión `grant.users` / `grant.drivers` (`plan-features.ts`).
- * - Solo se AVISA: documentos. Nunca se bloquea una evidencia ni un comprobante de entrega.
+ * - Documentos (ADR-086): el tope frena SOLO lo que la oficina sube a mano (fotos de un viaje). Nunca se comprueba
+ *   para la evidencia del conductor, el comprobante de entrega ni los documentos de cumplimiento.
  * Equipos, lugares y tipos de servicio no tienen campo de plan: su tope fijo vive en `catalog/limits.ts`.
  */
 
@@ -26,9 +27,6 @@ export type PlanLimits = {
   maxCustomers: number;
   maxDocuments: number;
 };
-
-/** Recursos cuyo tope se hace cumplir. Los documentos solo avisan. */
-export type EnforcedPlanResource = Exclude<PlanResource, "documents">;
 
 /** Lo que necesita el mensaje al usuario; `PlanLimitError` lo cumple, así que se puede pasar tal cual. */
 export type PlanLimitDetails = {
@@ -217,12 +215,10 @@ function countPendingInvitations(db: PlanUsageDb, tenantId: string, ignoreEmail?
  */
 export async function assertWithinPlanLimit(
   tx: Tx,
-  input: { tenantId: string; resource: EnforcedPlanResource; adding: number; ignoreInvitationEmail?: string },
+  input: { tenantId: string; resource: PlanResource; adding: number; ignoreInvitationEmail?: string },
 ): Promise<void> {
   const { tenantId, resource, adding } = input;
-  if (!["vehicles", "customers", "users", "drivers"].includes(resource)) {
-    throw new RangeError("Los documentos solo avisan: no se aplica límite de plan.");
-  }
+  if (!Object.hasOwn(MAX_FIELD, resource)) throw new RangeError("Ese recurso no tiene límite de plan.");
   if (!Number.isInteger(adding) || adding < 0) throw new RangeError("La cantidad a agregar debe ser un entero no negativo.");
 
   await lockTenantForCreate(tx, tenantId);

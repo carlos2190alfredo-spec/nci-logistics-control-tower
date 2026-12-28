@@ -35,6 +35,7 @@ import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
 import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
+import { pendingSuggestion } from "@/lib/domain/driver-suggestion";
 import { linkPreviousDriverEvidence } from "@/lib/server/late-evidence";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
 import { signatureHasInk } from "@/lib/server/signature-ink";
@@ -57,6 +58,8 @@ import { clientIpFromHeaders } from "@/lib/server/http-security";
 import { enforceRateLimit, isRateLimited } from "@/lib/server/rate-limit";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
+import { mailCustomerAboutTrip, mailDriverAboutTrip } from "@/lib/server/party-mail";
+import { assignmentMails, type AssignmentBefore } from "@/lib/domain/party-mail";
 import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 import { generateProofOfDeliveryPdf } from "@/lib/server/pod-pdf";
 import {
@@ -359,6 +362,8 @@ const assignmentSchema = z.object({
   // reinterpretaba en la zona del servidor y desplazaba la hora en cada reasignacion).
   scheduledAt: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.string().min(10).optional()),
   notes: z.string().optional(),
+  /** Obligatorio si se asigna a alguien distinto del conductor sugerido. */
+  overrideReason: z.string().trim().max(1000).optional(),
 });
 
 export async function assignTripAction(
@@ -374,13 +379,17 @@ export async function assignTripAction(
     driverId: formData.get("driverId"),
     scheduledAt: formData.get("scheduledAt"),
     notes: formData.get("notes")?.toString(),
+    overrideReason: formData.get("overrideReason")?.toString(),
   });
   if (!parsedInput.success) return actionError("Seleccione vehículo y conductor (y equipo, si el servicio lo requiere) antes de asignar.");
   const parsed = parsedInput.data;
   const db = getDb();
   const trip = await db.trip.findFirst({
     where: { id: parsed.tripId, tenantId: tenant.id },
-    include: { serviceType: true },
+    include: {
+      serviceType: true,
+      driverRecommendations: { where: { tenantId: tenant.id, rank: 1 }, include: { driver: { select: { name: true } } } },
+    },
   });
   if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
 
@@ -402,6 +411,14 @@ export async function assignTripAction(
   ]);
   if (!vehicle || !driver || (parsed.equipmentId && !equipment)) {
     return actionError("Vehículo, equipo o conductor no encontrado en esta empresa.");
+  }
+  // Sugerencia sin resolver (ADR-086): cambiar de conductor hacia otra persona pide el motivo.
+  const suggestion = pendingSuggestion(trip.driverRecommendations ?? []);
+  const overrides = suggestion !== null && driver.id !== suggestion.driverId && driver.id !== trip.driverId;
+  if (overrides && (parsed.overrideReason?.length ?? 0) < 5) {
+    return actionError(
+      `La recomendación es ${suggestion.driver?.name ?? "otro conductor"}. Escriba el motivo para asignar a otra persona (mínimo 5 caracteres) o descarte la recomendación.`,
+    );
   }
   const now = new Date();
   const gates = await checkDispatchGates({
@@ -425,10 +442,10 @@ export async function assignTripAction(
     | { kind: "conflict"; reference: string; resource: string }
     | { kind: "unavailable"; names: string }
     | { kind: "maintenance"; codes: string }
-    | { kind: "ok"; updated: Trip; fromStatus: TripStatus };
+    | { kind: "ok"; updated: Trip; before: AssignmentBefore };
   const outcome: AssignOutcome = await db.$transaction(async (tx) => {
-    const locked = await tx.$queryRaw<{ status: TripStatus }[]>`
-      SELECT status FROM trips WHERE id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
+    const locked = await tx.$queryRaw<(AssignmentBefore & { status: TripStatus })[]>`
+      SELECT status, driver_id, vehicle_id, equipment_id, scheduled_at FROM trips WHERE id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
     const lockedStatus = locked[0]?.status ?? null;
     if (!lockedStatus || !ASSIGNABLE_TRIP_STATUSES.includes(lockedStatus)) return { kind: "stale", status: lockedStatus };
     const changed = await lockAndRecheckResources(tx, { tenantId: tenant.id, vehicle, equipment, driver, maintenanceExempt });
@@ -493,10 +510,27 @@ export async function assignTripAction(
       action: "trip.assign",
       entity: "Trip",
       entityId: trip.id,
-      before: trip,
+      before: { ...trip, driverRecommendations: undefined },
       after: updated,
     }, tx);
-    return { kind: "ok", updated, fromStatus: lockedStatus };
+    if (suggestion && (overrides || driver.id === suggestion.driverId)) {
+      const resolved = await tx.driverAssignmentRecommendation.updateMany({
+        where: { id: suggestion.id, tenantId: tenant.id, status: "GENERATED" },
+        data: overrides ? { status: "OVERRIDDEN", overrideReason: parsed.overrideReason } : { status: "ACCEPTED", acceptedAt: now },
+      });
+      if (resolved.count > 0) {
+        await audit({
+          tenantId: tenant.id,
+          actorId: user.id,
+          actorRole: membership.role,
+          action: overrides ? "driver.recommendation.overridden" : "driver.recommendation.accepted",
+          entity: "Trip",
+          entityId: trip.id,
+          after: { recommendedDriverId: suggestion.driverId, driverId: driver.id, ...(overrides ? { reason: parsed.overrideReason } : {}) },
+        }, tx);
+      }
+    }
+    return { kind: "ok", updated, before: locked[0]! };
   });
 
   if (outcome.kind === "stale") {
@@ -532,6 +566,14 @@ export async function assignTripAction(
     subject: `Asignación ${trip.reference}`,
     body: `Asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.`,
   });
+  const mails = assignmentMails(outcome.before, {
+    driverId: driver.id,
+    vehicleId: vehicle.id,
+    equipmentId: equipment?.id ?? null,
+    scheduledAt,
+  });
+  for (const mail of mails.drivers) await mailDriverAboutTrip({ tenantId: tenant.id, tripId: trip.id, ...mail });
+  if (mails.customerRescheduled) await mailCustomerAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "rescheduled" });
   // Layout: refresca todas las vistas del tenant (/trips, /requests, /driver, /portal...).
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
@@ -660,6 +702,10 @@ export async function transitionTripAction(
       subject: `${trip.reference}: ${customerVisibleStatus[nextStatus]}`,
       body: customerExceptionNote[nextStatus] ?? customerVisibleStatus[nextStatus],
     });
+  }
+  if (nextStatus === "CANCELLED") {
+    await mailCustomerAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "cancelled" });
+    await mailDriverAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "cancelled" });
   }
   // Correos de hito del seguimiento al cliente final (ADR-043): nunca lanza ni bloquea el cambio de estado.
   await notifyTrackingMilestone({ tenantId: tenant.id, tripId: trip.id, toStatus: nextStatus });
@@ -1107,6 +1153,7 @@ export async function approveProofAction(
     subject: `POD generado ${trip.reference}`,
     body: `La evidencia de ${trip.reference} fue aprobada y el POD está disponible.`,
   });
+  await mailCustomerAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "delivered" });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/portal`);
   return actionOk(`Evidencia aprobada. POD de ${trip.reference} disponible para el cliente.`);

@@ -57,7 +57,7 @@ import {
 } from "@/lib/ui/containers";
 import { chargeTime } from "@/lib/containers/clocks";
 import { eventDay } from "@/lib/datetime";
-import { formatEventDay } from "@/lib/utils";
+import { formatDate, formatEventDay } from "@/lib/utils";
 
 export const metadata = { title: "Contenedor" };
 
@@ -80,6 +80,7 @@ export default async function ContainerDetailPage({
   if (!container) notFound();
 
   const canManage = hasPermission(membership.role, "tenant.containers.manage");
+  const canCharge = hasPermission(membership.role, "tenant.containers.charges");
   const canTransfer = hasPermission(membership.role, "tenant.finance.manage") && (await isModuleEnabled(tenant.id, "finance"));
   const [linkedTrip, linkedCustomer, linkOptions] = await Promise.all([
     container.tripId
@@ -136,7 +137,18 @@ export default async function ContainerDetailPage({
                   ["Gate-in", container.gateInAt ? formatEventDay(container.gateInAt) : null],
                   ["Gate-out", container.gateOutAt ? formatEventDay(container.gateOutAt) : null],
                   ["Vacío devuelto", container.emptyReturnedAt ? formatEventDay(container.emptyReturnedAt) : null],
+                  ["Cita en terminal", container.appointmentAt ? formatDate(container.appointmentAt) : null],
+                  ["Retiro límite", container.pickupDeadline ? formatEventDay(container.pickupDeadline) : null],
                   ["Devolución límite", container.returnDeadline ? formatEventDay(container.returnDeadline) : null],
+                  ["Peso de la carga (kg)", container.weightKg],
+                  ["Tara (kg)", container.tareKg],
+                  ["Peso bruto (kg)", container.grossWeightKg],
+                  ["VGM (kg)", container.vgmKg],
+                  ["Temperatura (°C)", container.temperatureC],
+                  ["Consignatario", container.consignee],
+                  ["Agente de aduanas", container.customsAgent],
+                  ["Oficina de aduanas", container.customsOffice],
+                  ["Régimen aduanero", container.customsRegime],
                   ["Observaciones", container.notes],
                 ].map(([label, value]) => (
                   <div className="flex justify-between gap-2 border-b border-border py-1.5 sm:block sm:border-0" key={label}>
@@ -263,7 +275,7 @@ export default async function ContainerDetailPage({
                                   <span className="block">
                                     {time?.amount != null ? `${ch.currency} ${money(time.amount)} · ${time.chargeableDays} d (proyectado)` : "—"}
                                   </span>
-                                  {canManage ? (
+                                  {canCharge ? (
                                     <ServerForm action={closeContainerChargeAction.bind(null, tenantSlug)} className="mt-1 flex flex-wrap items-center gap-1.5">
                                       <input name="chargeId" type="hidden" value={ch.id} />
                                       <input
@@ -280,7 +292,9 @@ export default async function ContainerDetailPage({
                                   ) : null}
                                 </>
                               ) : isVoidedCharge(ch) ? (
-                                <span className="block text-muted-foreground">{`Anulado: ${ch.notes?.slice(VOIDED_CHARGE_PREFIX.length)}`}</span>
+                                <span className="block text-muted-foreground">
+                                  {ch.notes?.startsWith(VOIDED_CHARGE_PREFIX) ? ch.notes : "Anulado"}
+                                </span>
                               ) : (
                                 <>
                                   <span className="block">
@@ -313,7 +327,7 @@ export default async function ContainerDetailPage({
                                   ) : null}
                                 </>
                               )}
-                              {canManage && ch.status !== "CONCILIADO" && !isVoidedCharge(ch) ? (
+                              {canCharge && ch.status !== "CONCILIADO" && !isVoidedCharge(ch) ? (
                                 <ServerForm action={voidContainerChargeAction.bind(null, tenantSlug)} className="mt-1">
                                   <input name="chargeId" type="hidden" value={ch.id} />
                                   <ConfirmSubmit
@@ -344,7 +358,7 @@ export default async function ContainerDetailPage({
                   <EmptyState compact icon={<DollarSign />} title="Sin cargos registrados" />
                 )}
               </div>
-              {canManage ? (
+              {canCharge ? (
                 <Collapsible className="mt-4" icon={<Plus />} summary="Registrar cargo" tone="default">
                   <ServerForm action={addContainerChargeAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2">
                     <input name="containerId" type="hidden" value={container.id} />

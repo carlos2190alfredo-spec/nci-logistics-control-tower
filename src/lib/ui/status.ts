@@ -153,6 +153,12 @@ export const tenantRoleLabel: Record<TenantRole, string> = {
   DISPATCHER: "Despachador",
   SAFETY_MANAGER: "Gerente de seguridad",
   DRIVER: "Conductor",
+  COMPLIANCE: "Cumplimiento",
+  MAINTENANCE: "Mantenimiento",
+  FINANCE: "Finanzas",
+  CUSTOMER_SERVICE: "Servicio al cliente",
+  SUPERVISOR: "Supervisor",
+  AUDITOR: "Auditor",
 };
 
 export const customerRoleLabel: Record<CustomerRole, string> = {

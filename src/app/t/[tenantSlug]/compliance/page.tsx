@@ -1,5 +1,6 @@
-import { ShieldCheck, TriangleAlert, FileWarning, Pencil, Plus } from "lucide-react";
+import { ShieldCheck, TriangleAlert, FileWarning, ListChecks, Pencil, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
+import { CompliancePhotoForm } from "@/components/tenant/compliance-photo-form";
 import {
   Card,
   CardHeader,
@@ -27,7 +28,10 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { hasPlanFeature } from "@/lib/server/plan-features";
 import { getPlanUsage } from "@/lib/server/plan-limits";
 import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
-import { parsePagination } from "@/lib/pagination/parse";
+import { DEFAULT_ALERT_DAYS } from "@/lib/compliance/expiry";
+import { pageBounds, parsePagination } from "@/lib/pagination/parse";
+import { getMissingDocuments } from "@/lib/server/compliance-rules-data";
+import { lightWithMissing, missingReasonLabel } from "@/lib/compliance/rules";
 import {
   createComplianceDocumentAction,
   updateComplianceDocumentAction,
@@ -89,6 +93,13 @@ function DocumentFields({ doc }: { doc?: ComplianceDocument }) {
           </option>
         ))}
       </SelectField>
+      <Field
+        defaultValue={(doc?.alertDaysBefore ?? DEFAULT_ALERT_DAYS).join(", ")}
+        help="Días antes del vencimiento, separados por comas. El mayor marca desde cuándo sale como «Próximo a vencer»."
+        label="Avisar antes de vencer (días)"
+        name="alertDaysBefore"
+        required={false}
+      />
       <label className="flex items-center gap-2 self-end text-sm text-foreground">
         <input className="size-4 rounded border-border accent-primary" defaultChecked={doc?.blocksDispatch} name="blocksDispatch" type="checkbox" />
         Bloquea el despacho si vence
@@ -111,7 +122,7 @@ export default async function CompliancePage({
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.view");
   await requireModuleEnabled(tenant.id, "compliance");
   const pdfIncluded = await hasPlanFeature(tenant.id, "reports");
-  // Los documentos solo avisan al llegar al tope del plan (AUTZ-06): nunca se bloquea una carga.
+  // El tope de documentos del plan solo frena las fotos que sube la oficina (ADR-086); aquí no se bloquea nada.
   const planUsage = await getPlanUsage(getDb(), tenant.id);
 
   const canManage = hasPermission(membership.role, "tenant.compliance.manage");
@@ -129,6 +140,10 @@ export default async function CompliancePage({
       ? await getDb().complianceDocument.findFirst({ where: { id: query.editar, tenantId: tenant.id } })
       : null;
   const canVerify = hasPermission(membership.role, "tenant.compliance.verify");
+  // Lo que piden las reglas de la empresa y no está vigente (ADR-086). Las que bloquean van primero.
+  const missing = await getMissingDocuments(tenant.id);
+  const light = lightWithMissing(overview.light, missing);
+  const missingPage = pageBounds(missing.length, typeof query.faltantes === "string" ? Number.parseInt(query.faltantes, 10) || 1 : 1);
   const decisionsFor = (doc: (typeof overview.rows)[number]) => {
     if (doc.status === "REEMPLAZADO" || doc.status === "NO_APLICABLE") return [];
     const out: { value: string; label: string }[] = [];
@@ -152,7 +167,15 @@ export default async function CompliancePage({
       <div className="anim-page grid gap-6">
         <PageHeader
           actions={
-            pdfIncluded ? (
+            <>
+            <Link
+              className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+              href={`/t/${tenantSlug}/compliance/rules`}
+            >
+              <ListChecks aria-hidden className="size-4" />
+              Reglas de documentos
+            </Link>
+            {pdfIncluded ? (
               <a
                 className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
                 download
@@ -163,7 +186,8 @@ export default async function CompliancePage({
               </a>
             ) : (
               <span className="text-sm text-muted-foreground">Reporte PDF: no incluido en su plan</span>
-            )
+            )}
+            </>
           }
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
@@ -172,8 +196,8 @@ export default async function CompliancePage({
           description="Registro documental, vencimientos y habilitación operativa."
           meta={
             <StatusBadge
-              label={`Semáforo: ${complianceLightLabel[overview.light]}`}
-              tone={complianceLightTone[overview.light]}
+              label={`Semáforo: ${complianceLightLabel[light]}`}
+              tone={complianceLightTone[light]}
             />
           }
           title="Cumplimiento y documentos"
@@ -181,8 +205,9 @@ export default async function CompliancePage({
 
         {planUsage.usage.documents >= planUsage.plan.maxDocuments ? (
           <p className="text-sm text-warning-strong" data-testid="document-limit-warning">
-            Alcanzó el número de documentos de su plan ({planUsage.plan.maxDocuments}). Puede seguir cargando documentos; para
-            ampliar el plan, escriba a NCI Automation.
+            Alcanzó el número de documentos de su plan ({planUsage.plan.maxDocuments}). Ya no se pueden adjuntar fotos de
+            oficina a los viajes. Los documentos de cumplimiento, las fotos del conductor y los comprobantes de entrega se
+            siguen guardando. Para ampliar el plan, escriba a NCI Automation.
           </p>
         ) : null}
 
@@ -238,7 +263,7 @@ export default async function CompliancePage({
         {editing && editing.status !== "REEMPLAZADO" ? (
           <Card>
             <CardHeader
-              description="Un documento verificado vuelve a Pendiente al guardar cambios."
+              description="Un documento verificado vuelve a Pendiente al guardar cambios, salvo que solo cambie los días de aviso."
               icon={<Pencil />}
               title={`Editar: ${editing.name}`}
             />
@@ -258,6 +283,67 @@ export default async function CompliancePage({
                 </Link>
               </div>
             </ServerForm>
+            <div className="mt-4 border-t border-border pt-4" data-testid="compliance-photo">
+              {editing.fileAttachmentId ? (
+                <a className="mb-3 inline-block text-sm font-semibold text-primary hover:underline" href={`/api/t/${tenantSlug}/compliance/${editing.id}/photo`} rel="noreferrer" target="_blank">
+                  Ver la foto actual
+                </a>
+              ) : null}
+              <CompliancePhotoForm documentId={editing.id} hasPhoto={Boolean(editing.fileAttachmentId)} key={editing.id} tenantSlug={tenantSlug} />
+            </div>
+          </Card>
+        ) : null}
+
+        {missing.length ? (
+          <Card>
+            <CardHeader
+              description={`${missing.length} según las reglas de su empresa. Se quitan al registrar y verificar el documento.`}
+              icon={<TriangleAlert />}
+              title="Documentos que faltan"
+            />
+            <div className="mt-4 overflow-x-auto">
+              <DataTable caption="Documentos exigidos que faltan">
+                <TableHead>
+                  <tr>
+                    <TableHeaderCell>Entidad</TableHeaderCell>
+                    <TableHeaderCell>Documento exigido</TableHeaderCell>
+                    <TableHeaderCell>Situación</TableHeaderCell>
+                    <TableHeaderCell>Severidad</TableHeaderCell>
+                    <TableHeaderCell>Bloquea</TableHeaderCell>
+                  </tr>
+                </TableHead>
+                <TableBody>
+                  {missing.slice(missingPage.skip, missingPage.skip + missingPage.take).map(({ rule, unit, reason }) => (
+                    <TableRow data-testid="compliance-missing" key={`${rule.id}:${unit.code}`}>
+                      <TableCell>
+                        <span className="font-medium text-foreground">{complianceEntityLabel[unit.entityType]}</span>
+                        <span className="block text-xs text-muted-foreground">{unit.code}</span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="font-medium text-foreground">{rule.documentType}</span>
+                        <span className="block text-xs text-muted-foreground">{`Regla: ${rule.name}`}</span>
+                      </TableCell>
+                      <TableCell>{missingReasonLabel[reason]}</TableCell>
+                      <TableCell>
+                        <StatusBadge label={complianceSeverityLabel[rule.severity]} tone={complianceSeverityTone[rule.severity]} />
+                      </TableCell>
+                      <TableCell>{rule.blocks ? "Sí" : "No"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </DataTable>
+            </div>
+            <div className="mt-4">
+              <Pagination
+                buildUrl={(target) => `/t/${tenantSlug}/compliance?page=${overview.page}&faltantes=${target}`}
+                hasNext={missingPage.page < missingPage.pageCount}
+                hasPrev={missingPage.page > 1}
+                page={missingPage.page}
+                pageSize={missingPage.pageSize}
+                total={missing.length}
+                totalPages={missingPage.pageCount}
+              />
+            </div>
           </Card>
         ) : null}
 
@@ -295,6 +381,17 @@ export default async function CompliancePage({
                           >
                             Editar
                           </Link>
+                        ) : null}
+                        {doc.fileAttachmentId ? (
+                          <a
+                            aria-label={`Ver foto de ${doc.name}`}
+                            className="ml-2 text-xs font-semibold text-primary hover:underline"
+                            href={`/api/t/${tenantSlug}/compliance/${doc.id}/photo`}
+                            rel="noreferrer"
+                            target="_blank"
+                          >
+                            Ver foto
+                          </a>
                         ) : null}
                       </TableCell>
                       <TableCell>
@@ -405,7 +502,7 @@ export default async function CompliancePage({
                 <TableBody>
                   {exceptions.map((ex) => (
                     <TableRow key={ex.id}>
-                      <TableCell>{ex.gate === "COMPLIANCE" ? "Cumplimiento" : "Mantenimiento"}</TableCell>
+                      <TableCell>{{ COMPLIANCE: "Cumplimiento", MAINTENANCE: "Mantenimiento" }[ex.gate]}</TableCell>
                       <TableCell>{ex.scope === "TRIP" ? "Viaje" : "Activo"}</TableCell>
                       <TableCell className="font-mono text-xs">{ex.targetKey}</TableCell>
                       <TableCell numeric>{ex.expiresAt ? formatDateShort(ex.expiresAt) : "—"}</TableCell>

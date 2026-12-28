@@ -61,6 +61,18 @@ export function hazmatEditable(status: HazmatStatus): boolean {
   return step(status) >= 0 && step(status) < step(HAZMAT_DISPATCH_STATUS);
 }
 
+/**
+ * Cantidades reales: la despachada se anota desde que sale la unidad; la recibida, desde que llega al destino. Un
+ * expediente cerrado o una orden cancelada no admiten anotaciones.
+ */
+export function hazmatRecords(status: HazmatStatus): { dispatched: boolean; received: boolean } {
+  const open = !TERMINAL.has(status);
+  return {
+    dispatched: open && step(status) >= step(HAZMAT_DISPATCH_STATUS),
+    received: open && step(status) >= step("LLEGADA_DESTINO"),
+  };
+}
+
 export function nextHazmatStatuses(current: HazmatStatus): HazmatStatus[] {
   if (TERMINAL.has(current)) return [];
   const idx = HAZMAT_SEQUENCE.indexOf(current);

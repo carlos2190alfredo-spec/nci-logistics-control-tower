@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   requirePlatformRole: vi.fn(),
   requireRecentIdentity: vi.fn(),
+  hasPlanFeature: vi.fn(async () => true),
 }));
 const { db, audit, requirePlatformRole, requireRecentIdentity } = mocks;
 
@@ -27,6 +28,10 @@ vi.mock("@/lib/server/db", () => ({ getDb: () => mocks.db }));
 vi.mock("@/lib/server/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/server/modules", () => ({ requireModuleEnabled: vi.fn() }));
 vi.mock("@/lib/server/recent-identity", () => ({ requireRecentIdentity: mocks.requireRecentIdentity }));
+vi.mock("@/lib/server/plan-features", async (original) => ({
+  ...(await original<typeof import("@/lib/server/plan-features")>()),
+  hasPlanFeature: mocks.hasPlanFeature,
+}));
 vi.mock("@/lib/server/hazmat-data", () => ({ computeHazmatReadiness: vi.fn(async () => ({ state: "CUMPLE" })) }));
 vi.mock("@/lib/server/auth", () => {
   const session = async () => ({ user: { id: "user-1" }, tenant: { id: "tenant-1", name: "Acme" }, membership: { role: "TENANT_OWNER" } });
@@ -34,8 +39,13 @@ vi.mock("@/lib/server/auth", () => {
 });
 
 import { updateComplianceDocumentAction } from "@/lib/server/compliance-actions";
-import { updateContainerAction, voidContainerChargeAction } from "@/lib/server/container-actions";
-import { updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
+import {
+  closeContainerChargeAction,
+  transferContainerChargeAction,
+  updateContainerAction,
+  voidContainerChargeAction,
+} from "@/lib/server/container-actions";
+import { recordHazmatQuantitiesAction, updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
 import { updateMaintenanceOrderAction } from "@/lib/server/maintenance-actions";
 import { updatePlanLimitsAction } from "@/lib/server/plan-actions";
 import { updateBrandingAction } from "@/lib/server/settings-actions";
@@ -66,6 +76,12 @@ describe("marca de la empresa", () => {
       create: { tenantId: "tenant-1", ...saved },
     });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "tenant.branding.update", tenantId: "tenant-1" }), db);
+  });
+
+  it("sin marca propia en el plan no guarda", async () => {
+    mocks.hasPlanFeature.mockResolvedValueOnce(false);
+    await expect(updateBrandingAction("acme", idle, form(brand))).resolves.toMatchObject({ status: "error" });
+    expect(db.tenantBranding.upsert).not.toHaveBeenCalled();
   });
 
   it("sin marca previa no anota un «antes» nulo, que la base rechazaría", async () => {
@@ -122,6 +138,28 @@ describe("corregir un contenedor", () => {
     expect(db.container.updateMany).not.toHaveBeenCalled();
   });
 
+  it("guarda cita, límite de retiro, pesos, temperatura, consignatario y aduana", async () => {
+    const extra = {
+      appointmentAt: "2026-05-02T14:30", pickupDeadline: "2026-05-03", weightKg: "18000", tareKg: "2300", grossWeightKg: "20300",
+      vgmKg: "20310", temperatureC: "-18,5", consignee: "Importadora Sol", customsAgent: "Agente A", customsOffice: "Manzanillo", customsRegime: "Definitiva",
+    };
+    await expect(updateContainerAction("acme", idle, form({ ...fields, ...extra }))).resolves.toMatchObject({ status: "success" });
+    expect(db.container.updateMany.mock.calls[0]![0].data).toMatchObject({
+      appointmentAt: new Date("2026-05-02T19:30:00Z"), pickupDeadline: new Date("2026-05-03"), weightKg: 18000, tareKg: 2300,
+      grossWeightKg: 20300, vgmKg: 20310, temperatureC: -18.5, consignee: "Importadora Sol", customsRegime: "Definitiva",
+    });
+  });
+
+  it.each([
+    ["weightKg", "12,5"],
+    ["temperatureC", "500"],
+    ["appointmentAt", "mañana"],
+  ])("rechaza %s = %s", async (field, value) => {
+    const result = await updateContainerAction("acme", idle, form({ ...fields, [field]: value }));
+    expect(result).toMatchObject({ status: "error", fieldErrors: { [field]: expect.any(String) } });
+    expect(db.container.updateMany).not.toHaveBeenCalled();
+  });
+
   it("no toca un contenedor que no es de la empresa", async () => {
     db.container.findFirst.mockResolvedValue(null);
     await expect(updateContainerAction("acme", idle, form(fields))).resolves.toMatchObject({ status: "error" });
@@ -137,22 +175,34 @@ describe("anular un cargo de contenedor", () => {
     db.containerCharge.updateMany.mockResolvedValue({ count: 1 });
   });
 
-  it("lo deja cerrado en cero con el motivo, sin borrarlo", async () => {
+  it("lo deja anulado, en cero y con el motivo, sin borrarlo", async () => {
     await expect(voidIt()).resolves.toMatchObject({ status: "success" });
     expect(db.containerCharge.updateMany).toHaveBeenCalledWith({
-      where: { id: ID, tenantId: "tenant-1", status: { not: "CONCILIADO" } },
-      data: expect.objectContaining({ status: "CERRADO", actualAmount: "0", billable: false, notes: "Anulado: duplicado · patio" }),
+      where: { id: ID, tenantId: "tenant-1", status: { notIn: ["CONCILIADO", "ANULADO"] } },
+      data: expect.objectContaining({ status: "ANULADO", actualAmount: "0", billable: false, notes: "Anulado: duplicado · patio" }),
     });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "container.charge.void" }), db);
   });
 
   it.each([
     ["ya pasado a un viaje", { status: "CONCILIADO" }],
-    ["ya anulado", { actualAmount: "0", notes: "Anulado: error" }],
+    ["ya anulado", { status: "ANULADO", actualAmount: "0", notes: "Anulado: error" }],
   ])("no toca un cargo %s", async (_case, override) => {
     db.containerCharge.findFirst.mockResolvedValue({ ...charge, ...override });
     await expect(voidIt()).resolves.toMatchObject({ status: "error" });
     expect(db.containerCharge.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["cerrar", closeContainerChargeAction, {}],
+    ["cobrar", transferContainerChargeAction, { side: "COBRO", tripReference: "V-1" }],
+  ])("un cargo anulado no se puede %s", async (_case, action, extra) => {
+    db.containerCharge.findFirst.mockResolvedValue({ ...charge, status: "ANULADO", actualAmount: "0", currency: "USD" });
+    await expect(action("acme", idle, form({ chargeId: ID, ...extra }))).resolves.toEqual(
+      expect.objectContaining({ status: "error", message: "El cargo está anulado." }),
+    );
+    expect(db.containerCharge.updateMany).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
   });
 
   it("si se pasó al viaje mientras tanto, no lo anula ni lo anota", async () => {
@@ -183,6 +233,8 @@ describe("corregir una orden de carga peligrosa", () => {
     contingencyPlanRef: null,
     loadPoint: null,
     deliveryPoint: null,
+    lot: null,
+    emergencyContacts: null,
   };
   const same = { shipmentId: ID, productName: "Diesel", unNumber: "UN1202", hazardClass: "CLASE_3_LIQUIDOS_INFLAMABLES", quantity: "1000.000", unit: "galones" };
   beforeEach(() => {
@@ -190,6 +242,28 @@ describe("corregir una orden de carga peligrosa", () => {
     db.hazmatShipment.updateMany.mockResolvedValue({ count: 1 });
     db.customerAccount.findFirst.mockResolvedValue({ id: ID });
     db.trip.findFirst.mockResolvedValue({ id: OTHER, customerAccountId: ID });
+  });
+
+  it("en ruta anota lo despachado y el lote sin tocar la aprobación ni el estado", async () => {
+    db.hazmatShipment.findFirst.mockResolvedValue({ ...shipment, status: "EN_TRANSITO", dispatchedQty: null, receivedQty: null });
+    const result = await recordHazmatQuantitiesAction("acme", idle, form({ shipmentId: ID, dispatchedQty: "998.5", lot: "L-7" }));
+    expect(result).toMatchObject({ status: "success" });
+    expect(db.hazmatShipment.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, tenantId: "tenant-1", status: "EN_TRANSITO" },
+      data: { dispatchedQty: "998.5", lot: "L-7" },
+    });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "hazmat.quantities" }), db);
+  });
+
+  it.each([
+    ["antes de despachar", "PROGRAMADA", { dispatchedQty: "10" }],
+    ["lo recibido antes de llegar", "EN_TRANSITO", { receivedQty: "10" }],
+    ["con el expediente cerrado", "EXPEDIENTE_CERRADO", { dispatchedQty: "10" }],
+    ["una cantidad que no es número", "LLEGADA_DESTINO", { receivedQty: "diez" }],
+  ])("no anota cantidades %s", async (_case, status, extra) => {
+    db.hazmatShipment.findFirst.mockResolvedValue({ ...shipment, status, dispatchedQty: null, receivedQty: null });
+    await expect(recordHazmatQuantitiesAction("acme", idle, form({ shipmentId: ID, ...extra }))).resolves.toMatchObject({ status: "error" });
+    expect(db.hazmatShipment.updateMany).not.toHaveBeenCalled();
   });
 
   it("sin cambios no retira la aprobación", async () => {
@@ -240,6 +314,7 @@ describe("editar un documento de cumplimiento", () => {
     criticality: "MEDIA",
     blocksDispatch: true,
     notes: null,
+    alertDaysBefore: [3, 7, 15, 30, 60, 90, 120],
   };
   const same = {
     documentId: ID,
@@ -256,6 +331,13 @@ describe("editar un documento de cumplimiento", () => {
     db.complianceDocument.findFirst.mockResolvedValue(doc);
     db.complianceDocument.updateMany.mockResolvedValue({ count: 1 });
     db.driver.findFirst.mockResolvedValue({ code: "DR-1" });
+  });
+
+  it("cambiar solo los días de aviso no lo devuelve a Pendiente", async () => {
+    await expect(edit({ alertDaysBefore: "45, 10" })).resolves.toMatchObject({ status: "success" });
+    const { data } = db.complianceDocument.updateMany.mock.calls[0]![0];
+    expect(data.alertDaysBefore).toEqual([45, 10]);
+    expect(data.status).toBeUndefined();
   });
 
   it("uno verificado vuelve a Pendiente y pierde la firma", async () => {

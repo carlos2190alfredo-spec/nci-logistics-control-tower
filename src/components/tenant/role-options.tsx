@@ -12,6 +12,12 @@ export function RoleOptions() {
       <optgroup label="Avanzado">
         <option value="OPERATIONS_MANAGER">Gerente de operaciones</option>
         <option value="SAFETY_MANAGER">Gerente de seguridad</option>
+        <option value="SUPERVISOR">Supervisor</option>
+        <option value="FINANCE">Finanzas</option>
+        <option value="COMPLIANCE">Cumplimiento</option>
+        <option value="MAINTENANCE">Mantenimiento</option>
+        <option value="CUSTOMER_SERVICE">Servicio al cliente</option>
+        <option value="AUDITOR">Auditor</option>
       </optgroup>
     </>
   );
@@ -19,4 +25,4 @@ export function RoleOptions() {
 
 /** Texto de ayuda con lo que puede hacer cada perfil de uso diario. */
 export const ROLE_HELP =
-  "Despachador: crea y asigna viajes. Conductor: ejecuta sus viajes desde el móvil. Administrador: gestiona personas, catálogos y configuración. Los clientes entran desde su ficha en Clientes.";
+  "Despachador: crea y asigna viajes. Conductor: ejecuta sus viajes desde el móvil. Administrador: gestiona personas, catálogos y configuración. En «Avanzado» hay perfiles por área; Auditor solo consulta, y Finanzas y Auditor entran con verificación en dos pasos. Los clientes entran desde su ficha en Clientes.";

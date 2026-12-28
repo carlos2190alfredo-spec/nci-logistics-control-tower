@@ -14,7 +14,7 @@ import { isUniqueViolation } from "@/lib/server/db-errors";
 import { assertWithinPlanLimit, PlanLimitError } from "@/lib/server/plan-limits";
 
 /**
- * Clientes (ADR-038). Cada accion se autoriza sola (`tenant.catalogs.manage`), el tenant sale de la
+ * Clientes (ADR-038). Cada accion se autoriza sola (`tenant.customers.manage`), el tenant sale de la
  * ruta + sesion, y todo id recibido se busca con `{ id, tenantId }`. Nunca se borra: se desactiva.
  */
 
@@ -25,7 +25,7 @@ export async function createCustomerAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.customers.manage");
   const parsed = parseForm(customerInputSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const input = parsed.data;
@@ -77,7 +77,7 @@ export async function updateCustomerAction(
   formData: FormData,
 ): Promise<ActionResult> {
   customerId = toRecordId(customerId);
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.customers.manage");
   const parsed = parseForm(customerUpdateSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const input = parsed.data;
@@ -120,7 +120,7 @@ export async function updateCustomerAction(
  */
 export async function setCustomerActiveAction(tenantSlug: string, customerId: string, active: boolean): Promise<void> {
   customerId = toRecordId(customerId);
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.customers.manage");
   const base = `/t/${tenantSlug}/customers/${customerId}`;
   let notice: string;
 

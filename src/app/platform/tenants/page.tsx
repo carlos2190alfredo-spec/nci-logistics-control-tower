@@ -3,8 +3,10 @@ import Link from "next/link";
 import { ArrowRight, Building2, PlusCircle } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
+  ActionForm,
   Card,
   CardHeader,
+  ConfirmSubmit,
   DataTable,
   PageHeader,
   Pagination,
@@ -17,8 +19,11 @@ import {
   TableRow,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
+import { isLocalEnv } from "@/lib/app-env";
+import { DEMO_TENANT_SLUG } from "@/lib/demo-tenant";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { resetDemoTenantAction, seedDemoTenantAction } from "@/lib/server/demo-actions";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import {
@@ -63,6 +68,12 @@ export default async function TenantsPage({
   if (params.filters.subscription) {
     where.subscriptionStatus = params.filters.subscription as SubscriptionStatus;
   }
+
+  // Las acciones de demostración solo existen en el perfil local (F5, F8): fuera de él no se ofrece el botón.
+  const canManageDemo = isLocalEnv() && user.platformRole === "PLATFORM_SUPER_ADMIN";
+  const demo = canManageDemo
+    ? await db.tenant.findUnique({ where: { slug: DEMO_TENANT_SLUG }, select: { isDemo: true } })
+    : null;
 
   const [tenants, total] = await Promise.all([
     db.tenant.findMany({
@@ -135,6 +146,22 @@ export default async function TenantsPage({
             Crear empresa
           </Link>
         </div>
+
+        {canManageDemo && (!demo || demo.isDemo) ? (
+          <ActionForm action={demo ? resetDemoTenantAction : seedDemoTenantAction}>
+            <ConfirmSubmit
+              confirmLabel={demo ? "Sí, reiniciar" : "Sí, crear"}
+              label={demo ? "Reiniciar demostración" : "Crear demostración"}
+              message={
+                demo
+                  ? `¿Reiniciar la demostración /${DEMO_TENANT_SLUG}? Se borra todo lo que tiene y se vuelve a crear con los datos iniciales.`
+                  : `¿Crear la empresa de demostración /${DEMO_TENANT_SLUG} con datos ficticios y cuatro cuentas?`
+              }
+              triggerVariant="secondary"
+              variant={demo ? "danger" : "primary"}
+            />
+          </ActionForm>
+        ) : null}
 
         <Card>
           <CardHeader

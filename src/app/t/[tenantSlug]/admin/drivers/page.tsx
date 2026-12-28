@@ -66,6 +66,7 @@ export default async function TenantDriversPage({
     db.driver.count({ where }),
   ]);
 
+  const canManage = hasPermission(membership.role, "tenant.drivers.manage");
   const result = paginatedResult(drivers, total, pg);
   const basePath = `/t/${tenantSlug}/admin/drivers`;
 
@@ -97,13 +98,15 @@ export default async function TenantDriversPage({
             ]}
             placeholder="Buscar por nombre, código o licencia..."
           />
-          <Link className={buttonStyles({ variant: "primary" })} href={`${basePath}/new`}>
-            <PlusCircle aria-hidden className="size-4" />
-            Crear conductor
-          </Link>
+          {canManage ? (
+            <Link className={buttonStyles({ variant: "primary" })} href={`${basePath}/new`}>
+              <PlusCircle aria-hidden className="size-4" />
+              Crear conductor
+            </Link>
+          ) : null}
         </div>
 
-        <CsvImportPanel canImport={hasPermission(membership.role, "tenant.drivers.manage")} kind="drivers" tenantSlug={tenantSlug} />
+        <CsvImportPanel canImport={canManage} kind="drivers" tenantSlug={tenantSlug} />
 
         <Card>
           <CardHeader description="Conductores de la empresa con su estado y viajes." icon={<Truck />} title="Conductores" />
@@ -135,14 +138,16 @@ export default async function TenantDriversPage({
                     <TableCell>{d.user ? d.user.email : "—"}</TableCell>
                     <TableCell className="text-right" numeric>{d._count.trips}</TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${basePath}/${d.id}/edit`}>
-                          Editar
-                        </Link>
-                        <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${basePath}/${d.id}/schedule`}>
-                          Horario
-                        </Link>
-                      </div>
+                      {canManage ? (
+                        <div className="flex items-center gap-3">
+                          <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${basePath}/${d.id}/edit`}>
+                            Editar
+                          </Link>
+                          <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${basePath}/${d.id}/schedule`}>
+                            Horario
+                          </Link>
+                        </div>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}

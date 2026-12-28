@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAttentionItems, ATTENTION_LIMITS } from "@/lib/domain/attention";
+import { buildAttentionItems, ATTENTION_LIMITS, type AttentionContainer } from "@/lib/domain/attention";
 
 const NOW = new Date("2026-12-03T15:00:00Z");
 const inHours = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
@@ -94,5 +94,42 @@ describe("mensajes para el cliente por revisar (ADR-077)", () => {
       { kind: "message_to_review", path: "/incidents?ver=revisar", title: "1 mensaje para clientes por revisar" },
     ]);
     expect(buildAttentionItems({ trips: [], messagesToReview: 3 }, NOW)[0]?.title).toBe("3 mensajes para clientes por revisar");
+  });
+
+  it("contenedores: avisa el retiro o la devolución por vencer o vencidos, y nada si ya se hicieron", () => {
+    const day = (value: string) => new Date(`${value}T00:00:00Z`);
+    const container = (over: Partial<AttentionContainer> & { id: string }): AttentionContainer => ({
+      reference: over.id, status: "LIBERADO", pickupDeadline: null, returnDeadline: null, gateOutAt: null, emptyReturnedAt: null, ...over,
+    });
+    const items = buildAttentionItems({ trips: [], containers: [
+      container({ id: "vencido", pickupDeadline: day("2026-12-01") }),
+      container({ id: "cerca", status: "GATE_OUT", gateOutAt: day("2026-12-01"), pickupDeadline: day("2026-12-01"), returnDeadline: day("2026-12-05") }),
+      container({ id: "lejos", returnDeadline: day("2026-12-20") }),
+      container({ id: "retirado", status: "RETIRADO", pickupDeadline: day("2026-12-01") }),
+      container({ id: "devuelto", status: "VACIO_DEVUELTO", returnDeadline: day("2026-12-01") }),
+      container({ id: "cancelado", status: "CANCELADO", returnDeadline: day("2026-12-01") }),
+    ] }, NOW);
+    expect(items.map((i) => [i.title, i.severity, i.detail])).toEqual([
+      ["Retiro vencido · vencido", "critical", "Venció hace 2 días."],
+      ["Devolución por vencer · cerca", "warning", "Vence en 2 días."],
+    ]);
+  });
+
+  it("contenedores: a lo sumo tres filas y el resto resumido", () => {
+    const containers = [1, 2, 3, 4, 5].map((n) => ({
+      id: `c${n}`, reference: `CNT-${n}`, status: "LIBERADO" as const, pickupDeadline: new Date("2026-12-03T00:00:00Z"),
+      returnDeadline: null, gateOutAt: null, emptyReturnedAt: null,
+    }));
+    const items = buildAttentionItems({ trips: [], containers }, NOW);
+    expect(items).toHaveLength(4);
+    expect(items[3]!.title).toBe("2 contenedores más con fecha límite cercana");
+  });
+
+  it("una incidencia vencida sale una sola vez, como vencida, y las que sobran se resumen", () => {
+    const overdue = [1, 2, 3, 4, 5].map((n) => ({ id: `i${n}`, category: "Retraso", priority: n === 1 ? ("CRITICAL" as const) : ("MEDIUM" as const) }));
+    const items = buildAttentionItems({ trips: [], incidents: [{ ...overdue[0]!, status: "OPEN" }], overdueIncidents: overdue }, NOW);
+    expect(items.filter((item) => item.id === "incident:i1")).toEqual([expect.objectContaining({ kind: "incident_overdue", severity: "critical" })]);
+    expect(items).toHaveLength(ATTENTION_LIMITS.maxOverdueIncidents + 1);
+    expect(items.at(-1)).toMatchObject({ id: "incident:overdue-more", title: "2 incidencias vencidas más" });
   });
 });
