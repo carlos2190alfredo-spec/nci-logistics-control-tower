@@ -377,6 +377,12 @@ describe("roles por área: qué acciones aceptan", () => {
 });
 
 describe("plataforma", () => {
+  it("cambiar el estado de la suscripción: solo el super administrador", async () => {
+    const run = formed(() => import("@/lib/server/tenant-actions"), "changeSubscriptionStatusAction");
+    await expect(run()).rejects.toThrow("GUARD");
+    expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN"]]);
+  }, 30_000);
+
   it("publicar textos legales: solo el super administrador", async () => {
     const run = formed(() => import("@/lib/server/legal-actions"), "publishLegalDocumentAction");
     await expect(run()).rejects.toThrow("GUARD");

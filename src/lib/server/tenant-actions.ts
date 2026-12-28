@@ -3,14 +3,14 @@
 import { toRecordId } from "@/lib/ids";
 import { parseForm } from "@/lib/catalog/form";
 import { isUniqueViolation } from "@/lib/server/db-errors";
-import { actionError, type ActionResult, idleActionResult } from "@/lib/server/action-result";
+import { actionError, actionOk, type ActionResult, idleActionResult } from "@/lib/server/action-result";
 import { choice, optionalText, requiredEmail, requiredText } from "@/lib/server/form-schemas";
 import { newTenantModuleFeatureRows } from "@/lib/modules";
 import { ensureServiceTypeTemplates } from "@/lib/server/service-type-seed";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { TenantPlanCode, type TenantStatus } from "@/generated/prisma";
+import { SubscriptionStatus, TenantPlanCode, type TenantStatus } from "@/generated/prisma";
 import { resetUnclaimedAccount } from "@/lib/server/account-claim";
 import { planOwnerAccount } from "@/lib/server/account-claim-rules";
 import { audit } from "@/lib/server/audit";
@@ -280,6 +280,41 @@ export async function changeTenantStatusAction(_previous: ActionResult, formData
   revalidatePath("/platform/tenants");
   revalidatePath(`/platform/tenants/${tenantId}`);
   return idleActionResult;
+}
+
+/**
+ * Estado de la suscripción (ADR-086): es un registro comercial y NO corta el acceso por sí solo; para eso está
+ * «Suspender empresa» (`changeTenantStatusAction`).
+ */
+export async function changeSubscriptionStatusAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
+
+  const tenantId = toRecordId(formData.get("tenantId"));
+  const next = String(formData.get("subscriptionStatus") ?? "") as SubscriptionStatus;
+  if (!Object.values(SubscriptionStatus).includes(next)) return actionError("Seleccione el estado de la suscripción.");
+
+  const db = getDb();
+  const tenant = await db.tenant.findUnique({ where: { id: tenantId }, select: { id: true, subscriptionStatus: true } });
+  if (!tenant) return actionError("La empresa no existe.");
+  if (tenant.subscriptionStatus === next) return actionOk("No había cambios.");
+
+  await db.$transaction(async (tx) => {
+    await tx.tenant.update({ where: { id: tenant.id }, data: { subscriptionStatus: next } });
+    await audit({
+      actorId: user.id,
+      actorRole: user.platformRole,
+      action: "tenant.subscription_status",
+      entity: "Tenant",
+      entityId: tenant.id,
+      before: { subscriptionStatus: tenant.subscriptionStatus },
+      after: { subscriptionStatus: next },
+    }, tx);
+  });
+  revalidatePath("/platform/tenants");
+  revalidatePath(`/platform/tenants/${tenant.id}`);
+  return actionOk("Estado de la suscripción guardado.");
 }
 
 export async function changeTenantPlanAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {

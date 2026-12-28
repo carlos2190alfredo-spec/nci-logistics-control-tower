@@ -157,6 +157,7 @@ const ACTIONS: Record<string, string> = {
   "sync.action.payload_tampered": "Envío sin señal rechazado por alterado",
   "tenant.archive": "Empresa archivada",
   "tenant.change_plan": "Plan cambiado",
+  "tenant.subscription_status": "Estado de la suscripción cambiado",
   "tenant.create": "Empresa creada",
   "tenant.reactivate": "Empresa reactivada",
   "tenant.support_mail.update": "Correo de soporte cambiado",
