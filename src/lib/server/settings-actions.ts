@@ -129,6 +129,7 @@ export async function updateBrandingAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
+  if (!(await hasPlanFeature(tenant.id, "branding"))) return actionError(planFeatureMessage("branding"));
   const parsed = parseForm(brandingSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors });
 
@@ -173,6 +174,7 @@ export async function uploadTenantLogoAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
+  if (!(await hasPlanFeature(tenant.id, "branding"))) return actionError(planFeatureMessage("branding"));
   const file = formData.get("logo");
   if (!(file instanceof File) || (file.type !== "image/png" && file.type !== "image/jpeg")) {
     return actionError(LOGO_TYPES_MESSAGE, { fieldErrors: { logo: LOGO_TYPES_MESSAGE } });

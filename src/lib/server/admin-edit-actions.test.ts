@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   requirePlatformRole: vi.fn(),
   requireRecentIdentity: vi.fn(),
+  hasPlanFeature: vi.fn(async () => true),
 }));
 const { db, audit, requirePlatformRole, requireRecentIdentity } = mocks;
 
@@ -27,6 +28,10 @@ vi.mock("@/lib/server/db", () => ({ getDb: () => mocks.db }));
 vi.mock("@/lib/server/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/server/modules", () => ({ requireModuleEnabled: vi.fn() }));
 vi.mock("@/lib/server/recent-identity", () => ({ requireRecentIdentity: mocks.requireRecentIdentity }));
+vi.mock("@/lib/server/plan-features", async (original) => ({
+  ...(await original<typeof import("@/lib/server/plan-features")>()),
+  hasPlanFeature: mocks.hasPlanFeature,
+}));
 vi.mock("@/lib/server/hazmat-data", () => ({ computeHazmatReadiness: vi.fn(async () => ({ state: "CUMPLE" })) }));
 vi.mock("@/lib/server/auth", () => {
   const session = async () => ({ user: { id: "user-1" }, tenant: { id: "tenant-1", name: "Acme" }, membership: { role: "TENANT_OWNER" } });
@@ -71,6 +76,12 @@ describe("marca de la empresa", () => {
       create: { tenantId: "tenant-1", ...saved },
     });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "tenant.branding.update", tenantId: "tenant-1" }), db);
+  });
+
+  it("sin marca propia en el plan no guarda", async () => {
+    mocks.hasPlanFeature.mockResolvedValueOnce(false);
+    await expect(updateBrandingAction("acme", idle, form(brand))).resolves.toMatchObject({ status: "error" });
+    expect(db.tenantBranding.upsert).not.toHaveBeenCalled();
   });
 
   it("sin marca previa no anota un «antes» nulo, que la base rechazaría", async () => {

@@ -155,8 +155,6 @@ export default async function TenantDetailPage({
             <Card>
               <CardHeader icon={<Building2 />} title="Información general" />
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                <DItem label="País" value={tenant.country} />
-                <DItem label="Moneda" value={tenant.currency} />
                 <DItem label="Contacto" value={tenant.contactName || "—"} />
                 <DItem label="Correo contacto" value={tenant.contactEmail || "—"} />
                 <DItem label="Teléfono" value={tenant.contactPhone || "—"} />

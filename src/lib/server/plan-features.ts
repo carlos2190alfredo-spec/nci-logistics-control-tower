@@ -29,6 +29,7 @@ export const PLAN_FEATURES = [
   "containers",
   "hazmat",
   "tracking",
+  "branding",
 ] as const;
 
 export type PlanFeature = (typeof PLAN_FEATURES)[number];
@@ -47,6 +48,7 @@ export const PLAN_FEATURE_LABEL: Record<PlanFeature, string> = {
   containers: "Contenedores",
   hazmat: "Combustible y carga peligrosa",
   tracking: "Seguimiento y ubicación",
+  branding: "Marca propia y logotipo",
 };
 
 const GRANT_PREFIX = "grant.";
@@ -63,6 +65,7 @@ export type PlanRow = {
   driverAppEnabled: boolean;
   notificationsEnabled: boolean;
   reportsEnabled: boolean;
+  brandingEnabled: boolean;
 };
 
 const PLAN_COLUMN = {
@@ -70,6 +73,8 @@ const PLAN_COLUMN = {
   driver_app: "driverAppEnabled",
   notifications: "notificationsEnabled",
   reports: "reportsEnabled",
+  // Solo impide cambiar la marca: la ya guardada se sigue viendo (ADR-086).
+  branding: "brandingEnabled",
 } as const satisfies Partial<Record<PlanFeature, keyof PlanRow>>;
 
 /** Funciones sin columna en `tenant_plans`: lo que cada plan NO incluye (decisión del dueño del 2026-12-25). */
@@ -145,6 +150,7 @@ export async function readTenantPlan(tenantId: string, db: PlanAccessDb = getDb(
           driverAppEnabled: true,
           notificationsEnabled: true,
           reportsEnabled: true,
+          brandingEnabled: true,
         },
       },
       features: { select: { key: true, enabled: true } },

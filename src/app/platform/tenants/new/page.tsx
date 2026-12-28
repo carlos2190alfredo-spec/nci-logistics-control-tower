@@ -69,16 +69,12 @@ export default async function NewTenantPage() {
               </div>
             </fieldset>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <SelectField label="Plan" name="planCode">
-                <option value="STARTER">Starter</option>
-                <option value="PROFESSIONAL">Professional</option>
-                <option value="ENTERPRISE">Enterprise</option>
-                <option value="DEMO">Demo</option>
-              </SelectField>
-              <Field label="País" name="country" placeholder="PA" required={false} />
-              <Field label="Moneda" name="currency" placeholder="USD" required={false} />
-            </div>
+            <SelectField help="Se factura en USD y las fechas se muestran en hora de Panamá." label="Plan" name="planCode">
+              <option value="STARTER">Starter</option>
+              <option value="PROFESSIONAL">Professional</option>
+              <option value="ENTERPRISE">Enterprise</option>
+              <option value="DEMO">Demo</option>
+            </SelectField>
 
             <fieldset className="grid gap-4 rounded-lg border border-border p-4">
               <legend className="px-2 text-sm font-medium text-foreground">Contacto</legend>

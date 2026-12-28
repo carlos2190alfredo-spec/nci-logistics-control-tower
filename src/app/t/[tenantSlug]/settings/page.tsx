@@ -65,6 +65,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
   ];
   const atDocumentLimit = usage.documents >= fullTenant.plan.maxDocuments;
   const emailPrefs = readEmailPrefs(fullTenant.settings?.notificationPrefs);
+  const canBrand = access.has("branding");
 
   return (
     <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
@@ -93,46 +94,52 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
                         : "Sin logotipo se muestran las iniciales."}
                     </p>
                   </div>
-                  <ServerForm action={uploadTenantLogoAction.bind(null, tenantSlug)} className="grid gap-2" testId="logo-form">
-                    <Field
-                      accept="image/png,image/jpeg"
-                      help="PNG o JPG de hasta 3 MB. Se muestra en un cuadro pequeño: funciona mejor uno cuadrado."
-                      label="Logotipo"
-                      name="logo"
-                      type="file"
-                    />
-                    <SubmitButton variant="secondary">Subir logotipo</SubmitButton>
-                  </ServerForm>
+                  {canBrand ? (
+                    <ServerForm action={uploadTenantLogoAction.bind(null, tenantSlug)} className="grid gap-2" testId="logo-form">
+                      <Field
+                        accept="image/png,image/jpeg"
+                        help="PNG o JPG de hasta 3 MB. Se muestra en un cuadro pequeño: funciona mejor uno cuadrado."
+                        label="Logotipo"
+                        name="logo"
+                        type="file"
+                      />
+                      <SubmitButton variant="secondary">Subir logotipo</SubmitButton>
+                    </ServerForm>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{planFeatureMessage("branding")}</p>
+                  )}
                   {fullTenant.branding?.logoKey ? (
                     <ServerForm action={removeTenantLogoAction.bind(null, tenantSlug)} className="grid">
                       <SubmitButton variant="ghost">Quitar logotipo</SubmitButton>
                     </ServerForm>
                   ) : null}
                 </div>
-                <ServerForm action={updateBrandingAction.bind(null, tenantSlug)} className="grid gap-3" resetOnSuccess={false} testId="branding-form">
-                  <Field
-                    defaultValue={fullTenant.branding?.wordmark ?? tenant.name}
-                    help="Encabeza el portal de sus clientes y sus documentos PDF."
-                    label="Nombre visible"
-                    maxLength={60}
-                    name="wordmark"
-                  />
-                  <Field
-                    defaultValue={fullTenant.branding?.primary ?? "#0f2d46"}
-                    inputClassName="h-11 cursor-pointer p-1"
-                    label="Color principal"
-                    name="primary"
-                    type="color"
-                  />
-                  <p className="text-sm text-muted-foreground">Elija un color oscuro: lleva texto blanco encima y se usa como color de texto en los PDF.</p>
-                  <Field
-                    defaultValue={fullTenant.branding?.footerText ?? "Tecnología desarrollada por NCI Automation"}
-                    label="Pie de página del portal"
-                    maxLength={200}
-                    name="footerText"
-                  />
-                  <SubmitButton>Guardar marca</SubmitButton>
-                </ServerForm>
+                {canBrand ? (
+                  <ServerForm action={updateBrandingAction.bind(null, tenantSlug)} className="grid gap-3" resetOnSuccess={false} testId="branding-form">
+                    <Field
+                      defaultValue={fullTenant.branding?.wordmark ?? tenant.name}
+                      help="Encabeza el portal de sus clientes y sus documentos PDF."
+                      label="Nombre visible"
+                      maxLength={60}
+                      name="wordmark"
+                    />
+                    <Field
+                      defaultValue={fullTenant.branding?.primary ?? "#0f2d46"}
+                      inputClassName="h-11 cursor-pointer p-1"
+                      label="Color principal"
+                      name="primary"
+                      type="color"
+                    />
+                    <p className="text-sm text-muted-foreground">Elija un color oscuro: lleva texto blanco encima y se usa como color de texto en los PDF.</p>
+                    <Field
+                      defaultValue={fullTenant.branding?.footerText ?? "Tecnología desarrollada por NCI Automation"}
+                      label="Pie de página del portal"
+                      maxLength={200}
+                      name="footerText"
+                    />
+                    <SubmitButton>Guardar marca</SubmitButton>
+                  </ServerForm>
+                ) : null}
                 <ServerForm action={updateSupportMailAction.bind(null, tenantSlug)} className="grid gap-2" resetOnSuccess={false}>
                   <Field
                     defaultValue={isUnconfiguredSupportMail(fullTenant.branding?.supportMail) ? "" : fullTenant.branding?.supportMail}
