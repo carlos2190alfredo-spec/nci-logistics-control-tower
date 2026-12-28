@@ -30,6 +30,7 @@ vi.mock("@/lib/server/auth", async () => {
     return Promise.reject(new Error("GUARD"));
   };
   return {
+    requirePlatformRole: (roles: string[]) => guard(roles),
     requireTenantRole: (_slug: string, roles: string[]) => guard(roles),
     requireTenantPermission: (_slug: string, permission: Parameters<typeof getRolesForPermission>[0]) =>
       guard(getRolesForPermission(permission)),
@@ -323,6 +324,14 @@ describe.each([
 ])("quién entra: %s (O propietario, A administrador, M operaciones, D despacho, S seguridad, R conductor)", (_kind, entries) => {
   it.each(entries)("%s → %s", async (_name, expected, run) => {
     expect(await rolesOf(run)).toBe(expected);
+  }, 30_000);
+});
+
+describe("plataforma", () => {
+  it("publicar textos legales: solo el super administrador", async () => {
+    const run = formed(() => import("@/lib/server/legal-actions"), "publishLegalDocumentAction");
+    await expect(run()).rejects.toThrow("GUARD");
+    expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN"]]);
   }, 30_000);
 });
 

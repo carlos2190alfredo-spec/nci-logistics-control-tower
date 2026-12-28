@@ -9,6 +9,7 @@ import {
   Link2,
   MessageSquare,
   PlusCircle,
+  ScrollText,
   Settings,
 } from "lucide-react";
 
@@ -28,6 +29,7 @@ export function getPlatformNavGroups() {
         { label: "Empresas", href: "/platform/tenants", icon: <Building2 /> },
         { label: "Crear empresa", href: "/platform/tenants/new", icon: <PlusCircle /> },
         { label: "Planes", href: "/platform/plans", icon: <Settings /> },
+        { label: "Textos legales", href: "/platform/legal", icon: <ScrollText /> },
         { label: "Soporte auditado", href: "/platform#soporte", icon: <LifeBuoy /> },
       ],
     },
