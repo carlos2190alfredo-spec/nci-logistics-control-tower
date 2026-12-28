@@ -18,7 +18,7 @@ import { UploadRejectedError, validateUploadedFile } from "@/lib/server/storage"
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
-import { computeExpiry } from "@/lib/compliance/expiry";
+import { computeExpiry, parseAlertDays } from "@/lib/compliance/expiry";
 
 const ENTITY_TYPES = [
   "TENANT", "CLIENTE", "PROVEEDOR", "SUBCONTRATISTA", "CONDUCTOR", "VEHICULO",
@@ -41,6 +41,10 @@ const createSchema = z.object({
   criticality: z.enum(SEVERITIES).default("MEDIA"),
   blocksDispatch: z.boolean().default(false),
   notes: optionalText("las observaciones", 1000),
+  alertDaysBefore: z
+    .string()
+    .refine((text) => parseAlertDays(text) !== null, "Escriba los días de aviso como números separados por comas (máximo 12, de 0 a 3650).")
+    .optional(),
 });
 
 /**
@@ -107,6 +111,7 @@ export async function createComplianceDocumentAction(
         criticality: parsed.criticality,
         blocksDispatch: parsed.blocksDispatch,
         notes: parsed.notes ?? null,
+        alertDaysBefore: parseAlertDays(parsed.alertDaysBefore ?? "")!,
         status: "PENDIENTE",
       },
     });
@@ -131,7 +136,7 @@ const updateSchema = createSchema.extend({ documentId: z.string().uuid() });
 const VERIFIED_STATES: string[] = ["VIGENTE", "PROXIMO_A_VENCER", "VENCIDO"];
 
 /**
- * Corrige los datos de un documento. Uno verificado vuelve a «Pendiente»; uno rechazado o suspendido conserva su
+ * Corrige los datos de un documento. Uno verificado vuelve a «Pendiente» (salvo que solo cambien los días de aviso); uno rechazado o suspendido conserva su
  * estado, para que editar no levante un bloqueo.
  */
 export async function updateComplianceDocumentAction(
@@ -174,12 +179,16 @@ export async function updateComplianceDocumentAction(
     criticality: parsed.criticality,
     blocksDispatch: parsed.blocksDispatch,
     notes: parsed.notes ?? null,
+    alertDaysBefore: parseAlertDays(parsed.alertDaysBefore ?? "")!,
   };
-  const comparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
+  // Las listas (días de aviso) se comparan por contenido, sin importar el orden.
+  const comparable = (value: unknown) =>
+    value instanceof Date ? value.getTime() : Array.isArray(value) ? [...value].sort().join(",") : value;
   const changed = (Object.keys(data) as (keyof typeof data)[]).filter((key) => comparable(doc[key]) !== comparable(data[key]));
   if (changed.length === 0) return actionOk("No había cambios.");
 
-  const reverify = VERIFIED_STATES.includes(doc.status);
+  // Cambiar solo cuándo avisar no cambia lo que se verificó (y en «Pendiente» no saldría como «Próximo a vencer»).
+  const reverify = VERIFIED_STATES.includes(doc.status) && changed.some((key) => key !== "alertDaysBefore");
   // Un bloqueo solo se levanta con el documento renovado y verificado (ADR-064): editar no puede soltarlo, ni
   // cambiando la fecha, ni quitando la marca, ni pasándolo a otra unidad.
   const now = new Date();

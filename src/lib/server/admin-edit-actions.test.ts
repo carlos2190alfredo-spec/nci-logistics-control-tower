@@ -303,6 +303,7 @@ describe("editar un documento de cumplimiento", () => {
     criticality: "MEDIA",
     blocksDispatch: true,
     notes: null,
+    alertDaysBefore: [3, 7, 15, 30, 60, 90, 120],
   };
   const same = {
     documentId: ID,
@@ -319,6 +320,13 @@ describe("editar un documento de cumplimiento", () => {
     db.complianceDocument.findFirst.mockResolvedValue(doc);
     db.complianceDocument.updateMany.mockResolvedValue({ count: 1 });
     db.driver.findFirst.mockResolvedValue({ code: "DR-1" });
+  });
+
+  it("cambiar solo los días de aviso no lo devuelve a Pendiente", async () => {
+    await expect(edit({ alertDaysBefore: "45, 10" })).resolves.toMatchObject({ status: "success" });
+    const { data } = db.complianceDocument.updateMany.mock.calls[0]![0];
+    expect(data.alertDaysBefore).toEqual([45, 10]);
+    expect(data.status).toBeUndefined();
   });
 
   it("uno verificado vuelve a Pendiente y pierde la firma", async () => {

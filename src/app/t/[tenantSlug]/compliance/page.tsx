@@ -28,6 +28,7 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { hasPlanFeature } from "@/lib/server/plan-features";
 import { getPlanUsage } from "@/lib/server/plan-limits";
 import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
+import { DEFAULT_ALERT_DAYS } from "@/lib/compliance/expiry";
 import { pageBounds, parsePagination } from "@/lib/pagination/parse";
 import { getMissingDocuments } from "@/lib/server/compliance-rules-data";
 import { lightWithMissing, missingReasonLabel } from "@/lib/compliance/rules";
@@ -92,6 +93,13 @@ function DocumentFields({ doc }: { doc?: ComplianceDocument }) {
           </option>
         ))}
       </SelectField>
+      <Field
+        defaultValue={(doc?.alertDaysBefore ?? DEFAULT_ALERT_DAYS).join(", ")}
+        help="Días antes del vencimiento, separados por comas. El mayor marca desde cuándo sale como «Próximo a vencer»."
+        label="Avisar antes de vencer (días)"
+        name="alertDaysBefore"
+        required={false}
+      />
       <label className="flex items-center gap-2 self-end text-sm text-foreground">
         <input className="size-4 rounded border-border accent-primary" defaultChecked={doc?.blocksDispatch} name="blocksDispatch" type="checkbox" />
         Bloquea el despacho si vence
@@ -255,7 +263,7 @@ export default async function CompliancePage({
         {editing && editing.status !== "REEMPLAZADO" ? (
           <Card>
             <CardHeader
-              description="Un documento verificado vuelve a Pendiente al guardar cambios."
+              description="Un documento verificado vuelve a Pendiente al guardar cambios, salvo que solo cambie los días de aviso."
               icon={<Pencil />}
               title={`Editar: ${editing.name}`}
             />
