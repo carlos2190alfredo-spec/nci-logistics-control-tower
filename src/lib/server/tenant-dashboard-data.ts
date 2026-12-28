@@ -38,6 +38,23 @@ export async function getTenantRequests(viewer: TenantViewer) {
   });
 }
 
+/** Las que ya no esperan nada: rechazadas por operaciones o canceladas por el cliente. La más reciente primero. */
+export async function getTenantClosedRequestsPage(viewer: TenantViewer, requested: number) {
+  assertCanViewOperations(viewer);
+  const db = getDb();
+  const where = { tenantId: viewer.tenantId, status: { in: ["REJECTED", "CANCELLED"] as ("REJECTED" | "CANCELLED")[] } };
+  const total = await db.serviceRequest.count({ where });
+  const bounds = pageBounds(total, requested);
+  const requests = await db.serviceRequest.findMany({
+    where,
+    include: { customerAccount: true, serviceType: true },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    skip: bounds.skip,
+    take: bounds.take,
+  });
+  return { requests, total, page: bounds.page, pageCount: bounds.pageCount, pageSize: bounds.pageSize };
+}
+
 const TERMINAL_TRIP_STATUSES: TripStatus[] = ["CLOSED", "CANCELLED"];
 const OVERVIEW_TRIP_CARDS = 3;
 
