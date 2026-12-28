@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseForm } from "@/lib/catalog/form";
+import { readEmailPrefs } from "@/lib/domain/party-mail";
 import {
   actionError,
   actionOk,
@@ -12,6 +13,7 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requiredText } from "@/lib/server/form-schemas";
+import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 import { isValidSupportMail } from "@/lib/server/support-mail-rules";
 
 /** Correo al que llegan los avisos de operaciones y que el portal enseña como soporte (INT-11). */
@@ -58,6 +60,47 @@ export async function updateSupportMailAction(
   revalidatePath(`/t/${tenantSlug}/settings`);
   revalidatePath(`/t/${tenantSlug}/portal`);
   return actionOk("Correo de soporte guardado.");
+}
+
+/** «Enviar correos a clientes» y «a conductores». Apagados hasta que la empresa los encienda. */
+export async function updateEmailPrefsAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
+  if (!(await hasPlanFeature(tenant.id, "notifications"))) return actionError(planFeatureMessage("notifications"));
+  const next = {
+    emailCustomers: formData.get("emailCustomers") === "on",
+    emailDrivers: formData.get("emailDrivers") === "on",
+  };
+
+  await getDb().$transaction(async (tx) => {
+    const current = await tx.tenantSettings.findUnique({
+      where: { tenantId: tenant.id },
+      select: { notificationPrefs: true },
+    });
+    const stored = current?.notificationPrefs;
+    // Se conservan las demás preferencias que ya hubiera en el mismo campo.
+    const notificationPrefs = { ...(stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {}), ...next };
+    await tx.tenantSettings.upsert({
+      where: { tenantId: tenant.id },
+      update: { notificationPrefs },
+      create: { tenantId: tenant.id, notificationPrefs },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "tenant.email_prefs.update",
+      entity: "TenantSettings",
+      before: readEmailPrefs(stored),
+      after: next,
+    }, tx);
+  });
+
+  revalidatePath(`/t/${tenantSlug}/settings`);
+  return actionOk("Preferencias de correo guardadas.");
 }
 
 function hexColor(label: string) {

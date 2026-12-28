@@ -14,6 +14,10 @@ type NotificationInput = {
   subject: string;
   body: string;
   metadata?: Record<string, unknown>;
+  /** Versión HTML del correo (ya escapada, de `email-templates.ts`). No se guarda: el reintento manda el texto. */
+  html?: string;
+  /** Motivo que queda en la fila si no hay destinatario; por defecto, el del correo de soporte sin configurar. */
+  noRecipientMessage?: string;
 };
 
 /**
@@ -59,11 +63,11 @@ export async function sendLocalNotification(input: NotificationInput) {
   if (input.channel === "EMAIL" && isUnconfiguredSupportMail(input.recipient)) {
     // INT-11: la empresa no configuró su correo de operaciones. No se envía a una dirección de relleno: la fila queda
     // FAILED con el motivo y el log lo dice, en vez de perderse en silencio.
-    failure = { code: "NO_RECIPIENT", message: "La empresa no tiene configurado su correo de soporte." };
+    failure = { code: "NO_RECIPIENT", message: input.noRecipientMessage ?? "La empresa no tiene configurado su correo de soporte." };
     logger.warn("notification.no_recipient", { service: "notifications", tenantId: input.tenantId, outcome: "FAILED" });
   } else if (input.channel === "EMAIL") {
     const result = await trySendMail(
-      { to: input.recipient, subject: input.subject, text: input.body },
+      { to: input.recipient, subject: input.subject, text: input.body, ...(input.html ? { html: input.html } : {}) },
       {
         event: "notification.email_failed",
         component: "notifications",

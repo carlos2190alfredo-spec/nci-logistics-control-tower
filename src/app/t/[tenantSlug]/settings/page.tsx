@@ -1,15 +1,16 @@
 import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
-import { Gauge, Palette, ToggleRight } from "lucide-react";
+import { Gauge, Mail, Palette, ToggleRight } from "lucide-react";
 import { TenantShell } from "@/components/shell/tenant-shell";
-import { Badge, Card, CardHeader, Field, PageHeader, ServerForm, SubmitButton } from "@/components/ui";
-import { updateBrandingAction, updateSupportMailAction } from "@/lib/server/settings-actions";
+import { Badge, Card, CardHeader, CheckboxField, Field, PageHeader, ServerForm, SubmitButton } from "@/components/ui";
+import { readEmailPrefs } from "@/lib/domain/party-mail";
+import { updateBrandingAction, updateEmailPrefsAction, updateSupportMailAction } from "@/lib/server/settings-actions";
 import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { ModulesCard } from "@/components/tenant/modules-card";
 import { getDb } from "@/lib/server/db";
 import { OPTIONAL_MODULE_KEYS } from "@/lib/modules";
 import { isModuleLocked, resolveAvailableModules } from "@/lib/server/modules";
-import { PLAN_FEATURE_LABEL, PLAN_FEATURES, readTenantPlan } from "@/lib/server/plan-features";
+import { PLAN_FEATURE_LABEL, PLAN_FEATURES, planFeatureMessage, readTenantPlan } from "@/lib/server/plan-features";
 import { getPlanUsage } from "@/lib/server/plan-limits";
 import { cn } from "@/lib/utils";
 
@@ -57,6 +58,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
     ...(INTEGRATIONS_AVAILABLE ? [{ key: "integrations", label: "Integraciones", included: fullTenant.plan.integrationsEnabled }] : []),
   ];
   const atDocumentLimit = usage.documents >= fullTenant.plan.maxDocuments;
+  const emailPrefs = readEmailPrefs(fullTenant.settings?.notificationPrefs);
 
   return (
     <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
@@ -68,53 +70,84 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
         />
 
         <div className="grid items-start gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader
-              description="Colores y textos aplicados al portal de sus clientes."
-              icon={<Palette />}
-              title="Identidad visual"
-            />
-            <div className="mt-4 grid gap-3">
-              <ServerForm action={updateBrandingAction.bind(null, tenantSlug)} className="grid gap-3" resetOnSuccess={false} testId="branding-form">
-                <Field
-                  defaultValue={fullTenant.branding?.wordmark ?? tenant.name}
-                  help="Encabeza el portal de sus clientes y sus documentos PDF."
-                  label="Nombre visible"
-                  maxLength={60}
-                  name="wordmark"
-                />
-                <Field
-                  defaultValue={fullTenant.branding?.primary ?? "#0f2d46"}
-                  inputClassName="h-11 cursor-pointer p-1"
-                  label="Color principal"
-                  name="primary"
-                  type="color"
-                />
-                <p className="text-sm text-muted-foreground">Elija un color oscuro: lleva texto blanco encima y se usa como color de texto en los PDF.</p>
-                <Field
-                  defaultValue={fullTenant.branding?.footerText ?? "Tecnología desarrollada por NCI Automation"}
-                  label="Pie de página del portal"
-                  maxLength={200}
-                  name="footerText"
-                />
-                <SubmitButton>Guardar marca</SubmitButton>
-              </ServerForm>
-              <ServerForm action={updateSupportMailAction.bind(null, tenantSlug)} className="grid gap-2" resetOnSuccess={false}>
-                <Field
-                  defaultValue={isUnconfiguredSupportMail(fullTenant.branding?.supportMail) ? "" : fullTenant.branding?.supportMail}
-                  help="A este correo llegan los avisos de solicitudes, asignaciones y entregas, y es el contacto que ven sus clientes en el portal."
-                  label="Correo de soporte y operaciones"
-                  name="supportMail"
-                  placeholder="operaciones@suempresa.com"
-                  type="email"
-                />
-                {isUnconfiguredSupportMail(fullTenant.branding?.supportMail) ? (
-                  <p className="text-sm text-warning-strong">Aún no está configurado: sin él, los avisos por correo no se envían.</p>
-                ) : null}
-                <SubmitButton>Guardar correo</SubmitButton>
-              </ServerForm>
-            </div>
-          </Card>
+          <div className="grid gap-6">
+            <Card>
+              <CardHeader
+                description="Colores y textos aplicados al portal de sus clientes."
+                icon={<Palette />}
+                title="Identidad visual"
+              />
+              <div className="mt-4 grid gap-3">
+                <ServerForm action={updateBrandingAction.bind(null, tenantSlug)} className="grid gap-3" resetOnSuccess={false} testId="branding-form">
+                  <Field
+                    defaultValue={fullTenant.branding?.wordmark ?? tenant.name}
+                    help="Encabeza el portal de sus clientes y sus documentos PDF."
+                    label="Nombre visible"
+                    maxLength={60}
+                    name="wordmark"
+                  />
+                  <Field
+                    defaultValue={fullTenant.branding?.primary ?? "#0f2d46"}
+                    inputClassName="h-11 cursor-pointer p-1"
+                    label="Color principal"
+                    name="primary"
+                    type="color"
+                  />
+                  <p className="text-sm text-muted-foreground">Elija un color oscuro: lleva texto blanco encima y se usa como color de texto en los PDF.</p>
+                  <Field
+                    defaultValue={fullTenant.branding?.footerText ?? "Tecnología desarrollada por NCI Automation"}
+                    label="Pie de página del portal"
+                    maxLength={200}
+                    name="footerText"
+                  />
+                  <SubmitButton>Guardar marca</SubmitButton>
+                </ServerForm>
+                <ServerForm action={updateSupportMailAction.bind(null, tenantSlug)} className="grid gap-2" resetOnSuccess={false}>
+                  <Field
+                    defaultValue={isUnconfiguredSupportMail(fullTenant.branding?.supportMail) ? "" : fullTenant.branding?.supportMail}
+                    help="A este correo llegan los avisos de solicitudes, asignaciones y entregas, y es el contacto que ven sus clientes en el portal."
+                    label="Correo de soporte y operaciones"
+                    name="supportMail"
+                    placeholder="operaciones@suempresa.com"
+                    type="email"
+                  />
+                  {isUnconfiguredSupportMail(fullTenant.branding?.supportMail) ? (
+                    <p className="text-sm text-warning-strong">Aún no está configurado: sin él, los avisos por correo no se envían.</p>
+                  ) : null}
+                  <SubmitButton>Guardar correo</SubmitButton>
+                </ServerForm>
+              </div>
+            </Card>
+
+            <Card>
+              <CardHeader
+                description="Avisos por correo sobre solicitudes y viajes. Apagados mientras no los encienda."
+                icon={<Mail />}
+                title="Correos a clientes y conductores"
+              />
+              <div className="mt-4">
+                {access.has("notifications") ? (
+                  <ServerForm action={updateEmailPrefsAction.bind(null, tenantSlug)} className="grid gap-2" resetOnSuccess={false} testId="email-prefs-form">
+                    <CheckboxField
+                      defaultChecked={emailPrefs.emailCustomers}
+                      help="Solicitud confirmada, rechazada o con datos pendientes; viaje reprogramado o cancelado; comprobante de entrega disponible. Van al correo de contacto del cliente y a quien pidió el servicio en el portal."
+                      label="Enviar correos a clientes"
+                      name="emailCustomers"
+                    />
+                    <CheckboxField
+                      defaultChecked={emailPrefs.emailDrivers}
+                      help="Viaje asignado, reprogramado, retirado o cancelado. Van al usuario unido a cada conductor."
+                      label="Enviar correos a conductores"
+                      name="emailDrivers"
+                    />
+                    <SubmitButton>Guardar correos</SubmitButton>
+                  </ServerForm>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{planFeatureMessage("notifications")}</p>
+                )}
+              </div>
+            </Card>
+          </div>
 
           <div className="grid gap-6">
             <Card>

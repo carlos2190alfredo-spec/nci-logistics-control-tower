@@ -382,3 +382,28 @@ export function trackingMilestoneEmail(opts: {
   ].join("\n");
   return { subject, html, text };
 }
+
+/**
+ * Aviso de un cambio en una solicitud o un viaje, al cliente o al conductor. Sin enlaces y sin hora de llegada
+ * (ADR-058). Todo lo que llega aquí lo escribió una persona: se escapa.
+ */
+export function partyNoticeEmail(opts: {
+  tenantName: string;
+  headline: string;
+  paragraphs: string[];
+}): EmailContent {
+  const subject = `${toSingleLine(opts.headline)} — ${toSingleLine(opts.tenantName)}`;
+  const html = layout(`
+    <h1 style="margin:0 0 16px;font-size:22px;color:${TEXT_COLOR}">${h(opts.headline)}</h1>
+    ${opts.paragraphs.map((paragraph) => `<p style="margin:0 0 12px;font-size:15px;color:${TEXT_COLOR};line-height:1.6">${h(paragraph)}</p>`).join("")}
+    <p style="margin:16px 0 0;font-size:13px;color:${MUTED_COLOR}">${h(opts.tenantName)}</p>
+  `);
+  const text = [
+    toSingleLine(opts.headline),
+    ``,
+    ...opts.paragraphs.map(toSingleLine),
+    ``,
+    toSingleLine(opts.tenantName),
+  ].join("\n");
+  return { subject, html, text };
+}

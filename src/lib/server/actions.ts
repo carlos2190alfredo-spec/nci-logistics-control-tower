@@ -57,6 +57,8 @@ import { clientIpFromHeaders } from "@/lib/server/http-security";
 import { enforceRateLimit, isRateLimited } from "@/lib/server/rate-limit";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
+import { mailCustomerAboutTrip, mailDriverAboutTrip } from "@/lib/server/party-mail";
+import { assignmentMails, type AssignmentBefore } from "@/lib/domain/party-mail";
 import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 import { generateProofOfDeliveryPdf } from "@/lib/server/pod-pdf";
 import {
@@ -425,10 +427,10 @@ export async function assignTripAction(
     | { kind: "conflict"; reference: string; resource: string }
     | { kind: "unavailable"; names: string }
     | { kind: "maintenance"; codes: string }
-    | { kind: "ok"; updated: Trip; fromStatus: TripStatus };
+    | { kind: "ok"; updated: Trip; before: AssignmentBefore };
   const outcome: AssignOutcome = await db.$transaction(async (tx) => {
-    const locked = await tx.$queryRaw<{ status: TripStatus }[]>`
-      SELECT status FROM trips WHERE id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
+    const locked = await tx.$queryRaw<(AssignmentBefore & { status: TripStatus })[]>`
+      SELECT status, driver_id, vehicle_id, equipment_id, scheduled_at FROM trips WHERE id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
     const lockedStatus = locked[0]?.status ?? null;
     if (!lockedStatus || !ASSIGNABLE_TRIP_STATUSES.includes(lockedStatus)) return { kind: "stale", status: lockedStatus };
     const changed = await lockAndRecheckResources(tx, { tenantId: tenant.id, vehicle, equipment, driver, maintenanceExempt });
@@ -496,7 +498,7 @@ export async function assignTripAction(
       before: trip,
       after: updated,
     }, tx);
-    return { kind: "ok", updated, fromStatus: lockedStatus };
+    return { kind: "ok", updated, before: locked[0]! };
   });
 
   if (outcome.kind === "stale") {
@@ -532,6 +534,14 @@ export async function assignTripAction(
     subject: `Asignación ${trip.reference}`,
     body: `Asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.`,
   });
+  const mails = assignmentMails(outcome.before, {
+    driverId: driver.id,
+    vehicleId: vehicle.id,
+    equipmentId: equipment?.id ?? null,
+    scheduledAt,
+  });
+  for (const mail of mails.drivers) await mailDriverAboutTrip({ tenantId: tenant.id, tripId: trip.id, ...mail });
+  if (mails.customerRescheduled) await mailCustomerAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "rescheduled" });
   // Layout: refresca todas las vistas del tenant (/trips, /requests, /driver, /portal...).
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
@@ -660,6 +670,10 @@ export async function transitionTripAction(
       subject: `${trip.reference}: ${customerVisibleStatus[nextStatus]}`,
       body: customerExceptionNote[nextStatus] ?? customerVisibleStatus[nextStatus],
     });
+  }
+  if (nextStatus === "CANCELLED") {
+    await mailCustomerAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "cancelled" });
+    await mailDriverAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "cancelled" });
   }
   // Correos de hito del seguimiento al cliente final (ADR-043): nunca lanza ni bloquea el cambio de estado.
   await notifyTrackingMilestone({ tenantId: tenant.id, tripId: trip.id, toStatus: nextStatus });
@@ -1107,6 +1121,7 @@ export async function approveProofAction(
     subject: `POD generado ${trip.reference}`,
     body: `La evidencia de ${trip.reference} fue aprobada y el POD está disponible.`,
   });
+  await mailCustomerAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "delivered" });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/portal`);
   return actionOk(`Evidencia aprobada. POD de ${trip.reference} disponible para el cliente.`);
