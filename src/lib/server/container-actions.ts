@@ -442,6 +442,7 @@ export async function closeContainerChargeAction(
     include: { container: true },
   });
   if (!charge) return actionError("El cargo no existe.");
+  if (isVoidedCharge(charge)) return actionError("El cargo está anulado.");
 
   const now = new Date();
   const computed = chargeTime(
@@ -481,7 +482,7 @@ export async function closeContainerChargeAction(
     }, tx);
     return true;
   });
-  if (!closed) return actionError("El cargo ya estaba cerrado.");
+  if (!closed) return actionError("El cargo ya estaba cerrado o anulado.");
 
   revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
   return actionOk("Cargo cerrado.");
@@ -517,6 +518,7 @@ export async function transferContainerChargeAction(
     include: { container: { select: { id: true, reference: true, tripId: true } } },
   });
   if (!charge) return actionError("El cargo no existe.");
+  if (isVoidedCharge(charge)) return actionError("El cargo está anulado.");
   if (charge.status !== "CERRADO") return actionError("Solo se pasa al viaje un cargo cerrado que no se haya pasado antes.");
   const amount = charge.actualAmount;
   if (!amount || Number(amount) <= 0) return actionError("El cargo no tiene monto que registrar.");
@@ -581,8 +583,8 @@ const voidSchema = z.object({
 });
 
 /**
- * Anula un cargo que todavía no está en las cuentas de un viaje. No se borra: queda cerrado en cero con el motivo
- * (no hay un estado propio en la base), y así no se puede pasar al viaje ni volver a cerrar.
+ * Anula un cargo que todavía no está en las cuentas de un viaje. No se borra: queda en estado «anulado», en cero y
+ * con el motivo, y así no se puede pasar al viaje, ni cerrar, ni volver a anular.
  */
 export async function voidContainerChargeAction(
   tenantSlug: string,
@@ -607,9 +609,9 @@ export async function voidContainerChargeAction(
 
   const voided = await db.$transaction(async (tx) => {
     const result = await tx.containerCharge.updateMany({
-      where: { id: charge.id, tenantId: tenant.id, status: { not: "CONCILIADO" } },
+      where: { id: charge.id, tenantId: tenant.id, status: { notIn: ["CONCILIADO", "ANULADO"] } },
       data: {
-        status: "CERRADO",
+        status: "ANULADO",
         actualAmount: "0",
         billable: false,
         endAt: charge.endAt ?? new Date(),
@@ -629,11 +631,11 @@ export async function voidContainerChargeAction(
         actualAmount: charge.actualAmount === null ? null : String(charge.actualAmount),
         billable: charge.billable,
       },
-      after: { status: "CERRADO", actualAmount: "0", reason },
+      after: { status: "ANULADO", actualAmount: "0", reason },
     }, tx);
     return true;
   });
-  if (!voided) return actionError(transferred);
+  if (!voided) return actionError("Ese cargo ya se pasó al viaje o se anuló. Recargue la página.");
 
   revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
   return actionOk("Cargo anulado.");

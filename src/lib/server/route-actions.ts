@@ -2,6 +2,7 @@
 
 import { toRecordId } from "@/lib/ids";
 import { CORRECTABLE_TRIP_STATUSES } from "@/lib/domain/trip-correction";
+import { formatCoordinates } from "@/lib/domain/map-location";
 import { parseTripStops } from "@/lib/domain/trip-stops";
 import { actionError, actionOk, idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { revalidatePath } from "next/cache";
@@ -143,8 +144,9 @@ export async function calculateRouteEstimateAction(_previous: ActionResult, form
 }
 
 /**
- * Reemplaza las paradas del viaje por la lista recibida, solo antes de que salga. Las coordenadas y los horarios no se
- * piden en pantalla: se conservan de la parada que ya existía (las coordenadas, solo si la dirección no cambió).
+ * Reemplaza las paradas del viaje por la lista recibida, solo antes de que salga. Los horarios no se piden en pantalla:
+ * se conservan de la parada que ya existía. Las coordenadas salen de «Ubicación exacta» (ADR-086); las que ya estaban y
+ * no se tocaron solo se conservan si la dirección no cambió.
  */
 export async function saveTripStopsAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const tenantSlug = String(formData.get("tenantSlug") ?? "");
@@ -170,6 +172,14 @@ export async function saveTripStopsAction(_previous: ActionResult, formData: For
       // Cada parada se reutiliza una sola vez y conserva su id: la pantalla abierta la sigue reconociendo.
       if (previous) existing.delete(previous.id);
       const samePlace = previous?.addressText === stop.addressText ? previous : undefined;
+      // El campo vuelve con las coordenadas guardadas: si nadie lo tocó, no manda sobre una dirección nueva.
+      const untouched =
+        stop.point === undefined ||
+        (previous?.latitude != null && previous.longitude != null && stop.location === formatCoordinates(previous.latitude, previous.longitude));
+      const point = untouched
+        ? { latitude: samePlace?.latitude ?? null, longitude: samePlace?.longitude ?? null }
+        : { latitude: stop.point?.latitude ?? null, longitude: stop.point?.longitude ?? null };
+      const samePoint = point.latitude === samePlace?.latitude && point.longitude === samePlace?.longitude;
       return {
         ...(previous ? { id: previous.id } : {}),
         tenantId: tenant.id,
@@ -181,9 +191,8 @@ export async function saveTripStopsAction(_previous: ActionResult, formData: For
         contactName: stop.contactName,
         contactPhone: stop.contactPhone,
         instructions: stop.instructions,
-        latitude: samePlace?.latitude ?? null,
-        longitude: samePlace?.longitude ?? null,
-        placeId: samePlace?.placeId ?? null,
+        ...point,
+        placeId: samePoint ? (samePlace?.placeId ?? null) : null,
         plannedArrivalAt: previous?.plannedArrivalAt ?? null,
         plannedDepartureAt: previous?.plannedDepartureAt ?? null,
         timeWindowStart: previous?.timeWindowStart ?? null,

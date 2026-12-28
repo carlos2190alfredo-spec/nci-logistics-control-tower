@@ -88,6 +88,25 @@ describe("saveTripStopsAction", () => {
     expect(mocks.tx.tripRouteEstimate.updateMany).toHaveBeenCalledWith({ where: { tenantId: TENANT, tripId: TRIP }, data: { status: "STALE" } });
   });
 
+  it("interpreta la ubicación pegada; vacía la quita", async () => {
+    await save([{ type: "PICKUP", addressText: "Muelle 1", id: "s1", location: "https://www.google.com/maps/@8.95,-79.57,15z" }]);
+    expect(mocks.tx.tripStop.createMany.mock.calls[0]![0].data[0]).toMatchObject({ latitude: 8.95, longitude: -79.57 });
+    expect(mocks.tx.tripRouteEstimate.updateMany).toHaveBeenCalled();
+    await save([{ type: "PICKUP", addressText: "Muelle 1", id: "s1", location: "" }]);
+    expect(mocks.tx.tripStop.createMany.mock.calls[1]![0].data[0]).toMatchObject({ latitude: null, longitude: null });
+  });
+
+  it("las coordenadas que no se tocaron no pasan a una dirección nueva", async () => {
+    await save([{ type: "PICKUP", addressText: "Otro muelle", id: "s1", location: "9.3, -79.9" }]);
+    expect(mocks.tx.tripStop.createMany.mock.calls[0]![0].data[0]).toMatchObject({ latitude: null, longitude: null });
+  });
+
+  it("un enlace corto se rechaza con su explicación y no guarda nada", async () => {
+    const result = await save([{ type: "PICKUP", addressText: "Muelle 1", location: "https://maps.app.goo.gl/x" }]);
+    expect(result).toMatchObject({ status: "error", message: expect.stringContaining("Parada 1: los enlaces cortos") });
+    expect(mocks.db.$transaction).not.toHaveBeenCalled();
+  });
+
   it("una lista vacía quita las paradas; una que no llega o no se lee no toca nada", async () => {
     expect((await save([])).status).toBe("success");
     expect(mocks.tx.tripStop.createMany).not.toHaveBeenCalled();

@@ -30,6 +30,8 @@ vi.mock("@/lib/server/auth", async () => {
     return Promise.reject(new Error("GUARD"));
   };
   return {
+    // Cualquier miembro de la empresa (o usuario de su portal, que no tiene rol del equipo).
+    requireTenantAccess: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
     requireTenantRole: (_slug: string, roles: string[]) => guard(roles),
     requireTenantPermission: (_slug: string, permission: Parameters<typeof getRolesForPermission>[0]) =>
       guard(getRolesForPermission(permission)),
@@ -111,6 +113,7 @@ const PAGES: Entry[] = [
   ["/", "OAMDS", page(() => import("@/app/t/[tenantSlug]/page"))],
   ["/activity", "OAMDS", page(() => import("@/app/t/[tenantSlug]/activity/page"))],
   ["/compliance", "OAMS", page(() => import("@/app/t/[tenantSlug]/compliance/page"))],
+  ["/compliance/rules", "OAMS", page(() => import("@/app/t/[tenantSlug]/compliance/rules/page"))],
   ["/containers", "OAMDS", page(() => import("@/app/t/[tenantSlug]/containers/page"))],
   ["/containers/[id]", "OAMDS", page(() => import("@/app/t/[tenantSlug]/containers/[containerId]/page"), { containerId: ID })],
   ["/customers", "OAMDS", page(() => import("@/app/t/[tenantSlug]/customers/page"))],
@@ -167,6 +170,7 @@ const APIS: Entry[] = [
   ["driver/sync", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/sync/route"), "POST")],
   ["driver/live-location", "R", request(() => import("@/app/api/t/[tenantSlug]/driver/live-location/route"), "POST")],
   ["driver/pwa-telemetry", "R", request(() => import("@/app/api/t/[tenantSlug]/driver/pwa-telemetry/route"), "POST")],
+  ["branding/logo", "OAMDSR", request(() => import("@/app/api/t/[tenantSlug]/branding/logo/route"), "GET")],
 ];
 
 const trips = () => import("@/lib/server/actions");
@@ -174,6 +178,7 @@ const ai = () => import("@/lib/server/ai-actions");
 const billing = () => import("@/lib/server/billing-actions");
 const catalog = () => import("@/lib/server/catalog-actions");
 const compliance = () => import("@/lib/server/compliance-actions");
+const rules = () => import("@/lib/server/compliance-rule-actions");
 const containers = () => import("@/lib/server/container-actions");
 const copilot = () => import("@/lib/server/copilot-actions");
 const customers = () => import("@/lib/server/customer-actions");
@@ -252,6 +257,9 @@ const ACTIONS: Entry[] = [
   ["resendCustomerAccessAction", "OA", load(customerUsers, "resendCustomerAccessAction", "acme", ID)],
   ["createComplianceDocumentAction", "OAS", bound(compliance, "createComplianceDocumentAction")],
   ["verifyComplianceDocumentAction", "OAS", bound(compliance, "verifyComplianceDocumentAction")],
+  ["createComplianceRuleAction", "OAS", bound(rules, "createComplianceRuleAction")],
+  ["updateComplianceRuleAction", "OAS", bound(rules, "updateComplianceRuleAction")],
+  ["setComplianceRuleActiveAction", "OAS", bound(rules, "setComplianceRuleActiveAction")],
   ["approveComplianceExceptionAction", "OAS", bound(exceptions, "approveComplianceExceptionAction")],
   ["revokeComplianceExceptionAction", "OAS", bound(exceptions, "revokeComplianceExceptionAction")],
   ["createContainerAction", "OAMD", bound(containers, "createContainerAction")],
@@ -290,6 +298,8 @@ const ACTIONS: Entry[] = [
   // Administración y módulos.
   ["resendInvitation", "OA", load(invitations, "resendInvitation", "acme", ID)],
   ["updateBrandingAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateBrandingAction")],
+  ["uploadTenantLogoAction", "OA", bound(() => import("@/lib/server/settings-actions"), "uploadTenantLogoAction")],
+  ["removeTenantLogoAction", "OA", bound(() => import("@/lib/server/settings-actions"), "removeTenantLogoAction")],
   ["updateContainerAction", "OAMD", bound(containers, "updateContainerAction")],
   ["voidContainerChargeAction", "OAMD", bound(containers, "voidContainerChargeAction")],
   ["updateComplianceDocumentAction", "OAS", bound(() => import("@/lib/server/compliance-actions"), "updateComplianceDocumentAction")],

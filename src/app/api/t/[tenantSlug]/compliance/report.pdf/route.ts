@@ -8,6 +8,8 @@ import { clientIpFrom } from "@/lib/server/http-security";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
 import { audit } from "@/lib/server/audit";
 import { getComplianceOverview } from "@/lib/server/compliance-data";
+import { getMissingDocuments } from "@/lib/server/compliance-rules-data";
+import { lightWithMissing } from "@/lib/compliance/rules";
 import { generateCompliancePdf } from "@/lib/server/compliance-pdf";
 
 /**
@@ -38,14 +40,17 @@ export async function GET(
   }
 
   const db = getDb();
-  const [overview, tenantWithBranding] = await Promise.all([
+  const [overview, missing, tenantWithBranding] = await Promise.all([
     getComplianceOverview(tenant.id),
+    getMissingDocuments(tenant.id),
     db.tenant.findUniqueOrThrow({ where: { id: tenant.id }, include: { branding: true } }),
   ]);
 
+  const light = lightWithMissing(overview.light, missing);
   const pdf = await generateCompliancePdf({
     tenant: tenantWithBranding,
-    light: overview.light,
+    light,
+    missing: { total: missing.length, blocking: missing.filter(({ rule }) => rule.blocks).length },
     counts: overview.counts,
     blockingCount: overview.blockingCount,
     documents: overview.documents,
@@ -59,7 +64,7 @@ export async function GET(
     action: "compliance.report.pdf",
     entity: "Tenant",
     entityId: tenant.id,
-    after: { light: overview.light, blocking: overview.blockingCount, documents: overview.documents.length },
+    after: { light, blocking: overview.blockingCount, documents: overview.documents.length, missing: missing.length },
   });
 
   return new NextResponse(new Uint8Array(pdf), {

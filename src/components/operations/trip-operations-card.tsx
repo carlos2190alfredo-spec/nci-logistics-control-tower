@@ -9,6 +9,7 @@ import { IN_ROUTE_REASSIGNABLE_STATUSES, isInRouteReassignEvent, wasUploadedAfte
 import { ASSIGNABLE_TRIP_STATUSES, ETA_EDITABLE_TRIP_STATUSES, exceptionStatuses, nextStatuses } from "@/lib/domain/state-machine";
 import { TripExceptionFields } from "@/components/operations/trip-exception-fields";
 import { TripStopsForm } from "@/components/operations/trip-stops-form";
+import { formatCoordinates } from "@/lib/domain/map-location";
 import { TRIP_STOP_TYPE_LABEL } from "@/lib/domain/trip-stops";
 import { isOperationsPhotoKey, proofApprovalBlock } from "@/lib/domain/proof-evidence";
 import { TripPhotoForm } from "@/components/operations/trip-photo-form";
@@ -539,6 +540,7 @@ export function TripOperationsCard({
                   contactName: stop.contactName ?? "",
                   contactPhone: stop.contactPhone ?? "",
                   instructions: stop.instructions ?? "",
+                  location: stop.latitude != null && stop.longitude != null ? formatCoordinates(stop.latitude, stop.longitude) : "",
                 }))}
                 tenantSlug={tenantSlug}
                 tripId={trip.id}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNavigationLinks, type NavigationPlace } from "@/lib/domain/navigation-links";
+import { buildNavigationLinks, stopPlaces, type NavigationPlace } from "@/lib/domain/navigation-links";
 
 const place = (overrides: Partial<NavigationPlace> = {}): NavigationPlace => ({
   name: "Bodega Central",
@@ -15,6 +15,14 @@ describe("enlaces a Google Maps y Waze (ADR-057)", () => {
     expect(new URL(links!.googleMaps).searchParams.get("destination")).toBe("9.359,-79.901");
     expect(new URL(links!.waze).searchParams.get("ll")).toBe("9.359,-79.901");
     expect(new URL(links!.waze).searchParams.get("navigate")).toBe("yes");
+  });
+
+  it("una parada con coordenadas y la misma dirección gana al catálogo; sin coordenadas no lo tapa", () => {
+    const stops = [{ addressText: "Bodega Central", latitude: 9.1, longitude: -79.5 }];
+    const at = (list: typeof stops | { addressText: string; latitude: null; longitude: null }[]) =>
+      new URL(buildNavigationLinks("Bodega Central", [...stopPlaces(list), place()])!.waze).searchParams.get("ll");
+    expect(at(stops)).toBe("9.1,-79.5");
+    expect(at([{ addressText: "Bodega Central", latitude: null, longitude: null }])).toBe("9.359,-79.901");
   });
 
   it("sin coordenadas usa la dirección del lugar", () => {

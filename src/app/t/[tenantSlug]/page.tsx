@@ -34,6 +34,8 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { canReviewCustomerMessage } from "@/lib/domain/incident-followup";
 import { getTenantOverview, getTenantPendingMessageCount } from "@/lib/server/tenant-dashboard-data";
 import { getComplianceTotals } from "@/lib/server/compliance-data";
+import { getMissingDocuments } from "@/lib/server/compliance-rules-data";
+import { lightWithMissing } from "@/lib/compliance/rules";
 import { getContainerCounts } from "@/lib/server/container-data";
 import { getServicesDue } from "@/lib/server/maintenance-data";
 import { getHazmatCounts } from "@/lib/server/hazmat-data";
@@ -84,13 +86,16 @@ export default async function TenantControlTowerPage({
   const hasHazmat = enabledModules.includes("hazmat");
   // Servicios de flota por vencer: solo si el módulo está encendido y el rol puede abrir /maintenance (la fila enlaza allí).
   const hasServiceAlerts = enabledModules.includes("maintenance") && hasPermission(membership.role, "tenant.maintenance.view");
-  const [compliance, containers, hazmat, servicesDue] = await Promise.all([
+  const [compliance, containers, hazmat, servicesDue, missingDocuments] = await Promise.all([
     hasCompliance ? getComplianceTotals(tenant.id) : null,
     hasContainers ? getContainerCounts(tenant.id) : null,
     hasHazmat ? getHazmatCounts(tenant.id) : null,
     hasServiceAlerts ? getServicesDue(tenant.id) : null,
+    hasCompliance ? getMissingDocuments(tenant.id) : [],
   ]);
   const complianceAtRisk = compliance ? compliance.counts.VENCIDO + compliance.counts.PROXIMO_A_VENCER : 0;
+  const complianceLight = compliance ? lightWithMissing(compliance.light, missingDocuments) : "VERDE";
+  const missingBlocking = missingDocuments.filter(({ rule }) => rule.blocks).length;
 
   const messagesToReview = canReviewCustomerMessage(membership.role)
     ? await getTenantPendingMessageCount({ tenantId: tenant.id, role: membership.role })
@@ -190,19 +195,19 @@ export default async function TenantControlTowerPage({
           {compliance ? (
             <>
               <MetricCard
-                hint={`Semaforo: ${complianceLightLabel[compliance.light]}`}
+                hint={`Semaforo: ${complianceLightLabel[complianceLight]}`}
                 href={`${base}/compliance`}
                 icon={<ShieldCheck />}
                 label="Documentos por vencer/vencidos"
-                tone={complianceLightTone[compliance.light] === "danger" ? "danger" : complianceAtRisk > 0 ? "warning" : "success"}
+                tone={complianceLightTone[complianceLight] === "danger" ? "danger" : complianceAtRisk > 0 ? "warning" : "success"}
                 value={complianceAtRisk}
               />
               <MetricCard
-                hint={compliance.blockingCount > 0 ? "Bloquean despacho" : "Sin bloqueos"}
+                hint={compliance.blockingCount > 0 ? "Bloquean despacho" : missingBlocking > 0 ? `Faltan ${missingBlocking} exigidos que bloquean` : "Sin bloqueos"}
                 href={`${base}/compliance`}
                 icon={<TriangleAlert />}
                 label="Documentos que bloquean"
-                tone={compliance.blockingCount > 0 ? "danger" : "success"}
+                tone={compliance.blockingCount > 0 || missingBlocking > 0 ? "danger" : "success"}
                 value={compliance.blockingCount}
               />
             </>

@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button-styles";
-import { buildNavigationLinks, type NavigationPlace } from "@/lib/domain/navigation-links";
+import { buildNavigationLinks, stopPlaces, type NavigationPlace } from "@/lib/domain/navigation-links";
 
 /**
  * Botones para abrir la recogida o la entrega en Google Maps o Waze (ADR-057). Solo con el módulo
@@ -50,5 +50,32 @@ export function TripNavigationLinks({
         Estas rutas pueden no considerar las restricciones de su camión. Verifique alturas, pesos y vías permitidas.
       </p>
     </div>
+  );
+}
+
+/** Enlaces de una parada, solo si tiene coordenadas. */
+export function StopNavigationLinks({ stop }: { stop: { addressText: string; latitude: number | null; longitude: number | null } }) {
+  const places = stopPlaces([stop]);
+  const links = places.length ? buildNavigationLinks(stop.addressText, places) : null;
+  if (!links) return null;
+  return (
+    <span className="flex gap-4">
+      {[
+        { name: "Google Maps", href: links.googleMaps },
+        { name: "Waze", href: links.waze },
+      ].map((app) => (
+        <a
+          aria-label={`${app.name}: ${stop.addressText}`}
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline"
+          href={app.href}
+          key={app.name}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          {app.name}
+          <ExternalLink aria-hidden className="size-3.5" />
+        </a>
+      ))}
+    </span>
   );
 }

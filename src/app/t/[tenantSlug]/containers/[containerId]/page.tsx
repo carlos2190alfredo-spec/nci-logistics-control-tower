@@ -280,7 +280,9 @@ export default async function ContainerDetailPage({
                                   ) : null}
                                 </>
                               ) : isVoidedCharge(ch) ? (
-                                <span className="block text-muted-foreground">{`Anulado: ${ch.notes?.slice(VOIDED_CHARGE_PREFIX.length)}`}</span>
+                                <span className="block text-muted-foreground">
+                                  {ch.notes?.startsWith(VOIDED_CHARGE_PREFIX) ? ch.notes : "Anulado"}
+                                </span>
                               ) : (
                                 <>
                                   <span className="block">
