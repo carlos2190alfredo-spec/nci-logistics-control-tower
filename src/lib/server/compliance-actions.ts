@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { toRecordId } from "@/lib/ids";
 import { eventDay } from "@/lib/datetime";
 import { escapeLikePattern } from "@/lib/server/like";
@@ -11,6 +12,9 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
+import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
+import { UploadRejectedError, validateUploadedFile } from "@/lib/server/storage";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
@@ -299,4 +303,80 @@ export async function verifyComplianceDocumentAction(
 
   revalidatePath(`/t/${tenantSlug}/compliance`);
   return actionOk(DECISION_MESSAGE[decision]);
+}
+
+/**
+ * Foto del documento (licencia, póliza…). Pasa por la misma tubería que las demás fotos (cuarentena y reconstrucción
+ * de imágenes) y no cuenta para el tope de documentos del plan (ADR-086). Uno verificado vuelve a «Pendiente», como al
+ * editarlo: la verificación se hizo sin esta foto. La foto anterior no se borra; queda su id en la auditoría.
+ */
+export async function uploadCompliancePhotoAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.manage");
+  await requireModuleEnabled(tenant.id, "compliance");
+
+  const limit = await enforceRateLimit({ scope: "attachment.upload", key: `${tenant.id}:${user.id}`, limit: 20, windowSeconds: 60 });
+  if (!limit.allowed) return actionError("Demasiadas fotos seguidas. Espere un minuto e intente de nuevo.");
+
+  const db = getDb();
+  const doc = await db.complianceDocument.findFirst({
+    where: { id: toRecordId(formData.get("documentId")), tenantId: tenant.id },
+    select: { id: true, status: true, fileAttachmentId: true },
+  });
+  if (!doc) return actionError("El documento no existe.");
+  if (doc.status === "REEMPLAZADO") return actionError("Un documento reemplazado no se edita.");
+
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) return actionError("Elija una foto.");
+  // Los PDF no se admiten: aquí ni se reciben. El contenido real lo comprueba `validateUploadedFile`.
+  if (!file.type.startsWith("image/")) return actionError("Solo se pueden adjuntar fotos (JPG, PNG o WebP).");
+
+  let validated: Awaited<ReturnType<typeof validateUploadedFile>>;
+  try {
+    validated = await validateUploadedFile(file);
+  } catch (error) {
+    if (error instanceof UploadRejectedError) return actionError(error.message);
+    throw error;
+  }
+  const { filename, buffer, mimeType } = validated;
+  const result = await processUploadThroughPipeline({
+    tenantId: tenant.id,
+    uploadedById: user.id,
+    filename,
+    mimeType,
+    buffer,
+    targetKey: `tenants/${tenant.slug}/compliance/${doc.id}/${Date.now()}-${randomUUID().slice(0, 8)}-${filename}`,
+  });
+  if (result.verdict === "INFECTED") return actionError("El antivirus bloqueó el archivo. Tome otra foto.");
+
+  const reverify = VERIFIED_STATES.includes(doc.status);
+  const saved = await db.$transaction(async (tx) => {
+    const updated = await tx.complianceDocument.updateMany({
+      where: { id: doc.id, tenantId: tenant.id, status: doc.status, fileAttachmentId: doc.fileAttachmentId },
+      data: {
+        fileAttachmentId: result.fileAttachmentId,
+        ...(reverify ? { status: "PENDIENTE" as const, verifiedById: null, verifiedAt: null, validationSource: null } : {}),
+      },
+    });
+    if (updated.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "compliance.document.photo",
+      entity: "ComplianceDocument",
+      entityId: doc.id,
+      before: { status: doc.status, fileAttachmentId: doc.fileAttachmentId },
+      after: { status: reverify ? "PENDIENTE" : doc.status, fileAttachmentId: result.fileAttachmentId, filename, verdict: result.verdict },
+    }, tx);
+    return true;
+  });
+  if (!saved) return actionError("El documento cambió mientras subía la foto. Recargue la página.");
+
+  revalidatePath(`/t/${tenantSlug}`, "layout");
+  const received = result.objectKey ? "Foto adjuntada." : "Foto recibida: se podrá ver cuando termine la revisión de seguridad.";
+  return actionOk(reverify ? `${received} El documento vuelve a Pendiente: hay que verificarlo de nuevo.` : received);
 }

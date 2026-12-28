@@ -1,5 +1,6 @@
 import { ShieldCheck, TriangleAlert, FileWarning, ListChecks, Pencil, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
+import { CompliancePhotoForm } from "@/components/tenant/compliance-photo-form";
 import {
   Card,
   CardHeader,
@@ -274,6 +275,14 @@ export default async function CompliancePage({
                 </Link>
               </div>
             </ServerForm>
+            <div className="mt-4 border-t border-border pt-4" data-testid="compliance-photo">
+              {editing.fileAttachmentId ? (
+                <a className="mb-3 inline-block text-sm font-semibold text-primary hover:underline" href={`/api/t/${tenantSlug}/compliance/${editing.id}/photo`} rel="noreferrer" target="_blank">
+                  Ver la foto actual
+                </a>
+              ) : null}
+              <CompliancePhotoForm documentId={editing.id} hasPhoto={Boolean(editing.fileAttachmentId)} key={editing.id} tenantSlug={tenantSlug} />
+            </div>
           </Card>
         ) : null}
 
@@ -364,6 +373,17 @@ export default async function CompliancePage({
                           >
                             Editar
                           </Link>
+                        ) : null}
+                        {doc.fileAttachmentId ? (
+                          <a
+                            aria-label={`Ver foto de ${doc.name}`}
+                            className="ml-2 text-xs font-semibold text-primary hover:underline"
+                            href={`/api/t/${tenantSlug}/compliance/${doc.id}/photo`}
+                            rel="noreferrer"
+                            target="_blank"
+                          >
+                            Ver foto
+                          </a>
                         ) : null}
                       </TableCell>
                       <TableCell>

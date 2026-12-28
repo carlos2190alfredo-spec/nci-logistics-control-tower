@@ -21,6 +21,8 @@ const ACTIONS: Record<string, string> = {
   "auth.sessions.revoke_others": "Cerró las demás sesiones",
   "catalog.import": "Importación por archivo",
   "compliance.document.create": "Documento de cumplimiento registrado",
+  "compliance.document.photo": "Foto adjuntada a un documento de cumplimiento",
+  "compliance.document.photo_view": "Foto de un documento de cumplimiento consultada",
   "compliance.document.verify": "Documento de cumplimiento verificado",
   "compliance.exception.approve": "Excepción aprobada",
   "compliance.exception.revoke": "Excepción revocada",
