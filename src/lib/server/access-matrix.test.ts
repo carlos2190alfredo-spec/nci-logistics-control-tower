@@ -30,6 +30,8 @@ vi.mock("@/lib/server/auth", async () => {
     return Promise.reject(new Error("GUARD"));
   };
   return {
+    // Cualquier miembro de la empresa (o usuario de su portal, que no tiene rol del equipo).
+    requireTenantAccess: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
     requireTenantRole: (_slug: string, roles: string[]) => guard(roles),
     requireTenantPermission: (_slug: string, permission: Parameters<typeof getRolesForPermission>[0]) =>
       guard(getRolesForPermission(permission)),
@@ -168,6 +170,7 @@ const APIS: Entry[] = [
   ["driver/sync", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/sync/route"), "POST")],
   ["driver/live-location", "R", request(() => import("@/app/api/t/[tenantSlug]/driver/live-location/route"), "POST")],
   ["driver/pwa-telemetry", "R", request(() => import("@/app/api/t/[tenantSlug]/driver/pwa-telemetry/route"), "POST")],
+  ["branding/logo", "OAMDSR", request(() => import("@/app/api/t/[tenantSlug]/branding/logo/route"), "GET")],
 ];
 
 const trips = () => import("@/lib/server/actions");
@@ -295,6 +298,8 @@ const ACTIONS: Entry[] = [
   // Administración y módulos.
   ["resendInvitation", "OA", load(invitations, "resendInvitation", "acme", ID)],
   ["updateBrandingAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateBrandingAction")],
+  ["uploadTenantLogoAction", "OA", bound(() => import("@/lib/server/settings-actions"), "uploadTenantLogoAction")],
+  ["removeTenantLogoAction", "OA", bound(() => import("@/lib/server/settings-actions"), "removeTenantLogoAction")],
   ["updateContainerAction", "OAMD", bound(containers, "updateContainerAction")],
   ["voidContainerChargeAction", "OAMD", bound(containers, "voidContainerChargeAction")],
   ["updateComplianceDocumentAction", "OAS", bound(() => import("@/lib/server/compliance-actions"), "updateComplianceDocumentAction")],

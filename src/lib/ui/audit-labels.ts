@@ -192,6 +192,8 @@ const ACTIONS: Record<string, string> = {
   "auth.password_changed": "Contraseña cambiada",
   "invitation.resend": "Invitación reenviada",
   "tenant.branding.update": "Marca de la empresa cambiada",
+  "tenant.logo.update": "Logotipo de la empresa cambiado",
+  "tenant.logo.remove": "Logotipo de la empresa quitado",
   "container.update": "Contenedor editado",
   "container.charge.void": "Cargo de contenedor anulado",
   "compliance.document.update": "Documento de cumplimiento editado",

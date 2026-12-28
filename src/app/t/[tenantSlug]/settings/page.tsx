@@ -1,8 +1,13 @@
 import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
 import { Gauge, Palette, ToggleRight } from "lucide-react";
 import { TenantShell } from "@/components/shell/tenant-shell";
-import { Badge, Card, CardHeader, Field, PageHeader, ServerForm, SubmitButton } from "@/components/ui";
-import { updateBrandingAction, updateSupportMailAction } from "@/lib/server/settings-actions";
+import { Badge, BrandMark, Card, CardHeader, Field, PageHeader, ServerForm, SubmitButton } from "@/components/ui";
+import {
+  removeTenantLogoAction,
+  updateBrandingAction,
+  updateSupportMailAction,
+  uploadTenantLogoAction,
+} from "@/lib/server/settings-actions";
 import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { ModulesCard } from "@/components/tenant/modules-card";
@@ -70,11 +75,36 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader
-              description="Colores y textos aplicados al portal de sus clientes."
+              description="Logotipo, colores y textos de su empresa."
               icon={<Palette />}
               title="Identidad visual"
             />
             <div className="mt-4 grid gap-3">
+              <div className="grid gap-2 border-b border-border pb-4">
+                <div className="flex items-center gap-3">
+                  <BrandMark name={tenant.name} size="lg" />
+                  <p className="text-sm text-muted-foreground">
+                    {fullTenant.branding?.logoKey
+                      ? "Este logotipo se ve en el menú y en el portal de sus clientes."
+                      : "Sin logotipo se muestran las iniciales."}
+                  </p>
+                </div>
+                <ServerForm action={uploadTenantLogoAction.bind(null, tenantSlug)} className="grid gap-2" testId="logo-form">
+                  <Field
+                    accept="image/png,image/jpeg"
+                    help="PNG o JPG de hasta 3 MB. Se muestra en un cuadro pequeño: funciona mejor uno cuadrado."
+                    label="Logotipo"
+                    name="logo"
+                    type="file"
+                  />
+                  <SubmitButton variant="secondary">Subir logotipo</SubmitButton>
+                </ServerForm>
+                {fullTenant.branding?.logoKey ? (
+                  <ServerForm action={removeTenantLogoAction.bind(null, tenantSlug)} className="grid">
+                    <SubmitButton variant="ghost">Quitar logotipo</SubmitButton>
+                  </ServerForm>
+                ) : null}
+              </div>
               <ServerForm action={updateBrandingAction.bind(null, tenantSlug)} className="grid gap-3" resetOnSuccess={false} testId="branding-form">
                 <Field
                   defaultValue={fullTenant.branding?.wordmark ?? tenant.name}

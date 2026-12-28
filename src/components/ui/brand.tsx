@@ -42,26 +42,4 @@ export function TenantBrandingProvider({
   );
 }
 
-/** Sello de marca: inicial sobre el color primario del tenant o de NCI. */
-export function BrandMark({ name, className, size = "md" }: { name: string; className?: string; size?: "sm" | "md" | "lg" }) {
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
-
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "grid shrink-0 place-items-center rounded-lg bg-[var(--brand-primary)] font-bold text-white",
-        size === "sm" && "size-7 text-[10px]",
-        size === "md" && "size-9 text-xs",
-        size === "lg" && "size-11 text-sm",
-        className,
-      )}
-    >
-      {initials}
-    </span>
-  );
-}
+export { BrandMark } from "@/components/ui/brand-mark";

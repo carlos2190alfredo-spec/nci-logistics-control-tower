@@ -17,6 +17,7 @@ import { customerVisibleStatus } from "@/lib/domain/state-machine";
 import { logger } from "@/lib/server/logger";
 import { pdfDate } from "@/lib/server/pdf-date";
 import { cleanSignaturePng } from "@/lib/server/signature-ink";
+import { readObject } from "@/lib/server/storage";
 
 type PodTrip = Trip & {
   tenant: Tenant & { branding: TenantBranding | null };
@@ -61,6 +62,17 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
   const branding = trip.tenant.branding;
   const proof = trip.proof;
 
+  // Logotipo de la empresa (ADR-086). Si no se puede leer, el comprobante sale sin él: nunca se bloquea por esto.
+  if (branding?.logoKey) {
+    try {
+      // La versión `standalone` de pdfkit no reconoce un Buffer de Node: se le pasa como data URL.
+      const logo = (await readObject(branding.logoKey)).toString("base64");
+      doc.image(`data:${branding.logoMime};base64,${logo}`, 48, doc.y, { fit: [120, 48] });
+      doc.y += 56;
+    } catch (error) {
+      logger.warn("logo embed failed", { tripId: trip.id, error: error instanceof Error ? error.message : "unknown" });
+    }
+  }
   doc.fontSize(18).fillColor("#0f2d46").text(branding?.wordmark ?? trip.tenant.name);
   doc.fontSize(9).fillColor("#64748b").text("Tecnología desarrollada por NCI Automation");
   doc.moveDown();

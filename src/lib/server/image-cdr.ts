@@ -88,9 +88,9 @@ const FORMAT_FOR_MIME: Record<CdrImageMime, "jpeg" | "png" | "webp"> = {
 
 /**
  * Decodifica y vuelve a codificar la imagen en su MISMO formato, orientada según su EXIF, sin metadatos y con el lado
- * mayor acotado a `CDR_MAX_SIDE_PX`. Lanza `ImageCdrError` si no se puede decodificar o si sharp no está disponible.
+ * mayor acotado a `maxSide` (por defecto `CDR_MAX_SIDE_PX`). Lanza `ImageCdrError` si no se puede decodificar o si sharp no está disponible.
  */
-export async function reencodeImage(buffer: Buffer, mimeType: string): Promise<CdrResult> {
+export async function reencodeImage(buffer: Buffer, mimeType: string, maxSide = CDR_MAX_SIDE_PX): Promise<CdrResult> {
   if (!isCdrImageMime(mimeType)) {
     throw new ImageCdrError("UNDECODABLE", `Tipo no admitido para reconstrucción: ${mimeType}`);
   }
@@ -121,7 +121,7 @@ export async function reencodeImage(buffer: Buffer, mimeType: string): Promise<C
     // failOn "error": un archivo truncado o corrupto se rechaza en vez de «rellenarse». animated:false = solo el primer cuadro.
     let pipeline = sharp(buffer, { limitInputPixels: CDR_MAX_INPUT_PIXELS, failOn: "error", animated: false })
       .rotate()
-      .resize({ width: CDR_MAX_SIDE_PX, height: CDR_MAX_SIDE_PX, fit: "inside", withoutEnlargement: true });
+      .resize({ width: maxSide, height: maxSide, fit: "inside", withoutEnlargement: true });
     // Sin `.withMetadata()`/`.keepMetadata()`: sharp no copia EXIF, ICC, XMP ni comentarios al archivo nuevo.
     if (format === "jpeg") pipeline = pipeline.jpeg({ quality: JPEG_QUALITY });
     else if (format === "png") pipeline = pipeline.png({ compressionLevel: 9 });
