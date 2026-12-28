@@ -34,6 +34,7 @@ const OUTSIDE_TRANSACTION: Record<string, string> = {
   'lib/server/demo-actions.ts · "demo.seed"': "solo local",
   'lib/server/demo-actions.ts · "demo.reset"': "solo local",
   // Descargas: no cambian datos.
+  'app/api/t/[tenantSlug]/compliance/[documentId]/photo/route.ts · "compliance.document.photo_view"': "descarga",
   'app/api/t/[tenantSlug]/compliance/report.pdf/route.ts · "compliance.report.pdf"': "descarga",
   'app/api/t/[tenantSlug]/documents/[documentId]/route.ts · "document.download"': "descarga",
   'app/api/t/[tenantSlug]/evidence/[documentId]/route.ts · "evidence.view"': "descarga",
