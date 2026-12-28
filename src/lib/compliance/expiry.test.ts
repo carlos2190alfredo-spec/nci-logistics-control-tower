@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  computeExpiry,
-  daysBetween,
-  documentBlocksNow,
-  reconcileStatus,
-} from "./expiry";
+import { computeExpiry, daysBetween, documentBlocksNow, reconcileStatus, DEFAULT_ALERT_DAYS, parseAlertDays } from "./expiry";
 
 const NOW = new Date("2026-07-16T12:00:00.000Z");
 const inDays = (d: number) => new Date(NOW.getTime() + d * 24 * 60 * 60 * 1000);
@@ -100,6 +95,17 @@ describe("compliance expiry", () => {
     });
     it("no bloquea documento vigente aunque marque bloqueo", () => {
       expect(documentBlocksNow({ blocksDispatch: true, status: "VIGENTE" })).toBe(false);
+    });
+  });
+
+  describe("parseAlertDays", () => {
+    it("ordena, quita repetidos y usa los de siempre si viene vacío", () => {
+      expect(parseAlertDays("7, 30;15  30")).toEqual([30, 15, 7]);
+      expect(parseAlertDays("  ")).toEqual(DEFAULT_ALERT_DAYS);
+      expect(parseAlertDays("0")).toEqual([0]);
+    });
+    it("rechaza lo que no sean días", () => {
+      for (const text of ["-3", "treinta", "1.5", "4000", "1 2 3 4 5 6 7 8 9 10 11 12 13"]) expect(parseAlertDays(text), text).toBeNull();
     });
   });
 });

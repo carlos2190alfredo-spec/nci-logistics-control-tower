@@ -1,5 +1,6 @@
 import { ShieldCheck, TriangleAlert, FileWarning, ListChecks, Pencil, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
+import { CompliancePhotoForm } from "@/components/tenant/compliance-photo-form";
 import {
   Card,
   CardHeader,
@@ -27,6 +28,7 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { hasPlanFeature } from "@/lib/server/plan-features";
 import { getPlanUsage } from "@/lib/server/plan-limits";
 import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
+import { DEFAULT_ALERT_DAYS } from "@/lib/compliance/expiry";
 import { pageBounds, parsePagination } from "@/lib/pagination/parse";
 import { getMissingDocuments } from "@/lib/server/compliance-rules-data";
 import { lightWithMissing, missingReasonLabel } from "@/lib/compliance/rules";
@@ -91,6 +93,13 @@ function DocumentFields({ doc }: { doc?: ComplianceDocument }) {
           </option>
         ))}
       </SelectField>
+      <Field
+        defaultValue={(doc?.alertDaysBefore ?? DEFAULT_ALERT_DAYS).join(", ")}
+        help="Días antes del vencimiento, separados por comas. El mayor marca desde cuándo sale como «Próximo a vencer»."
+        label="Avisar antes de vencer (días)"
+        name="alertDaysBefore"
+        required={false}
+      />
       <label className="flex items-center gap-2 self-end text-sm text-foreground">
         <input className="size-4 rounded border-border accent-primary" defaultChecked={doc?.blocksDispatch} name="blocksDispatch" type="checkbox" />
         Bloquea el despacho si vence
@@ -254,7 +263,7 @@ export default async function CompliancePage({
         {editing && editing.status !== "REEMPLAZADO" ? (
           <Card>
             <CardHeader
-              description="Un documento verificado vuelve a Pendiente al guardar cambios."
+              description="Un documento verificado vuelve a Pendiente al guardar cambios, salvo que solo cambie los días de aviso."
               icon={<Pencil />}
               title={`Editar: ${editing.name}`}
             />
@@ -274,6 +283,14 @@ export default async function CompliancePage({
                 </Link>
               </div>
             </ServerForm>
+            <div className="mt-4 border-t border-border pt-4" data-testid="compliance-photo">
+              {editing.fileAttachmentId ? (
+                <a className="mb-3 inline-block text-sm font-semibold text-primary hover:underline" href={`/api/t/${tenantSlug}/compliance/${editing.id}/photo`} rel="noreferrer" target="_blank">
+                  Ver la foto actual
+                </a>
+              ) : null}
+              <CompliancePhotoForm documentId={editing.id} hasPhoto={Boolean(editing.fileAttachmentId)} key={editing.id} tenantSlug={tenantSlug} />
+            </div>
           </Card>
         ) : null}
 
@@ -364,6 +381,17 @@ export default async function CompliancePage({
                           >
                             Editar
                           </Link>
+                        ) : null}
+                        {doc.fileAttachmentId ? (
+                          <a
+                            aria-label={`Ver foto de ${doc.name}`}
+                            className="ml-2 text-xs font-semibold text-primary hover:underline"
+                            href={`/api/t/${tenantSlug}/compliance/${doc.id}/photo`}
+                            rel="noreferrer"
+                            target="_blank"
+                          >
+                            Ver foto
+                          </a>
                         ) : null}
                       </TableCell>
                       <TableCell>

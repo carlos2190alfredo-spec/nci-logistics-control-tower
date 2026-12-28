@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Building2, KeyRound, Power } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
+import { CustomerContacts } from "@/components/customers/customer-contacts";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { PortalUserForm } from "@/components/customers/portal-user-form";
 import { Card, CardHeader, ConfirmSubmit, DefinitionList, PageHeader, PageNotice, ServerForm, StatusBadge, SubmitButton } from "@/components/ui";
@@ -35,12 +36,17 @@ export default async function CustomerDetailPage({
   const db = getDb();
   const customer = await db.customerAccount.findFirst({ where: { id: customerId, tenantId: tenant.id } });
   if (!customer) notFound();
-  const [trips, portalMembers] = await Promise.all([
+  const [trips, portalMembers, contacts] = await Promise.all([
     db.trip.count({ where: { tenantId: tenant.id, customerAccountId: customer.id } }),
     db.customerMembership.findMany({
       where: { tenantId: tenant.id, customerAccountId: customer.id },
       select: { id: true, role: true, active: true, user: { select: { name: true, email: true, lastLoginAt: true } } },
       orderBy: { createdAt: "asc" },
+    }),
+    db.customerContact.findMany({
+      where: { tenantId: tenant.id, customerAccountId: customer.id },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: 100,
     }),
   ]);
   const portalUsers = portalMembers.filter((member) => member.active).length;
@@ -107,6 +113,8 @@ export default async function CustomerDetailPage({
             )}
           </div>
         </Card>
+
+        <CustomerContacts canManage={canManage} contacts={contacts} customerId={customer.id} tenantSlug={tenantSlug} />
 
         <Card>
           <CardHeader

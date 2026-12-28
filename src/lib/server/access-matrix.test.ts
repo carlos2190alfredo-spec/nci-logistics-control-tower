@@ -164,6 +164,7 @@ const APIS: Entry[] = [
   ["search", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/search/route"), "GET")],
   ["export/trips", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/export/[kind]/route"), "GET", { kind: "trips" })],
   ["compliance/report.pdf", "OAMS", request(() => import("@/app/api/t/[tenantSlug]/compliance/report.pdf/route"), "GET")],
+  ["compliance/[id]/photo", "OAMS", request(() => import("@/app/api/t/[tenantSlug]/compliance/[documentId]/photo/route"), "GET", { documentId: ID })],
   ["finance/report.pdf", "OA", request(() => import("@/app/api/t/[tenantSlug]/finance/report.pdf/route"), "GET")],
   ["evidence/[id]", "OAM", request(() => import("@/app/api/t/[tenantSlug]/evidence/[documentId]/route"), "GET", { documentId: ID })],
   ["driver/attachment POST", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/attachment/route"), "POST")],
@@ -183,6 +184,7 @@ const rules = () => import("@/lib/server/compliance-rule-actions");
 const containers = () => import("@/lib/server/container-actions");
 const copilot = () => import("@/lib/server/copilot-actions");
 const customers = () => import("@/lib/server/customer-actions");
+const contacts = () => import("@/lib/server/customer-contact-actions");
 const customerUsers = () => import("@/lib/server/customer-user-actions");
 const exceptions = () => import("@/lib/server/exception-actions");
 const feedback = () => import("@/lib/server/feedback-actions");
@@ -221,6 +223,7 @@ const ACTIONS: Entry[] = [
   ["followUpIncidentAction", "OAMD", bound(incidents, "followUpIncidentAction")],
   ["approveCustomerMessageAction", "OAMD", bound(incidents, "approveCustomerMessageAction")],
   ["discardCustomerMessageAction", "OAMD", bound(incidents, "discardCustomerMessageAction")],
+  ["updateIncidentDetailsAction", "OAMD", bound(incidents, "updateIncidentDetailsAction")],
   ["changeRecommendationStatusAction", "OAM", formed(ai, "changeRecommendationStatusAction")],
   ["generateRecommendationsAction", "OA", load(ai, "generateRecommendationsAction", form())],
   ["setExternalAiConsentAction", "O", formed(ai, "setExternalAiConsentAction")],
@@ -248,6 +251,9 @@ const ACTIONS: Entry[] = [
   ["createCustomerAction", "OAM", bound(customers, "createCustomerAction")],
   ["updateCustomerAction", "OAM", bound(customers, "updateCustomerAction")],
   ["setCustomerActiveAction", "OAM", load(customers, "setCustomerActiveAction", "acme", ID, false)],
+  ["createCustomerContactAction", "OAM", load(contacts, "createCustomerContactAction", "acme", ID, IDLE, form())],
+  ["updateCustomerContactAction", "OAM", load(contacts, "updateCustomerContactAction", "acme", ID, IDLE, form())],
+  ["deleteCustomerContactAction", "OAM", load(contacts, "deleteCustomerContactAction", "acme", ID, IDLE, form())],
   ["createVehicleAction", "OAM", bound(fleet, "createVehicleAction")],
   ["updateVehicleAction", "OAM", bound(fleet, "updateVehicleAction")],
   ["createEquipmentAction", "OAM", bound(fleet, "createEquipmentAction")],
@@ -275,6 +281,7 @@ const ACTIONS: Entry[] = [
   ["approveHazmatDispatchAction", "OAS", bound(hazmat, "approveHazmatDispatchAction")],
   ["transitionHazmatAction", "OAMS", bound(hazmat, "transitionHazmatAction")],
   ["updateHazmatShipmentAction", "OAMS", bound(hazmat, "updateHazmatShipmentAction")],
+  ["recordHazmatQuantitiesAction", "OAMS", bound(hazmat, "recordHazmatQuantitiesAction")],
   ["createMaintenanceOrderAction", "OAM", bound(maintenance, "createMaintenanceOrderAction")],
   ["transitionMaintenanceOrderAction", "OAM", bound(maintenance, "transitionMaintenanceOrderAction")],
   ["recordOdometerAction", "OAM", bound(maintenance, "recordOdometerAction")],
@@ -305,6 +312,7 @@ const ACTIONS: Entry[] = [
   ["updateContainerAction", "OAMD", bound(containers, "updateContainerAction")],
   ["voidContainerChargeAction", "OAMD", bound(containers, "voidContainerChargeAction")],
   ["updateComplianceDocumentAction", "OAS", bound(() => import("@/lib/server/compliance-actions"), "updateComplianceDocumentAction")],
+  ["uploadCompliancePhotoAction", "OAS", bound(compliance, "uploadCompliancePhotoAction")],
   ["updateMaintenanceOrderAction", "OAM", bound(() => import("@/lib/server/maintenance-actions"), "updateMaintenanceOrderAction")],
   ["acceptLocationConsentAction", "R", bound(() => import("@/lib/server/driver-position-actions"), "acceptLocationConsentAction")],
   ["revokeLocationConsentAction", "R", bound(() => import("@/lib/server/driver-position-actions"), "revokeLocationConsentAction")],

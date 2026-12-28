@@ -58,6 +58,34 @@ export async function getContainerCounts(tenantId: string, now: Date = new Date(
   return { total, active: open.length, atRisk, accruing };
 }
 
+/** Abiertos con un límite de retiro o de devolución pendiente en los próximos `daysAhead` días, para «Requiere atención». */
+export async function getContainerDeadlines(tenantId: string, daysAhead: number, now: Date = new Date()) {
+  // Dos días de margen: el corte fino, por días de Panamá, lo hace `buildAttentionItems`.
+  const until = new Date(now.getTime() + (daysAhead + 2) * 86_400_000);
+  return getDb().container.findMany({
+    where: {
+      tenantId,
+      status: { notIn: CLOSED_STATUSES },
+      OR: [
+        { pickupDeadline: { lte: until }, gateOutAt: null },
+        { returnDeadline: { lte: until }, emptyReturnedAt: null },
+      ],
+    },
+    select: {
+      id: true,
+      reference: true,
+      containerNumber: true,
+      status: true,
+      pickupDeadline: true,
+      returnDeadline: true,
+      gateOutAt: true,
+      emptyReturnedAt: true,
+    },
+    orderBy: [{ returnDeadline: "asc" }, { id: "asc" }],
+    take: 200,
+  });
+}
+
 /** Una página del listado con sus relojes; `total` y `counts` son los de la empresa (ADR-069). */
 export async function getContainersPage(tenantId: string, requested: number, now: Date = new Date()) {
   const counts = await getContainerCounts(tenantId, now);

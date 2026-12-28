@@ -23,6 +23,7 @@ import { canTransitionContainer, dateStampForStatus } from "@/lib/containers/lif
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { chargeTime } from "@/lib/containers/clocks";
 import { parseContainerDates, parseFreeDays } from "@/lib/containers/dates";
+import { parseTenantLocal } from "@/lib/datetime";
 import type { ContainerStatus } from "@/generated/prisma";
 
 const OPERATION_TYPES = ["IMPORTACION", "EXPORTACION", "TRANSITO", "REEXPORTACION", "MOVIMIENTO_NACIONAL"] as const;
@@ -39,7 +40,48 @@ function parseDate(v?: string | null): Date | null {
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
 }
+const weight = (label: string) =>
+  z.string().trim().regex(/^\d{1,6}$/, `${label}: escriba los kilogramos como número entero.`).optional();
+
+/** Cita, límite de retiro, pesos, temperatura, consignatario y aduana. Todos opcionales. */
+const detailShape = {
+  appointmentAt: z.string().refine((value) => parseTenantLocal(value) !== null, "Revise la fecha y la hora de la cita.").optional(),
+  pickupDeadline: z.string().optional(),
+  weightKg: weight("Peso de la carga"),
+  tareKg: weight("Tara"),
+  grossWeightKg: weight("Peso bruto"),
+  vgmKg: weight("VGM"),
+  temperatureC: z
+    .string()
+    .trim()
+    .regex(/^-?\d{1,3}([.,]\d{1,2})?$/, "Temperatura: escriba un número, por ejemplo -18 o 4,5.")
+    .refine((value) => Math.abs(Number(value.replace(",", "."))) <= 100, "Temperatura: entre -100 y 100 °C.")
+    .optional(),
+  consignee: optionalText("el consignatario", 160),
+  customsAgent: optionalText("el agente de aduanas", 120),
+  customsOffice: optionalText("la oficina de aduanas", 120),
+  customsRegime: optionalText("el régimen aduanero", 80),
+};
+
+function detailData(fields: z.output<z.ZodObject<typeof detailShape>>) {
+  const number = (value?: string) => (value ? Number(value.replace(",", ".")) : null);
+  return {
+    appointmentAt: fields.appointmentAt ? parseTenantLocal(fields.appointmentAt) : null,
+    pickupDeadline: parseDate(fields.pickupDeadline),
+    weightKg: number(fields.weightKg),
+    tareKg: number(fields.tareKg),
+    grossWeightKg: number(fields.grossWeightKg),
+    vgmKg: number(fields.vgmKg),
+    temperatureC: number(fields.temperatureC),
+    consignee: fields.consignee ?? null,
+    customsAgent: fields.customsAgent ?? null,
+    customsOffice: fields.customsOffice ?? null,
+    customsRegime: fields.customsRegime ?? null,
+  };
+}
+
 const containerShape = {
+  ...detailShape,
   reference: requiredText("la referencia", 2, 80),
   operationType: choice(OPERATION_TYPES, "el tipo de operación"),
   size: z.enum(SIZES).default("S40"),
@@ -100,6 +142,7 @@ export async function createContainerAction(
           detentionFreeDays: parseFreeDays(parsed.detentionFreeDays ?? "") ?? null,
           returnDeadline: parseDate(parsed.returnDeadline),
           notes: parsed.notes ?? null,
+          ...detailData(parsed),
           status: "SOLICITUD_RECIBIDA",
         },
       });
@@ -158,6 +201,7 @@ export async function updateContainerAction(
     sealNumber: fields.sealNumber ?? null,
     returnDeadline: parseDate(returnDeadline),
     notes: fields.notes ?? null,
+    ...detailData(fields),
     ...links.data,
   };
   try {

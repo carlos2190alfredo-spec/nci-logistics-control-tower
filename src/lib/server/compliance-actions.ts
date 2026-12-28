@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { toRecordId } from "@/lib/ids";
 import { eventDay } from "@/lib/datetime";
 import { escapeLikePattern } from "@/lib/server/like";
@@ -11,10 +12,13 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
+import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
+import { UploadRejectedError, validateUploadedFile } from "@/lib/server/storage";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
-import { computeExpiry } from "@/lib/compliance/expiry";
+import { computeExpiry, parseAlertDays } from "@/lib/compliance/expiry";
 
 const ENTITY_TYPES = [
   "TENANT", "CLIENTE", "PROVEEDOR", "SUBCONTRATISTA", "CONDUCTOR", "VEHICULO",
@@ -37,6 +41,10 @@ const createSchema = z.object({
   criticality: z.enum(SEVERITIES).default("MEDIA"),
   blocksDispatch: z.boolean().default(false),
   notes: optionalText("las observaciones", 1000),
+  alertDaysBefore: z
+    .string()
+    .refine((text) => parseAlertDays(text) !== null, "Escriba los días de aviso como números separados por comas (máximo 12, de 0 a 3650).")
+    .optional(),
 });
 
 /**
@@ -103,6 +111,7 @@ export async function createComplianceDocumentAction(
         criticality: parsed.criticality,
         blocksDispatch: parsed.blocksDispatch,
         notes: parsed.notes ?? null,
+        alertDaysBefore: parseAlertDays(parsed.alertDaysBefore ?? "")!,
         status: "PENDIENTE",
       },
     });
@@ -127,7 +136,7 @@ const updateSchema = createSchema.extend({ documentId: z.string().uuid() });
 const VERIFIED_STATES: string[] = ["VIGENTE", "PROXIMO_A_VENCER", "VENCIDO"];
 
 /**
- * Corrige los datos de un documento. Uno verificado vuelve a «Pendiente»; uno rechazado o suspendido conserva su
+ * Corrige los datos de un documento. Uno verificado vuelve a «Pendiente» (salvo que solo cambien los días de aviso); uno rechazado o suspendido conserva su
  * estado, para que editar no levante un bloqueo.
  */
 export async function updateComplianceDocumentAction(
@@ -170,12 +179,16 @@ export async function updateComplianceDocumentAction(
     criticality: parsed.criticality,
     blocksDispatch: parsed.blocksDispatch,
     notes: parsed.notes ?? null,
+    alertDaysBefore: parseAlertDays(parsed.alertDaysBefore ?? "")!,
   };
-  const comparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
+  // Las listas (días de aviso) se comparan por contenido, sin importar el orden.
+  const comparable = (value: unknown) =>
+    value instanceof Date ? value.getTime() : Array.isArray(value) ? [...value].sort().join(",") : value;
   const changed = (Object.keys(data) as (keyof typeof data)[]).filter((key) => comparable(doc[key]) !== comparable(data[key]));
   if (changed.length === 0) return actionOk("No había cambios.");
 
-  const reverify = VERIFIED_STATES.includes(doc.status);
+  // Cambiar solo cuándo avisar no cambia lo que se verificó (y en «Pendiente» no saldría como «Próximo a vencer»).
+  const reverify = VERIFIED_STATES.includes(doc.status) && changed.some((key) => key !== "alertDaysBefore");
   // Un bloqueo solo se levanta con el documento renovado y verificado (ADR-064): editar no puede soltarlo, ni
   // cambiando la fecha, ni quitando la marca, ni pasándolo a otra unidad.
   const now = new Date();
@@ -299,4 +312,80 @@ export async function verifyComplianceDocumentAction(
 
   revalidatePath(`/t/${tenantSlug}/compliance`);
   return actionOk(DECISION_MESSAGE[decision]);
+}
+
+/**
+ * Foto del documento (licencia, póliza…). Pasa por la misma tubería que las demás fotos (cuarentena y reconstrucción
+ * de imágenes) y no cuenta para el tope de documentos del plan (ADR-086). Uno verificado vuelve a «Pendiente», como al
+ * editarlo: la verificación se hizo sin esta foto. La foto anterior no se borra; queda su id en la auditoría.
+ */
+export async function uploadCompliancePhotoAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.compliance.manage");
+  await requireModuleEnabled(tenant.id, "compliance");
+
+  const limit = await enforceRateLimit({ scope: "attachment.upload", key: `${tenant.id}:${user.id}`, limit: 20, windowSeconds: 60 });
+  if (!limit.allowed) return actionError("Demasiadas fotos seguidas. Espere un minuto e intente de nuevo.");
+
+  const db = getDb();
+  const doc = await db.complianceDocument.findFirst({
+    where: { id: toRecordId(formData.get("documentId")), tenantId: tenant.id },
+    select: { id: true, status: true, fileAttachmentId: true },
+  });
+  if (!doc) return actionError("El documento no existe.");
+  if (doc.status === "REEMPLAZADO") return actionError("Un documento reemplazado no se edita.");
+
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) return actionError("Elija una foto.");
+  // Los PDF no se admiten: aquí ni se reciben. El contenido real lo comprueba `validateUploadedFile`.
+  if (!file.type.startsWith("image/")) return actionError("Solo se pueden adjuntar fotos (JPG, PNG o WebP).");
+
+  let validated: Awaited<ReturnType<typeof validateUploadedFile>>;
+  try {
+    validated = await validateUploadedFile(file);
+  } catch (error) {
+    if (error instanceof UploadRejectedError) return actionError(error.message);
+    throw error;
+  }
+  const { filename, buffer, mimeType } = validated;
+  const result = await processUploadThroughPipeline({
+    tenantId: tenant.id,
+    uploadedById: user.id,
+    filename,
+    mimeType,
+    buffer,
+    targetKey: `tenants/${tenant.slug}/compliance/${doc.id}/${Date.now()}-${randomUUID().slice(0, 8)}-${filename}`,
+  });
+  if (result.verdict === "INFECTED") return actionError("El antivirus bloqueó el archivo. Tome otra foto.");
+
+  const reverify = VERIFIED_STATES.includes(doc.status);
+  const saved = await db.$transaction(async (tx) => {
+    const updated = await tx.complianceDocument.updateMany({
+      where: { id: doc.id, tenantId: tenant.id, status: doc.status, fileAttachmentId: doc.fileAttachmentId },
+      data: {
+        fileAttachmentId: result.fileAttachmentId,
+        ...(reverify ? { status: "PENDIENTE" as const, verifiedById: null, verifiedAt: null, validationSource: null } : {}),
+      },
+    });
+    if (updated.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "compliance.document.photo",
+      entity: "ComplianceDocument",
+      entityId: doc.id,
+      before: { status: doc.status, fileAttachmentId: doc.fileAttachmentId },
+      after: { status: reverify ? "PENDIENTE" : doc.status, fileAttachmentId: result.fileAttachmentId, filename, verdict: result.verdict },
+    }, tx);
+    return true;
+  });
+  if (!saved) return actionError("El documento cambió mientras subía la foto. Recargue la página.");
+
+  revalidatePath(`/t/${tenantSlug}`, "layout");
+  const received = result.objectKey ? "Foto adjuntada." : "Foto recibida: se podrá ver cuando termine la revisión de seguridad.";
+  return actionOk(reverify ? `${received} El documento vuelve a Pendiente: hay que verificarlo de nuevo.` : received);
 }

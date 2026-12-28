@@ -152,6 +152,10 @@ export default async function HazmatPage({
               <Field label="Ruta autorizada" name="authorizedRoute" required={false} />
               <Field label="Horario autorizado" name="authorizedSchedule" required={false} />
               <Field label="Plan de contingencia (ref.)" name="contingencyPlanRef" required={false} />
+              <Field label="Lote" maxLength={80} name="lot" required={false} />
+              <div className="sm:col-span-2">
+                <TextArea help="Nombre y teléfono de quien atiende una emergencia." label="Contactos de emergencia" maxLength={500} name="emergencyContacts" rows={2} />
+              </div>
               <div className="sm:col-span-2">
                 <TextArea label="Observaciones" name="notes" />
               </div>

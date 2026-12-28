@@ -40,7 +40,7 @@ import {
   updateContainerAction,
   voidContainerChargeAction,
 } from "@/lib/server/container-actions";
-import { updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
+import { recordHazmatQuantitiesAction, updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
 import { updateMaintenanceOrderAction } from "@/lib/server/maintenance-actions";
 import { updatePlanLimitsAction } from "@/lib/server/plan-actions";
 import { updateBrandingAction } from "@/lib/server/settings-actions";
@@ -127,6 +127,28 @@ describe("corregir un contenedor", () => {
     expect(db.container.updateMany).not.toHaveBeenCalled();
   });
 
+  it("guarda cita, límite de retiro, pesos, temperatura, consignatario y aduana", async () => {
+    const extra = {
+      appointmentAt: "2026-05-02T14:30", pickupDeadline: "2026-05-03", weightKg: "18000", tareKg: "2300", grossWeightKg: "20300",
+      vgmKg: "20310", temperatureC: "-18,5", consignee: "Importadora Sol", customsAgent: "Agente A", customsOffice: "Manzanillo", customsRegime: "Definitiva",
+    };
+    await expect(updateContainerAction("acme", idle, form({ ...fields, ...extra }))).resolves.toMatchObject({ status: "success" });
+    expect(db.container.updateMany.mock.calls[0]![0].data).toMatchObject({
+      appointmentAt: new Date("2026-05-02T19:30:00Z"), pickupDeadline: new Date("2026-05-03"), weightKg: 18000, tareKg: 2300,
+      grossWeightKg: 20300, vgmKg: 20310, temperatureC: -18.5, consignee: "Importadora Sol", customsRegime: "Definitiva",
+    });
+  });
+
+  it.each([
+    ["weightKg", "12,5"],
+    ["temperatureC", "500"],
+    ["appointmentAt", "mañana"],
+  ])("rechaza %s = %s", async (field, value) => {
+    const result = await updateContainerAction("acme", idle, form({ ...fields, [field]: value }));
+    expect(result).toMatchObject({ status: "error", fieldErrors: { [field]: expect.any(String) } });
+    expect(db.container.updateMany).not.toHaveBeenCalled();
+  });
+
   it("no toca un contenedor que no es de la empresa", async () => {
     db.container.findFirst.mockResolvedValue(null);
     await expect(updateContainerAction("acme", idle, form(fields))).resolves.toMatchObject({ status: "error" });
@@ -200,6 +222,8 @@ describe("corregir una orden de carga peligrosa", () => {
     contingencyPlanRef: null,
     loadPoint: null,
     deliveryPoint: null,
+    lot: null,
+    emergencyContacts: null,
   };
   const same = { shipmentId: ID, productName: "Diesel", unNumber: "UN1202", hazardClass: "CLASE_3_LIQUIDOS_INFLAMABLES", quantity: "1000.000", unit: "galones" };
   beforeEach(() => {
@@ -207,6 +231,28 @@ describe("corregir una orden de carga peligrosa", () => {
     db.hazmatShipment.updateMany.mockResolvedValue({ count: 1 });
     db.customerAccount.findFirst.mockResolvedValue({ id: ID });
     db.trip.findFirst.mockResolvedValue({ id: OTHER, customerAccountId: ID });
+  });
+
+  it("en ruta anota lo despachado y el lote sin tocar la aprobación ni el estado", async () => {
+    db.hazmatShipment.findFirst.mockResolvedValue({ ...shipment, status: "EN_TRANSITO", dispatchedQty: null, receivedQty: null });
+    const result = await recordHazmatQuantitiesAction("acme", idle, form({ shipmentId: ID, dispatchedQty: "998.5", lot: "L-7" }));
+    expect(result).toMatchObject({ status: "success" });
+    expect(db.hazmatShipment.updateMany).toHaveBeenCalledWith({
+      where: { id: ID, tenantId: "tenant-1", status: "EN_TRANSITO" },
+      data: { dispatchedQty: "998.5", lot: "L-7" },
+    });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "hazmat.quantities" }), db);
+  });
+
+  it.each([
+    ["antes de despachar", "PROGRAMADA", { dispatchedQty: "10" }],
+    ["lo recibido antes de llegar", "EN_TRANSITO", { receivedQty: "10" }],
+    ["con el expediente cerrado", "EXPEDIENTE_CERRADO", { dispatchedQty: "10" }],
+    ["una cantidad que no es número", "LLEGADA_DESTINO", { receivedQty: "diez" }],
+  ])("no anota cantidades %s", async (_case, status, extra) => {
+    db.hazmatShipment.findFirst.mockResolvedValue({ ...shipment, status, dispatchedQty: null, receivedQty: null });
+    await expect(recordHazmatQuantitiesAction("acme", idle, form({ shipmentId: ID, ...extra }))).resolves.toMatchObject({ status: "error" });
+    expect(db.hazmatShipment.updateMany).not.toHaveBeenCalled();
   });
 
   it("sin cambios no retira la aprobación", async () => {
@@ -257,6 +303,7 @@ describe("editar un documento de cumplimiento", () => {
     criticality: "MEDIA",
     blocksDispatch: true,
     notes: null,
+    alertDaysBefore: [3, 7, 15, 30, 60, 90, 120],
   };
   const same = {
     documentId: ID,
@@ -273,6 +320,13 @@ describe("editar un documento de cumplimiento", () => {
     db.complianceDocument.findFirst.mockResolvedValue(doc);
     db.complianceDocument.updateMany.mockResolvedValue({ count: 1 });
     db.driver.findFirst.mockResolvedValue({ code: "DR-1" });
+  });
+
+  it("cambiar solo los días de aviso no lo devuelve a Pendiente", async () => {
+    await expect(edit({ alertDaysBefore: "45, 10" })).resolves.toMatchObject({ status: "success" });
+    const { data } = db.complianceDocument.updateMany.mock.calls[0]![0];
+    expect(data.alertDaysBefore).toEqual([45, 10]);
+    expect(data.status).toBeUndefined();
   });
 
   it("uno verificado vuelve a Pendiente y pierde la firma", async () => {

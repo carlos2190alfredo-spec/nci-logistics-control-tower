@@ -2,7 +2,7 @@
  * Seguimiento de una incidencia (ADR-065). PURO: sin base de datos.
  * Abierta → En atención → Resuelta (o directo a Resuelta), siempre con una nota interna.
  */
-import type { IncidentStatus, TenantRole } from "@/generated/prisma";
+import type { IncidentPriority, IncidentStatus, TenantRole } from "@/generated/prisma";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 
 /**
@@ -50,4 +50,41 @@ export const PENDING_CUSTOMER_MESSAGE_WHERE = { visibleToCustomer: false, custom
 /** Lo revisa quien hace el seguimiento. */
 export function canReviewCustomerMessage(role: TenantRole) {
   return canFollowUpIncidents(role);
+}
+
+/** Plazo para resolver según la prioridad, en horas. La fecha límite se puede cambiar en cada incidencia. */
+export const INCIDENT_DUE_HOURS: Record<IncidentPriority, number> = { CRITICAL: 4, HIGH: 24, MEDIUM: 72, LOW: 168 };
+
+const HOUR = 3_600_000;
+const FINISHED: IncidentStatus[] = ["RESOLVED", "CLOSED"];
+
+export function isIncidentFinished(status: IncidentStatus): boolean {
+  return FINISHED.includes(status);
+}
+
+type IncidentDue = { priority: IncidentPriority; createdAt: Date; dueAt: Date | null };
+
+/** La columna `dueAt` solo guarda la fecha que alguien cambió: sin ella, sale de la prioridad y de la hora del reporte. */
+export function incidentDueAt({ priority, createdAt, dueAt }: IncidentDue): Date {
+  return dueAt ?? new Date(createdAt.getTime() + INCIDENT_DUE_HOURS[priority] * HOUR);
+}
+
+export function isIncidentOverdue(incident: IncidentDue & { status: IncidentStatus }, now: Date = new Date()): boolean {
+  return !isIncidentFinished(incident.status) && incidentDueAt(incident) < now;
+}
+
+/** La misma condición para consultar; úsela siempre junto al `tenantId`. */
+export function overdueIncidentWhere(now: Date) {
+  const priorities = Object.keys(INCIDENT_DUE_HOURS) as IncidentPriority[];
+  return {
+    status: { notIn: [...FINISHED] },
+    OR: [
+      { dueAt: { lt: now } },
+      ...priorities.map((priority) => ({
+        dueAt: null,
+        priority,
+        createdAt: { lt: new Date(now.getTime() - INCIDENT_DUE_HOURS[priority] * HOUR) },
+      })),
+    ],
+  };
 }

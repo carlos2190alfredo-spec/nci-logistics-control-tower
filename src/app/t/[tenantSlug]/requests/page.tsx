@@ -1,9 +1,10 @@
 import { Inbox } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
-import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import { Card, CardHeader, EmptyState, PageHeader, Pagination, SegmentedLinks } from "@/components/ui";
 import { RequestCard } from "@/components/tenant/request-card";
 import { requireTenantPermission } from "@/lib/server/auth";
-import { getTenantRequests } from "@/lib/server/tenant-dashboard-data";
+import { parsePagination } from "@/lib/pagination/parse";
+import { getTenantClosedRequestsPage, getTenantRequests } from "@/lib/server/tenant-dashboard-data";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 
@@ -13,12 +14,19 @@ export const dynamic = "force-dynamic";
 
 export default async function TenantRequestsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.view");
-  const requests = await getTenantRequests({ tenantId: tenant.id, role: membership.role });
+  const query = await searchParams;
+  const closed = query.ver === "cerradas";
+  const viewer = { tenantId: tenant.id, role: membership.role };
+  const closedPage = closed ? await getTenantClosedRequestsPage(viewer, parsePagination(query).page) : null;
+  const requests = closedPage ? closedPage.requests : await getTenantRequests(viewer);
+  const basePath = `/t/${tenantSlug}/requests`;
 
   return (
     <AppShell
@@ -34,18 +42,28 @@ export default async function TenantRequestsPage({
             { label: "Solicitudes" },
           ]}
           description={
-            requests.length === 0
-              ? "No hay solicitudes pendientes en este momento."
-              : `${requests.length} solicitud(es) por atender.`
+            closedPage
+              ? `${closedPage.total} solicitud(es) rechazada(s) o cancelada(s).`
+              : requests.length === 0
+                ? "No hay solicitudes pendientes en este momento."
+                : `${requests.length} solicitud(es) por atender.`
           }
           title="Solicitudes de cliente"
         />
 
+        <SegmentedLinks
+          items={[
+            { href: basePath, label: "Pendientes", active: !closed },
+            { href: `${basePath}?ver=cerradas`, label: "Rechazadas y canceladas", active: closed },
+          ]}
+          label="Estado de las solicitudes"
+        />
+
         <Card>
           <CardHeader
-            description="Nuevas solicitudes del portal por convertir en viaje."
+            description={closed ? "Solo consulta: ya no admiten cambios." : "Nuevas solicitudes del portal por convertir en viaje."}
             icon={<Inbox />}
-            title="Pendientes"
+            title={closed ? "Rechazadas y canceladas" : "Pendientes"}
           />
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {requests.length ? (
@@ -55,13 +73,26 @@ export default async function TenantRequestsPage({
             ) : (
               <div className="col-span-full">
                 <EmptyState
-                  description="Las solicitudes creadas por sus clientes aparecerán aquí."
+                  description={closed ? "No se ha rechazado ni cancelado ninguna solicitud." : "Las solicitudes creadas por sus clientes aparecerán aquí."}
                   icon={<Inbox />}
-                  title="No hay solicitudes pendientes"
+                  title={closed ? "Sin solicitudes cerradas" : "No hay solicitudes pendientes"}
                 />
               </div>
             )}
           </div>
+          {closedPage ? (
+            <div className="mt-4">
+              <Pagination
+                buildUrl={(target) => `${basePath}?ver=cerradas&page=${target}`}
+                hasNext={closedPage.page < closedPage.pageCount}
+                hasPrev={closedPage.page > 1}
+                page={closedPage.page}
+                pageSize={closedPage.pageSize}
+                total={closedPage.total}
+                totalPages={closedPage.pageCount}
+              />
+            </div>
+          ) : null}
         </Card>
       </div>
     </AppShell>
