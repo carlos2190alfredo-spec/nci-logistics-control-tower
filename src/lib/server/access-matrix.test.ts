@@ -183,6 +183,7 @@ const rules = () => import("@/lib/server/compliance-rule-actions");
 const containers = () => import("@/lib/server/container-actions");
 const copilot = () => import("@/lib/server/copilot-actions");
 const customers = () => import("@/lib/server/customer-actions");
+const contacts = () => import("@/lib/server/customer-contact-actions");
 const customerUsers = () => import("@/lib/server/customer-user-actions");
 const exceptions = () => import("@/lib/server/exception-actions");
 const feedback = () => import("@/lib/server/feedback-actions");
@@ -248,6 +249,9 @@ const ACTIONS: Entry[] = [
   ["createCustomerAction", "OAM", bound(customers, "createCustomerAction")],
   ["updateCustomerAction", "OAM", bound(customers, "updateCustomerAction")],
   ["setCustomerActiveAction", "OAM", load(customers, "setCustomerActiveAction", "acme", ID, false)],
+  ["createCustomerContactAction", "OAM", load(contacts, "createCustomerContactAction", "acme", ID, IDLE, form())],
+  ["updateCustomerContactAction", "OAM", load(contacts, "updateCustomerContactAction", "acme", ID, IDLE, form())],
+  ["deleteCustomerContactAction", "OAM", load(contacts, "deleteCustomerContactAction", "acme", ID, IDLE, form())],
   ["createVehicleAction", "OAM", bound(fleet, "createVehicleAction")],
   ["updateVehicleAction", "OAM", bound(fleet, "updateVehicleAction")],
   ["createEquipmentAction", "OAM", bound(fleet, "createEquipmentAction")],
