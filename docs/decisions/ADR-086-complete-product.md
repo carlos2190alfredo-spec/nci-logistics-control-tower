@@ -1,6 +1,6 @@
 # ADR-086 — Completar el producto sin servicios externos
 
-Fecha: 2026-12-28. Estado: aceptado (sin fusionar). Cuatro migraciones; sin variables, dependencias ni integraciones nuevas.
+Fecha: 2026-12-28. Estado: aceptado (sin fusionar). Tres migraciones; sin variables, dependencias ni integraciones nuevas.
 
 ## Contexto
 

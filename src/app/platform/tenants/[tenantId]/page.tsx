@@ -208,10 +208,10 @@ export default async function TenantDetailPage({
               <CardHeader icon={<ShieldCheck />} title="Módulos y límites del plan" />
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <DItem label="Máx. usuarios" value={String(tenant.plan.maxUsers)} />
-                <DItem label="Max conductores" value={String(tenant.plan.maxDrivers)} />
-                <DItem label="Max vehículos" value={String(tenant.plan.maxVehicles)} />
-                <DItem label="Max clientes" value={String(tenant.plan.maxCustomers)} />
-                <DItem label="Max documentos" value={String(tenant.plan.maxDocuments)} />
+                <DItem label="Máx. conductores" value={String(tenant.plan.maxDrivers)} />
+                <DItem label="Máx. vehículos" value={String(tenant.plan.maxVehicles)} />
+                <DItem label="Máx. clientes" value={String(tenant.plan.maxCustomers)} />
+                <DItem label="Máx. documentos" value={String(tenant.plan.maxDocuments)} />
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
                 {PLAN_FEATURES.map((feature) => (

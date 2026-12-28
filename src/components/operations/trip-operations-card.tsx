@@ -656,7 +656,7 @@ export function TripOperationsCard({
                 <span className="font-mono">Score: {suggestion.score}</span>
                 <StatusBadge
                   label={
-                    suggestion.status === "GENERATED" ? "Pendiente"
+                    suggestion.status === "GENERATED" ? (pending ? "Pendiente" : "Sin candidato")
                       : suggestion.status === "ACCEPTED" ? "Aceptada"
                       : suggestion.status === "OVERRIDDEN" ? "No seguida"
                       : "Descartada"

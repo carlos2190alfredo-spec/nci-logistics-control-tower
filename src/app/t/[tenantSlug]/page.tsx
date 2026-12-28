@@ -200,7 +200,7 @@ export default async function TenantControlTowerPage({
           {compliance ? (
             <>
               <MetricCard
-                hint={`Semaforo: ${complianceLightLabel[complianceLight]}`}
+                hint={`Semáforo: ${complianceLightLabel[complianceLight]}`}
                 href={`${base}/compliance`}
                 icon={<ShieldCheck />}
                 label="Documentos por vencer/vencidos"
@@ -220,7 +220,7 @@ export default async function TenantControlTowerPage({
           {containers ? (
             <>
               <MetricCard
-                hint={containers.accruing > 0 ? "Cargo acumulandose" : `${containers.atRisk} en riesgo`}
+                hint={containers.accruing > 0 ? "Cargo acumulándose" : `${containers.atRisk} en riesgo`}
                 href={`${base}/containers`}
                 icon={<Boxes />}
                 label="Contenedores en riesgo/cargo"

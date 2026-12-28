@@ -1,5 +1,20 @@
 # VERIFICATION LATEST
 
+## 2026-12-28 — Producto completo (rama `feat/producto-completo`)
+
+| Verificación | Resultado |
+|---|---|
+| `pnpm typecheck`, `pnpm lint`, `pnpm security:check` | Correctos |
+| `pnpm test` | 2947/2947 |
+| `pnpm db:seed` + `pnpm test:db` | 471/471 |
+| `prisma migrate diff`, `pnpm db:precheck` local | Sin diferencias; «Se puede migrar» |
+| `pnpm build` | Correcto (2 avisos de Turbopack sobre rastreo de archivos) |
+| Pantallas en `pnpm dev` (1440 y 390 px), datos de ejemplo | 19 sin errores de consola ni desbordes |
+| Acciones en el navegador | Logotipo, correos, contacto, regla, foto de documento, incidencia, capacidad, texto legal y vista del auditor: correctas |
+| Sin recorrer en pantalla | Crear o reiniciar la demostración, estado de suscripción, contenedor y carga peligrosa (solo pruebas automáticas) |
+| E2E de Playwright | La corre la CI del PR |
+| Neon y Production | No se tocaron |
+
 ## 2026-12-27 — Fusión y despliegue de #63 (con #62)
 
 | Verificación | Resultado |
