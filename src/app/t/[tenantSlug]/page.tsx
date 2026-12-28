@@ -32,7 +32,7 @@ import { IncidentCard } from "@/components/tenant/incident-card";
 import { RequestCard } from "@/components/tenant/request-card";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { canReviewCustomerMessage } from "@/lib/domain/incident-followup";
-import { getTenantOverview, getTenantPendingMessageCount } from "@/lib/server/tenant-dashboard-data";
+import { getTenantOverdueIncidents, getTenantOverview, getTenantPendingMessageCount } from "@/lib/server/tenant-dashboard-data";
 import { getComplianceTotals } from "@/lib/server/compliance-data";
 import { getMissingDocuments } from "@/lib/server/compliance-rules-data";
 import { lightWithMissing } from "@/lib/compliance/rules";
@@ -104,7 +104,8 @@ export default async function TenantControlTowerPage({
     hasContainers && hasPermission(membership.role, "tenant.containers.view")
       ? await getContainerDeadlines(tenant.id, ATTENTION_LIMITS.containerDueDays)
       : [];
-  const attentionItems = buildAttentionItems({ trips: activeTrips, requests, incidents, servicesDue: servicesDue ?? [], messagesToReview, containers: containerDeadlines });
+  const overdueIncidents = await getTenantOverdueIncidents({ tenantId: tenant.id, role: membership.role });
+  const attentionItems = buildAttentionItems({ trips: activeTrips, requests, incidents, overdueIncidents, servicesDue: servicesDue ?? [], messagesToReview, containers: containerDeadlines });
   const selectedTrip = firstTrips[0];
   const base = `/t/${tenantSlug}`;
   const canCreateTrips = hasPermission(membership.role, "tenant.trips.create");

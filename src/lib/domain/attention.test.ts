@@ -124,4 +124,12 @@ describe("mensajes para el cliente por revisar (ADR-077)", () => {
     expect(items).toHaveLength(4);
     expect(items[3]!.title).toBe("2 contenedores más con fecha límite cercana");
   });
+
+  it("una incidencia vencida sale una sola vez, como vencida, y las que sobran se resumen", () => {
+    const overdue = [1, 2, 3, 4, 5].map((n) => ({ id: `i${n}`, category: "Retraso", priority: n === 1 ? ("CRITICAL" as const) : ("MEDIUM" as const) }));
+    const items = buildAttentionItems({ trips: [], incidents: [{ ...overdue[0]!, status: "OPEN" }], overdueIncidents: overdue }, NOW);
+    expect(items.filter((item) => item.id === "incident:i1")).toEqual([expect.objectContaining({ kind: "incident_overdue", severity: "critical" })]);
+    expect(items).toHaveLength(ATTENTION_LIMITS.maxOverdueIncidents + 1);
+    expect(items.at(-1)).toMatchObject({ id: "incident:overdue-more", title: "2 incidencias vencidas más" });
+  });
 });

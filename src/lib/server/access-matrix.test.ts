@@ -222,6 +222,7 @@ const ACTIONS: Entry[] = [
   ["followUpIncidentAction", "OAMD", bound(incidents, "followUpIncidentAction")],
   ["approveCustomerMessageAction", "OAMD", bound(incidents, "approveCustomerMessageAction")],
   ["discardCustomerMessageAction", "OAMD", bound(incidents, "discardCustomerMessageAction")],
+  ["updateIncidentDetailsAction", "OAMD", bound(incidents, "updateIncidentDetailsAction")],
   ["changeRecommendationStatusAction", "OAM", formed(ai, "changeRecommendationStatusAction")],
   ["generateRecommendationsAction", "OA", load(ai, "generateRecommendationsAction", form())],
   ["setExternalAiConsentAction", "O", formed(ai, "setExternalAiConsentAction")],

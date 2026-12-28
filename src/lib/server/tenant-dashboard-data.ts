@@ -1,4 +1,4 @@
-import { PENDING_CUSTOMER_MESSAGE_WHERE } from "@/lib/domain/incident-followup";
+import { PENDING_CUSTOMER_MESSAGE_WHERE, overdueIncidentWhere } from "@/lib/domain/incident-followup";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
 import { countByDispatchPhase, DISPATCH_PHASES, statusesOfPhase, type DispatchPhaseKey } from "@/lib/domain/dispatch-phase";
 import { escapeLikePattern } from "@/lib/server/like";
@@ -319,6 +319,17 @@ export async function getTenantIncidents(viewer: TenantViewer, take = 50) {
     include: { trip: { select: { reference: true } } },
     orderBy: { createdAt: "desc" },
     take,
+  });
+}
+
+/** Sin resolver y pasadas de su fecha límite, las más graves y antiguas primero. */
+export async function getTenantOverdueIncidents(viewer: TenantViewer, now: Date = new Date()) {
+  assertCanViewOperations(viewer);
+  return getDb().incident.findMany({
+    where: { tenantId: viewer.tenantId, ...overdueIncidentWhere(now) },
+    select: { id: true, category: true, priority: true, trip: { select: { reference: true } } },
+    orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+    take: 50,
   });
 }
 

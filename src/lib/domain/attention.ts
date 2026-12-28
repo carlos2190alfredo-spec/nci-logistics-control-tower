@@ -20,6 +20,7 @@ export type AttentionKind =
   | "proof_to_approve"
   | "request_waiting"
   | "incident_open"
+  | "incident_overdue"
   | "message_to_review"
   | "container_deadline"
   | "service_due";
@@ -52,6 +53,9 @@ export type AttentionIncident = {
   trip?: { reference: string } | null;
 };
 
+/** Sin resolver y con la fecha límite pasada (la consulta ya lo comprueba). */
+export type AttentionOverdueIncident = Pick<AttentionIncident, "id" | "category" | "priority" | "trip">;
+
 export type AttentionContainer = {
   id: string;
   reference: string;
@@ -77,6 +81,7 @@ export const ATTENTION_LIMITS = {
   /** Un retiro o una devolución de contenedor avisa desde estos días de calendario antes del límite. */
   containerDueDays: 3,
   maxContainerItems: 3,
+  maxOverdueIncidents: 3,
 } as const;
 
 const HOUR = 3_600_000;
@@ -99,6 +104,7 @@ export function buildAttentionItems(
     trips: readonly AttentionTrip[];
     requests?: readonly AttentionRequest[];
     incidents?: readonly AttentionIncident[];
+    overdueIncidents?: readonly AttentionOverdueIncident[];
     /** Mensajes del conductor para clientes sin publicar (ADR-077); solo para quien puede revisarlos. */
     messagesToReview?: number;
     /** Contenedores abiertos con límite de retiro o de devolución; solo para quien puede verlos. */
@@ -149,7 +155,24 @@ export function buildAttentionItems(
     }
   }
 
+  // Las vencidas sustituyen a su aviso por prioridad, para no salir dos veces.
+  const overdue = input.overdueIncidents ?? [];
+  const overdueIds = new Set(overdue.map((incident) => incident.id));
+  overdue.slice(0, ATTENTION_LIMITS.maxOverdueIncidents).forEach((incident, index) => {
+    const critical = incident.priority === "CRITICAL";
+    items.push({ id: `incident:${incident.id}`, kind: "incident_overdue", severity: critical ? "critical" : "warning",
+      rank: (critical ? 1 : 19) + index / 100, path: "/incidents",
+      title: `Incidencia vencida · ${incident.trip?.reference ?? incident.category}`,
+      detail: "Pasó su fecha límite sin resolverse." });
+  });
+  if (overdue.length > ATTENTION_LIMITS.maxOverdueIncidents) {
+    const rest = overdue.length - ATTENTION_LIMITS.maxOverdueIncidents;
+    items.push({ id: "incident:overdue-more", kind: "incident_overdue", severity: "warning", rank: 29, path: "/incidents",
+      title: `${rest} incidencia${rest === 1 ? " vencida" : "s vencidas"} más`, detail: "Vea la lista en Incidencias." });
+  }
+
   for (const incident of input.incidents ?? []) {
+    if (overdueIds.has(incident.id)) continue;
     if (!["OPEN", "ACKNOWLEDGED", "IN_PROGRESS"].includes(incident.status)) continue;
     if (incident.priority === "CRITICAL" || incident.priority === "HIGH") {
       items.push({ id: `incident:${incident.id}`, kind: "incident_open", severity: incident.priority === "CRITICAL" ? "critical" : "warning",
