@@ -28,11 +28,13 @@ vi.mock("@/lib/server/auth", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/server/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/providers/notifications", () => ({ sendLocalNotification: vi.fn() }));
+vi.mock("@/lib/server/party-mail", () => ({ mailCustomerAboutTrip: vi.fn(), mailCustomerAboutRequest: vi.fn() }));
 
 import { revalidatePath } from "next/cache";
 import { sendLocalNotification } from "@/lib/providers/notifications";
 import { requestStatusLabel } from "@/lib/ui/status";
 import { audit } from "@/lib/server/audit";
+import { mailCustomerAboutRequest, mailCustomerAboutTrip } from "@/lib/server/party-mail";
 import { confirmRequestAsTripAction, reviewRequestAction } from "./request-actions";
 
 /** Los ids reales son UUID: uno con otra forma ya no llega a la consulta (ADR-069). */
@@ -224,6 +226,7 @@ describe("confirmRequestAsTripAction", () => {
       subject: "Servicio confirmado ACME-TR-0013",
       body: "Su servicio fue confirmado para Manzanillo International Terminal → Puerto de Balboa.",
     });
+    expect(mailCustomerAboutTrip).toHaveBeenCalledWith({ tenantId: "tenant-1", tripId: "trip-1", event: "confirmed" });
     // La auditoria va antes que cualquier notificacion.
     expect(vi.mocked(audit).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(sendLocalNotification).mock.invocationCallOrder[0],
@@ -269,6 +272,7 @@ describe("confirmRequestAsTripAction", () => {
       expect(tx.trip.create).not.toHaveBeenCalled();
       expect(audit).not.toHaveBeenCalled();
       expect(sendLocalNotification).not.toHaveBeenCalled();
+      expect(mailCustomerAboutTrip).not.toHaveBeenCalled();
       expect(revalidatePath).not.toHaveBeenCalled();
     });
 
@@ -333,6 +337,25 @@ describe("reviewRequestAction (mensajes y roles sin cambios)", () => {
   it("usa los mismos roles de operacion que la conversion", async () => {
     await reviewRequestAction("acme", IDLE, form({ decision: "reject", reason: "x" }));
     expect(auth.requireTenantPermission).toHaveBeenCalledWith("acme", "tenant.requests.manage");
+  });
+
+  it.each([
+    ["reject", "rejected"],
+    ["request_info", "info_requested"],
+  ])("%s: correo al cliente solo si el cambio se guardó", async (decision, event) => {
+    const data = () => form({ requestId: REQUEST_ID, decision, reason: "Falta el número de contenedor" });
+    await reviewRequestAction("acme", IDLE, data());
+    expect(mailCustomerAboutRequest).toHaveBeenCalledWith({
+      tenantId: "tenant-1",
+      requestId: REQUEST_ID,
+      event,
+      reason: "Falta el número de contenedor",
+    });
+
+    vi.mocked(mailCustomerAboutRequest).mockClear();
+    tx.serviceRequest.updateMany.mockResolvedValue({ count: 0 });
+    await expect(reviewRequestAction("acme", IDLE, data())).resolves.toMatchObject({ status: "error" });
+    expect(mailCustomerAboutRequest).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // COD-12 (ADR-065): reprogramar cambia solo la fecha, vuelve a revisar choques y deja motivo y evento.
-const { tx, audit, notify, requireTenantPermission } = vi.hoisted(() => ({
+const { tx, audit, notify, mailCustomer, mailDriver, requireTenantPermission } = vi.hoisted(() => ({
+  mailCustomer: vi.fn(),
+  mailDriver: vi.fn(),
   tx: {
     $queryRaw: vi.fn(),
     trip: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
@@ -18,6 +20,7 @@ vi.mock("@/lib/server/db", () => ({ getDb: () => ({ $transaction: (run: (client:
 vi.mock("@/lib/server/audit", () => ({ audit }));
 vi.mock("@/lib/server/auth", () => ({ requireTenantPermission }));
 vi.mock("@/lib/providers/notifications", () => ({ sendLocalNotification: notify }));
+vi.mock("@/lib/server/party-mail", () => ({ mailCustomerAboutTrip: mailCustomer, mailDriverAboutTrip: mailDriver }));
 
 import { rescheduleTripAction } from "@/lib/server/reschedule-actions";
 
@@ -45,6 +48,8 @@ const nothingWritten = () => {
   expect(tx.trip.update).not.toHaveBeenCalled();
   expect(tx.tripEvent.create).not.toHaveBeenCalled();
   expect(audit).not.toHaveBeenCalled();
+  expect(mailCustomer).not.toHaveBeenCalled();
+  expect(mailDriver).not.toHaveBeenCalled();
 };
 
 beforeEach(() => {
@@ -81,6 +86,9 @@ describe("rescheduleTripAction", () => {
     expect(event.note).not.toContain("carga lista");
     expect(JSON.stringify(notify.mock.calls)).not.toContain("carga lista");
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "trip.reschedule", entityId: ID }), tx);
+    const mail = { tenantId: "tenant-1", tripId: ID, event: "rescheduled" };
+    expect(mailCustomer).toHaveBeenCalledWith(mail);
+    expect(mailDriver).toHaveBeenCalledWith(mail);
   });
 
   it("vuelve a revisar choques: con otro viaje del mismo conductor no guarda nada", async () => {

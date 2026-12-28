@@ -72,6 +72,8 @@ const GATED: Record<string, string[]> = {
   "mfa-actions": ["activateMfaAction"],
   "account-actions": ["changePasswordAction"],
   "plan-actions": ["updatePlanLimitsAction"],
+  // ADR-086: lo que se publica lo lee cualquiera.
+  "legal-actions": ["publishLegalDocumentAction"],
 };
 
 /** Desde la firma hasta la siguiente declaración de primer nivel. */

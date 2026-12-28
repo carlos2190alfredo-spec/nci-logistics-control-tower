@@ -13,6 +13,7 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
 import { requiredText } from "@/lib/server/form-schemas";
+import { mailDriverAboutTrip } from "@/lib/server/party-mail";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
 import { tripStatusLabel } from "@/lib/ui/status";
 
@@ -152,6 +153,11 @@ export async function reassignInRouteAction(
     );
   }
 
+  // Solo cambia de manos el conductor: a quien lo pierde y a quien lo recibe. El cliente no ve un hito nuevo (ADR-072).
+  if (trip.driverId !== driver.id) {
+    if (trip.driverId) await mailDriverAboutTrip({ tenantId: tenant.id, tripId: trip.id, driverId: trip.driverId, event: "removed" });
+    await mailDriverAboutTrip({ tenantId: tenant.id, tripId: trip.id, driverId: driver.id, event: "assigned" });
+  }
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk(`Cambio guardado: ${trip.reference} sigue en "${tripStatusLabel[trip.status]}".${gates.unverifiedNotice}`);

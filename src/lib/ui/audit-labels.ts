@@ -203,6 +203,8 @@ const ACTIONS: Record<string, string> = {
   "compliance.rule.reactivate": "Regla de documentos reactivada",
   "maintenance.update": "Orden de mantenimiento editada",
   "platform.plan.limits_update": "Límites de un plan cambiados",
+  "tenant.email_prefs.update": "Correos a clientes y conductores cambiados",
+  "platform.legal.publish": "Texto legal publicado",
 };
 
 const ENTITIES: Record<string, string> = {
@@ -239,6 +241,8 @@ const ENTITIES: Record<string, string> = {
   SyncActionReceipt: "Envío sin señal",
   Tenant: "Empresa",
   TenantPlan: "Plan",
+  TenantSettings: "Ajustes de la empresa",
+  LegalDocument: "Texto legal",
   TenantAiSetting: "Ajustes de IA",
   TenantBranding: "Marca de la empresa",
   TenantFeature: "Módulo",

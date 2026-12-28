@@ -77,6 +77,12 @@ vi.mock("@/lib/server/logger", () => ({
 vi.mock("@/lib/providers/notifications", () => ({
   sendLocalNotification: vi.fn(),
 }));
+const partyMail = { mailCustomerAboutTrip: vi.fn(), mailDriverAboutTrip: vi.fn() };
+vi.mock("@/lib/server/party-mail", () => ({
+  mailCustomerAboutTrip: (...a: unknown[]) => partyMail.mailCustomerAboutTrip(...a),
+  mailDriverAboutTrip: (...a: unknown[]) => partyMail.mailDriverAboutTrip(...a),
+}));
+vi.mock("@/lib/server/recent-identity", () => ({ requireRecentIdentity: async () => null }));
 vi.mock("@/lib/server/pod-pdf", () => ({
   generateProofOfDeliveryPdf: vi.fn(async () => Buffer.from("pdf")),
 }));
@@ -241,6 +247,23 @@ describe("transitionTripAction (AT-06)", () => {
     const data = tx.trip.updateMany.mock.calls[0][0].data;
     expect(data.status).toBe("CLOSED");
     expect(data).not.toHaveProperty("proofReady", true);
+  });
+
+  it("cancelar avisa por correo al cliente y al conductor solo si se guardó", async () => {
+    asRole("OPERATIONS_MANAGER");
+    db.trip.findFirst.mockResolvedValue(trip({ status: "ASSIGNED" }));
+    const cancel = () =>
+      transitionTripAction("acme", { status: "idle" }, form({ tripId: TRIP_ID, nextStatus: "CANCELLED", reason: "El cliente desistió" }));
+
+    tx.trip.updateMany.mockResolvedValueOnce({ count: 0 });
+    expect((await cancel()).status).toBe("error");
+    expect(partyMail.mailCustomerAboutTrip).not.toHaveBeenCalled();
+    expect(partyMail.mailDriverAboutTrip).not.toHaveBeenCalled();
+
+    expect((await cancel()).status).toBe("success");
+    const mail = { tenantId: TENANT.id, tripId: TRIP_ID, event: "cancelled" };
+    expect(partyMail.mailCustomerAboutTrip.mock.calls).toEqual([[mail]]);
+    expect(partyMail.mailDriverAboutTrip.mock.calls).toEqual([[mail]]);
   });
 
   it("sigue permitiendo el flujo normal (DELIVERED -> EVIDENCE_PENDING)", async () => {
@@ -412,6 +435,7 @@ describe("evidence visibility (AT-05)", () => {
       form({ tripId: TRIP_ID }),
     );
     expect(result.status).toBe("success");
+    expect(partyMail.mailCustomerAboutTrip.mock.calls).toEqual([[{ tenantId: TENANT.id, tripId: TRIP_ID, event: "delivered" }]]);
 
     const publish = tx.document.updateMany.mock.calls[0][0];
     expect(publish.where).toMatchObject({
@@ -455,6 +479,7 @@ describe("evidence visibility (AT-05)", () => {
     expect(result).toMatchObject({ status: "error", message: expect.stringMatching(/foto/) });
     expect(generateProofOfDeliveryPdf).not.toHaveBeenCalled();
     expect(db.$transaction).not.toHaveBeenCalled();
+    expect(partyMail.mailCustomerAboutTrip).not.toHaveBeenCalled();
   });
 
   it("rechazar devuelve la evidencia a INTERNAL y la desliga de la prueba", async () => {

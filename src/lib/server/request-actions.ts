@@ -15,6 +15,7 @@ import { getDb } from "@/lib/server/db";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { createTripFromRequest, lockTenantForCreate } from "@/lib/server/trip-creation";
 import { sendLocalNotification } from "@/lib/providers/notifications";
+import { mailCustomerAboutRequest, mailCustomerAboutTrip } from "@/lib/server/party-mail";
 import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 
 /**
@@ -122,6 +123,7 @@ export async function confirmRequestAsTripAction(
     subject: `Servicio confirmado ${trip.reference}`,
     body: `Su servicio fue confirmado para ${trip.origin} → ${trip.destination}.`,
   });
+  await mailCustomerAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "confirmed" });
   revalidateRequestViews(tenantSlug);
   return actionOk(`Solicitud convertida en el viaje ${trip.reference}.`);
 }
@@ -173,6 +175,12 @@ export async function reviewRequestAction(
         ? `Solicitud ${result.request.reference} rechazada`
         : `Solicitud ${result.request.reference}: necesitamos información`,
     body: reason,
+  });
+  await mailCustomerAboutRequest({
+    tenantId: tenant.id,
+    requestId: result.request.id,
+    event: decision === "reject" ? "rejected" : "info_requested",
+    reason,
   });
   revalidateRequestViews(tenantSlug);
   return actionOk(
