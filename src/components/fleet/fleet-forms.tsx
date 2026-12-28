@@ -14,7 +14,7 @@ export function VehicleForm({
 }: {
   action: Action;
   mode: "create" | "edit";
-  initial?: { plate: string; type: string };
+  initial?: { plate: string; type: string; capacityKg: number | null };
 }) {
   return (
     <ServerForm action={action} className="grid items-start gap-3 sm:grid-cols-2" label="Datos del vehículo" resetOnSuccess={mode === "create"} testId="vehicle-form">
@@ -33,10 +33,24 @@ export function VehicleForm({
           <option key={type} value={type} />
         ))}
       </datalist>
+      <CapacityField initial={initial?.capacityKg} />
       <div className="sm:col-span-2">
         <SubmitButton>{mode === "create" ? "Agregar vehículo" : "Guardar cambios"}</SubmitButton>
       </div>
     </ServerForm>
+  );
+}
+
+function CapacityField({ initial }: { initial?: number | null }) {
+  return (
+    <Field
+      defaultValue={initial ? String(initial) : ""}
+      help="Opcional. Al asignar se avisa si la carga registrada la supera."
+      inputMode="numeric"
+      label="Capacidad de carga (kg)"
+      name="capacityKg"
+      required={false}
+    />
   );
 }
 
@@ -45,10 +59,13 @@ export function EquipmentForm({
   action,
   mode,
   initial,
+  vehicleTypes = [],
 }: {
   action: Action;
   mode: "create" | "edit";
-  initial?: { type: string };
+  initial?: { type: string; capacityKg: number | null; compatibleVehicleTypes: string[] };
+  /** Tipos de vehículo que la empresa ya usa, para escribirlos igual. */
+  vehicleTypes?: string[];
 }) {
   return (
     <ServerForm action={action} className="grid items-start gap-3 sm:grid-cols-2" label="Datos del equipo" resetOnSuccess={mode === "create"} testId="equipment-form">
@@ -61,6 +78,17 @@ export function EquipmentForm({
           <option key={type} value={type} />
         ))}
       </datalist>
+      <CapacityField initial={initial?.capacityKg} />
+      <Field
+        className="sm:col-span-2"
+        defaultValue={initial?.compatibleVehicleTypes.join(", ") ?? ""}
+        help={`Opcional, separados por comas. Al asignar se avisa si el vehículo es de otro tipo.${
+          vehicleTypes.length ? ` Sus vehículos son: ${vehicleTypes.join(", ")}.` : ""
+        }`}
+        label="Tipos de vehículo compatibles"
+        name="compatibleVehicleTypes"
+        required={false}
+      />
       <div className="sm:col-span-2">
         <SubmitButton>{mode === "create" ? "Agregar equipo" : "Guardar cambios"}</SubmitButton>
       </div>

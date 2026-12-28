@@ -30,10 +30,13 @@ type IncidentWithTrip = Incident & { trip: { reference: string } | null };
 export function IncidentCard({
   incident,
   followUpSlug,
+  reviewSlug,
 }: {
   incident: IncidentWithTrip;
   /** Empresa en la que la persona puede marcar el seguimiento; sin ella la tarjeta es de solo lectura. */
   followUpSlug?: string;
+  /** Empresa en la que la persona puede publicar o descartar el mensaje pendiente para el cliente. */
+  reviewSlug?: string;
 }) {
   const followUps = followUpSlug ? incidentFollowUps(incident.status) : [];
   // ADR-072: lo entregó quien ya no llevaba el viaje.
@@ -101,9 +104,9 @@ export function IncidentCard({
       {pending ? (
         <div className="mt-2.5 grid gap-2 rounded-md border border-warning/30 bg-warning-soft/60 p-2.5" data-testid="customer-message-review">
           <p className="text-xs font-semibold text-warning-strong">Mensaje para el cliente por revisar</p>
-          {followUpSlug ? (
+          {reviewSlug ? (
             <>
-              <ActionForm action={approveCustomerMessageAction.bind(null, followUpSlug)} className="grid gap-2">
+              <ActionForm action={approveCustomerMessageAction.bind(null, reviewSlug)} className="grid gap-2">
                 <input name="incidentId" type="hidden" value={incident.id} />
                 <TextArea
                   defaultValue={incident.customerMessage ?? ""}
@@ -116,7 +119,7 @@ export function IncidentCard({
                 />
                 <SubmitButton variant="success">Publicar para el cliente</SubmitButton>
               </ActionForm>
-              <ActionForm action={discardCustomerMessageAction.bind(null, followUpSlug)}>
+              <ActionForm action={discardCustomerMessageAction.bind(null, reviewSlug)}>
                 <input name="incidentId" type="hidden" value={incident.id} />
                 <ConfirmSubmit
                   confirmLabel="Sí, descartar"

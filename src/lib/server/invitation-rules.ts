@@ -15,6 +15,12 @@ export const INVITABLE_ROLES: readonly TenantRole[] = [
   "DISPATCHER",
   "SAFETY_MANAGER",
   "DRIVER",
+  "SUPERVISOR",
+  "FINANCE",
+  "COMPLIANCE",
+  "MAINTENANCE",
+  "CUSTOMER_SERVICE",
+  "AUDITOR",
 ];
 
 /**

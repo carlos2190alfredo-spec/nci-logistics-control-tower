@@ -3,14 +3,14 @@
 import { toRecordId } from "@/lib/ids";
 import { parseForm } from "@/lib/catalog/form";
 import { isUniqueViolation } from "@/lib/server/db-errors";
-import { actionError, type ActionResult, idleActionResult } from "@/lib/server/action-result";
+import { actionError, actionOk, type ActionResult, idleActionResult } from "@/lib/server/action-result";
 import { choice, optionalText, requiredEmail, requiredText } from "@/lib/server/form-schemas";
 import { newTenantModuleFeatureRows } from "@/lib/modules";
 import { ensureServiceTypeTemplates } from "@/lib/server/service-type-seed";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { TenantPlanCode, type TenantStatus } from "@/generated/prisma";
+import { SubscriptionStatus, TenantPlanCode, type TenantStatus } from "@/generated/prisma";
 import { resetUnclaimedAccount } from "@/lib/server/account-claim";
 import { planOwnerAccount } from "@/lib/server/account-claim-rules";
 import { audit } from "@/lib/server/audit";
@@ -35,8 +35,6 @@ const createTenantSchema = z.object({
       .refine((value) => value !== "pod", "Ese identificador está reservado."),
   ),
   planCode: choice(["DEMO", "STARTER", "PROFESSIONAL", "ENTERPRISE"], "el plan"),
-  country: z.string().trim().min(2, "El país usa 2 letras.").max(10).default("PA"),
-  currency: z.string().trim().length(3, "La moneda usa 3 letras.").default("USD"),
   ownerName: requiredText("el nombre del propietario", 2, 100),
   ownerEmail: requiredEmail("el correo del propietario", 200),
   contactName: optionalText("el nombre de contacto", 100),
@@ -94,8 +92,6 @@ export async function createTenantFullAction(_previous: ActionResult, formData: 
           status: "ACTIVE",
           subscriptionStatus: parsed.isDemo ? "TRIAL" : "TRIAL",
           isDemo: parsed.isDemo,
-          country: parsed.country,
-          currency: parsed.currency,
           contactName: parsed.contactName || parsed.ownerName,
           contactEmail: parsed.contactEmail || ownerEmailNorm,
           contactPhone: parsed.contactPhone || null,
@@ -188,8 +184,6 @@ export async function createTenantFullAction(_previous: ActionResult, formData: 
 const updateTenantSchema = z.object({
   name: requiredText("el nombre comercial", 2, 100),
   legalName: requiredText("el nombre legal", 2, 200),
-  country: z.string().trim().min(2, "El país usa 2 letras.").max(10).optional(),
-  currency: z.string().trim().length(3, "La moneda usa 3 letras.").optional(),
   contactName: optionalText("el nombre de contacto", 100),
   contactEmail: contactEmailField,
   contactPhone: optionalText("el teléfono", 30),
@@ -218,8 +212,6 @@ export async function updateTenantAction(
       data: {
         name: parsed.name,
         legalName: parsed.legalName,
-        country: parsed.country ?? existing.country,
-        currency: parsed.currency ?? existing.currency,
         contactName: parsed.contactName || null,
         contactEmail: parsed.contactEmail || null,
         contactPhone: parsed.contactPhone || null,
@@ -280,6 +272,41 @@ export async function changeTenantStatusAction(_previous: ActionResult, formData
   revalidatePath("/platform/tenants");
   revalidatePath(`/platform/tenants/${tenantId}`);
   return idleActionResult;
+}
+
+/**
+ * Estado de la suscripción (ADR-086): es un registro comercial y NO corta el acceso por sí solo; para eso está
+ * «Suspender empresa» (`changeTenantStatusAction`).
+ */
+export async function changeSubscriptionStatusAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
+
+  const tenantId = toRecordId(formData.get("tenantId"));
+  const next = String(formData.get("subscriptionStatus") ?? "") as SubscriptionStatus;
+  if (!Object.values(SubscriptionStatus).includes(next)) return actionError("Seleccione el estado de la suscripción.");
+
+  const db = getDb();
+  const tenant = await db.tenant.findUnique({ where: { id: tenantId }, select: { id: true, subscriptionStatus: true } });
+  if (!tenant) return actionError("La empresa no existe.");
+  if (tenant.subscriptionStatus === next) return actionOk("No había cambios.");
+
+  await db.$transaction(async (tx) => {
+    await tx.tenant.update({ where: { id: tenant.id }, data: { subscriptionStatus: next } });
+    await audit({
+      actorId: user.id,
+      actorRole: user.platformRole,
+      action: "tenant.subscription_status",
+      entity: "Tenant",
+      entityId: tenant.id,
+      before: { subscriptionStatus: tenant.subscriptionStatus },
+      after: { subscriptionStatus: next },
+    }, tx);
+  });
+  revalidatePath("/platform/tenants");
+  revalidatePath(`/platform/tenants/${tenant.id}`);
+  return actionOk("Estado de la suscripción guardado.");
 }
 
 export async function changeTenantPlanAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {

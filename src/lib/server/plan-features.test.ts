@@ -24,6 +24,7 @@ function planRow(code: TenantPlanCode): PlanRow {
     driverAppEnabled: true,
     notificationsEnabled: true,
     reportsEnabled: definition.reportsEnabled ?? true,
+    brandingEnabled: true,
   };
 }
 
@@ -42,6 +43,7 @@ describe("matriz de planes (decisión del dueño del 2026-12-25)", () => {
     ["driver_app", "driverAppEnabled"],
     ["notifications", "notificationsEnabled"],
     ["reports", "reportsEnabled"],
+    ["branding", "brandingEnabled"],
   ] as const)("%s se apaga con la columna %s del plan", (feature, column) => {
     expect(planIncludes({ ...planRow("ENTERPRISE"), [column]: false }, feature)).toBe(false);
   });

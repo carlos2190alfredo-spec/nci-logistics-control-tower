@@ -61,8 +61,9 @@ export async function GET(
 
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.view");
 
-  // Finanzas es sensible: solo OWNER/ADMIN.
-  if ((kind === "finance" || kind === "billing") && !hasPermission(membership.role, "tenant.finance.view")) {
+  // Cada exportación exige además lo mismo que su pantalla (finanzas es sensible).
+  const viewForKind = { containers: "tenant.containers.view", hazmat: "tenant.hazmat.view", finance: "tenant.finance.view", billing: "tenant.finance.view" } as const;
+  if (kind in viewForKind && !hasPermission(membership.role, viewForKind[kind as keyof typeof viewForKind])) {
     return new NextResponse("No autorizado", { status: 403 });
   }
 

@@ -30,7 +30,8 @@ import {
   transitionTripAction,
 } from "@/lib/server/actions";
 import { calculateRouteEstimateAction } from "@/lib/server/route-actions";
-import { generateDriverRecommendationAction } from "@/lib/server/driver-recommendation-actions";
+import { dismissDriverRecommendationAction, generateDriverRecommendationAction } from "@/lib/server/driver-recommendation-actions";
+import { latestSuggestion, pendingSuggestion } from "@/lib/domain/driver-suggestion";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { fileStatusLabel, fileStatusTone, proofStatusLabel, proofStatusTone, tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDate, formatDateShort } from "@/lib/utils";
@@ -142,6 +143,8 @@ export function TripOperationsCard({
   const canEstimateRoute =
     canManageRoute && canCalculateRoute && stops.filter((stop) => stop.latitude != null && stop.longitude != null).length >= 2;
   const canSuggestDriver = hasPermission(role, "tenant.driverSuggestions.manage");
+  const suggestion = latestSuggestion(trip.driverRecommendations ?? []);
+  const pending = pendingSuggestion(trip.driverRecommendations ?? []);
   const canApproveEvidence = hasPermission(role, "tenant.evidence.approve");
   const canReassignInRoute =
     IN_ROUTE_REASSIGNABLE_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.reassignInRoute");
@@ -317,14 +320,24 @@ export function TripOperationsCard({
                   );
                 })}
               </SelectField>
-              <SelectField defaultValue={trip.driverId ?? ""} label="Conductor" name="driverId">
+              <SelectField defaultValue={trip.driverId ?? pending?.driverId ?? ""} label="Conductor" name="driverId">
                 {drivers.map((driver) => (
                   <option key={driver.id} value={driver.id}>
                     {assetLabel(driver.code, driver.name)}
+                    {pending?.driverId === driver.id ? " · recomendado" : ""}
                   </option>
                 ))}
               </SelectField>
             </div>
+            {pending ? (
+              <Field
+                help="Solo si elige a alguien distinto del recomendado."
+                label="Motivo para no seguir la recomendación"
+                maxLength={1000}
+                name="overrideReason"
+                required={false}
+              />
+            ) : null}
             <TextArea label="Notas de asignación" name="notes" rows={1} />
             <SubmitButton>Asignar</SubmitButton>
           </ActionForm>
@@ -629,34 +642,42 @@ export function TripOperationsCard({
 
         {/* Recomendacion de conductor */}
         <Collapsible icon={<Brain />} summary="Recomendación de conductor">
-          {trip.driverRecommendations && trip.driverRecommendations.length > 0 ? (
-            <div className="grid gap-2 text-sm">
-              {trip.driverRecommendations
-                .filter((r) => r.rank === 1)
-                .map((rec) => (
-                  <div key={rec.id} className="rounded-lg border border-border bg-surface-sunken/50 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-foreground">{rec.recommendationTitle}</span>
-                      <StatusBadge
-                        label={rec.riskLevel === "LOW" ? "Bajo" : rec.riskLevel === "MEDIUM" ? "Medio" : "Alto"}
-                        tone={rec.riskLevel === "LOW" ? "success" : rec.riskLevel === "MEDIUM" ? "warning" : "danger"}
-                      />
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{rec.explanation}</p>
-                    <div className="mt-1.5 flex items-center gap-2 text-xs text-faint-foreground">
-                      <span className="font-mono">Score: {rec.score}</span>
-                      <StatusBadge
-                        label={
-                          rec.status === "GENERATED" ? "Pendiente"
-                            : rec.status === "ACCEPTED" ? "Aceptada"
-                            : rec.status === "OVERRIDDEN" ? "Anulada"
-                            : "Descartada"
-                        }
-                        tone={rec.status === "ACCEPTED" ? "success" : rec.status === "OVERRIDDEN" ? "warning" : "info"}
-                      />
-                    </div>
-                  </div>
-                ))}
+          {suggestion ? (
+            <div className="rounded-lg border border-border bg-surface-sunken/50 p-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-foreground">{suggestion.recommendationTitle}</span>
+                <StatusBadge
+                  label={suggestion.riskLevel === "LOW" ? "Bajo" : suggestion.riskLevel === "MEDIUM" ? "Medio" : "Alto"}
+                  tone={suggestion.riskLevel === "LOW" ? "success" : suggestion.riskLevel === "MEDIUM" ? "warning" : "danger"}
+                />
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">{suggestion.explanation}</p>
+              <div className="mt-1.5 flex items-center gap-2 text-xs text-faint-foreground">
+                <span className="font-mono">Score: {suggestion.score}</span>
+                <StatusBadge
+                  label={
+                    suggestion.status === "GENERATED" ? "Pendiente"
+                      : suggestion.status === "ACCEPTED" ? "Aceptada"
+                      : suggestion.status === "OVERRIDDEN" ? "No seguida"
+                      : "Descartada"
+                  }
+                  tone={suggestion.status === "ACCEPTED" ? "success" : suggestion.status === "OVERRIDDEN" ? "warning" : "info"}
+                />
+              </div>
+              {suggestion.overrideReason ? <p className="mt-1.5 text-xs text-foreground">Motivo: {suggestion.overrideReason}</p> : null}
+              {pending && canSuggestDriver ? (
+                <>
+                  {canAssign ? (
+                    <p className="mt-2 text-xs text-foreground">
+                      Para aceptarla, asigne a ese conductor en «Asignación de recursos».
+                    </p>
+                  ) : null}
+                  <ActionForm action={dismissDriverRecommendationAction.bind(null, tenantSlug)} className="mt-2">
+                    <input name="recommendationId" type="hidden" value={pending.id} />
+                    <SubmitButton variant="secondary">Descartar recomendación</SubmitButton>
+                  </ActionForm>
+                </>
+              ) : null}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -674,7 +695,11 @@ export function TripOperationsCard({
 
         {canReportIncidents(role) ? (
           <Collapsible icon={<TriangleAlert />} summary="Registrar incidencia" tone="warning">
-            <OperationsIncidentForm action={reportIncidentAction.bind(null, tenantSlug)} tripId={trip.id} />
+            <OperationsIncidentForm
+              action={reportIncidentAction.bind(null, tenantSlug)}
+              requiresReview={!hasPermission(role, "tenant.incidents.publishMessage")}
+              tripId={trip.id}
+            />
           </Collapsible>
         ) : null}
 

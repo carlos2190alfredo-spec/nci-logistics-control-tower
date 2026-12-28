@@ -3,6 +3,7 @@ import { blockingDocumentsNow, unverifiedDocumentsNow } from "@/lib/compliance/e
 import { missingNames } from "@/lib/compliance/rules";
 import { hasActiveException } from "@/lib/compliance/exceptions";
 import { isDriverAuthorized } from "@/lib/domain/driver-authorizations";
+import { fleetWarnings, knownCargoKg } from "@/lib/fleet/load";
 import { findMissingForUnits, getRulesInForce } from "@/lib/server/compliance-rules-data";
 import { getDb } from "@/lib/server/db";
 import { findBlockingOrderCodes } from "@/lib/server/maintenance-data";
@@ -134,7 +135,23 @@ export async function checkDispatchGates(
     return blocked(`Carga peligrosa sin aprobar en este viaje: ${references}. Apruebe la orden antes de asignar.`);
   }
 
+  // Capacidad y compatibilidad (ADR-086): solo avisan. El peso se consulta únicamente si alguna unidad declara capacidad.
+  const cargoKg = vehicle.capacityKg || equipment?.capacityKg ? await findCargoKg(tenantId, tripId) : null;
+  for (const warning of fleetWarnings({ vehicle, equipment, cargoKg })) unverifiedNotice += ` Aviso: ${warning}`;
+
   return { ok: true, maintenanceExempt, unverifiedNotice };
+}
+
+async function findCargoKg(tenantId: string, tripId: string): Promise<number | null> {
+  const db = getDb();
+  const [containers, shipments] = await Promise.all([
+    db.container.findMany({
+      where: { tenantId, tripId, status: { not: "CANCELADO" } },
+      select: { weightKg: true, tareKg: true, grossWeightKg: true, vgmKg: true },
+    }),
+    db.hazmatShipment.findMany({ where: { tenantId, tripId, status: { not: "CANCELADA" } }, select: { quantity: true, unit: true } }),
+  ]);
+  return knownCargoKg(containers, shipments);
 }
 
 /**

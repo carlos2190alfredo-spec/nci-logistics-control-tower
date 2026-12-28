@@ -35,6 +35,7 @@ import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
 import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
+import { pendingSuggestion } from "@/lib/domain/driver-suggestion";
 import { linkPreviousDriverEvidence } from "@/lib/server/late-evidence";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
 import { signatureHasInk } from "@/lib/server/signature-ink";
@@ -361,6 +362,8 @@ const assignmentSchema = z.object({
   // reinterpretaba en la zona del servidor y desplazaba la hora en cada reasignacion).
   scheduledAt: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.string().min(10).optional()),
   notes: z.string().optional(),
+  /** Obligatorio si se asigna a alguien distinto del conductor sugerido. */
+  overrideReason: z.string().trim().max(1000).optional(),
 });
 
 export async function assignTripAction(
@@ -376,13 +379,17 @@ export async function assignTripAction(
     driverId: formData.get("driverId"),
     scheduledAt: formData.get("scheduledAt"),
     notes: formData.get("notes")?.toString(),
+    overrideReason: formData.get("overrideReason")?.toString(),
   });
   if (!parsedInput.success) return actionError("Seleccione vehículo y conductor (y equipo, si el servicio lo requiere) antes de asignar.");
   const parsed = parsedInput.data;
   const db = getDb();
   const trip = await db.trip.findFirst({
     where: { id: parsed.tripId, tenantId: tenant.id },
-    include: { serviceType: true },
+    include: {
+      serviceType: true,
+      driverRecommendations: { where: { tenantId: tenant.id, rank: 1 }, include: { driver: { select: { name: true } } } },
+    },
   });
   if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
 
@@ -404,6 +411,14 @@ export async function assignTripAction(
   ]);
   if (!vehicle || !driver || (parsed.equipmentId && !equipment)) {
     return actionError("Vehículo, equipo o conductor no encontrado en esta empresa.");
+  }
+  // Sugerencia sin resolver (ADR-086): cambiar de conductor hacia otra persona pide el motivo.
+  const suggestion = pendingSuggestion(trip.driverRecommendations ?? []);
+  const overrides = suggestion !== null && driver.id !== suggestion.driverId && driver.id !== trip.driverId;
+  if (overrides && (parsed.overrideReason?.length ?? 0) < 5) {
+    return actionError(
+      `La recomendación es ${suggestion.driver?.name ?? "otro conductor"}. Escriba el motivo para asignar a otra persona (mínimo 5 caracteres) o descarte la recomendación.`,
+    );
   }
   const now = new Date();
   const gates = await checkDispatchGates({
@@ -495,9 +510,26 @@ export async function assignTripAction(
       action: "trip.assign",
       entity: "Trip",
       entityId: trip.id,
-      before: trip,
+      before: { ...trip, driverRecommendations: undefined },
       after: updated,
     }, tx);
+    if (suggestion && (overrides || driver.id === suggestion.driverId)) {
+      const resolved = await tx.driverAssignmentRecommendation.updateMany({
+        where: { id: suggestion.id, tenantId: tenant.id, status: "GENERATED" },
+        data: overrides ? { status: "OVERRIDDEN", overrideReason: parsed.overrideReason } : { status: "ACCEPTED", acceptedAt: now },
+      });
+      if (resolved.count > 0) {
+        await audit({
+          tenantId: tenant.id,
+          actorId: user.id,
+          actorRole: membership.role,
+          action: overrides ? "driver.recommendation.overridden" : "driver.recommendation.accepted",
+          entity: "Trip",
+          entityId: trip.id,
+          after: { recommendedDriverId: suggestion.driverId, driverId: driver.id, ...(overrides ? { reason: parsed.overrideReason } : {}) },
+        }, tx);
+      }
+    }
     return { kind: "ok", updated, before: locked[0]! };
   });
 

@@ -84,7 +84,7 @@ export function ContainerFields({
           <Field defaultValue={container?.temperatureC?.toString() ?? ""} inputMode="decimal" label="Temperatura (°C)" name="temperatureC" required={false} />
           <Field defaultValue={container?.weightKg?.toString() ?? ""} inputMode="numeric" label="Peso de la carga (kg)" name="weightKg" required={false} />
           <Field defaultValue={container?.tareKg?.toString() ?? ""} inputMode="numeric" label="Tara (kg)" name="tareKg" required={false} />
-          <Field defaultValue={container?.grossWeightKg?.toString() ?? ""} inputMode="numeric" label="Peso bruto (kg)" name="grossWeightKg" required={false} />
+          <Field defaultValue={container?.grossWeightKg?.toString() ?? ""} help="Si supera la capacidad de la unidad asignada, se avisa." inputMode="numeric" label="Peso bruto (kg)" name="grossWeightKg" required={false} />
           <Field defaultValue={container?.vgmKg?.toString() ?? ""} help="Masa bruta verificada." inputMode="numeric" label="VGM (kg)" name="vgmKg" required={false} />
           <Field defaultValue={container?.consignee ?? ""} label="Consignatario" maxLength={160} name="consignee" required={false} />
           <Field defaultValue={container?.customsAgent ?? ""} label="Agente de aduanas" maxLength={120} name="customsAgent" required={false} />

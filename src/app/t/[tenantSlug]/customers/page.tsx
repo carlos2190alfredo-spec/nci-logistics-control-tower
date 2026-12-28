@@ -47,7 +47,7 @@ export default async function CustomersPage({
   const sp = await searchParams;
   const pg = parsePagination(sp, { filterKeys: ["estado"] });
   const status = parseCustomerStatus(pg.filters.estado);
-  const canManage = hasPermission(membership.role, "tenant.catalogs.manage");
+  const canManage = hasPermission(membership.role, "tenant.customers.manage");
 
   const [result, planUsage] = await Promise.all([
     listCustomers(tenant.id, pg, status),

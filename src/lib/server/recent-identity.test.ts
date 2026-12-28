@@ -74,6 +74,8 @@ const GATED: Record<string, string[]> = {
   "plan-actions": ["updatePlanLimitsAction"],
   // ADR-086: lo que se publica lo lee cualquiera.
   "legal-actions": ["publishLegalDocumentAction"],
+  // ADR-086: borra una empresa de demostración y crea cuentas.
+  "demo-actions": ["seedDemoTenantAction", "resetDemoTenantAction"],
 };
 
 /** Desde la firma hasta la siguiente declaración de primer nivel. */

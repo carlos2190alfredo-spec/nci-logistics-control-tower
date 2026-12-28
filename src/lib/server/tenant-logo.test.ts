@@ -26,6 +26,7 @@ vi.mock("@/lib/server/auth", () => ({
 }));
 vi.mock("@/lib/server/db", () => ({ getDb: () => mocks.db }));
 vi.mock("@/lib/server/audit", () => ({ audit: mocks.audit }));
+vi.mock("@/lib/server/plan-features", () => ({ hasPlanFeature: async () => true, planFeatureMessage: () => "" }));
 vi.mock("@/lib/server/rate-limit", () => ({ enforceRateLimit: vi.fn(async () => ({ allowed: true })) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/server/storage", async (original) => ({

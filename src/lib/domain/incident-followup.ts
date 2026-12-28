@@ -31,13 +31,14 @@ export function canFollowUpIncidents(role: TenantRole) {
 }
 
 /*
- * Mensaje para el cliente (ADR-077). El del conductor espera a que operaciones lo publique, corrija o descarte.
+ * Mensaje para el cliente (ADR-077). El del conductor (y el de cumplimiento) espera a que operaciones o atención al
+ * cliente lo publique, corrija o descarte.
  * Pendiente = hay mensaje y no está visible; descartado = sin mensaje (el texto queda en la auditoría).
  */
 
 /** true si el mensaje sale al cliente al registrarse, sin revisión. */
 export function publishesCustomerMessage(author: TenantRole, message: string | null | undefined): boolean {
-  return Boolean(message) && author !== "DRIVER";
+  return Boolean(message) && hasPermission(author, "tenant.incidents.publishMessage");
 }
 
 export function isCustomerMessagePending(incident: { customerMessage: string | null; visibleToCustomer: boolean }): boolean {
@@ -47,9 +48,9 @@ export function isCustomerMessagePending(incident: { customerMessage: string | n
 /** La misma condición para consultar; úsela siempre junto al `tenantId`. */
 export const PENDING_CUSTOMER_MESSAGE_WHERE = { visibleToCustomer: false, customerMessage: { not: null } } as const;
 
-/** Lo revisa quien hace el seguimiento. */
+/** Lo revisa quien hace el seguimiento y atención al cliente. */
 export function canReviewCustomerMessage(role: TenantRole) {
-  return canFollowUpIncidents(role);
+  return hasPermission(role, "tenant.incidents.reviewMessage");
 }
 
 /** Plazo para resolver según la prioridad, en horas. La fecha límite se puede cambiar en cada incidencia. */

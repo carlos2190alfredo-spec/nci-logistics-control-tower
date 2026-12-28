@@ -7,6 +7,8 @@ import { assetStatusText, assetStatusToneFor } from "@/lib/catalog/labels";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { updateEquipmentAction, setAssetActiveAction } from "@/lib/server/fleet-actions";
+import { listVehicleTypes } from "@/lib/server/fleet-data";
+import { formatKg } from "@/lib/fleet/load";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { fleetNotices } from "@/lib/ui/fleet-notices";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -31,8 +33,9 @@ export default async function EquipmentDetailPage({
   if (!UUID.test(equipmentId)) notFound();
   const asset = await getDb().equipment.findFirst({ where: { id: equipmentId, tenantId: tenant.id } });
   if (!asset) notFound();
-  const canManage = hasPermission(membership.role, "tenant.catalogs.manage");
+  const canManage = hasPermission(membership.role, "tenant.fleet.manage");
   const inactive = asset.status === "INACTIVE";
+  const vehicleTypes = canManage ? await listVehicleTypes(tenant.id) : [];
   const title = asset.code;
 
   return (
@@ -57,15 +60,22 @@ export default async function EquipmentDetailPage({
         <Card>
           <CardHeader icon={<Truck />} title="Datos" />
           <div className="mt-4 grid gap-4">
-            <DefinitionList items={[{ term: "Código", description: asset.code }]} />
+            <DefinitionList
+              items={[
+                { term: "Código", description: asset.code },
+                { term: "Capacidad de carga", description: asset.capacityKg ? formatKg(asset.capacityKg) : "Sin indicar" },
+                { term: "Vehículos compatibles", description: asset.compatibleVehicleTypes.join(", ") || "Sin indicar" },
+              ]}
+            />
             <p className="text-xs text-muted-foreground">
               El código no se puede cambiar: sus documentos y órdenes de mantenimiento se vinculan por este código.
             </p>
             {canManage ? (
               <EquipmentForm
                 action={updateEquipmentAction.bind(null, tenantSlug, asset.id)}
-                initial={{ type: asset.type }}
+                initial={{ type: asset.type, capacityKg: asset.capacityKg, compatibleVehicleTypes: asset.compatibleVehicleTypes }}
                 mode="edit"
+                vehicleTypes={vehicleTypes}
               />
             ) : null}
           </div>

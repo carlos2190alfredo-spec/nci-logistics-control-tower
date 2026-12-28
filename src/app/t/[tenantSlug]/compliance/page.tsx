@@ -502,7 +502,7 @@ export default async function CompliancePage({
                 <TableBody>
                   {exceptions.map((ex) => (
                     <TableRow key={ex.id}>
-                      <TableCell>{ex.gate === "COMPLIANCE" ? "Cumplimiento" : "Mantenimiento"}</TableCell>
+                      <TableCell>{{ COMPLIANCE: "Cumplimiento", MAINTENANCE: "Mantenimiento" }[ex.gate]}</TableCell>
                       <TableCell>{ex.scope === "TRIP" ? "Viaje" : "Activo"}</TableCell>
                       <TableCell className="font-mono text-xs">{ex.targetKey}</TableCell>
                       <TableCell numeric>{ex.expiresAt ? formatDateShort(ex.expiresAt) : "—"}</TableCell>

@@ -30,9 +30,6 @@ const OUTSIDE_TRANSACTION: Record<string, string> = {
   'lib/server/invitation-actions.ts · "invitation.email_failed"': "correo, efecto externo",
   'lib/server/tenant-actions.ts · "tenant.welcome_email_failed"': "correo, efecto externo",
   'lib/server/tenant-user-actions.ts · "user.welcome_email_failed"': "correo, efecto externo",
-  // Demostración: solo corre con APP_ENV=local y son muchos pasos sin transacción común.
-  'lib/server/demo-actions.ts · "demo.seed"': "solo local",
-  'lib/server/demo-actions.ts · "demo.reset"': "solo local",
   // Descargas: no cambian datos.
   'app/api/t/[tenantSlug]/compliance/[documentId]/photo/route.ts · "compliance.document.photo_view"': "descarga",
   'app/api/t/[tenantSlug]/compliance/report.pdf/route.ts · "compliance.report.pdf"': "descarga",

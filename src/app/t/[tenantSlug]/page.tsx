@@ -82,8 +82,8 @@ export default async function TenantControlTowerPage({
   // Señales de los módulos opcionales (ADR-039): solo se consultan los que el tenant tiene encendidos.
   const enabledModules = await getEnabledModules(tenant.id);
   const hasCompliance = enabledModules.includes("compliance") && hasPermission(membership.role, "tenant.compliance.view");
-  const hasContainers = enabledModules.includes("containers");
-  const hasHazmat = enabledModules.includes("hazmat");
+  const hasContainers = enabledModules.includes("containers") && hasPermission(membership.role, "tenant.containers.view");
+  const hasHazmat = enabledModules.includes("hazmat") && hasPermission(membership.role, "tenant.hazmat.view");
   // Servicios de flota por vencer: solo si el módulo está encendido y el rol puede abrir /maintenance (la fila enlaza allí).
   const hasServiceAlerts = enabledModules.includes("maintenance") && hasPermission(membership.role, "tenant.maintenance.view");
   const [compliance, containers, hazmat, servicesDue, missingDocuments] = await Promise.all([

@@ -45,7 +45,7 @@ import {
   tenantStatusLabel,
   tenantStatusTone,
 } from "@/lib/ui/status";
-import { changeTenantStatusAction, changeTenantPlanAction } from "@/lib/server/tenant-actions";
+import { changeSubscriptionStatusAction, changeTenantStatusAction, changeTenantPlanAction } from "@/lib/server/tenant-actions";
 import { formatDate, formatDay } from "@/lib/utils";
 import {
   endSupportSessionAction,
@@ -155,8 +155,6 @@ export default async function TenantDetailPage({
             <Card>
               <CardHeader icon={<Building2 />} title="Información general" />
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                <DItem label="País" value={tenant.country} />
-                <DItem label="Moneda" value={tenant.currency} />
                 <DItem label="Contacto" value={tenant.contactName || "—"} />
                 <DItem label="Correo contacto" value={tenant.contactEmail || "—"} />
                 <DItem label="Teléfono" value={tenant.contactPhone || "—"} />
@@ -287,6 +285,22 @@ export default async function TenantDetailPage({
                           : "Esta empresa conserva las funciones que tenía antes de aplicar los planes: un cambio de plan no se las quita."}
                       </p>
                     ) : null}
+                  </ActionForm>
+
+                  <ActionForm action={changeSubscriptionStatusAction} className="grid gap-2">
+                    <input name="tenantId" type="hidden" value={tenantId} />
+                    <SelectField
+                      defaultValue={tenant.subscriptionStatus}
+                      help="Es un registro comercial: no cambia el acceso de sus usuarios."
+                      key={tenant.subscriptionStatus}
+                      label="Estado de la suscripción"
+                      name="subscriptionStatus"
+                    >
+                      {Object.entries(subscriptionStatusLabel).map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </SelectField>
+                    <SubmitButton variant="secondary">Guardar suscripción</SubmitButton>
                   </ActionForm>
                 </div>
               </Card>

@@ -5,6 +5,7 @@ import { parseForm } from "@/lib/catalog/form";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
+import { KG_MESSAGE, parseKg } from "@/lib/fleet/load";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -49,7 +50,6 @@ const detailShape = {
   pickupDeadline: z.string().optional(),
   weightKg: weight("Peso de la carga"),
   tareKg: weight("Tara"),
-  grossWeightKg: weight("Peso bruto"),
   vgmKg: weight("VGM"),
   temperatureC: z
     .string()
@@ -70,7 +70,6 @@ function detailData(fields: z.output<z.ZodObject<typeof detailShape>>) {
     pickupDeadline: parseDate(fields.pickupDeadline),
     weightKg: number(fields.weightKg),
     tareKg: number(fields.tareKg),
-    grossWeightKg: number(fields.grossWeightKg),
     vgmKg: number(fields.vgmKg),
     temperatureC: number(fields.temperatureC),
     consignee: fields.consignee ?? null,
@@ -92,6 +91,7 @@ const containerShape = {
   booking: optionalText("el booking", 80),
   billOfLading: optionalText("el BL", 80),
   sealNumber: optionalText("el sello", 40),
+  grossWeightKg: z.string().trim().refine((value) => !value || parseKg(value) !== null, KG_MESSAGE).optional(),
   returnDeadline: z.string().optional(),
   notes: optionalText("las observaciones", 1000),
   customerAccountId: z.string().uuid("Seleccione un cliente de la lista.").optional(),
@@ -137,6 +137,7 @@ export async function createContainerAction(
           booking: parsed.booking ?? null,
           billOfLading: parsed.billOfLading ?? null,
           sealNumber: parsed.sealNumber ?? null,
+          grossWeightKg: parseKg(parsed.grossWeightKg),
           ...links.data,
           demurrageFreeDays: parseFreeDays(parsed.demurrageFreeDays ?? "") ?? null,
           detentionFreeDays: parseFreeDays(parsed.detentionFreeDays ?? "") ?? null,
@@ -199,6 +200,7 @@ export async function updateContainerAction(
     booking: fields.booking ?? null,
     billOfLading: fields.billOfLading ?? null,
     sealNumber: fields.sealNumber ?? null,
+    grossWeightKg: parseKg(fields.grossWeightKg),
     returnDeadline: parseDate(returnDeadline),
     notes: fields.notes ?? null,
     ...detailData(fields),
@@ -353,9 +355,9 @@ export async function addContainerChargeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
   await requireModuleEnabled(tenant.id, "containers");
-  if (!hasPermission(membership.role, "tenant.containers.manage")) {
+  if (!hasPermission(membership.role, "tenant.containers.charges")) {
     return actionError("Su rol no puede registrar cargos.");
   }
   formData.set("containerId", toRecordId(formData.get("containerId")));
@@ -471,9 +473,9 @@ export async function closeContainerChargeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
   await requireModuleEnabled(tenant.id, "containers");
-  if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede cerrar cargos.");
+  if (!hasPermission(membership.role, "tenant.containers.charges")) return actionError("Su rol no puede cerrar cargos.");
 
   const chargeId = z.string().uuid().safeParse(formData.get("chargeId"));
   if (!chargeId.success) return actionError("Solicitud no válida.");
@@ -635,9 +637,9 @@ export async function voidContainerChargeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
   await requireModuleEnabled(tenant.id, "containers");
-  if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede anular cargos.");
+  if (!hasPermission(membership.role, "tenant.containers.charges")) return actionError("Su rol no puede anular cargos.");
 
   formData.set("chargeId", toRecordId(formData.get("chargeId")));
   const form = parseForm(voidSchema, formData);

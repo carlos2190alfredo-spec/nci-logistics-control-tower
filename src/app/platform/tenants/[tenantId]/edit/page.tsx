@@ -65,11 +65,6 @@ export default async function EditTenantPage({
               <Field defaultValue={tenant.legalName} label="Nombre legal" name="legalName" required />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field defaultValue={tenant.country} label="País" name="country" />
-              <Field defaultValue={tenant.currency} label="Moneda" name="currency" />
-            </div>
-
             <fieldset className="grid gap-4 rounded-lg border border-border p-4">
               <legend className="px-2 text-sm font-medium text-foreground">Contacto</legend>
               <div className="grid gap-4 sm:grid-cols-2">

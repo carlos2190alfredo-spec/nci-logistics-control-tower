@@ -27,7 +27,8 @@ import { buildPageUrl, parsePagination } from "@/lib/pagination";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { createEquipmentAction, createVehicleAction } from "@/lib/server/fleet-actions";
-import { countFleet, listEquipment, listVehicles, parseFleetStatus } from "@/lib/server/fleet-data";
+import { countFleet, listEquipment, listVehicleTypes, listVehicles, parseFleetStatus } from "@/lib/server/fleet-data";
+import { formatKg } from "@/lib/fleet/load";
 import { getPlanUsage } from "@/lib/server/plan-limits";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { fleetNotices } from "@/lib/ui/fleet-notices";
@@ -51,7 +52,7 @@ export default async function FleetPage({
   const view = sp.vista === "equipos" ? "equipos" : "vehiculos";
   const pg = parsePagination(sp, { filterKeys: ["estado"] });
   const status = parseFleetStatus(pg.filters.estado);
-  const canManage = hasPermission(membership.role, "tenant.catalogs.manage");
+  const canManage = hasPermission(membership.role, "tenant.fleet.manage");
   const basePath = `/t/${tenantSlug}/fleet`;
   const filtered = Boolean(pg.search) || status !== "activos";
 
@@ -59,6 +60,7 @@ export default async function FleetPage({
   const vehicles = view === "vehiculos" ? await listVehicles(tenant.id, pg, status) : null;
   const equipment = view === "equipos" ? await listEquipment(tenant.id, pg, status) : null;
   const result = vehicles ?? equipment!;
+  const vehicleTypes = view === "equipos" && canManage ? await listVehicleTypes(tenant.id) : [];
 
   return (
     <AppShell
@@ -104,7 +106,7 @@ export default async function FleetPage({
               {view === "vehiculos" ? (
                 <VehicleForm action={createVehicleAction.bind(null, tenantSlug)} mode="create" />
               ) : (
-                <EquipmentForm action={createEquipmentAction.bind(null, tenantSlug)} mode="create" />
+                <EquipmentForm action={createEquipmentAction.bind(null, tenantSlug)} mode="create" vehicleTypes={vehicleTypes} />
               )}
             </div>
             <div className="mt-4">
@@ -149,6 +151,7 @@ export default async function FleetPage({
                 <tr>
                   <TableHeaderCell>{view === "vehiculos" ? "Vehículo" : "Equipo"}</TableHeaderCell>
                   <TableHeaderCell>Tipo</TableHeaderCell>
+                  <TableHeaderCell>Capacidad</TableHeaderCell>
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell>
                     <span className="sr-only">Acciones</span>
@@ -163,6 +166,7 @@ export default async function FleetPage({
                       <span className="block font-mono text-xs text-muted-foreground">{vehicle.code}</span>
                     </TableCell>
                     <TableCell>{vehicle.type}</TableCell>
+                    <TableCell>{vehicle.capacityKg ? formatKg(vehicle.capacityKg) : "—"}</TableCell>
                     <TableCell>
                       <StatusBadge label={assetStatusText(vehicle.status)} tone={assetStatusToneFor(vehicle.status)} />
                     </TableCell>
@@ -179,6 +183,7 @@ export default async function FleetPage({
                       <span className="block font-mono font-semibold text-foreground">{item.code}</span>
                     </TableCell>
                     <TableCell>{item.type}</TableCell>
+                    <TableCell>{item.capacityKg ? formatKg(item.capacityKg) : "—"}</TableCell>
                     <TableCell>
                       <StatusBadge label={assetStatusText(item.status)} tone={assetStatusToneFor(item.status)} />
                     </TableCell>

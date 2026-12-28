@@ -1,55 +1,45 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@/generated/prisma";
 import { isLocalEnv } from "@/lib/app-env";
+import { DEMO_TENANT_SLUG } from "@/lib/demo-tenant";
+import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { hashPassword } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
+import { requireRecentIdentity } from "@/lib/server/recent-identity";
 
 /**
  * Las acciones demo crean y borran datos de demostracion: solo existen en el perfil `local`.
  * En staging y produccion se niegan, aunque las invoque un PLATFORM_SUPER_ADMIN (F8, F5).
  */
-function assertLocalDemoEnv() {
-  if (!isLocalEnv()) {
-    throw new Error("Las acciones demo solo están disponibles con APP_ENV=local.");
-  }
-}
+const LOCAL_ONLY = "Las acciones demo solo están disponibles con APP_ENV=local.";
 
 /**
- * Contrasena de los usuarios demo: nunca un literal del repositorio (es publico). Se toma de
- * `DEMO_TENANT_PASSWORD` en `.env.local`.
+ * Lo que las dos acciones necesitan antes de escribir. La contraseña de los usuarios demo nunca es un literal del
+ * repositorio (es público): se toma de `DEMO_TENANT_PASSWORD` en `.env.local`.
  */
-function demoTenantPassword() {
+async function prepareDemo() {
   const password = process.env.DEMO_TENANT_PASSWORD ?? "";
   if (password.length < 12) {
-    throw new Error("Defina DEMO_TENANT_PASSWORD (mínimo 12 caracteres) en .env.local para crear la empresa de demostración.");
+    return { refusal: actionError("Defina DEMO_TENANT_PASSWORD (mínimo 12 caracteres) en .env.local para crear la empresa de demostración.") };
   }
-  return password;
+  const plan = await getDb().tenantPlan.findFirst({ where: { code: "DEMO" }, select: { id: true } });
+  if (!plan) return { refusal: actionError("Plan DEMO no encontrado. Ejecute la migracion primero.") };
+  return { planId: plan.id, passwordHash: await hashPassword(password) };
 }
 
-export async function seedDemoTenantAction(_formData: FormData) {
-  assertLocalDemoEnv();
-  const password = demoTenantPassword();
-  const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
-  const db = getDb();
-
-  const demoPlan = await db.tenantPlan.findFirst({
-    where: { code: "DEMO" },
-  });
-  if (!demoPlan) throw new Error("Plan DEMO no encontrado. Ejecute la migracion primero.");
-
-  const slug = "demo-logistics";
-  const existing = await db.tenant.findUnique({ where: { slug } });
-  if (existing) throw new Error(`La empresa de demostración "${slug}" ya existe. Use la opción de reiniciar.`);
-
-  const tenant = await db.tenant.create({
+/** Todo o nada: `id` permite que el reinicio conserve la dirección de la empresa. */
+async function createDemoData(tx: Prisma.TransactionClient, { id, planId, passwordHash }: { id?: string; planId: string; passwordHash: string }) {
+  const tenant = await tx.tenant.create({
     data: {
+      id,
       name: "Demo Logistics Co.",
       legalName: "Demo Logistics S.A.",
-      slug,
-      planId: demoPlan.id,
+      slug: DEMO_TENANT_SLUG,
+      planId,
       isDemo: true,
       country: "PA",
       currency: "USD",
@@ -61,7 +51,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  await db.tenantBranding.create({
+  await tx.tenantBranding.create({
     data: {
       tenantId: tenant.id,
       wordmark: "Demo Logistics",
@@ -73,7 +63,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  await db.tenantSettings.create({
+  await tx.tenantSettings.create({
     data: {
       tenantId: tenant.id,
       timezone: "America/Panama",
@@ -82,53 +72,51 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  const passwordHash = await hashPassword(password);
-
-  const demoOwner = await db.user.create({
+  const demoOwner = await tx.user.create({
     data: {
       email: "owner@demo.nci.local",
       name: "Ana Gerente",
       passwordHash,
     },
   });
-  await db.tenantMembership.create({
+  await tx.tenantMembership.create({
     data: { tenantId: tenant.id, userId: demoOwner.id, role: "TENANT_OWNER" },
   });
 
-  const demoAdmin = await db.user.create({
+  const demoAdmin = await tx.user.create({
     data: {
       email: "admin@demo.nci.local",
       name: "Roberto Administrador",
       passwordHash,
     },
   });
-  await db.tenantMembership.create({
+  await tx.tenantMembership.create({
     data: { tenantId: tenant.id, userId: demoAdmin.id, role: "TENANT_ADMIN" },
   });
 
-  const demoDispatcher = await db.user.create({
+  const demoDispatcher = await tx.user.create({
     data: {
       email: "dispatch@demo.nci.local",
       name: "Maria Despachadora",
       passwordHash,
     },
   });
-  await db.tenantMembership.create({
+  await tx.tenantMembership.create({
     data: { tenantId: tenant.id, userId: demoDispatcher.id, role: "DISPATCHER" },
   });
 
-  const demoDriverUser = await db.user.create({
+  const demoDriverUser = await tx.user.create({
     data: {
       email: "driver@demo.nci.local",
       name: "Pedro Conductor",
       passwordHash,
     },
   });
-  await db.tenantMembership.create({
+  await tx.tenantMembership.create({
     data: { tenantId: tenant.id, userId: demoDriverUser.id, role: "DRIVER" },
   });
 
-  const driver1 = await db.driver.create({
+  const driver1 = await tx.driver.create({
     data: {
       tenantId: tenant.id,
       userId: demoDriverUser.id,
@@ -140,7 +128,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  const driver2 = await db.driver.create({
+  const driver2 = await tx.driver.create({
     data: {
       tenantId: tenant.id,
       code: "DRV-002",
@@ -151,7 +139,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  const vehicle1 = await db.vehicle.create({
+  const vehicle1 = await tx.vehicle.create({
     data: {
       tenantId: tenant.id,
       code: "VH-001",
@@ -161,7 +149,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  const vehicle2 = await db.vehicle.create({
+  const vehicle2 = await tx.vehicle.create({
     data: {
       tenantId: tenant.id,
       code: "VH-002",
@@ -171,7 +159,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  const customer1 = await db.customerAccount.create({
+  const customer1 = await tx.customerAccount.create({
     data: {
       tenantId: tenant.id,
       code: "CLI-001",
@@ -179,7 +167,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  const customer2 = await db.customerAccount.create({
+  const customer2 = await tx.customerAccount.create({
     data: {
       tenantId: tenant.id,
       code: "CLI-002",
@@ -187,7 +175,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  const serviceType1 = await db.serviceType.create({
+  const serviceType1 = await tx.serviceType.create({
     data: {
       tenantId: tenant.id,
       code: "CARGA-GENERAL",
@@ -195,7 +183,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  const serviceType2 = await db.serviceType.create({
+  const serviceType2 = await tx.serviceType.create({
     data: {
       tenantId: tenant.id,
       code: "MUDANZA",
@@ -203,7 +191,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  await db.location.createMany({
+  await tx.location.createMany({
     data: [
       { tenantId: tenant.id, name: "Bodega Central", address: "Zona Libre de Colon", latitude: 9.359, longitude: -79.901 },
       { tenantId: tenant.id, name: "Puerto Balboa", address: "Ciudad de Panama", latitude: 8.954, longitude: -79.564 },
@@ -215,7 +203,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
   const tomorrow = new Date(now.getTime() + 86400000);
   const nextWeek = new Date(now.getTime() + 7 * 86400000);
 
-  await db.trip.create({
+  await tx.trip.create({
     data: {
       tenantId: tenant.id,
       customerAccountId: customer1.id,
@@ -231,7 +219,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  await db.trip.create({
+  await tx.trip.create({
     data: {
       tenantId: tenant.id,
       customerAccountId: customer2.id,
@@ -247,7 +235,7 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  await db.trip.create({
+  await tx.trip.create({
     data: {
       tenantId: tenant.id,
       customerAccountId: customer1.id,
@@ -261,105 +249,142 @@ export async function seedDemoTenantAction(_formData: FormData) {
     },
   });
 
-  await db.tenantAiSetting.create({
+  await tx.tenantAiSetting.create({
     data: { tenantId: tenant.id, enabled: true },
   });
 
-  await audit({
-    tenantId: tenant.id,
-    actorId: user.id,
-    actorRole: user.platformRole,
-    action: "demo.seed",
-    entity: "Tenant",
-    entityId: tenant.id,
-    after: {
-      slug,
-      users: 4,
-      drivers: 2,
-      vehicles: 2,
-      customers: 2,
-      trips: 3,
-      locations: 3,
-    },
-  });
-
-  revalidatePath("/platform/tenants");
-  revalidatePath(`/t/${slug}/admin`);
+  return tenant.id;
 }
 
-export async function resetDemoTenantAction(formData: FormData) {
-  assertLocalDemoEnv();
-  const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
-  const tenantId = String(formData.get("tenantId") ?? "");
-  if (!tenantId) throw new Error("tenantId requerido");
+async function deleteDemoData(tx: Prisma.TransactionClient, tenantId: string) {
+  // Sin clave foránea a `tenants`: no caen solas al borrar la empresa.
+  await tx.operationalAlert.deleteMany({ where: { tenantId } });
+  await tx.attachmentReceipt.deleteMany({ where: { tenantId } });
+  await tx.aiInsightEvent.deleteMany({ where: { tenantId } });
+  await tx.aiRecommendation.deleteMany({ where: { tenantId } });
+  await tx.tenantAiSetting.deleteMany({ where: { tenantId } });
+  await tx.feedbackComment.deleteMany({ where: { feedback: { tenantId } } });
+  await tx.tenantFeedback.deleteMany({ where: { tenantId } });
+  await tx.integrationEvent.deleteMany({ where: { tenantIntegration: { tenantId } } });
+  await tx.integrationCredential.deleteMany({ where: { tenantIntegration: { tenantId } } });
+  await tx.tenantIntegration.deleteMany({ where: { tenantId } });
+  await tx.tripAssignment.deleteMany({ where: { tenantId } });
+  await tx.incident.deleteMany({ where: { tenantId } });
+  await tx.trip.deleteMany({ where: { tenantId } });
+  await tx.serviceRequest.deleteMany({ where: { tenantId } });
+  await tx.serviceType.deleteMany({ where: { tenantId } });
+  await tx.location.deleteMany({ where: { tenantId } });
+  await tx.document.deleteMany({ where: { tenantId } });
+  await tx.notificationDelivery.deleteMany({ where: { tenantId } });
+  await tx.offlineCommandReceipt.deleteMany({ where: { tenantId } });
+  await tx.fileAttachment.deleteMany({ where: { tenantId } });
+  await tx.customerContact.deleteMany({ where: { tenantId } });
+  await tx.customerMembership.deleteMany({ where: { tenantId } });
+  await tx.customerAccount.deleteMany({ where: { tenantId } });
+  await tx.driver.deleteMany({ where: { tenantId } });
+  await tx.vehicle.deleteMany({ where: { tenantId } });
+  await tx.equipment.deleteMany({ where: { tenantId } });
+  await tx.userInvitation.deleteMany({ where: { tenantId } });
 
-  const db = getDb();
-  const tenant = await db.tenant.findUniqueOrThrow({
-    where: { id: tenantId },
-  });
-
-  if (!tenant.isDemo) throw new Error("Solo se pueden reiniciar empresas de demostración.");
-
-  await db.aiInsightEvent.deleteMany({ where: { tenantId } });
-  await db.aiRecommendation.deleteMany({ where: { tenantId } });
-  await db.tenantAiSetting.deleteMany({ where: { tenantId } });
-  await db.feedbackComment.deleteMany({ where: { feedback: { tenantId } } });
-  await db.tenantFeedback.deleteMany({ where: { tenantId } });
-  await db.integrationEvent.deleteMany({ where: { tenantIntegration: { tenantId } } });
-  await db.integrationCredential.deleteMany({ where: { tenantIntegration: { tenantId } } });
-  await db.tenantIntegration.deleteMany({ where: { tenantId } });
-  await db.tripAssignment.deleteMany({ where: { tenantId } });
-  await db.incident.deleteMany({ where: { tenantId } });
-  await db.trip.deleteMany({ where: { tenantId } });
-  await db.serviceRequest.deleteMany({ where: { tenantId } });
-  await db.serviceType.deleteMany({ where: { tenantId } });
-  await db.location.deleteMany({ where: { tenantId } });
-  await db.document.deleteMany({ where: { tenantId } });
-  await db.notificationDelivery.deleteMany({ where: { tenantId } });
-  await db.offlineCommandReceipt.deleteMany({ where: { tenantId } });
-  await db.fileAttachment.deleteMany({ where: { tenantId } });
-  await db.customerContact.deleteMany({ where: { tenantId } });
-  await db.customerMembership.deleteMany({ where: { tenantId } });
-  await db.customerAccount.deleteMany({ where: { tenantId } });
-  await db.driver.deleteMany({ where: { tenantId } });
-  await db.vehicle.deleteMany({ where: { tenantId } });
-  await db.equipment.deleteMany({ where: { tenantId } });
-  await db.userInvitation.deleteMany({ where: { tenantId } });
-
-  const memberUserIds = await db.tenantMembership.findMany({
+  const memberUserIds = await tx.tenantMembership.findMany({
     where: { tenantId },
     select: { userId: true },
   });
-  await db.tenantMembership.deleteMany({ where: { tenantId } });
+  await tx.tenantMembership.deleteMany({ where: { tenantId } });
 
   for (const { userId } of memberUserIds) {
-    const otherMemberships = await db.tenantMembership.count({ where: { userId } });
-    if (otherMemberships === 0) {
-      const u = await db.user.findUnique({ where: { id: userId }, select: { platformRole: true } });
+    const otherMemberships = await tx.tenantMembership.count({ where: { userId } });
+    const portalAccesses = await tx.customerMembership.count({ where: { userId } });
+    if (otherMemberships === 0 && portalAccesses === 0) {
+      const u = await tx.user.findUnique({ where: { id: userId }, select: { platformRole: true } });
       if (!u?.platformRole) {
-        await db.session.deleteMany({ where: { userId } });
-        await db.user.delete({ where: { id: userId } });
+        await tx.session.deleteMany({ where: { userId } });
+        await tx.user.delete({ where: { id: userId } });
       }
     }
   }
 
-  await db.tenantBranding.deleteMany({ where: { tenantId } });
-  await db.tenantSettings.deleteMany({ where: { tenantId } });
-  await db.tenantFeature.deleteMany({ where: { tenantId } });
-  await db.webhookDelivery.deleteMany({ where: { webhookEndpoint: { tenantId } } });
-  await db.tenantWebhookEndpoint.deleteMany({ where: { tenantId } });
-  await db.auditLog.deleteMany({ where: { tenantId } });
-  await db.tenantSupportSession.deleteMany({ where: { tenantId } });
-  await db.tenant.delete({ where: { id: tenantId } });
+  await tx.tenantBranding.deleteMany({ where: { tenantId } });
+  await tx.tenantSettings.deleteMany({ where: { tenantId } });
+  await tx.tenantFeature.deleteMany({ where: { tenantId } });
+  await tx.webhookDelivery.deleteMany({ where: { webhookEndpoint: { tenantId } } });
+  await tx.tenantWebhookEndpoint.deleteMany({ where: { tenantId } });
+  await tx.auditLog.deleteMany({ where: { tenantId } });
+  await tx.tenantSupportSession.deleteMany({ where: { tenantId } });
+  await tx.tenant.delete({ where: { id: tenantId } });
+}
 
-  await audit({
-    actorId: user.id,
-    actorRole: user.platformRole,
-    action: "demo.reset",
-    entity: "Tenant",
-    entityId: tenantId,
-    after: { slug: tenant.slug },
-  });
+const SUMMARY = { slug: DEMO_TENANT_SLUG, users: 4, drivers: 2, vehicles: 2, customers: 2, trips: 3, locations: 3 };
+const ACCOUNTS = "Cuentas: owner@, admin@, dispatch@ y driver@demo.nci.local, con la contraseña de DEMO_TENANT_PASSWORD.";
 
+function revalidateDemo() {
   revalidatePath("/platform/tenants");
+  revalidatePath(`/t/${DEMO_TENANT_SLUG}/admin`);
+}
+
+export async function seedDemoTenantAction(_previous: ActionResult, _formData: FormData): Promise<ActionResult> {
+  const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
+  if (!isLocalEnv()) return actionError(LOCAL_ONLY);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
+  const demo = await prepareDemo();
+  if (demo.refusal) return demo.refusal;
+  const db = getDb();
+
+  const existing = await db.tenant.findUnique({ where: { slug: DEMO_TENANT_SLUG }, select: { id: true } });
+  if (existing) return actionError(`La empresa de demostración "${DEMO_TENANT_SLUG}" ya existe. Use la opción de reiniciar.`);
+
+  await db.$transaction(
+    async (tx) => {
+      const tenantId = await createDemoData(tx, demo);
+      await audit({
+        tenantId,
+        actorId: user.id,
+        actorRole: user.platformRole,
+        action: "demo.seed",
+        entity: "Tenant",
+        entityId: tenantId,
+        after: SUMMARY,
+      }, tx);
+    },
+    { timeout: 60_000 },
+  );
+
+  revalidateDemo();
+  return actionOk(`Demostración creada. ${ACCOUNTS}`);
+}
+
+/** Borra la empresa `demo-logistics` y la vuelve a crear. No recibe ningún id del navegador. */
+export async function resetDemoTenantAction(_previous: ActionResult, _formData: FormData): Promise<ActionResult> {
+  const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
+  if (!isLocalEnv()) return actionError(LOCAL_ONLY);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
+  const demo = await prepareDemo();
+  if (demo.refusal) return demo.refusal;
+  const db = getDb();
+
+  const tenant = await db.tenant.findUnique({ where: { slug: DEMO_TENANT_SLUG }, select: { id: true, isDemo: true } });
+  if (!tenant) return actionError("La demostración todavía no existe. Créela primero.");
+  if (!tenant.isDemo) return actionError("Solo se pueden reiniciar empresas de demostración.");
+
+  await db.$transaction(
+    async (tx) => {
+      await deleteDemoData(tx, tenant.id);
+      await createDemoData(tx, { ...demo, id: tenant.id });
+      await audit({
+        tenantId: tenant.id,
+        actorId: user.id,
+        actorRole: user.platformRole,
+        action: "demo.reset",
+        entity: "Tenant",
+        entityId: tenant.id,
+        after: SUMMARY,
+      }, tx);
+    },
+    { timeout: 60_000 },
+  );
+
+  revalidateDemo();
+  return actionOk(`Demostración reiniciada. ${ACCOUNTS}`);
 }
