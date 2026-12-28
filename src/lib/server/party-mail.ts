@@ -102,6 +102,8 @@ async function deliver(input: {
   addresses: (string | null | undefined)[];
   notice: Notice;
   noRecipientMessage: string;
+  /** Interruptor que autorizó el envío: el reintento vuelve a mirarlo. */
+  pref: keyof EmailPrefs;
 }) {
   const content = partyNoticeEmail({ tenantName: input.tenantName, ...input.notice });
   const unique = new Map<string, string>();
@@ -119,6 +121,7 @@ async function deliver(input: {
       body: content.text,
       html: content.html,
       noRecipientMessage: input.noRecipientMessage,
+      metadata: { emailPref: input.pref },
     });
   }
 }
@@ -148,6 +151,7 @@ export async function mailCustomerAboutTrip(input: { tenantId: string; tripId: s
     const trip = await getDb().trip.findFirst({ where: { id: tripId, tenantId }, select: TRIP_SELECT });
     if (!trip) return;
     await deliver({
+      pref: "emailCustomers",
       tenantId,
       tenantName: trip.tenant.name,
       customerAccountId: trip.customerAccountId,
@@ -173,6 +177,7 @@ export async function mailCustomerAboutRequest(input: {
     });
     if (!request) return;
     await deliver({
+      pref: "emailCustomers",
       tenantId,
       tenantName: request.tenant.name,
       customerAccountId: request.customerAccountId,
@@ -206,6 +211,7 @@ export async function mailDriverAboutTrip(input: { tenantId: string; tripId: str
         })
       : null;
     await deliver({
+      pref: "emailDrivers",
       tenantId,
       tenantName: trip.tenant.name,
       // Aviso al conductor: nunca se asocia al cliente.

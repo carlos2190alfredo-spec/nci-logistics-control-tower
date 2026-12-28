@@ -31,6 +31,7 @@ vi.mock("@/lib/server/mail", () => ({
 }));
 
 import { idleActionResult } from "@/lib/server/action-result";
+import { retryFailedEmails } from "@/lib/server/mail-retry";
 import { mailCustomerAboutTrip, mailDriverAboutTrip } from "@/lib/server/party-mail";
 import { updateEmailPrefsAction } from "@/lib/server/settings-actions";
 
@@ -119,6 +120,20 @@ describe("correos al cliente y al conductor (BD real)", () => {
     await mailCustomerAboutTrip({ tenantId: b.id, tripId, event: "cancelled" });
     await mailDriverAboutTrip({ tenantId: b.id, tripId, event: "cancelled" });
     expect(sent).toEqual([]);
+  });
+
+  it("apagados después de un fallo: el reintento ya no lo manda", async () => {
+    await db.notificationDelivery.deleteMany({ where: { tenantId: a.id } });
+    await mailCustomerAboutTrip({ tenantId: a.id, tripId, event: "confirmed" });
+    await db.notificationDelivery.updateMany({ where: { tenantId: a.id }, data: { status: "FAILED" } });
+    sent.length = 0;
+    expect((await savePrefs({ emailDrivers: "on" })).status).toBe("success");
+
+    await retryFailedEmails();
+
+    expect(sent.filter((mail) => mail.subject.includes("ZZ-TR-1"))).toEqual([]);
+    expect(await db.notificationDelivery.count({ where: { tenantId: a.id, status: "FAILED" } })).toBe(2);
+    expect((await savePrefs({ emailCustomers: "on", emailDrivers: "on" })).status).toBe("success");
   });
 
   it("un conductor sin acceso activo queda como «sin destinatario»", async () => {
