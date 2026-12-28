@@ -674,7 +674,11 @@ export function TripOperationsCard({
 
         {canReportIncidents(role) ? (
           <Collapsible icon={<TriangleAlert />} summary="Registrar incidencia" tone="warning">
-            <OperationsIncidentForm action={reportIncidentAction.bind(null, tenantSlug)} tripId={trip.id} />
+            <OperationsIncidentForm
+              action={reportIncidentAction.bind(null, tenantSlug)}
+              requiresReview={!hasPermission(role, "tenant.incidents.publishMessage")}
+              tripId={trip.id}
+            />
           </Collapsible>
         ) : null}
 

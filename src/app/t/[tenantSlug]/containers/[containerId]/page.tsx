@@ -80,6 +80,7 @@ export default async function ContainerDetailPage({
   if (!container) notFound();
 
   const canManage = hasPermission(membership.role, "tenant.containers.manage");
+  const canCharge = hasPermission(membership.role, "tenant.containers.charges");
   const canTransfer = hasPermission(membership.role, "tenant.finance.manage") && (await isModuleEnabled(tenant.id, "finance"));
   const [linkedTrip, linkedCustomer, linkOptions] = await Promise.all([
     container.tripId
@@ -263,7 +264,7 @@ export default async function ContainerDetailPage({
                                   <span className="block">
                                     {time?.amount != null ? `${ch.currency} ${money(time.amount)} · ${time.chargeableDays} d (proyectado)` : "—"}
                                   </span>
-                                  {canManage ? (
+                                  {canCharge ? (
                                     <ServerForm action={closeContainerChargeAction.bind(null, tenantSlug)} className="mt-1 flex flex-wrap items-center gap-1.5">
                                       <input name="chargeId" type="hidden" value={ch.id} />
                                       <input
@@ -315,7 +316,7 @@ export default async function ContainerDetailPage({
                                   ) : null}
                                 </>
                               )}
-                              {canManage && ch.status !== "CONCILIADO" && !isVoidedCharge(ch) ? (
+                              {canCharge && ch.status !== "CONCILIADO" && !isVoidedCharge(ch) ? (
                                 <ServerForm action={voidContainerChargeAction.bind(null, tenantSlug)} className="mt-1">
                                   <input name="chargeId" type="hidden" value={ch.id} />
                                   <ConfirmSubmit
@@ -346,7 +347,7 @@ export default async function ContainerDetailPage({
                   <EmptyState compact icon={<DollarSign />} title="Sin cargos registrados" />
                 )}
               </div>
-              {canManage ? (
+              {canCharge ? (
                 <Collapsible className="mt-4" icon={<Plus />} summary="Registrar cargo" tone="default">
                   <ServerForm action={addContainerChargeAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2">
                     <input name="containerId" type="hidden" value={container.id} />

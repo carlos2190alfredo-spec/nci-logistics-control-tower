@@ -69,6 +69,12 @@ export default async function EditTenantUserPage({
               <option value="DISPATCHER">Despachador</option>
               <option value="SAFETY_MANAGER">Gerente de seguridad</option>
               <option value="DRIVER">Conductor</option>
+              <option value="SUPERVISOR">Supervisor</option>
+              <option value="FINANCE">Finanzas</option>
+              <option value="COMPLIANCE">Cumplimiento</option>
+              <option value="MAINTENANCE">Mantenimiento</option>
+              <option value="CUSTOMER_SERVICE">Servicio al cliente</option>
+              <option value="AUDITOR">Auditor</option>
             </SelectField>
             <label className="flex items-center gap-2 text-sm text-foreground">
               <input

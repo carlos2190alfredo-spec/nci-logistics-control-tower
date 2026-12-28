@@ -26,7 +26,7 @@ const TX_OPTIONS = { timeout: 15_000, maxWait: 5_000 } as const;
 const insensitive = (value: string) => ({ equals: escapeLikePattern(value), mode: "insensitive" as const });
 
 export async function createVehicleAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const parsed = parseForm(vehicleInputSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const { plate, code, type } = parsed.data;
@@ -78,7 +78,7 @@ export async function updateVehicleAction(
   formData: FormData,
 ): Promise<ActionResult> {
   vehicleId = toRecordId(vehicleId);
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const parsed = parseForm(vehicleUpdateSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const { plate, type } = parsed.data;
@@ -127,7 +127,7 @@ export async function updateVehicleAction(
 }
 
 export async function createEquipmentAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const parsed = parseForm(equipmentInputSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const { code, type } = parsed.data;
@@ -170,7 +170,7 @@ export async function updateEquipmentAction(
   formData: FormData,
 ): Promise<ActionResult> {
   equipmentId = toRecordId(equipmentId);
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const parsed = parseForm(equipmentUpdateSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   const updated = await getDb().$transaction(async (tx) => {
@@ -201,7 +201,7 @@ export async function setAssetActiveAction(
   active: boolean,
 ): Promise<void> {
   assetId = toRecordId(assetId);
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.catalogs.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const back = `/t/${tenantSlug}/fleet/${kind === "vehicle" ? "vehicles" : "equipment"}/${assetId}`;
   const list = `/t/${tenantSlug}/fleet?vista=${kind === "vehicle" ? "vehiculos" : "equipos"}`;
   let notice: string;

@@ -3,7 +3,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { Card, CardHeader, EmptyState, PageHeader, Pagination, SegmentedLinks } from "@/components/ui";
 import { IncidentCard } from "@/components/tenant/incident-card";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
-import { canFollowUpIncidents } from "@/lib/domain/incident-followup";
+import { canFollowUpIncidents, canReviewCustomerMessage } from "@/lib/domain/incident-followup";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { parsePagination } from "@/lib/pagination/parse";
 import { getTenantIncidentsPage, getTenantPendingMessageCount } from "@/lib/server/tenant-dashboard-data";
@@ -47,6 +47,7 @@ export default async function TenantIncidentsPage({
     },
   }[view];
   const canFollowUp = canFollowUpIncidents(membership.role);
+  const canReview = canReviewCustomerMessage(membership.role);
 
   return (
     <AppShell
@@ -89,7 +90,12 @@ export default async function TenantIncidentsPage({
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {incidents.length ? (
               incidents.map((incident) => (
-                <IncidentCard followUpSlug={canFollowUp ? tenantSlug : undefined} incident={incident} key={incident.id} />
+                <IncidentCard
+                  followUpSlug={canFollowUp ? tenantSlug : undefined}
+                  incident={incident}
+                  key={incident.id}
+                  reviewSlug={canReview ? tenantSlug : undefined}
+                />
               ))
             ) : (
               <div className="col-span-full">

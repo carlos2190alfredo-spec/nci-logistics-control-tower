@@ -8,6 +8,8 @@ const VALID_TENANT_ROLES = new Set([
   "DISPATCHER",
   "SAFETY_MANAGER",
   "DRIVER",
+  "SUPERVISOR",
+  "COMPLIANCE",
 ]);
 
 describe("sync action registry", () => {

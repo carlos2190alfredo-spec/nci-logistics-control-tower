@@ -24,18 +24,11 @@ import {
 import type { ActionResult } from "@/lib/server/action-result";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { createInvitation, listPendingInvitations, resendInvitation, revokeInvitation } from "@/lib/server/invitation-actions";
+import { tenantRoleLabel } from "@/lib/ui/status";
 import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Invitaciones", robots: { index: false } };
-
-const roleLabel: Record<string, string> = {
-  TENANT_ADMIN: "Administrador",
-  OPERATIONS_MANAGER: "Gerente operaciones",
-  DISPATCHER: "Despachador",
-  SAFETY_MANAGER: "Gerente seguridad",
-  DRIVER: "Conductor",
-};
 
 /** Avisos del resultado de enviar una invitacion (codigos fijos, no texto reflejado). */
 const NOTICES: Record<string, { tone: "success" | "warning" | "danger"; text: string }> = {
@@ -138,7 +131,7 @@ export default async function TenantInvitationsPage({
                     invitations.map((inv) => (
                       <TableRow key={inv.id}>
                         <TableCell className="font-semibold">{inv.email}</TableCell>
-                        <TableCell><StatusBadge label={roleLabel[inv.role] ?? inv.role} tone="info" /></TableCell>
+                        <TableCell><StatusBadge label={tenantRoleLabel[inv.role]} tone="info" /></TableCell>
                         <TableCell>{inv.invitedBy.name}</TableCell>
                         <TableCell className="text-xs text-faint-foreground">
                           {formatDay(inv.expiresAt)}

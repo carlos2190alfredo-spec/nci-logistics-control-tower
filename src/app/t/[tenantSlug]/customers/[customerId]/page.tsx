@@ -44,7 +44,7 @@ export default async function CustomerDetailPage({
     }),
   ]);
   const portalUsers = portalMembers.filter((member) => member.active).length;
-  const canManage = hasPermission(membership.role, "tenant.catalogs.manage");
+  const canManage = hasPermission(membership.role, "tenant.customers.manage");
   const canGrantAccess = hasPermission(membership.role, "tenant.customers.portal");
 
   return (

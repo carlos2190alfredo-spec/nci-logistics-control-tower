@@ -101,14 +101,7 @@ export default async function TenantUsersPage({
               {
                 key: "role",
                 label: "Rol",
-                options: [
-                  { value: "TENANT_OWNER", label: "Propietario" },
-                  { value: "TENANT_ADMIN", label: "Administrador" },
-                  { value: "OPERATIONS_MANAGER", label: "Gerente operaciones" },
-                  { value: "DISPATCHER", label: "Despachador" },
-                  { value: "SAFETY_MANAGER", label: "Gerente seguridad" },
-                  { value: "DRIVER", label: "Conductor" },
-                ],
+                options: Object.entries(tenantRoleLabel).map(([value, label]) => ({ value, label })),
               },
               {
                 key: "active",

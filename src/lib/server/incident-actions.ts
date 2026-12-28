@@ -114,14 +114,14 @@ async function reviewCustomerMessage(access: ReviewAccess, tenantSlug: string, i
 }
 
 export async function approveCustomerMessageAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const access = await requireTenantPermission(tenantSlug, "tenant.incidents.followUp");
+  const access = await requireTenantPermission(tenantSlug, "tenant.incidents.reviewMessage");
   const form = parseForm(approveMessageSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   return reviewCustomerMessage(access, tenantSlug, form.data.incidentId, form.data.message);
 }
 
 export async function discardCustomerMessageAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
-  const access = await requireTenantPermission(tenantSlug, "tenant.incidents.followUp");
+  const access = await requireTenantPermission(tenantSlug, "tenant.incidents.reviewMessage");
   const form = parseForm(messageSchema, formData);
   if (!form.ok) return actionError(form.message);
   return reviewCustomerMessage(access, tenantSlug, form.data.incidentId, null);

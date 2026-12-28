@@ -51,7 +51,7 @@ export default async function FleetPage({
   const view = sp.vista === "equipos" ? "equipos" : "vehiculos";
   const pg = parsePagination(sp, { filterKeys: ["estado"] });
   const status = parseFleetStatus(pg.filters.estado);
-  const canManage = hasPermission(membership.role, "tenant.catalogs.manage");
+  const canManage = hasPermission(membership.role, "tenant.fleet.manage");
   const basePath = `/t/${tenantSlug}/fleet`;
   const filtered = Boolean(pg.search) || status !== "activos";
 

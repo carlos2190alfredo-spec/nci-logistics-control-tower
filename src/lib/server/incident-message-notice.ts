@@ -11,6 +11,6 @@ export async function notifyCustomerMessageToReview(input: { tenantId: string; c
     channel: "PORTAL",
     recipient: "operations",
     subject: `Mensaje para el cliente por revisar ${input.tripReference}`,
-    body: "El conductor escribió un mensaje para el cliente. Revíselo en Incidencias: el cliente no lo ve hasta que se publique.",
+    body: "Hay un mensaje nuevo para el cliente. Revíselo en Incidencias: el cliente no lo ve hasta que se publique.",
   });
 }

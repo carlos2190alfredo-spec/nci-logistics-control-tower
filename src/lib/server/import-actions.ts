@@ -16,9 +16,9 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 /** Cada tipo exige lo mismo que su alta a mano. */
 const IMPORT_PERMISSION: Record<ImportKind, TenantPermission> = {
-  customers: "tenant.catalogs.manage",
-  vehicles: "tenant.catalogs.manage",
-  equipment: "tenant.catalogs.manage",
+  customers: "tenant.customers.manage",
+  vehicles: "tenant.fleet.manage",
+  equipment: "tenant.fleet.manage",
   locations: "tenant.catalogs.manage",
   drivers: "tenant.drivers.manage",
   rates: "tenant.finance.manage",

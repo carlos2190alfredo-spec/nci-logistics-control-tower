@@ -337,6 +337,44 @@ describe.each([
   }, 30_000);
 });
 
+describe("roles por área: qué acciones aceptan", () => {
+  const accepted = async (role: TenantRole) => {
+    const names: string[] = [];
+    for (const [name, , run] of ACTIONS) {
+      state.seen = [];
+      await expect(run()).rejects.toThrow("GUARD");
+      if (state.seen[0]!.includes(role)) names.push(name);
+    }
+    return names.sort();
+  };
+
+  it.each<[TenantRole, string[]]>([
+    ["AUDITOR", []],
+    ["FINANCE", [
+      "addContainerChargeAction", "addFinancialEntryAction", "annulBillingMarkAction", "closeContainerChargeAction",
+      "markTripBilledAction", "saveRateCardAction", "setRateCardActiveAction", "transferContainerChargeAction",
+      "voidContainerChargeAction", "voidFinancialEntryAction",
+    ]],
+    ["COMPLIANCE", [
+      "createComplianceDocumentAction", "createComplianceRuleAction", "createHazmatShipmentAction", "refreshHazmatComplianceAction",
+      "reportIncidentAction", "setComplianceRuleActiveAction", "transitionHazmatAction", "updateComplianceDocumentAction",
+      "updateComplianceRuleAction", "updateHazmatShipmentAction", "verifyComplianceDocumentAction",
+    ]],
+    ["MAINTENANCE", [
+      "createEquipmentAction", "createMaintenanceOrderAction", "createVehicleAction", "fixMaintenanceOrderCodeAction",
+      "recordOdometerAction", "setAssetActiveAction", "transitionMaintenanceOrderAction", "updateEquipmentAction",
+      "updateMaintenanceOrderAction", "updateVehicleAction",
+    ]],
+    ["CUSTOMER_SERVICE", [
+      "approveCustomerMessageAction", "confirmRequestAsTripAction", "createCustomerAction", "createTrackingLinkAction",
+      "discardCustomerMessageAction", "reviewRequestAction", "revokeTrackingLinkAction", "setCustomerActiveAction",
+      "updateCustomerAction",
+    ]],
+  ])("%s", async (role, expected) => {
+    expect(await accepted(role)).toEqual(expected);
+  }, 60_000);
+});
+
 describe("plataforma", () => {
   it("publicar textos legales: solo el super administrador", async () => {
     const run = formed(() => import("@/lib/server/legal-actions"), "publishLegalDocumentAction");

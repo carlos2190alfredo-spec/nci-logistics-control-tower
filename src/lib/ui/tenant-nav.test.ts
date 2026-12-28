@@ -67,7 +67,10 @@ describe("getTenantNavGroups (ADR-038)", () => {
   // El menú no autoriza nada: aquí se comprueba que ofrece cada pantalla de administración exactamente a los
   // roles que su página ya admite en el servidor (ADR-080).
   it("cada enlace de administración coincide con el permiso que exige su página", () => {
-    const roles: TenantRole[] = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"];
+    const roles: TenantRole[] = [
+      "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER",
+      "SUPERVISOR", "FINANCE", "COMPLIANCE", "MAINTENANCE", "CUSTOMER_SERVICE", "AUDITOR",
+    ];
     const adminLinks = new Set(
       roles.flatMap((role) => getTenantNavGroups("acme", role).flatMap((group) => group.items.map((item) => item.href))).filter((href) => href.startsWith("/t/acme/admin")),
     );
@@ -108,6 +111,20 @@ describe("getTenantNavGroups (ADR-038)", () => {
       "Clientes", "Portal cliente", "Flota", "Mantenimiento", "Cumplimiento", ...CATALOG_SETTINGS,
     ]],
     ["DRIVER", ["App del conductor"]],
+    ["SUPERVISOR", [
+      ...OPERATIONS_START, "Nuevo viaje", "Ubicación en vivo", "Contenedores", "Combustible / Hazmat", "Historial",
+      "Clientes", "Portal cliente", "Flota", "Conductores", "Mantenimiento", "Cumplimiento", ...CATALOG_SETTINGS, ...INTELLIGENCE,
+    ]],
+    ["FINANCE", [...OPERATIONS_START, "Contenedores", "Historial", "Clientes", "Portal cliente", "Flota", "Rentabilidad", "Tarifas y facturación", ...CATALOG_SETTINGS]],
+    ["COMPLIANCE", [
+      ...OPERATIONS_START, "Combustible / Hazmat", "Historial", "Clientes", "Portal cliente", "Flota", "Conductores", "Cumplimiento", ...CATALOG_SETTINGS,
+    ]],
+    ["MAINTENANCE", [...OPERATIONS_START, "Historial", "Clientes", "Portal cliente", "Flota", "Mantenimiento", ...CATALOG_SETTINGS]],
+    ["CUSTOMER_SERVICE", [...OPERATIONS_START, "Historial", "Clientes", "Portal cliente", "Flota", ...CATALOG_SETTINGS]],
+    ["AUDITOR", [
+      ...OPERATIONS_START, "Contenedores", "Combustible / Hazmat", "Historial", "Clientes", "Portal cliente", "Flota", "Conductores",
+      "Mantenimiento", "Cumplimiento", "Rentabilidad", "Tarifas y facturación", ...CATALOG_SETTINGS, "Auditoría",
+    ]],
   ])("menú completo de %s", (role, expected) => {
     expect(labels(role)).toEqual(expected);
   });

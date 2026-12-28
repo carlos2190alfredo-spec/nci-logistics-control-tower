@@ -309,9 +309,9 @@ export async function addContainerChargeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
   await requireModuleEnabled(tenant.id, "containers");
-  if (!hasPermission(membership.role, "tenant.containers.manage")) {
+  if (!hasPermission(membership.role, "tenant.containers.charges")) {
     return actionError("Su rol no puede registrar cargos.");
   }
   formData.set("containerId", toRecordId(formData.get("containerId")));
@@ -427,9 +427,9 @@ export async function closeContainerChargeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
   await requireModuleEnabled(tenant.id, "containers");
-  if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede cerrar cargos.");
+  if (!hasPermission(membership.role, "tenant.containers.charges")) return actionError("Su rol no puede cerrar cargos.");
 
   const chargeId = z.string().uuid().safeParse(formData.get("chargeId"));
   if (!chargeId.success) return actionError("Solicitud no válida.");
@@ -591,9 +591,9 @@ export async function voidContainerChargeAction(
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.manage");
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
   await requireModuleEnabled(tenant.id, "containers");
-  if (!hasPermission(membership.role, "tenant.containers.manage")) return actionError("Su rol no puede anular cargos.");
+  if (!hasPermission(membership.role, "tenant.containers.charges")) return actionError("Su rol no puede anular cargos.");
 
   formData.set("chargeId", toRecordId(formData.get("chargeId")));
   const form = parseForm(voidSchema, formData);

@@ -31,7 +31,7 @@ export default async function EquipmentDetailPage({
   if (!UUID.test(equipmentId)) notFound();
   const asset = await getDb().equipment.findFirst({ where: { id: equipmentId, tenantId: tenant.id } });
   if (!asset) notFound();
-  const canManage = hasPermission(membership.role, "tenant.catalogs.manage");
+  const canManage = hasPermission(membership.role, "tenant.fleet.manage");
   const inactive = asset.status === "INACTIVE";
   const title = asset.code;
 

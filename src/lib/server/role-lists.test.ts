@@ -10,7 +10,10 @@ import { TENANT_PERMISSIONS } from "@/lib/domain/tenant-permissions";
  */
 const SRC = path.resolve(__dirname, "../..");
 const MATRIX = "lib/domain/tenant-permissions.ts";
-const TENANT_ROLES = ["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"];
+const TENANT_ROLES = [
+  "TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER",
+  "SUPERVISOR", "FINANCE", "COMPLIANCE", "MAINTENANCE", "CUSTOMER_SERVICE", "AUDITOR",
+];
 
 /** Listas que no son un permiso, con su motivo. */
 const LISTS_ALLOWED: Record<string, string> = {
