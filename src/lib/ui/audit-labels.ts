@@ -81,6 +81,7 @@ const ACTIONS: Record<string, string> = {
   "hazmat.compliance.refresh": "Carga peligrosa revisada de nuevo",
   "hazmat.create": "Carga peligrosa registrada",
   "hazmat.dispatch.blocked": "Despacho de carga peligrosa bloqueado",
+  "hazmat.quantities": "Cantidades de carga peligrosa anotadas",
   "hazmat.transition": "Estado de carga peligrosa cambiado",
   "hazmat.update": "Carga peligrosa editada",
   "incident.attend": "Incidencia en atención",

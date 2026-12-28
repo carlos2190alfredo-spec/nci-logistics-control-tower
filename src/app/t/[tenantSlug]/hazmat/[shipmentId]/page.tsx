@@ -13,6 +13,7 @@ import {
   StatusBadge,
   SubmitButton,
   ActionForm,
+  TextArea,
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
@@ -23,12 +24,13 @@ import { getCustomerTripOptions } from "@/lib/server/customer-trip-link";
 import { getDb } from "@/lib/server/db";
 import {
   approveHazmatDispatchAction,
+  recordHazmatQuantitiesAction,
   refreshHazmatComplianceAction,
   transitionHazmatAction,
   updateHazmatShipmentAction,
 } from "@/lib/server/hazmat-actions";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
-import { canApproveHazmat, hazmatEditable, nextHazmatStatuses } from "@/lib/hazmat/lifecycle";
+import { canApproveHazmat, hazmatEditable, hazmatRecords, nextHazmatStatuses } from "@/lib/hazmat/lifecycle";
 import { hazmatAllowsDispatch } from "@/lib/hazmat/readiness";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -65,6 +67,8 @@ export default async function HazmatDetailPage({
   const canManage = hasPermission(membership.role, "tenant.hazmat.manage");
   const canApprove = hasPermission(membership.role, "tenant.hazmat.approve");
   const nextStates = nextHazmatStatuses(shipment.status);
+  const records = hazmatRecords(shipment.status);
+  const measured = (quantity: { toString(): string } | null) => (quantity === null ? null : `${quantity} ${shipment.unit ?? ""}`.trim());
   const editOptions = canManage && hazmatEditable(shipment.status) ? await getCustomerTripOptions(tenant.id, shipment) : null;
   const [linkedCustomer, linkedTrip] = await Promise.all([
     shipment.customerAccountId
@@ -107,7 +111,11 @@ export default async function HazmatDetailPage({
                   ["Propietario de carga", shipment.cargoOwner],
                   ["Punto de carga", shipment.loadPoint],
                   ["Punto de entrega", shipment.deliveryPoint],
-                  ["Cantidad", shipment.quantity != null ? `${shipment.quantity} ${shipment.unit ?? ""}`.trim() : null],
+                  ["Cantidad", measured(shipment.quantity)],
+                  ["Cantidad despachada", measured(shipment.dispatchedQty)],
+                  ["Cantidad recibida", measured(shipment.receivedQty)],
+                  ["Lote", shipment.lot],
+                  ["Contactos de emergencia", shipment.emergencyContacts],
                   ["Conductor", shipment.driverCode],
                   ["Cabezal", shipment.vehicleCode],
                   ["Cisterna", shipment.tankCode],
@@ -119,7 +127,7 @@ export default async function HazmatDetailPage({
                 ].map(([label, value]) => (
                   <div className="flex justify-between gap-2 border-b border-border py-1.5 sm:block sm:border-0" key={label}>
                     <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="font-medium text-foreground">{value ?? "—"}</dd>
+                    <dd className="whitespace-pre-line font-medium text-foreground">{value ?? "—"}</dd>
                   </div>
                 ))}
               </dl>
@@ -157,10 +165,22 @@ export default async function HazmatDetailPage({
                         ["Plan de contingencia", "contingencyPlanRef"],
                         ["Punto de carga", "loadPoint"],
                         ["Punto de entrega", "deliveryPoint"],
+                        ["Lote", "lot"],
                       ] as const
                     ).map(([label, name]) => (
                       <Field defaultValue={shipment[name] ?? ""} key={`${name}:${shipment[name] ?? ""}`} label={label} name={name} required={false} />
                     ))}
+                    <div className="sm:col-span-2">
+                      <TextArea
+                        defaultValue={shipment.emergencyContacts ?? ""}
+                        help="Nombre y teléfono de quien atiende una emergencia."
+                        key={`emergency:${shipment.emergencyContacts ?? ""}`}
+                        label="Contactos de emergencia"
+                        maxLength={500}
+                        name="emergencyContacts"
+                        rows={2}
+                      />
+                    </div>
                     {shipment.approvedAt ? (
                       <p className="text-sm text-warning-foreground sm:col-span-2">
                         Guardar cambios retira la aprobación: habrá que aprobar de nuevo.
@@ -168,6 +188,26 @@ export default async function HazmatDetailPage({
                     ) : null}
                     <div className="sm:col-span-2">
                       <SubmitButton>Guardar cambios</SubmitButton>
+                    </div>
+                  </ServerForm>
+                </Collapsible>
+              ) : null}
+              {canManage && records.dispatched ? (
+                <Collapsible className="mt-4" defaultOpen summary="Cantidades despachada y recibida" tone="default">
+                  <ServerForm
+                    action={recordHazmatQuantitiesAction.bind(null, tenantSlug)}
+                    className="grid gap-3 sm:grid-cols-3"
+                    resetOnSuccess={false}
+                    testId="hazmat-quantities"
+                  >
+                    <input name="shipmentId" type="hidden" value={shipment.id} />
+                    <Field defaultValue={shipment.dispatchedQty?.toString() ?? ""} inputMode="decimal" key={`dispatched:${shipment.dispatchedQty ?? ""}`} label="Cantidad despachada" name="dispatchedQty" required={false} />
+                    {records.received ? (
+                      <Field defaultValue={shipment.receivedQty?.toString() ?? ""} inputMode="decimal" key={`received:${shipment.receivedQty ?? ""}`} label="Cantidad recibida" name="receivedQty" required={false} />
+                    ) : null}
+                    <Field defaultValue={shipment.lot ?? ""} key={`lot-record:${shipment.lot ?? ""}`} label="Lote" maxLength={80} name="lot" required={false} />
+                    <div className="sm:col-span-3">
+                      <SubmitButton variant="secondary">Guardar cantidades</SubmitButton>
                     </div>
                   </ServerForm>
                 </Collapsible>

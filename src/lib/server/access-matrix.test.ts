@@ -279,6 +279,7 @@ const ACTIONS: Entry[] = [
   ["approveHazmatDispatchAction", "OAS", bound(hazmat, "approveHazmatDispatchAction")],
   ["transitionHazmatAction", "OAMS", bound(hazmat, "transitionHazmatAction")],
   ["updateHazmatShipmentAction", "OAMS", bound(hazmat, "updateHazmatShipmentAction")],
+  ["recordHazmatQuantitiesAction", "OAMS", bound(hazmat, "recordHazmatQuantitiesAction")],
   ["createMaintenanceOrderAction", "OAM", bound(maintenance, "createMaintenanceOrderAction")],
   ["transitionMaintenanceOrderAction", "OAM", bound(maintenance, "transitionMaintenanceOrderAction")],
   ["recordOdometerAction", "OAM", bound(maintenance, "recordOdometerAction")],
