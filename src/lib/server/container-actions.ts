@@ -5,6 +5,7 @@ import { parseForm } from "@/lib/catalog/form";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
+import { KG_MESSAGE, parseKg } from "@/lib/fleet/load";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -50,6 +51,7 @@ const containerShape = {
   booking: optionalText("el booking", 80),
   billOfLading: optionalText("el BL", 80),
   sealNumber: optionalText("el sello", 40),
+  grossWeightKg: z.string().trim().refine((value) => !value || parseKg(value) !== null, KG_MESSAGE).optional(),
   returnDeadline: z.string().optional(),
   notes: optionalText("las observaciones", 1000),
   customerAccountId: z.string().uuid("Seleccione un cliente de la lista.").optional(),
@@ -95,6 +97,7 @@ export async function createContainerAction(
           booking: parsed.booking ?? null,
           billOfLading: parsed.billOfLading ?? null,
           sealNumber: parsed.sealNumber ?? null,
+          grossWeightKg: parseKg(parsed.grossWeightKg),
           ...links.data,
           demurrageFreeDays: parseFreeDays(parsed.demurrageFreeDays ?? "") ?? null,
           detentionFreeDays: parseFreeDays(parsed.detentionFreeDays ?? "") ?? null,
@@ -156,6 +159,7 @@ export async function updateContainerAction(
     booking: fields.booking ?? null,
     billOfLading: fields.billOfLading ?? null,
     sealNumber: fields.sealNumber ?? null,
+    grossWeightKg: parseKg(fields.grossWeightKg),
     returnDeadline: parseDate(returnDeadline),
     notes: fields.notes ?? null,
     ...links.data,

@@ -43,6 +43,14 @@ export function ContainerFields({
       <Field defaultValue={container?.billOfLading ?? ""} label="BL (conocimiento de embarque)" maxLength={80} name="billOfLading" required={false} />
       <Field defaultValue={container?.sealNumber ?? ""} label="Sello" maxLength={40} name="sealNumber" required={false} />
       <Field
+        defaultValue={container?.grossWeightKg ? String(container.grossWeightKg) : ""}
+        help="Opcional. Sirve para avisar si supera la capacidad de la unidad asignada."
+        inputMode="numeric"
+        label="Peso bruto (kg)"
+        name="grossWeightKg"
+        required={false}
+      />
+      <Field
         defaultValue={container?.returnDeadline ? eventDay(container.returnDeadline) : ""}
         label="Fecha límite de devolución"
         name="returnDeadline"

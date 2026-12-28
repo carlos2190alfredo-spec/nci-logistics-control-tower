@@ -28,6 +28,7 @@
 import { z } from "zod";
 import { durationSecondsFromHours, TRIP_DURATION_ERROR } from "@/lib/domain/trip-duration";
 import { parseMoneyToMinor } from "@/lib/finance/billing";
+import { KG_MESSAGE, parseKg, splitVehicleTypes } from "@/lib/fleet/load";
 import { FIELD_LIMITS, type LengthRange } from "./limits";
 import {
   DEFAULT_EQUIPMENT_TYPE,
@@ -440,12 +441,23 @@ function plateField() {
 const vehicleTypeField = () =>
   textWithDefault(subject("el tipo de vehículo"), FIELD_LIMITS.vehicle.type.max, DEFAULT_VEHICLE_TYPE);
 
+/** Capacidad de carga en kg: vacío → sin clave (la acción guarda null). */
+const capacityField = () =>
+  optionalText(subject("la capacidad en kg"), 12)
+    .superRefine((value, ctx) => {
+      if (value !== null && parseKg(value) === null) ctx.addIssue({ code: "custom", message: KG_MESSAGE });
+    })
+    .transform((value) => parseKg(value) ?? undefined);
+
+const withCapacity = (capacityKg: number | undefined) => (capacityKg === undefined ? {} : { capacityKg });
+
 export const vehicleInputSchema = strictShape({
   plate: plateField(),
   /** Opcional: por defecto es la placa. */
   code: optionalCode(subject("el código del vehículo"), FIELD_LIMITS.vehicle.code),
   type: vehicleTypeField(),
-}).transform((value) => ({ plate: value.plate, code: value.code ?? value.plate, type: value.type }));
+  capacityKg: capacityField(),
+}).transform((value) => ({ plate: value.plate, code: value.code ?? value.plate, type: value.type, ...withCapacity(value.capacityKg) }));
 export type VehicleInput = z.output<typeof vehicleInputSchema>;
 
 /**
@@ -456,20 +468,43 @@ export type VehicleInput = z.output<typeof vehicleInputSchema>;
 export const vehicleUpdateSchema = strictShape({
   plate: plateField(),
   type: vehicleTypeField(),
+  capacityKg: capacityField(),
 });
 export type VehicleUpdateInput = z.output<typeof vehicleUpdateSchema>;
 
 const equipmentTypeField = () =>
   textWithDefault(subject("el tipo de equipo"), FIELD_LIMITS.equipment.type.max, DEFAULT_EQUIPMENT_TYPE);
 
+/** Tipos de vehículo compatibles, separados por comas. Vacío → sin clave (la acción guarda la lista vacía). */
+const compatibleTypesField = () =>
+  optionalText(subject("los tipos de vehículo compatibles", true), 600)
+    .superRefine((value, ctx) => {
+      const types = splitVehicleTypes(value);
+      if (types.length > 10 || types.some((type) => type.length > FIELD_LIMITS.vehicle.type.max)) {
+        ctx.addIssue({ code: "custom", message: "Escriba hasta 10 tipos de vehículo, separados por comas." });
+      }
+    })
+    .transform((value) => (value === null ? undefined : splitVehicleTypes(value)));
+
+const equipmentExtras = (value: { capacityKg?: number; compatibleVehicleTypes?: string[] }) => ({
+  ...withCapacity(value.capacityKg),
+  ...(value.compatibleVehicleTypes === undefined ? {} : { compatibleVehicleTypes: value.compatibleVehicleTypes }),
+});
+
 export const equipmentInputSchema = strictShape({
   code: requiredCode(subject("el código del equipo"), FIELD_LIMITS.equipment.code),
   type: equipmentTypeField(),
-});
+  capacityKg: capacityField(),
+  compatibleVehicleTypes: compatibleTypesField(),
+}).transform((value) => ({ code: value.code, type: value.type, ...equipmentExtras(value) }));
 export type EquipmentInput = z.output<typeof equipmentInputSchema>;
 
-/** Edición de un equipo: solo el tipo (el código es inmutable). */
-export const equipmentUpdateSchema = strictShape({ type: equipmentTypeField() });
+/** Edición de un equipo: tipo, capacidad y compatibilidad (el código es inmutable). */
+export const equipmentUpdateSchema = strictShape({
+  type: equipmentTypeField(),
+  capacityKg: capacityField(),
+  compatibleVehicleTypes: compatibleTypesField(),
+});
 export type EquipmentUpdateInput = z.output<typeof equipmentUpdateSchema>;
 
 // ---------------------------------------------------------------------------

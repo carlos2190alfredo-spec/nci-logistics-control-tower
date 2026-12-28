@@ -8,6 +8,7 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { updateVehicleAction, setAssetActiveAction } from "@/lib/server/fleet-actions";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
+import { formatKg } from "@/lib/fleet/load";
 import { fleetNotices } from "@/lib/ui/fleet-notices";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
@@ -57,14 +58,19 @@ export default async function VehicleDetailPage({
         <Card>
           <CardHeader icon={<Truck />} title="Datos" />
           <div className="mt-4 grid gap-4">
-            <DefinitionList items={[{ term: "Código", description: asset.code }]} />
+            <DefinitionList
+              items={[
+                { term: "Código", description: asset.code },
+                { term: "Capacidad de carga", description: asset.capacityKg ? formatKg(asset.capacityKg) : "Sin indicar" },
+              ]}
+            />
             <p className="text-xs text-muted-foreground">
               El código no se puede cambiar: sus documentos y órdenes de mantenimiento se vinculan por este código.
             </p>
             {canManage ? (
               <VehicleForm
                 action={updateVehicleAction.bind(null, tenantSlug, asset.id)}
-                initial={{ plate: asset.plate, type: asset.type }}
+                initial={{ plate: asset.plate, type: asset.type, capacityKg: asset.capacityKg }}
                 mode="edit"
               />
             ) : null}

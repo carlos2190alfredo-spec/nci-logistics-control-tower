@@ -29,7 +29,7 @@ export async function createVehicleAction(tenantSlug: string, _previous: ActionR
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const parsed = parseForm(vehicleInputSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
-  const { plate, code, type } = parsed.data;
+  const { plate, code, type, capacityKg = null } = parsed.data;
 
   try {
     const created = await getDb().$transaction(async (tx) => {
@@ -54,7 +54,7 @@ export async function createVehicleAction(tenantSlug: string, _previous: ActionR
             : "Ya existe un vehículo con esa placa o número de unidad.",
         );
       }
-      const vehicle = await tx.vehicle.create({ data: { tenantId: tenant.id, plate, code, type } });
+      const vehicle = await tx.vehicle.create({ data: { tenantId: tenant.id, plate, code, type, capacityKg } });
       await audit({
         tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
         action: "vehicle.create", entity: "Vehicle", entityId: vehicle.id, after: { plate: vehicle.plate, code: vehicle.code },
@@ -81,7 +81,7 @@ export async function updateVehicleAction(
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const parsed = parseForm(vehicleUpdateSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
-  const { plate, type } = parsed.data;
+  const { plate, type, capacityKg = null } = parsed.data;
   const db = getDb();
 
   const vehicle = await db.vehicle.findFirst({ where: { id: vehicleId, tenantId: tenant.id } });
@@ -109,11 +109,11 @@ export async function updateVehicleAction(
 
   try {
     const updated = await db.$transaction(async (tx) => {
-      const result = await tx.vehicle.updateMany({ where: { id: vehicle.id, tenantId: tenant.id }, data: { plate, type } });
+      const result = await tx.vehicle.updateMany({ where: { id: vehicle.id, tenantId: tenant.id }, data: { plate, type, capacityKg } });
       if (result.count === 0) return false;
       await audit({
         tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-        action: "vehicle.update", entity: "Vehicle", entityId: vehicle.id, before: { plate: vehicle.plate, type: vehicle.type }, after: { plate, type },
+        action: "vehicle.update", entity: "Vehicle", entityId: vehicle.id, before: { plate: vehicle.plate, type: vehicle.type, capacityKg: vehicle.capacityKg }, after: { plate, type, capacityKg },
       }, tx);
       return true;
     });
@@ -130,7 +130,7 @@ export async function createEquipmentAction(tenantSlug: string, _previous: Actio
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const parsed = parseForm(equipmentInputSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
-  const { code, type } = parsed.data;
+  const { code, type, capacityKg = null, compatibleVehicleTypes = [] } = parsed.data;
 
   try {
     const created = await getDb().$transaction(async (tx) => {
@@ -146,7 +146,7 @@ export async function createEquipmentAction(tenantSlug: string, _previous: Actio
             : "Ya existe un equipo con ese código.",
         );
       }
-      const equipment = await tx.equipment.create({ data: { tenantId: tenant.id, code, type } });
+      const equipment = await tx.equipment.create({ data: { tenantId: tenant.id, code, type, capacityKg, compatibleVehicleTypes } });
       await audit({
         tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
         action: "equipment.create", entity: "Equipment", entityId: equipment.id, after: { code: equipment.code },
@@ -173,15 +173,14 @@ export async function updateEquipmentAction(
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const parsed = parseForm(equipmentUpdateSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
+  const { type, capacityKg = null, compatibleVehicleTypes = [] } = parsed.data;
+  const data = { type, capacityKg, compatibleVehicleTypes };
   const updated = await getDb().$transaction(async (tx) => {
-    const result = await tx.equipment.updateMany({
-      where: { id: equipmentId, tenantId: tenant.id },
-      data: { type: parsed.data.type },
-    });
+    const result = await tx.equipment.updateMany({ where: { id: equipmentId, tenantId: tenant.id }, data });
     if (result.count === 0) return false;
     await audit({
       tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-      action: "equipment.update", entity: "Equipment", entityId: equipmentId, after: { type: parsed.data.type },
+      action: "equipment.update", entity: "Equipment", entityId: equipmentId, after: data,
     }, tx);
     return true;
   });
