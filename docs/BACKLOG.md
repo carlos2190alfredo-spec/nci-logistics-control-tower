@@ -31,8 +31,9 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 
 ### Producto
 - ~~Pantallas que faltaban para corregir y administrar~~ (ADR-085, 2026-12-27; PR #63, en Production).
-- Correos automáticos al cliente y al conductor: sin decidir.
-- Logotipo por empresa, coordenadas de paradas y estado propio «anulado» de un cargo: piden migración o un proveedor de mapas.
+- ~~Correos al cliente y al conductor, logotipo por empresa, coordenadas de paradas, cargo «anulado», reglas de documentos, roles nuevos, contactos de cliente, seguimiento de incidencias y capacidad de flota~~ (ADR-086; sin fusionar). Los correos quedan apagados hasta conectar un proveedor real.
+- Decidido el 2026-12-28: ningún servicio externo por ahora.
+- Escribir y publicar los textos de privacidad y términos (las páginas ya existen, vacías). Pide abogado.
 - ~~Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.~~ (ADR-080).
 - Integraciones reales y WhatsApp.
 - ~~WebAuthn/FIDO2 como segundo factor adicional (MFA-VULN-008)~~ (ADR-074).
@@ -40,7 +41,7 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 
 ### Del dueño, fuera del código
 - Probar un acceso con MFA en Production; activar el respaldo diario y las alertas (`OPERATIONS_BACKUP_AND_ALERTS.md`); sink de logs y dominio propio.
-- Cargar reglas regulatorias (`ComplianceRule`) y registrar odómetros.
+- Cargar las reglas de documentos de cada empresa en Cumplimiento y registrar odómetros.
 - Demostración: nombre de la empresa, correo del propietario y plan de Supabase.
 - Borrar en staging el viaje TR-0011 y la tarifa de 100.00 USD del recorrido del 2026-12-05.
 
@@ -67,9 +68,8 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 
 ## Programa Panamá — pendientes (post-piloto)
 
-- Cargar reglas regulatorias reales (`ComplianceRule`) con fuente y vigencia
-  (**tarea de datos, no de código** — modelo, semáforo y aviso de validación
-  humana ya cargados desde el spec).
+- Cargar reglas regulatorias reales (`ComplianceRule`) con fuente y vigencia. La pantalla y el semáforo que las usan
+  se programaron en ADR-086 (antes la tabla no la leía nada); los datos siguen sin cargar.
 - ~~Mantenimiento preventivo de flota~~: aviso por fecha (ADR-045), código de activo validado contra la flota (ADR-048)
   y aviso por km (ADR-053; falta que se registren odómetros). Al vencer solo se avisa (decisión del 2026-12-23).
 - Conectar una integración real reemplazando su provider `Disabled*`.

@@ -79,3 +79,9 @@ conductores y avanza pasos del conductor, que no incluyen cancelar.
 ## Adenda 2026-12-27 (ADR-085)
 
 También piden confirmar identidad: reenviar una invitación (`resendInvitation`), cambiar la contraseña (`changePasswordAction`) y cambiar los límites de un plan (`updatePlanLimitsAction`).
+
+## Adenda 2026-12-28 (ADR-086)
+
+También piden confirmar identidad: publicar un texto legal (`publishLegalDocumentAction`), cambiar el estado de
+suscripción de una empresa y crear o reiniciar la demostración desde la plataforma (el reinicio estaba fuera por
+decisión del 2026-12-24; al darle botón se le puso el freno).

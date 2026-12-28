@@ -1,3 +1,4 @@
+import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { ClipboardList } from "lucide-react";
 import { TenantShell } from "@/components/shell/tenant-shell";
 import {
@@ -61,7 +62,11 @@ export default async function TenantActivityPage({
         <PageHeader
           breadcrumbs={[
             { label: tenant.name, href: `/t/${tenantSlug}` },
-            { label: "Administración", href: `/t/${tenantSlug}/admin` },
+            {
+              label: "Administración",
+              // El auditor ve esta pantalla pero no la de administración: sin enlace, para no llevarlo a un rechazo.
+              href: hasPermission(membership.role, "tenant.admin.view") ? `/t/${tenantSlug}/admin` : undefined,
+            },
             { label: "Auditoría" },
           ]}
           description="Registro de auditoría de acciones en la empresa."
