@@ -1,7 +1,8 @@
 "use server";
 
 import { toRecordId } from "@/lib/ids";
-import { actionError, idleActionResult, type ActionResult } from "@/lib/server/action-result";
+import { actionError, actionOk, idleActionResult, type ActionResult } from "@/lib/server/action-result";
+import { DISQUALIFIED_PREFIX } from "@/lib/domain/driver-suggestion";
 import { tenantCalendarDate, tenantDayBounds } from "@/lib/datetime";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
@@ -215,7 +216,7 @@ export async function generateDriverRecommendationAction(_previous: ActionResult
           rank: i + 1,
           recommendationTitle: s.isEligible
             ? `Conductor ${s.driverName} — Score ${s.score}`
-            : `Descartado: ${s.driverName}`,
+            : `${DISQUALIFIED_PREFIX}${s.driverName}`,
           explanation: s.isEligible
             ? s.reasons.join(". ")
             : s.disqualificationReason ?? "No elegible",
@@ -244,4 +245,38 @@ export async function generateDriverRecommendationAction(_previous: ActionResult
 
   revalidatePath(`/t/${tenantSlug}`);
   return idleActionResult;
+}
+
+/** Descartar la sugerencia vigente: queda registrada y ya no pide motivo al asignar a otra persona. */
+export async function dismissDriverRecommendationAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.driverSuggestions.manage");
+  const recommendationId = toRecordId(formData.get("recommendationId"));
+  const db = getDb();
+  const recommendation = await db.driverAssignmentRecommendation.findFirst({
+    where: { id: recommendationId, tenantId: tenant.id },
+    select: { id: true, tripId: true, driverId: true },
+  });
+  if (!recommendation) return actionError("La sugerencia no existe o no pertenece a esta empresa.");
+
+  const dismissed = await db.$transaction(async (tx) => {
+    const result = await tx.driverAssignmentRecommendation.updateMany({
+      where: { id: recommendation.id, tenantId: tenant.id, status: "GENERATED" },
+      data: { status: "DISMISSED", dismissedAt: new Date() },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "driver.recommendation.dismissed",
+      entity: "Trip",
+      entityId: recommendation.tripId,
+      after: { recommendationId: recommendation.id, driverId: recommendation.driverId },
+    }, tx);
+    return true;
+  });
+  if (!dismissed) return actionError("Esa sugerencia ya estaba resuelta. Recargue la página.");
+
+  revalidatePath(`/t/${tenantSlug}`, "layout");
+  return actionOk("Sugerencia descartada.");
 }

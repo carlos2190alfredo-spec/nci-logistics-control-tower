@@ -218,6 +218,7 @@ const ACTIONS: Entry[] = [
   ["calculateRouteEstimateAction", "OAMD", formed(() => import("@/lib/server/route-actions"), "calculateRouteEstimateAction")],
   ["saveTripStopsAction", "OAMD", formed(() => import("@/lib/server/route-actions"), "saveTripStopsAction")],
   ["generateDriverRecommendationAction", "OAMD", formed(() => import("@/lib/server/driver-recommendation-actions"), "generateDriverRecommendationAction")],
+  ["dismissDriverRecommendationAction", "OAMD", bound(() => import("@/lib/server/driver-recommendation-actions"), "dismissDriverRecommendationAction")],
   ["followUpIncidentAction", "OAMD", bound(incidents, "followUpIncidentAction")],
   ["approveCustomerMessageAction", "OAMD", bound(incidents, "approveCustomerMessageAction")],
   ["discardCustomerMessageAction", "OAMD", bound(incidents, "discardCustomerMessageAction")],
