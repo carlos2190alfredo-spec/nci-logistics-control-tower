@@ -1,4 +1,6 @@
-import type { IncidentPriority, ProofStatus, TripStatus } from "@/generated/prisma";
+import type { ContainerStatus, IncidentPriority, ProofStatus, TripStatus } from "@/generated/prisma";
+import { CONTAINER_SEQUENCE } from "@/lib/containers/lifecycle";
+import { daysFromTo, eventDay, tenantLocalDate } from "@/lib/datetime";
 import { dispatchPhaseOf } from "@/lib/domain/dispatch-phase";
 import { compareServicesDue, serviceDueSummary, type ServiceDue } from "@/lib/fleet/service-due";
 
@@ -19,6 +21,7 @@ export type AttentionKind =
   | "request_waiting"
   | "incident_open"
   | "message_to_review"
+  | "container_deadline"
   | "service_due";
 
 export type AttentionItem = {
@@ -49,6 +52,17 @@ export type AttentionIncident = {
   trip?: { reference: string } | null;
 };
 
+export type AttentionContainer = {
+  id: string;
+  reference: string;
+  containerNumber?: string | null;
+  status: ContainerStatus;
+  pickupDeadline: Date | null;
+  returnDeadline: Date | null;
+  gateOutAt: Date | null;
+  emptyReturnedAt: Date | null;
+};
+
 export const ATTENTION_LIMITS = {
   /** Un viaje sin unidad que sale en menos de esto es urgente. */
   unassignedSoonHours: 24,
@@ -60,10 +74,25 @@ export const ATTENTION_LIMITS = {
   maxItems: 10,
   /** Los servicios de flota no deben desplazar lo operativo del día: se muestran pocos y el resto se resume. */
   maxServiceItems: 3,
+  /** Un retiro o una devolución de contenedor avisa desde estos días de calendario antes del límite. */
+  containerDueDays: 3,
+  maxContainerItems: 3,
 } as const;
 
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
+
+/** El límite que sigue pendiente y vence antes: el de retiro si aún no salió, el de devolución si no ha vuelto. */
+function nextContainerDeadline(container: AttentionContainer): { what: "Retiro" | "Devolución"; date: Date } | null {
+  if (container.status === "CANCELADO" || container.status === "EXPEDIENTE_CERRADO") return null;
+  const reached = (status: ContainerStatus) => CONTAINER_SEQUENCE.indexOf(container.status) >= CONTAINER_SEQUENCE.indexOf(status);
+  const pending: { what: "Retiro" | "Devolución"; date: Date }[] = [];
+  if (container.pickupDeadline && !container.gateOutAt && !reached("RETIRADO")) pending.push({ what: "Retiro", date: container.pickupDeadline });
+  if (container.returnDeadline && !container.emptyReturnedAt && !reached("VACIO_DEVUELTO")) {
+    pending.push({ what: "Devolución", date: container.returnDeadline });
+  }
+  return pending.sort((a, b) => a.date.getTime() - b.date.getTime())[0] ?? null;
+}
 
 export function buildAttentionItems(
   input: {
@@ -72,6 +101,8 @@ export function buildAttentionItems(
     incidents?: readonly AttentionIncident[];
     /** Mensajes del conductor para clientes sin publicar (ADR-077); solo para quien puede revisarlos. */
     messagesToReview?: number;
+    /** Contenedores abiertos con límite de retiro o de devolución; solo para quien puede verlos. */
+    containers?: readonly AttentionContainer[];
     /** Servicios de flota vencidos o por vencer (solo si el tenant tiene el módulo de mantenimiento y el rol lo ve). */
     servicesDue?: readonly (Pick<ServiceDue, "assetType" | "assetCode" | "state" | "daysLeft"> & Partial<Pick<ServiceDue, "kmLeft">>)[];
   },
@@ -133,6 +164,29 @@ export function buildAttentionItems(
     items.push({ id: "incident:messages", kind: "message_to_review", severity: "warning", rank: 24, path: "/incidents?ver=revisar",
       title: `${toReview} mensaje${toReview === 1 ? "" : "s"} para clientes por revisar`,
       detail: "El cliente no los ve hasta que se publiquen." });
+  }
+
+  // Contenedores: lo vencido (ya puede estar generando cargos) va con lo crítico; a lo sumo `maxContainerItems` filas.
+  const today = tenantLocalDate(now);
+  const deadlines = (input.containers ?? [])
+    .flatMap((container) => {
+      const next = nextContainerDeadline(container);
+      if (!next) return [];
+      const days = daysFromTo(today, eventDay(next.date));
+      return days <= ATTENTION_LIMITS.containerDueDays ? [{ container, what: next.what, days }] : [];
+    })
+    .sort((a, b) => a.days - b.days || a.container.reference.localeCompare(b.container.reference));
+  deadlines.slice(0, ATTENTION_LIMITS.maxContainerItems).forEach(({ container, what, days }, index) => {
+    const when = days < 0 ? `Venció hace ${-days} día${days === -1 ? "" : "s"}` : days === 0 ? "Vence hoy" : days === 1 ? "Vence mañana" : `Vence en ${days} días`;
+    items.push({ id: `container:${container.id}`, kind: "container_deadline", severity: days < 0 ? "critical" : "warning",
+      rank: (days < 0 ? 8 : days <= 1 ? 21 : 27) + index / 100, path: `/containers/${container.id}`,
+      title: `${what} ${days >= 0 ? "por vencer" : what === "Retiro" ? "vencido" : "vencida"} · ${container.reference}`,
+      detail: `${when}${container.containerNumber ? ` (${container.containerNumber})` : ""}.` });
+  });
+  if (deadlines.length > ATTENTION_LIMITS.maxContainerItems) {
+    const rest = deadlines.length - ATTENTION_LIMITS.maxContainerItems;
+    items.push({ id: "container:more", kind: "container_deadline", severity: "warning", rank: 28, path: "/containers",
+      title: `${rest} contenedor${rest === 1 ? "" : "es"} más con fecha límite cercana`, detail: "Vea la lista en Contenedores." });
   }
 
   // Servicios de flota: van DESPUÉS de lo operativo del día (rangos ≥ 42), los más atrasados primero, y a lo sumo

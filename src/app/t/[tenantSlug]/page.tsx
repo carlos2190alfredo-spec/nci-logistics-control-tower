@@ -36,12 +36,12 @@ import { getTenantOverview, getTenantPendingMessageCount } from "@/lib/server/te
 import { getComplianceTotals } from "@/lib/server/compliance-data";
 import { getMissingDocuments } from "@/lib/server/compliance-rules-data";
 import { lightWithMissing } from "@/lib/compliance/rules";
-import { getContainerCounts } from "@/lib/server/container-data";
+import { getContainerCounts, getContainerDeadlines } from "@/lib/server/container-data";
 import { getServicesDue } from "@/lib/server/maintenance-data";
 import { getHazmatCounts } from "@/lib/server/hazmat-data";
 import { AttentionInbox } from "@/components/tenant/attention-inbox";
 import { DispatchPhaseTabs } from "@/components/operations/dispatch-phase-tabs";
-import { buildAttentionItems } from "@/lib/domain/attention";
+import { ATTENTION_LIMITS, buildAttentionItems } from "@/lib/domain/attention";
 import { countByDispatchPhase } from "@/lib/domain/dispatch-phase";
 import { ETA_EDITABLE_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { getEnabledModules } from "@/lib/server/modules";
@@ -100,7 +100,11 @@ export default async function TenantControlTowerPage({
   const messagesToReview = canReviewCustomerMessage(membership.role)
     ? await getTenantPendingMessageCount({ tenantId: tenant.id, role: membership.role })
     : 0;
-  const attentionItems = buildAttentionItems({ trips: activeTrips, requests, incidents, servicesDue: servicesDue ?? [], messagesToReview });
+  const containerDeadlines =
+    hasContainers && hasPermission(membership.role, "tenant.containers.view")
+      ? await getContainerDeadlines(tenant.id, ATTENTION_LIMITS.containerDueDays)
+      : [];
+  const attentionItems = buildAttentionItems({ trips: activeTrips, requests, incidents, servicesDue: servicesDue ?? [], messagesToReview, containers: containerDeadlines });
   const selectedTrip = firstTrips[0];
   const base = `/t/${tenantSlug}`;
   const canCreateTrips = hasPermission(membership.role, "tenant.trips.create");
