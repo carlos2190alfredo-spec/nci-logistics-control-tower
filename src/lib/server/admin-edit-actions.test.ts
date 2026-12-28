@@ -127,6 +127,28 @@ describe("corregir un contenedor", () => {
     expect(db.container.updateMany).not.toHaveBeenCalled();
   });
 
+  it("guarda cita, límite de retiro, pesos, temperatura, consignatario y aduana", async () => {
+    const extra = {
+      appointmentAt: "2026-05-02T14:30", pickupDeadline: "2026-05-03", weightKg: "18000", tareKg: "2300", grossWeightKg: "20300",
+      vgmKg: "20310", temperatureC: "-18,5", consignee: "Importadora Sol", customsAgent: "Agente A", customsOffice: "Manzanillo", customsRegime: "Definitiva",
+    };
+    await expect(updateContainerAction("acme", idle, form({ ...fields, ...extra }))).resolves.toMatchObject({ status: "success" });
+    expect(db.container.updateMany.mock.calls[0]![0].data).toMatchObject({
+      appointmentAt: new Date("2026-05-02T19:30:00Z"), pickupDeadline: new Date("2026-05-03"), weightKg: 18000, tareKg: 2300,
+      grossWeightKg: 20300, vgmKg: 20310, temperatureC: -18.5, consignee: "Importadora Sol", customsRegime: "Definitiva",
+    });
+  });
+
+  it.each([
+    ["weightKg", "12,5"],
+    ["temperatureC", "500"],
+    ["appointmentAt", "mañana"],
+  ])("rechaza %s = %s", async (field, value) => {
+    const result = await updateContainerAction("acme", idle, form({ ...fields, [field]: value }));
+    expect(result).toMatchObject({ status: "error", fieldErrors: { [field]: expect.any(String) } });
+    expect(db.container.updateMany).not.toHaveBeenCalled();
+  });
+
   it("no toca un contenedor que no es de la empresa", async () => {
     db.container.findFirst.mockResolvedValue(null);
     await expect(updateContainerAction("acme", idle, form(fields))).resolves.toMatchObject({ status: "error" });

@@ -57,7 +57,7 @@ import {
 } from "@/lib/ui/containers";
 import { chargeTime } from "@/lib/containers/clocks";
 import { eventDay } from "@/lib/datetime";
-import { formatEventDay } from "@/lib/utils";
+import { formatDate, formatEventDay } from "@/lib/utils";
 
 export const metadata = { title: "Contenedor" };
 
@@ -136,7 +136,18 @@ export default async function ContainerDetailPage({
                   ["Gate-in", container.gateInAt ? formatEventDay(container.gateInAt) : null],
                   ["Gate-out", container.gateOutAt ? formatEventDay(container.gateOutAt) : null],
                   ["Vacío devuelto", container.emptyReturnedAt ? formatEventDay(container.emptyReturnedAt) : null],
+                  ["Cita en terminal", container.appointmentAt ? formatDate(container.appointmentAt) : null],
+                  ["Retiro límite", container.pickupDeadline ? formatEventDay(container.pickupDeadline) : null],
                   ["Devolución límite", container.returnDeadline ? formatEventDay(container.returnDeadline) : null],
+                  ["Peso de la carga (kg)", container.weightKg],
+                  ["Tara (kg)", container.tareKg],
+                  ["Peso bruto (kg)", container.grossWeightKg],
+                  ["VGM (kg)", container.vgmKg],
+                  ["Temperatura (°C)", container.temperatureC],
+                  ["Consignatario", container.consignee],
+                  ["Agente de aduanas", container.customsAgent],
+                  ["Oficina de aduanas", container.customsOffice],
+                  ["Régimen aduanero", container.customsRegime],
                   ["Observaciones", container.notes],
                 ].map(([label, value]) => (
                   <div className="flex justify-between gap-2 border-b border-border py-1.5 sm:block sm:border-0" key={label}>
