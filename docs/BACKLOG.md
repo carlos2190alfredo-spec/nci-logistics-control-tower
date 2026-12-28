@@ -9,7 +9,7 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 - **Sembrar la demostración en la nube:** el dueño dijo «todavía no». El seed con foto y firma (PR #48 y #50) no llega allí hasta que se siembre, con su aprobación.
 - ~~Reasignar en un viaje en ruta~~ (ADR-072, PR #36) · ~~ver el viaje sin señal, D9~~ (ADR-071, PR #37) · ~~ubicación en vivo~~ (ADR-073, PR #34: fusionada, pero apagada y bloqueada hasta la revisión legal).
 - **Texto de consentimiento (D10, ADR-057):** pendiente de revisión.
-- ~~**TENANT_ADMIN** no asigna ni aprueba evidencia; la matriz de permisos no era la única fuente (AUTZ-07).~~ Hecho en ADR-083 (en PR).
+- ~~**TENANT_ADMIN** no asigna ni aprueba evidencia; la matriz de permisos no era la única fuente (AUTZ-07).~~ Hecho en ADR-083 (PR #57, en Production).
 - **Decidido el 2026-12-23:** el responsable de seguridad sí registra incidencias (no hace el seguimiento), ADR-070.
 - ~~Bloquear un equipo al vencer su servicio~~: decidido el 2026-12-23, solo se avisa (así funciona hoy; bloquea una orden abierta).
 - ~~Mensaje del conductor visible al cliente sin revisión~~: operaciones lo aprueba (ADR-077, PR #45).
@@ -21,7 +21,7 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 
 ### Datos y modelo
 - ~~Estado de activos y enlace de los documentos de cumplimiento~~ (2026-12-26): estado restringido por `CHECK`; el documento exige una unidad existente (adenda de ADR-064). No se pasa a UUID.
-- ~~Unir facturación y rentabilidad (FIN-13).~~ (ADR-081; en PR, falta migrar la nube).
+- ~~Unir facturación y rentabilidad (FIN-13).~~ (ADR-081; PR #55, en Production).
 
 ### Decidido el 2026-12-26
 - Cargos de contenedor (FIN-05): botón «Pasar al viaje» (adenda de ADR-064).
@@ -31,7 +31,7 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 
 ### Producto
 - ~~Pantallas que faltaban para corregir y administrar~~ (ADR-085, 2026-12-27; PR #63, en Production).
-- ~~Correos al cliente y al conductor, logotipo por empresa, coordenadas de paradas, cargo «anulado», reglas de documentos, roles nuevos, contactos de cliente, seguimiento de incidencias y capacidad de flota~~ (ADR-086; sin fusionar). Los correos quedan apagados hasta conectar un proveedor real.
+- ~~Correos al cliente y al conductor, logotipo por empresa, coordenadas de paradas, cargo «anulado», reglas de documentos, roles nuevos, contactos de cliente, seguimiento de incidencias y capacidad de flota~~ (ADR-086; PR #65, en Production). Los correos quedan apagados hasta conectar un proveedor real.
 - Decidido el 2026-12-28: ningún servicio externo por ahora.
 - Escribir y publicar los textos de privacidad y términos (las páginas ya existen, vacías). Pide abogado.
 - ~~Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.~~ (ADR-080).

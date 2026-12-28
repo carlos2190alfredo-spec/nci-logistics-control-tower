@@ -1,5 +1,16 @@
 # VERIFICATION LATEST
 
+## 2026-12-28 — PR #65 en Production
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR (lint, tipos, pruebas, build, auditoría, E2E) | En verde |
+| Respaldo de Neon | Verificado (`scheduled-2026-12-28_20-21-17`) |
+| `pnpm db:precheck` y `pnpm db:deploy` en Neon | «Se puede migrar»; tres migraciones; tablas sin RLS: 0 |
+| `/login`, liveness, salud, `/privacidad`, `/terminos` | 200 |
+| Errores de ejecución en Vercel (30 min) | Ninguno |
+| Uso con sesión en Production | No probado |
+
 ## 2026-12-28 — Producto completo (rama `feat/producto-completo`)
 
 | Verificación | Resultado |
