@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseDeviceReport } from "@/lib/domain/live-location";
 import { hashToken } from "@/lib/server/crypto";
-import { clientIpFrom } from "@/lib/server/http-security";
+import { clientIpFrom, readCappedBody } from "@/lib/server/http-security";
 import { recordLivePoint, resolveDeviceCode, touchDevice } from "@/lib/server/live-location";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 
@@ -27,8 +27,9 @@ export async function POST(request: Request) {
   const byIp = await enforceRateLimit({ scope: "live_position.device_ip", key: hashToken(clientIpFrom(request)), limit: 300, windowSeconds: 60 });
   if (!byIp.allowed) return limited(byIp.retryAfterSeconds);
 
-  const body = await request.text();
-  if (body.length > MAX_BODY_BYTES) return reply(413);
+  const capped = await readCappedBody(request, MAX_BODY_BYTES);
+  if (!capped) return reply(413);
+  const body = await capped.text();
   const report = parseDeviceReport(new URLSearchParams(body));
   if (!report) return reply(401);
   const device = await resolveDeviceCode(report.code);

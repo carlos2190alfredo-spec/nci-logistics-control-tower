@@ -5,7 +5,7 @@ import { getApiTenantPermission } from "@/lib/server/api-tenant";
 import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { clientIpFrom, verifyMutationOrigin } from "@/lib/server/http-security";
+import { clientIpFrom, readCappedBody, verifyMutationOrigin } from "@/lib/server/http-security";
 import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
 import { LATE_PHOTO_LIMIT } from "@/lib/domain/reassign";
 import { authorizeLateUpload, recordLatePhoto } from "@/lib/server/late-evidence";
@@ -82,7 +82,10 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
 
   let formData: FormData;
   try {
-    formData = await request.formData();
+    // La cabecera de tamaño puede faltar: se lee con tope.
+    const body = await readCappedBody(request, MAX_REQUEST_BYTES);
+    if (!body) return errorJson("FILE_TOO_LARGE", "Archivo excede 3 MB", 413);
+    formData = await new Response(body, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
   } catch {
     return errorJson("INVALID_PAYLOAD", "Se esperaba FormData", 400);
   }
