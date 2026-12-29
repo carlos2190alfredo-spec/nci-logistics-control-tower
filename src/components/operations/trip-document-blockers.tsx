@@ -15,8 +15,9 @@ export function TripDocumentBlockers({ tripId, blockers }: { tripId: string; blo
         {blocked ? "Documentos que frenan el despacho" : "Documentos cubiertos por una excepción aprobada"}
       </p>
       <ul className="mt-1 grid gap-0.5">
-        {blockers.map((row) => (
-          <li className="break-words text-foreground" key={row.text}>
+        {blockers.map((row, index) => (
+          // Dos documentos pueden llamarse igual: el texto solo no identifica la fila.
+          <li className="break-words text-foreground" key={`${index}-${row.text}`}>
             {row.text}
             {row.exempt && blocked ? " (con excepción aprobada)" : ""}
           </li>
