@@ -1,5 +1,4 @@
 import { getDb } from "@/lib/server/db";
-import { complianceSearchWhere } from "@/lib/server/list-search";
 import { computeExpiry } from "@/lib/compliance/expiry";
 import {
   summarizeCompliance,
@@ -11,6 +10,7 @@ import {
 import { PANAMA_TZ, tenantLocalDate } from "@/lib/datetime";
 import { filterDocsForRefs, tripEntityRefs } from "@/lib/compliance/eligibility";
 import { pageBounds } from "@/lib/pagination/parse";
+import { complianceSearchWhere } from "@/lib/server/list-search";
 import type { ComplianceLight } from "@/lib/ui/compliance";
 import type { ComplianceDocument } from "@/generated/prisma";
 

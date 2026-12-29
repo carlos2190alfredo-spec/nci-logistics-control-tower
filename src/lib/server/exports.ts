@@ -9,7 +9,7 @@ import { parseTripFilters, requestedPeriod, tripFilterParams, tripFilterWhere } 
 import { toCsv, type CsvColumn } from "@/lib/export/csv";
 import { itbmsMinor, minorToPlain } from "@/lib/finance/billing";
 import { periodSearchParams, type ResolvedPeriod } from "@/lib/finance/period";
-import { auditActorNames, auditFilterParams, auditLogOrder, auditLogWhere, parseAuditFilters } from "@/lib/server/audit-log-data";
+import { auditActorNames, auditActors, auditFilterParams, auditLogOrder, auditLogWhere, parseAuditFilters } from "@/lib/server/audit-log-data";
 import { getDb } from "@/lib/server/db";
 import { auditActionLabel, auditEntityLabel } from "@/lib/ui/audit-labels";
 import { containerChargeLabel, containerChargeStatusLabel } from "@/lib/ui/containers";
@@ -213,13 +213,14 @@ export async function exportAudit({ tenant, params, now }: ExportRequest): Promi
   if (filters.error) return invalid(filters.error);
   const logs = await getDb().auditLog.findMany({ where: auditLogWhere(tenant.id, filters), orderBy: auditLogOrder, take: MAX_EXPORT_ROWS + 1 });
   if (logs.length > MAX_EXPORT_ROWS) return tooMany(narrowPeriod);
-  const names = await auditActorNames(logs.map((log) => log.actorId));
+  const { names, emails } = await auditActors(logs.map((log) => log.actorId));
   const columns: CsvColumn<(typeof logs)[number]>[] = [
     { header: "Fecha", value: (l) => l.createdAt },
     { header: "Acción", value: (l) => auditActionLabel(l.action) },
     { header: "Registro", value: (l) => auditEntityLabel(l.entity) },
     { header: "Identificador", value: (l) => l.entityId },
     { header: "Persona", value: (l) => (l.actorId ? (names.get(l.actorId) ?? "Desconocido") : "Sistema") },
+    { header: "Correo", value: (l) => (l.actorId ? emails.get(l.actorId) : undefined) },
     { header: "Rol", value: (l) => (l.actorRole ? actorRoleLabel(l.actorRole) : undefined) },
     { header: "Durante soporte", value: (l) => (l.supportSessionId ? "Sí" : "No") },
   ];

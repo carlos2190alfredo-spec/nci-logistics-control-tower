@@ -243,6 +243,9 @@ describe("descargas", () => {
     const audit = await download(owner, tenant, "audit", "accion=export.csv");
     expect(audit.status).toBe(200);
     expect(audit.body).toContain("Archivo CSV descargado");
+    // El correo identifica al autor aunque cambie su nombre.
+    const author = await db.user.findUniqueOrThrow({ where: { id: owner.userId } });
+    expect(audit.body).toContain(author.email);
     expect(audit.body).not.toContain("ajeno-123");
     expect((await download(dispatcher, tenant, "audit")).status).toBe(403);
   });

@@ -49,12 +49,23 @@ export function auditLogWhere(tenantId: string, filters: AuditFilters): Prisma.A
 
 export const auditLogOrder = [{ createdAt: "desc" }, { id: "desc" }] satisfies Prisma.AuditLogOrderByWithRelationInput[];
 
-/** Nombres de quienes aparecen. Los identificadores salen de filas ya acotadas a la empresa. */
-export async function auditActorNames(actorIds: (string | null)[]): Promise<Map<string, string>> {
+/**
+ * Quiénes aparecen. Los identificadores salen de filas ya acotadas a la empresa. El nombre lo cambia cada quien; el
+ * correo identifica al autor. El del personal de la plataforma no se publica.
+ */
+export async function auditActors(actorIds: (string | null)[]) {
   const ids = [...new Set(actorIds.filter((id): id is string => Boolean(id)))];
-  if (!ids.length) return new Map();
-  const users = await getDb().user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
-  return new Map(users.map((user) => [user.id, user.name]));
+  const users = ids.length
+    ? await getDb().user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, platformRole: true } })
+    : [];
+  return {
+    names: new Map(users.map((user) => [user.id, user.name])),
+    emails: new Map(users.filter((user) => !user.platformRole).map((user) => [user.id, user.email])),
+  };
+}
+
+export async function auditActorNames(actorIds: (string | null)[]) {
+  return (await auditActors(actorIds)).names;
 }
 
 export async function getAuditLogPage(tenantId: string, filters: AuditFilters, requested: number) {
@@ -63,7 +74,7 @@ export async function getAuditLogPage(tenantId: string, filters: AuditFilters, r
   const total = await db.auditLog.count({ where });
   const { skip, take, ...bounds } = pageBounds(total, requested, AUDIT_PAGE_SIZE);
   const logs = await db.auditLog.findMany({ where, orderBy: auditLogOrder, skip, take });
-  return { logs, total, names: await auditActorNames(logs.map((log) => log.actorId)), ...bounds };
+  return { logs, total, ...(await auditActors(logs.map((log) => log.actorId))), ...bounds };
 }
 
 /** Las acciones y las personas que de verdad aparecen en la actividad de la empresa. */

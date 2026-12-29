@@ -54,7 +54,7 @@ export default async function TenantActivityPage({
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.activity.view");
   const raw = await searchParams;
   const filters = parseAuditFilters(raw);
-  const [{ logs, total, names, page, pageCount, pageSize }, options] = await Promise.all([
+  const [{ logs, total, names, emails, page, pageCount, pageSize }, options] = await Promise.all([
     getAuditLogPage(tenant.id, filters, parsePagination(raw).page),
     getAuditFilterOptions(tenant.id),
   ]);
@@ -174,6 +174,9 @@ export default async function TenantActivityPage({
                       <TableCell className="text-sm">{auditEntityLabel(log.entity)}</TableCell>
                       <TableCell className="font-semibold">
                         {log.actorId ? (names.get(log.actorId) ?? "Desconocido") : "Sistema"}
+                        {log.actorId && emails.has(log.actorId) ? (
+                          <span className="block break-all text-xs font-normal text-faint-foreground">{emails.get(log.actorId)}</span>
+                        ) : null}
                       </TableCell>
                       <TableCell className="text-xs text-faint-foreground">{actorRoleLabel(log.actorRole)}</TableCell>
                       <TableCell className="text-xs text-faint-foreground">
