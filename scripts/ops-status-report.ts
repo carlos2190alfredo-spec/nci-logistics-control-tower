@@ -67,7 +67,7 @@ async function main() {
     db.fileAttachment.groupBy({ by: ["status"], _count: true }),
     db.offlineCommandReceipt.count({ where: { status: "CONFLICT" } }),
     db.offlineCommandReceipt.count({ where: { status: "FAILED" } }),
-    db.jobRun.findFirst({ where: { jobName: { startsWith: "backup" } }, orderBy: { startedAt: "desc" } }),
+    db.jobRun.findFirst({ where: { jobName: "backup:scheduled" }, orderBy: { startedAt: "desc" } }),
     db.jobRun.findFirst({ where: { jobName: "backup:drill" }, orderBy: { startedAt: "desc" } }),
     db.operationalAlert.findMany({ where: { status: "ACTIVE" }, orderBy: [{ severity: "asc" }, { lastSeenAt: "desc" }], take: 20 }),
   ]);
