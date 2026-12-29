@@ -30,6 +30,7 @@ import { getPlanUsage } from "@/lib/server/plan-limits";
 import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
 import { DEFAULT_ALERT_DAYS } from "@/lib/compliance/expiry";
 import { pageBounds, parsePagination } from "@/lib/pagination/parse";
+import { SearchForm } from "@/components/tenant/search-form";
 import { getMissingDocuments } from "@/lib/server/compliance-rules-data";
 import { lightWithMissing, missingReasonLabel } from "@/lib/compliance/rules";
 import {
@@ -133,7 +134,9 @@ export default async function CompliancePage({
     orderBy: [{ approvedAt: "desc" }],
   });
   const query = await searchParams;
-  const overview = await getCompliancePage(tenant.id, parsePagination(query).page);
+  const { page: requestedPage, search } = parsePagination(query);
+  const overview = await getCompliancePage(tenant.id, requestedPage, new Date(), search);
+  const searchQuery = search ? `q=${encodeURIComponent(search)}&` : "";
   // El documento que se edita se busca siempre dentro de la empresa.
   const editing =
     canManage && typeof query.editar === "string" && isUuid(query.editar)
@@ -349,6 +352,14 @@ export default async function CompliancePage({
 
         <Card>
           <CardHeader description="Documentos registrados y su estado efectivo." icon={<ShieldCheck />} title="Documentos" />
+          <div className="mt-4">
+            <SearchForm
+              action={`/t/${tenantSlug}/compliance`}
+              label="Buscar documentos de cumplimiento"
+              placeholder="Entidad, documento, número o titular"
+              query={search}
+            />
+          </div>
           <div className="mt-4 overflow-x-auto">
             {overview.rows.length ? (
               <DataTable caption="Documentos de cumplimiento">
@@ -377,7 +388,7 @@ export default async function CompliancePage({
                           <Link
                             aria-label={`Editar ${doc.name}`}
                             className="text-xs font-semibold text-primary hover:underline"
-                            href={`/t/${tenantSlug}/compliance?page=${overview.page}&editar=${doc.id}`}
+                            href={`/t/${tenantSlug}/compliance?${searchQuery}page=${overview.page}&editar=${doc.id}`}
                           >
                             Editar
                           </Link>
@@ -457,15 +468,15 @@ export default async function CompliancePage({
               </DataTable>
             ) : (
               <EmptyState
-                description="Registre licencias, permisos, seguros e inspecciones para controlar sus vencimientos."
+                description={search ? "Revise lo escrito o quite la búsqueda." : "Registre licencias, permisos, seguros e inspecciones para controlar sus vencimientos."}
                 icon={<ShieldCheck />}
-                title="Sin documentos de cumplimiento"
+                title={search ? "Sin resultados" : "Sin documentos de cumplimiento"}
               />
             )}
           </div>
           <div className="mt-4">
             <Pagination
-              buildUrl={(target) => `/t/${tenantSlug}/compliance?page=${target}`}
+              buildUrl={(target) => `/t/${tenantSlug}/compliance?${searchQuery}page=${target}`}
               hasNext={overview.page < overview.pageCount}
               hasPrev={overview.page > 1}
               page={overview.page}

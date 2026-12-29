@@ -197,6 +197,9 @@ export function TripOperationsCard({
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-mono text-sm font-bold tracking-tight text-foreground">{trip.reference}</h2>
           <StatusBadge label={tripStatusLabel[trip.status]} tone={tripStatusTone[trip.status]} />
+          <Link className="text-xs font-semibold text-primary hover:underline" href={`/t/${tenantSlug}/trips/${trip.id}`} prefetch={false}>
+            Ver ficha
+          </Link>
           {dispatchPhaseOf(trip.status) ? (
             <span
               className="text-xs font-medium text-muted-foreground"

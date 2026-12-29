@@ -1,4 +1,5 @@
 import { escapeLikePattern } from "@/lib/server/like";
+import { maintenanceSearchWhere } from "@/lib/server/list-search";
 import { getDb } from "@/lib/server/db";
 import { summarizeAssetMaintenance } from "@/lib/fleet/maintenance";
 import { computeServicesDue, odometerKey, type OdometerReading, type ServiceDue } from "@/lib/fleet/service-due";
@@ -6,9 +7,9 @@ import type { MaintenanceOrder } from "@/generated/prisma";
 import { isOrphanAssetCode, normalizeFleetCode, resolveFleetAssetCode } from "@/lib/fleet/asset-code";
 import type { Prisma } from "@/generated/prisma";
 
-export async function getMaintenanceOrders(tenantId: string): Promise<MaintenanceOrder[]> {
+export async function getMaintenanceOrders(tenantId: string, search = ""): Promise<MaintenanceOrder[]> {
   return getDb().maintenanceOrder.findMany({
-    where: { tenantId },
+    where: { tenantId, ...(search ? { AND: [maintenanceSearchWhere(search)] } : {}) },
     orderBy: [{ status: "asc" }, { scheduledAt: "asc" }, { createdAt: "desc" }],
     take: 1000,
   });

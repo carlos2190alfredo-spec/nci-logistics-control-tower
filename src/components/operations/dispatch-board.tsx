@@ -30,7 +30,16 @@ const headTone = {
  * Cada columna muestra el total real y como mucho una página de tarjetas (ADR-069).
  * Solo recibe datos que el servidor ya filtró por tenant.
  */
-export function DispatchBoard({ basePath, columns }: { basePath: string; columns: Record<DispatchPhaseKey, { total: number; trips: BoardTrip[] }> }) {
+export function DispatchBoard({
+  basePath,
+  columns,
+  search = "",
+}: {
+  basePath: string;
+  columns: Record<DispatchPhaseKey, { total: number; trips: BoardTrip[] }>;
+  search?: string;
+}) {
+  const query = search ? `&q=${encodeURIComponent(search)}` : "";
   return (
     <div aria-label="Tablero de despacho" className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="dispatch-board" role="region">
       {DISPATCH_PHASES.map((phase) => {
@@ -52,7 +61,7 @@ export function DispatchBoard({ basePath, columns }: { basePath: string; columns
                   <li key={trip.id}>
                     <Link
                       className="block min-w-0 rounded-md border border-border bg-surface p-2 text-left shadow-xs transition-colors hover:bg-muted"
-                      href={`${basePath}?fase=${phase.key}#trip-${trip.id}`}
+                      href={`${basePath}?fase=${phase.key}${query}#trip-${trip.id}`}
                       prefetch={false}
                     >
                       <span className="block truncate font-mono text-xs font-bold text-foreground">{trip.reference}</span>
@@ -76,7 +85,7 @@ export function DispatchBoard({ basePath, columns }: { basePath: string; columns
               // La columna es la primera página de la lista de esa fase: el resto empieza en la página 2 (ADR-069).
               <Link
                 className="mt-2 flex min-h-10 items-center justify-center rounded-md border border-dashed border-border px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted"
-                href={`${basePath}?fase=${phase.key}&page=2`}
+                href={`${basePath}?fase=${phase.key}${query}&page=2`}
                 prefetch={false}
               >
                 Ver {hidden} más en la lista

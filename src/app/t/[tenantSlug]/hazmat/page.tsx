@@ -22,6 +22,7 @@ import {
   ServerForm,
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
+import { SearchForm } from "@/components/tenant/search-form";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
 import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
@@ -59,9 +60,11 @@ export default async function HazmatPage({
   }
   await requireModuleEnabled(tenant.id, "hazmat");
 
+  const query = parsePagination(await searchParams);
   const { rows: shipments, counts, total, page, pageCount, pageSize } = await getHazmatPage(
     tenant.id,
-    parsePagination(await searchParams).page,
+    query.page,
+    query.search,
   );
   const canManage = hasPermission(membership.role, "tenant.hazmat.manage");
   const linkOptions = canManage ? await getCustomerTripOptions(tenant.id) : null;
@@ -168,6 +171,14 @@ export default async function HazmatPage({
 
         <Card>
           <CardHeader description="Órdenes registradas y su aptitud de cumplimiento." icon={<Flame />} title="Órdenes" />
+          <div className="mt-4">
+            <SearchForm
+              action={`/t/${tenantSlug}/hazmat`}
+              label="Buscar órdenes de carga peligrosa"
+              placeholder="Referencia, producto, número ONU o cliente"
+              query={query.search}
+            />
+          </div>
           <div className="mt-4 overflow-x-auto">
             {shipments.length ? (
               <DataTable caption="Órdenes de carga peligrosa">
@@ -208,15 +219,19 @@ export default async function HazmatPage({
               </DataTable>
             ) : (
               <EmptyState
-                description="Registre órdenes de combustible o mercancías peligrosas para controlar permisos, hojas de seguridad y aptitud."
+                description={
+                  query.search
+                    ? "Revise lo escrito o quite la búsqueda."
+                    : "Registre órdenes de combustible o mercancías peligrosas para controlar permisos, hojas de seguridad y aptitud."
+                }
                 icon={<Flame />}
-                title="Sin órdenes registradas"
+                title={query.search ? "Sin resultados" : "Sin órdenes registradas"}
               />
             )}
           </div>
           <div className="mt-4">
             <Pagination
-              buildUrl={(target) => `/t/${tenantSlug}/hazmat?page=${target}`}
+              buildUrl={(target) => `/t/${tenantSlug}/hazmat?${query.search ? `q=${encodeURIComponent(query.search)}&` : ""}page=${target}`}
               hasNext={page < pageCount}
               hasPrev={page > 1}
               page={page}

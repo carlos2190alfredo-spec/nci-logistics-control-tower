@@ -23,6 +23,7 @@ import {
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
+import { parsePagination } from "@/lib/pagination/parse";
 import { getFleetAssetCodes, getMaintenanceOrders, getOrphanOrders, getServicesDue, getVehicleOdometers, summarizeMaintenance } from "@/lib/server/maintenance-data";
 import {
   createMaintenanceOrderAction,
@@ -45,6 +46,7 @@ import {
   maintenanceTypeLabel,
 } from "@/lib/ui/maintenance";
 import { serviceDueSummary } from "@/lib/fleet/service-due";
+import { SearchForm } from "@/components/tenant/search-form";
 import { formatCalendarDate, formatDateShort } from "@/lib/utils";
 
 export const metadata = { title: "Mantenimiento" };
@@ -63,7 +65,8 @@ export default async function MaintenancePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { aviso, editar } = await searchParams;
+  const { aviso, editar, q } = await searchParams;
+  const search = parsePagination({ q }).search;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.view");
   await requireModuleEnabled(tenant.id, "maintenance");
 
@@ -74,6 +77,8 @@ export default async function MaintenancePage({
     getOrphanOrders(tenant.id),
     getVehicleOdometers(tenant.id),
   ]);
+  // Las cifras son de toda la empresa; la búsqueda solo acota la tabla.
+  const rows = search ? await getMaintenanceOrders(tenant.id, search) : orders;
   const counts = summarizeMaintenance(orders);
   const canManage = hasPermission(membership.role, "tenant.maintenance.manage");
   // La orden que se edita se busca siempre dentro de la empresa, y solo si sigue abierta.
@@ -307,8 +312,16 @@ export default async function MaintenancePage({
 
         <Card>
           <CardHeader description="Órdenes registradas." icon={<Wrench />} title="Órdenes" />
+          <div className="mt-4">
+            <SearchForm
+              action={`/t/${tenantSlug}/maintenance`}
+              label="Buscar órdenes de mantenimiento"
+              placeholder="Activo, descripción o proveedor"
+              query={search}
+            />
+          </div>
           <div className="mt-4 overflow-x-auto">
-            {orders.length ? (
+            {rows.length ? (
               <DataTable caption="Órdenes de mantenimiento">
                 <TableHead>
                   <tr>
@@ -322,7 +335,7 @@ export default async function MaintenancePage({
                   </tr>
                 </TableHead>
                 <TableBody>
-                  {orders.map((o) => {
+                  {rows.map((o) => {
                     const isOpen = o.status === "PROGRAMADO" || o.status === "EN_PROGRESO";
                     return (
                       <TableRow key={o.id}>
@@ -343,7 +356,7 @@ export default async function MaintenancePage({
                                 <Link
                                   aria-label={`Editar la orden de ${o.assetCode}`}
                                   className="px-1 text-xs font-semibold text-primary hover:underline"
-                                  href={`/t/${tenantSlug}/maintenance?editar=${o.id}`}
+                                  href={`/t/${tenantSlug}/maintenance?${search ? `q=${encodeURIComponent(search)}&` : ""}editar=${o.id}`}
                                 >
                                   Editar
                                 </Link>
@@ -373,9 +386,9 @@ export default async function MaintenancePage({
               </DataTable>
             ) : (
               <EmptyState
-                description="Registre órdenes de mantenimiento para controlar la disponibilidad de la flota."
+                description={search ? "Revise lo escrito o quite la búsqueda." : "Registre órdenes de mantenimiento para controlar la disponibilidad de la flota."}
                 icon={<Wrench />}
-                title="Sin órdenes de mantenimiento"
+                title={search ? "Sin resultados" : "Sin órdenes de mantenimiento"}
               />
             )}
           </div>

@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/server/db";
+import { containerSearchWhere } from "@/lib/server/list-search";
 import type { FreeTimeResult } from "@/lib/containers/free-time";
 import { containerClocks, type ContainerClocks } from "@/lib/containers/clocks";
 import { pageBounds } from "@/lib/pagination/parse";
@@ -86,15 +87,20 @@ export async function getContainerDeadlines(tenantId: string, daysAhead: number,
   });
 }
 
-/** Una página del listado con sus relojes; `total` y `counts` son los de la empresa (ADR-069). */
-export async function getContainersPage(tenantId: string, requested: number, now: Date = new Date()) {
+/**
+ * Una página del listado con sus relojes; `counts` son los de la empresa (ADR-069) y `total` el de la lista, que con
+ * búsqueda es el de las coincidencias.
+ */
+export async function getContainersPage(tenantId: string, requested: number, now: Date = new Date(), search = "") {
   const counts = await getContainerCounts(tenantId, now);
-  const { skip, take, ...bounds } = pageBounds(counts.total, requested);
+  const where = search ? { tenantId, AND: [await containerSearchWhere(tenantId, search)] } : { tenantId };
+  const total = search ? await getDb().container.count({ where }) : counts.total;
+  const { skip, take, ...bounds } = pageBounds(total, requested);
   const rows = await getDb().container.findMany({
-    where: { tenantId },
+    where,
     orderBy: [{ returnDeadline: "asc" }, { createdAt: "desc" }, { id: "desc" }],
     skip,
     take,
   });
-  return { rows: rows.map((container) => withClocks(container, now)), counts, total: counts.total, ...bounds };
+  return { rows: rows.map((container) => withClocks(container, now)), counts, total, ...bounds };
 }

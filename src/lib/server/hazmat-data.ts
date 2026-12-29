@@ -1,4 +1,5 @@
 import { escapeLikePattern } from "@/lib/server/like";
+import { hazmatSearchWhere } from "@/lib/server/list-search";
 import { getDb } from "@/lib/server/db";
 import { computeExpiry, reconcileStatus } from "@/lib/compliance/expiry";
 import {
@@ -94,15 +95,20 @@ export async function getHazmatCounts(tenantId: string): Promise<HazmatCounts> {
   return counts;
 }
 
-/** Una página de órdenes, las más recientes primero; `total` y `counts` son los de la empresa (ADR-069). */
-export async function getHazmatPage(tenantId: string, requested: number) {
+/**
+ * Una página de órdenes, las más recientes primero; `counts` son los de la empresa (ADR-069) y `total` el de la
+ * lista, que con búsqueda es el de las coincidencias.
+ */
+export async function getHazmatPage(tenantId: string, requested: number, search = "") {
   const counts = await getHazmatCounts(tenantId);
-  const { skip, take, ...bounds } = pageBounds(counts.total, requested);
+  const where = search ? { tenantId, AND: [await hazmatSearchWhere(tenantId, search)] } : { tenantId };
+  const total = search ? await getDb().hazmatShipment.count({ where }) : counts.total;
+  const { skip, take, ...bounds } = pageBounds(total, requested);
   const rows = await getDb().hazmatShipment.findMany({
-    where: { tenantId },
+    where,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip,
     take,
   });
-  return { rows, counts, total: counts.total, ...bounds };
+  return { rows, counts, total, ...bounds };
 }
