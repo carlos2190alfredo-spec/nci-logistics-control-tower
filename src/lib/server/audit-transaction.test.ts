@@ -16,6 +16,7 @@ const OUTSIDE_TRANSACTION: Record<string, string> = {
   'lib/server/account-actions.ts · "auth.password_change_failed"': "intento fallido",
   'lib/server/customer-user-actions.ts · "customer_user.grant_rejected"': "intento rechazado",
   'lib/server/mfa-actions.ts · "mfa.recovery_code_failed"': "intento fallido",
+  'lib/server/mfa-reset-actions.ts · "mfa.reset_denied"': "intento rechazado",
   'lib/server/mfa-actions.ts · "mfa.login_code_failed"': "intento fallido",
   'lib/server/mfa-actions.ts · "mfa.reauth_failed"': "intento fallido",
   'lib/server/offline-sync.ts · "offline.payload_tampered"': "intento rechazado",
@@ -29,6 +30,8 @@ const OUTSIDE_TRANSACTION: Record<string, string> = {
   'lib/server/customer-user-actions.ts · mail.ok ? "customer_user.resend" : "customer_user.welcome_email_failed"': "correo, efecto externo",
   'lib/server/invitation-actions.ts · "invitation.email_failed"': "correo, efecto externo",
   'lib/server/tenant-actions.ts · "tenant.welcome_email_failed"': "correo, efecto externo",
+  'lib/server/owner-access-actions.ts · "tenant.welcome_email_failed"': "correo, efecto externo",
+  'lib/server/owner-access-actions.ts · welcome.ok ? "tenant.owner_access_resend" : "tenant.welcome_email_failed"': "correo, efecto externo",
   'lib/server/tenant-user-actions.ts · "user.welcome_email_failed"': "correo, efecto externo",
   // Descargas: no cambian datos.
   'app/api/t/[tenantSlug]/compliance/[documentId]/photo/route.ts · "compliance.document.photo_view"': "descarga",

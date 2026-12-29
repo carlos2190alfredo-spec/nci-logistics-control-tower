@@ -71,6 +71,8 @@ const GATED: Record<string, string[]> = {
   "maintenance-actions": ["transitionMaintenanceOrderAction"],
   "mfa-actions": ["activateMfaAction"],
   "account-actions": ["changePasswordAction"],
+  "mfa-reset-actions": ["resetTeamMemberMfaAction", "resetPortalUserMfaAction", "resetMfaByPlatformAction"],
+  "owner-access-actions": ["changeOwnerEmailAction", "resendOwnerAccessAction"],
   "plan-actions": ["updatePlanLimitsAction"],
   // ADR-086: lo que se publica lo lee cualquiera.
   "legal-actions": ["publishLegalDocumentAction"],

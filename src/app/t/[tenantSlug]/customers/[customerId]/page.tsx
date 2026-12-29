@@ -4,12 +4,14 @@ import { AppShell } from "@/components/shell/app-shell";
 import { CustomerContacts } from "@/components/customers/customer-contacts";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { PortalUserForm } from "@/components/customers/portal-user-form";
+import { ResetMfaForm } from "@/components/reset-mfa-form";
 import { Card, CardHeader, ConfirmSubmit, DefinitionList, PageHeader, PageNotice, ServerForm, StatusBadge, SubmitButton } from "@/components/ui";
 import { createCustomerUserAction, resendCustomerAccessAction, setCustomerAccessActiveAction } from "@/lib/server/customer-user-actions";
 import { customerRoleLabel } from "@/lib/ui/status";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { setCustomerActiveAction, updateCustomerAction } from "@/lib/server/customer-actions";
 import { getDb } from "@/lib/server/db";
+import { resetPortalUserMfaAction } from "@/lib/server/mfa-reset-actions";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { customerNotices } from "@/lib/ui/customer-notices";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -40,7 +42,7 @@ export default async function CustomerDetailPage({
     db.trip.count({ where: { tenantId: tenant.id, customerAccountId: customer.id } }),
     db.customerMembership.findMany({
       where: { tenantId: tenant.id, customerAccountId: customer.id },
-      select: { id: true, role: true, active: true, user: { select: { name: true, email: true, lastLoginAt: true } } },
+      select: { id: true, role: true, active: true, user: { select: { name: true, email: true, lastLoginAt: true, mfaSecret: { select: { verified: true } } } } },
       orderBy: { createdAt: "asc" },
     }),
     db.customerContact.findMany({
@@ -157,6 +159,12 @@ export default async function CustomerDetailPage({
                           variant={member.active ? "danger" : "primary"}
                         />
                       </ServerForm>
+                      <ResetMfaForm
+                        action={resetPortalUserMfaAction.bind(null, tenantSlug)}
+                        active={Boolean(member.user.mfaSecret?.verified)}
+                        fields={{ membershipId: member.id }}
+                        name={member.user.name}
+                      />
                     </div>
                   ) : null}
                 </li>

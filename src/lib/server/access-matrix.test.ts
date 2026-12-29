@@ -296,6 +296,8 @@ const ACTIONS: Entry[] = [
   ["createTenantUserAction", "OA", bound(users, "createTenantUserAction")],
   ["updateTenantUserAction", "OA", bound(users, "updateTenantUserAction")],
   ["toggleMembershipAction", "OA", formed(users, "toggleMembershipAction")],
+  ["resetTeamMemberMfaAction", "OA", bound(() => import("@/lib/server/mfa-reset-actions"), "resetTeamMemberMfaAction")],
+  ["resetPortalUserMfaAction", "OA", bound(() => import("@/lib/server/mfa-reset-actions"), "resetPortalUserMfaAction")],
   ["createDriverAction", "OAM", load(users, "createDriverAction", "acme", form())],
   ["updateDriverAction", "OAM", load(users, "updateDriverAction", "acme", ID, form())],
   ["linkDriverUserAction", "OAM", load(() => import("@/lib/server/driver-link-actions"), "linkDriverUserAction", "acme", ID, form())],
@@ -403,6 +405,16 @@ describe("plataforma", () => {
 
   it.each(["seedDemoTenantAction", "resetDemoTenantAction"])("%s: solo el super administrador", async (name) => {
     const run = formed(() => import("@/lib/server/demo-actions"), name);
+    await expect(run()).rejects.toThrow("GUARD");
+    expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN"]]);
+  }, 30_000);
+
+  it.each([
+    ["resetMfaByPlatformAction", () => import("@/lib/server/mfa-reset-actions")],
+    ["changeOwnerEmailAction", () => import("@/lib/server/owner-access-actions")],
+    ["resendOwnerAccessAction", () => import("@/lib/server/owner-access-actions")],
+  ] as const)("%s: solo el super administrador", async (name, loader) => {
+    const run = formed(loader, name);
     await expect(run()).rejects.toThrow("GUARD");
     expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN"]]);
   }, 30_000);
