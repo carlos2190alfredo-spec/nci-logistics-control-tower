@@ -28,6 +28,7 @@ import { hasRecentRecoveryProof, openPhoneTicket, recordRecoveryProof, replacePh
 import { getDb } from "@/lib/server/db";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { audit } from "@/lib/server/audit";
+import { personAuditScopes } from "@/lib/server/person-tenants";
 import { logger } from "@/lib/server/logger";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
 
@@ -338,7 +339,10 @@ export async function confirmPhoneReplacementAction(_: unknown, formData: FormDa
     const codes = await replacePhoneWithin(tx, { userId: user.id, sessionId: session.id, secret, step });
     if (!codes) return null;
     await recordIdentityVerification(user.id, session.id, "reauth", tx);
-    await audit({ actorId: user.id, actorRole: "USER", action: "mfa.phone_replaced", entity: "User", entityId: user.id }, tx);
+    // Cada empresa de la persona lo ve en su auditoría: desde ahora entra con otro teléfono.
+    for (const tenantId of await personAuditScopes(tx, user.id)) {
+      await audit({ tenantId, actorId: user.id, actorRole: "USER", action: "mfa.phone_replaced", entity: "User", entityId: user.id }, tx);
+    }
     return codes;
   });
   if (!recoveryCodes) return { error: restart };

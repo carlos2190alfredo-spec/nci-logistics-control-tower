@@ -52,9 +52,11 @@ export default async function TenantActivityPage({
 
   const actorIds = [...new Set(logs.map((l) => l.actorId).filter(Boolean))] as string[];
   const actors = actorIds.length > 0
-    ? await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })
+    ? await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, email: true, platformRole: true } })
     : [];
   const actorMap = new Map(actors.map((a) => [a.id, a.name]));
+  // El nombre lo cambia cada quien; el correo identifica al autor. El del personal de la plataforma no se publica.
+  const actorEmail = new Map(actors.filter((a) => !a.platformRole).map((a) => [a.id, a.email]));
 
   return (
     <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
@@ -106,6 +108,9 @@ export default async function TenantActivityPage({
                       <TableCell className="text-sm">{auditEntityLabel(log.entity)}</TableCell>
                       <TableCell className="font-semibold">
                         {log.actorId ? (actorMap.get(log.actorId) ?? "Desconocido") : "Sistema"}
+                        {log.actorId && actorEmail.has(log.actorId) ? (
+                          <span className="block break-all text-xs font-normal text-faint-foreground">{actorEmail.get(log.actorId)}</span>
+                        ) : null}
                       </TableCell>
                       <TableCell className="text-xs text-faint-foreground">{actorRoleLabel(log.actorRole)}</TableCell>
                       <TableCell className="text-xs text-faint-foreground">

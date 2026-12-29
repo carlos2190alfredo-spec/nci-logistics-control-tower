@@ -7,6 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
@@ -18,9 +19,10 @@ import { createOpaqueToken, hashPassword, hashToken, verifyPassword } from "@/li
 import { getDb } from "@/lib/server/db";
 import { applyEmailChange, EMAIL_CHANGE_TTL_MINUTES } from "@/lib/server/email-change";
 import { requiredEmail, requiredText } from "@/lib/server/form-schemas";
-import { sendMail, trySendMail } from "@/lib/server/mail";
+import { trySendMail } from "@/lib/server/mail";
 import { logger } from "@/lib/server/logger";
 import { RESET_MAX_PASSWORD_LENGTH, RESET_MIN_PASSWORD_LENGTH } from "@/lib/server/password-reset";
+import { personAuditScopes } from "@/lib/server/person-tenants";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { clientIpFromHeaders } from "@/lib/server/http-security";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
@@ -96,24 +98,31 @@ export async function changePasswordAction(_previous: ActionResult, formData: Fo
 }
 
 const nameSchema = z.object({ name: requiredText("su nombre", 2, 100) });
+/** El nombre se ve en el historial de cada empresa de la persona: no se cambia una y otra vez. */
+const NAME_CHANGES = { limit: 3, windowSeconds: 24 * 60 * 60 };
 
 export async function changeNameAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requireAuthenticatedUser();
   const parsed = parseForm(nameSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
   if (parsed.data.name === user.name) return actionOk("No había cambios.");
+  const rate = await enforceRateLimit({ scope: "auth.name_change", key: user.id, ...NAME_CHANGES });
+  if (!rate.allowed) return actionError("Ya cambió su nombre varias veces hoy. Inténtelo mañana.", { values: parsed.data });
 
   await getDb().$transaction(async (tx) => {
     await tx.user.update({ where: { id: user.id }, data: { name: parsed.data.name } });
-    await audit({
-      actorId: user.id,
-      actorRole: user.platformRole ?? "USER",
-      action: "user.name_changed",
-      entity: "User",
-      entityId: user.id,
-      before: { name: user.name },
-      after: { name: parsed.data.name },
-    }, tx);
+    for (const tenantId of await personAuditScopes(tx, user.id)) {
+      await audit({
+        tenantId,
+        actorId: user.id,
+        actorRole: user.platformRole ?? "USER",
+        action: "user.name_changed",
+        entity: "User",
+        entityId: user.id,
+        before: { name: user.name },
+        after: { name: parsed.data.name },
+      }, tx);
+    }
   });
   revalidatePath("/account");
   return actionOk("Nombre guardado.");
@@ -167,41 +176,41 @@ export async function requestEmailChangeAction(_previous: ActionResult, formData
     }, tx);
   });
 
-  // Con la dirección ocupada no se envía el enlace (y sin enlace nadie puede confirmar ese pendiente).
-  if (!taken) {
-    try {
-      await sendMail({
-        to: newEmail,
-        subject: "Confirme su correo nuevo",
+  // Los correos salen DESPUÉS de responder, y un fallo de envío no cambia la respuesta ni deshace nada: ni el tiempo ni
+  // un error dicen si la dirección ya tiene cuenta (SEG-06). Si no llega el enlace, se pide otra vez.
+  after(async () => {
+    // Con la dirección ocupada no se envía el enlace (y sin enlace nadie puede confirmar ese pendiente).
+    if (!taken) {
+      await trySendMail(
+        {
+          to: newEmail,
+          subject: "Confirme su correo nuevo",
+          text: [
+            "Hola,",
+            "",
+            "Para usar esta dirección como su correo de acceso, abra este enlace y confirme:",
+            appUrl(`/confirmar-correo/${token}`),
+            "",
+            `El enlace vale ${EMAIL_CHANGE_TTL_MINUTES} minutos y sirve una sola vez. Si no lo pidió, no haga nada.`,
+          ].join("\n"),
+        },
+        { event: "account.email_change_link_failed", component: "account" },
+      );
+    }
+    await trySendMail(
+      {
+        to: user.email,
+        subject: "Pidieron cambiar el correo de su cuenta",
         text: [
           "Hola,",
           "",
-          "Para usar esta dirección como su correo de acceso, abra este enlace y confirme:",
-          appUrl(`/confirmar-correo/${token}`),
-          "",
-          `El enlace vale ${EMAIL_CHANGE_TTL_MINUTES} minutos y sirve una sola vez. Si no lo pidió, no haga nada.`,
+          `Se pidió cambiar el correo de acceso de su cuenta a ${newEmail}. Mientras no se confirme desde allí, sigue valiendo este.`,
+          "Si no fue usted, entre en «Mi cuenta», cancele el cambio y cambie su contraseña.",
         ].join("\n"),
-      });
-    } catch (error) {
-      logger.error("email change mail failed", { service: "auth", outcome: "FAILED", reason: error instanceof Error ? error.message : "unknown" });
-      await db.user.updateMany({ where: { id: user.id, pendingEmailTokenHash: tokenHash }, data: NO_PENDING_EMAIL });
-      revalidatePath("/account");
-      return actionError("No se pudo enviar el correo. Inténtelo más tarde.", { values: parsed.data });
-    }
-  }
-  await trySendMail(
-    {
-      to: user.email,
-      subject: "Pidieron cambiar el correo de su cuenta",
-      text: [
-        "Hola,",
-        "",
-        `Se pidió cambiar el correo de acceso de su cuenta a ${newEmail}. Mientras no se confirme desde allí, sigue valiendo este.`,
-        "Si no fue usted, entre en «Mi cuenta», cancele el cambio y cambie su contraseña.",
-      ].join("\n"),
-    },
-    { event: "account.email_change_notice_failed", component: "account" },
-  );
+      },
+      { event: "account.email_change_notice_failed", component: "account" },
+    );
+  });
   revalidatePath("/account");
   return actionOk(EMAIL_REQUESTED);
 }
