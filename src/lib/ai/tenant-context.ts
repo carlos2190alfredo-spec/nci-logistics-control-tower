@@ -1,4 +1,5 @@
 import { tenantDayBounds } from "@/lib/datetime";
+import { INCIDENT_CATEGORIES } from "@/lib/domain/incident-followup";
 import { getDb } from "@/lib/server/db";
 import type { CopilotReport } from "./report";
 
@@ -16,8 +17,8 @@ export type CopilotData = {
 };
 
 const DAY_MS = 86_400_000;
-/** Categorías que el producto crea; cualquier otra cosa es texto libre y sale como «Otra». */
-const KNOWN_INCIDENT_CATEGORIES = new Set(["Retraso"]);
+/** Solo los tipos de la lista salen con su nombre; cualquier otra cosa es texto libre (podría llevar datos) y sale como «Otro». */
+const KNOWN_INCIDENT_CATEGORIES = new Set<string>(INCIDENT_CATEGORIES);
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -126,7 +127,7 @@ export async function buildIncidentData(tenantId: string, now = new Date()): Pro
     take: 100,
     orderBy: { createdAt: "desc" },
   });
-  const byCategory = tally(incidents.map((i) => (KNOWN_INCIDENT_CATEGORIES.has(i.category) ? i.category : "Otra")));
+  const byCategory = tally(incidents.map((i) => (KNOWN_INCIDENT_CATEGORIES.has(i.category) ? i.category : "Otro")));
   const byPriority = tally(incidents.map((i) => i.priority));
   const byDriver = tally(incidents.flatMap((i) => (i.trip?.driver ? [i.trip.driver.name] : [])));
   const serious = (byPriority.HIGH ?? 0) + (byPriority.CRITICAL ?? 0);

@@ -1,5 +1,6 @@
 import { Eye, EyeOff } from "lucide-react";
 import { ActionForm, Badge, Collapsible, ConfirmSubmit, Field, SelectField, StatusBadge, SubmitButton, TextArea } from "@/components/ui";
+import { IncidentTypeFields } from "@/components/tenant/incident-type-fields";
 import { toTenantLocalInput } from "@/lib/datetime";
 import {
   incidentDueAt,
@@ -43,9 +44,8 @@ export function IncidentCard({
   const late = incident.internalDescription.startsWith(LATE_INCIDENT_PREFIX);
   // ADR-077: el mensaje sin publicar va aparte; arriba queda lo que se anotó para la operación.
   const pending = isCustomerMessagePending(incident);
-  const description = late
-    ? incident.internalDescription.slice(LATE_INCIDENT_PREFIX.length)
-    : ((pending ? null : incident.customerMessage) ?? incident.internalDescription);
+  const description = late ? incident.internalDescription.slice(LATE_INCIDENT_PREFIX.length) : incident.internalDescription;
+  const published = !pending && incident.customerMessage !== description ? incident.customerMessage : null;
   const finished = isIncidentFinished(incident.status);
   const overdue = isIncidentOverdue(incident);
   const dueAt = incidentDueAt(incident);
@@ -62,6 +62,11 @@ export function IncidentCard({
       {late ? <StatusBadge label="Subido tras el cambio" tone="warning" /> : null}
       {overdue ? <StatusBadge label="Vencida" tone="danger" /> : null}
       <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{description}</p>
+      {published ? (
+        <p className="mt-1 line-clamp-2 text-sm text-foreground">
+          <span className="font-semibold">Al cliente:</span> {published}
+        </p>
+      ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint-foreground">
         <Badge tone={incidentPriorityTone[incident.priority]}>
           {incidentPriorityLabel[incident.priority]}
@@ -150,9 +155,10 @@ export function IncidentCard({
         </Collapsible>
       ) : null}
       {followUpSlug ? (
-        <Collapsible className="mt-2.5" summary={finished ? "Causa y medidas" : "Causa, medidas y fecha límite"}>
+        <Collapsible className="mt-2.5" summary={finished ? "Tipo, causa y medidas" : "Tipo, causa y fecha límite"}>
           <ActionForm action={updateIncidentDetailsAction.bind(null, followUpSlug)} className="grid gap-2.5">
             <input name="incidentId" type="hidden" value={incident.id} />
+            <IncidentTypeFields category={incident.category} key={`type:${incident.category}:${incident.priority}`} priority={incident.priority} />
             <TextArea defaultValue={incident.rootCause ?? ""} key={`cause:${incident.rootCause ?? ""}`} label="Causa raíz" maxLength={1000} name="rootCause" rows={2} />
             <TextArea
               defaultValue={incident.correctiveAction ?? ""}

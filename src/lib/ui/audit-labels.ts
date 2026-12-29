@@ -89,7 +89,7 @@ const ACTIONS: Record<string, string> = {
   "hazmat.update": "Carga peligrosa editada",
   "incident.attend": "Incidencia en atención",
   "incident.create": "Incidencia reportada",
-  "incident.details.update": "Causa, medidas o fecha límite de una incidencia",
+  "incident.details.update": "Tipo, gravedad, causa o fecha límite de una incidencia",
   "incident.message.approve": "Mensaje al cliente publicado",
   "incident.message.discard": "Mensaje al cliente descartado",
   "incident.resolve": "Incidencia resuelta",

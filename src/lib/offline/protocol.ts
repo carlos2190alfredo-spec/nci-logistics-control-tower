@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TripStatus } from "@/generated/prisma";
+import { INCIDENT_PRIORITIES } from "@/lib/domain/incident-followup";
 
 /**
  * Protocolo compartido cliente/servidor para la cola offline.
@@ -56,6 +57,8 @@ const incidentPayload = z.object({
   actionType: z.literal("trip.incident"),
   tripId: uuid,
   category: z.string().min(1).max(64),
+  // Aditivo, como la posición: las acciones encoladas sin gravedad siguen valiendo (media).
+  priority: z.enum(INCIDENT_PRIORITIES).optional().catch(undefined),
   internalDescription: z.string().min(1).max(500),
   customerMessage: z.string().min(1).max(500).optional(),
 });

@@ -13,6 +13,21 @@ export function canReportIncidents(role: TenantRole) {
   return hasPermission(role, "tenant.incidents.report");
 }
 
+/** Tipos que se eligen al registrar (ADR-087). Se guardan tal cual en `category`: el portal y los informes los muestran. */
+export const INCIDENT_CATEGORIES = ["Retraso", "Accidente", "Daño", "Mecánico", "Documentación", "Clima", "Otro"] as const;
+export const INCIDENT_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const satisfies readonly IncidentPriority[];
+
+/** Lo que llega de un formulario o de la cola sin conexión: un tipo fuera de la lista queda como «Otro». */
+export function toIncidentCategory(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "Retraso";
+  return (INCIDENT_CATEGORIES as readonly unknown[]).includes(value) ? (value as string) : "Otro";
+}
+
+/** Sin gravedad (acciones encoladas antes) o con una inventada: media, como hasta ahora. */
+export function toIncidentPriority(value: unknown): IncidentPriority {
+  return (INCIDENT_PRIORITIES as readonly unknown[]).includes(value) ? (value as IncidentPriority) : "MEDIUM";
+}
+
 export type IncidentFollowUp = "IN_PROGRESS" | "RESOLVED";
 
 export const incidentFollowUpLabel: Record<IncidentFollowUp, string> = {
