@@ -80,7 +80,7 @@ export async function sendOwnerWelcomeMail(input: {
       ? undefined
       : buildVerifyUrl(await generateEmailVerifyToken(input.userId));
     const setPasswordUrl = input.isNewUser
-      ? passwordResetUrl(await issuePasswordSetupToken(input.userId))
+      ? passwordResetUrl(await issuePasswordSetupToken(input.userId, input.to))
       : undefined;
     const content = welcomeTenantOwnerEmail({
       ownerName: input.ownerName,
@@ -118,7 +118,7 @@ export async function sendMemberWelcomeMail(input: {
       await generateEmailVerifyToken(input.userId),
     );
     const setPasswordUrl = passwordResetUrl(
-      await issuePasswordSetupToken(input.userId),
+      await issuePasswordSetupToken(input.userId, input.to),
     );
     const content = welcomeUserEmail({
       userName: input.userName,
@@ -155,7 +155,7 @@ export async function sendCustomerWelcomeMail(input: {
 }): Promise<WelcomeMailResult> {
   try {
     const verifyUrl = buildVerifyUrl(await generateEmailVerifyToken(input.userId));
-    const setPasswordUrl = passwordResetUrl(await issuePasswordSetupToken(input.userId));
+    const setPasswordUrl = passwordResetUrl(await issuePasswordSetupToken(input.userId, input.to));
     const content = welcomeCustomerEmail({
       userName: input.userName,
       tenantName: input.tenantName,
