@@ -2,6 +2,7 @@ import { Download, Receipt } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import { AnnulMarkForm, MarkBilledForm, RateCardForm } from "@/components/finance/billing-forms";
 import { CsvImportPanel } from "@/components/import/csv-import-panel";
+import { PeriodDownloadForm } from "@/components/tenant/period-download-form";
 import {
   Alert,
   Card,
@@ -221,6 +222,9 @@ export default async function BillingPage({
                 total={billed.total}
                 totalPages={billed.pageCount}
               />
+            </div>
+            <div className="mt-4">
+              <PeriodDownloadForm action={`/api/t/${tenantSlug}/export/billed`} label="Descargar facturado" help="Descarga lo facturado; el periodo mira la fecha en que se marcó (días de Panamá)." />
             </div>
           </Card>
         ) : null}

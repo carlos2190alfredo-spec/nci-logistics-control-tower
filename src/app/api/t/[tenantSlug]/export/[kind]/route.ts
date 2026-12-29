@@ -9,11 +9,6 @@ import { ErrorCodes, errorMessages } from "@/lib/server/errors";
 import { audit } from "@/lib/server/audit";
 import { toCsv, type CsvColumn } from "@/lib/export/csv";
 import {
-  incidentPriorityLabel,
-  incidentStatusLabel,
-  tripStatusLabel,
-} from "@/lib/ui/status";
-import {
   containerOperationLabel,
   containerSizeLabel,
   containerStatusLabel,
@@ -28,20 +23,29 @@ import { getTenantProfitability, MAX_DOWNLOAD_LINES } from "@/lib/server/finance
 import { resolvePeriod } from "@/lib/finance/period";
 import { getBillingBoard, MAX_BILLING_EXPORT } from "@/lib/server/billing-data";
 import { itbmsMinor, minorToPlain } from "@/lib/finance/billing";
+import { exportAudit, exportBilled, exportContainerCharges, exportIncidents, exportTrips, MAX_EXPORT_ROWS } from "@/lib/server/exports";
 
 /** Tope de filas de un CSV (se arma en memoria): si hay más se rechaza en lugar de entregar una parte (DB-15). */
-const MAX_EXPORT_ROWS = 5000;
 const tooMany = () =>
   new NextResponse(`Hay más de ${MAX_EXPORT_ROWS} registros y el archivo saldría incompleto. Pida a soporte una extracción completa.`, { status: 422 });
 
 const billingStateLabel = { FACTURADO: "Facturado", POR_FACTURAR: "Por facturar", SIN_TARIFA: "Sin tarifa", CANCELADO: "No se cobra" } as const;
 
-const EXPORTABLE = ["trips", "incidents", "containers", "hazmat", "finance", "billing"] as const;
+const EXPORTABLE = ["trips", "incidents", "containers", "hazmat", "finance", "billing", "billed", "container-charges", "audit"] as const;
 type ExportKind = (typeof EXPORTABLE)[number];
 
 function isExportKind(v: string): v is ExportKind {
   return (EXPORTABLE as readonly string[]).includes(v);
 }
+
+/** Los que se arman en `lib/server/exports` (con filtros por periodo en la URL). */
+const builders = {
+  trips: exportTrips,
+  incidents: exportIncidents,
+  billed: exportBilled,
+  "container-charges": exportContainerCharges,
+  audit: exportAudit,
+};
 
 /**
  * Exporta datos operativos del tenant como CSV descargable.
@@ -62,13 +66,28 @@ export async function GET(
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.view");
 
   // Cada exportación exige además lo mismo que su pantalla (finanzas es sensible).
-  const viewForKind = { containers: "tenant.containers.view", hazmat: "tenant.hazmat.view", finance: "tenant.finance.view", billing: "tenant.finance.view" } as const;
+  const viewForKind = {
+    containers: "tenant.containers.view",
+    "container-charges": "tenant.containers.view",
+    hazmat: "tenant.hazmat.view",
+    finance: "tenant.finance.view",
+    billing: "tenant.finance.view",
+    billed: "tenant.finance.view",
+    audit: "tenant.activity.view",
+  } as const;
   if (kind in viewForKind && !hasPermission(membership.role, viewForKind[kind as keyof typeof viewForKind])) {
     return new NextResponse("No autorizado", { status: 403 });
   }
 
   // Modulos opcionales apagados (ADR-039): sus exportaciones tampoco estan disponibles.
-  const moduleForKind = { containers: "containers", hazmat: "hazmat", finance: "finance", billing: "finance" } as const;
+  const moduleForKind = {
+    containers: "containers",
+    "container-charges": "containers",
+    hazmat: "hazmat",
+    finance: "finance",
+    billing: "finance",
+    billed: "finance",
+  } as const;
   if (kind in moduleForKind && !(await isModuleEnabled(tenant.id, moduleForKind[kind as keyof typeof moduleForKind]))) {
     return new NextResponse("Módulo desactivado", { status: 404 });
   }
@@ -89,29 +108,13 @@ export async function GET(
   const db = getDb();
   let csv: string;
   let filename: string;
+  let filters: Record<string, string> = {};
 
-  if (kind === "trips") {
-    const trips = await db.trip.findMany({
-      where: { tenantId: tenant.id },
-      include: { customerAccount: true, driver: true, vehicle: true },
-      orderBy: { createdAt: "desc" },
-      take: MAX_EXPORT_ROWS + 1,
-    });
-    if (trips.length > MAX_EXPORT_ROWS) return tooMany();
-    const columns: CsvColumn<(typeof trips)[number]>[] = [
-      { header: "Referencia", value: (t) => t.reference },
-      { header: "Estado", value: (t) => tripStatusLabel[t.status] ?? t.status },
-      { header: "Cliente", value: (t) => t.customerAccount?.name ?? "" },
-      { header: "Origen", value: (t) => t.origin },
-      { header: "Destino", value: (t) => t.destination },
-      { header: "Conductor", value: (t) => t.driver?.name ?? "" },
-      { header: "Vehículo", value: (t) => t.vehicle?.plate ?? "" },
-      { header: "Programado", value: (t) => t.scheduledAt },
-      { header: "Creado", value: (t) => t.createdAt },
-      { header: "Actualizado", value: (t) => t.updatedAt },
-    ];
-    csv = toCsv(trips, columns);
-    filename = `${tenant.slug}-viajes.csv`;
+  if (kind in builders) {
+    const query = new URL(request.url).searchParams;
+    const outcome = await builders[kind as keyof typeof builders]({ tenant, params: query });
+    if ("error" in outcome) return new NextResponse(outcome.error, { status: outcome.status });
+    ({ csv, filename, filters } = outcome);
   } else if (kind === "containers") {
     const containers = await db.container.findMany({
       where: { tenantId: tenant.id },
@@ -184,7 +187,7 @@ export async function GET(
     ];
     csv = toCsv(trips, columns);
     filename = `${tenant.slug}-rentabilidad.csv`;
-  } else if (kind === "billing") {
+  } else {
     // Viajes cerrados con tarifa y sin marca de facturado (ADR-042). Referencial: no es una factura.
     const { ready, readyCount } = await getBillingBoard(tenant.id, { pageSize: MAX_BILLING_EXPORT });
     // Cifras parciales no se entregan como completas (ADR-063).
@@ -205,26 +208,6 @@ export async function GET(
     ];
     csv = toCsv(ready, columns);
     filename = `${tenant.slug}-listo-para-facturar.csv`;
-  } else {
-    const incidents = await db.incident.findMany({
-      where: { tenantId: tenant.id },
-      include: { trip: { select: { reference: true } } },
-      orderBy: { createdAt: "desc" },
-      take: MAX_EXPORT_ROWS + 1,
-    });
-    if (incidents.length > MAX_EXPORT_ROWS) return tooMany();
-    const columns: CsvColumn<(typeof incidents)[number]>[] = [
-      { header: "Categoria", value: (i) => i.category },
-      { header: "Estado", value: (i) => incidentStatusLabel[i.status] ?? i.status },
-      { header: "Prioridad", value: (i) => incidentPriorityLabel[i.priority] ?? i.priority },
-      { header: "Viaje", value: (i) => i.trip?.reference ?? "" },
-      { header: "Descripción interna", value: (i) => i.internalDescription },
-      { header: "Mensaje al cliente", value: (i) => i.customerMessage ?? "" },
-      { header: "Visible al cliente", value: (i) => (i.visibleToCustomer ? "Sí" : "No") },
-      { header: "Creada", value: (i) => i.createdAt },
-    ];
-    csv = toCsv(incidents, columns);
-    filename = `${tenant.slug}-incidencias.csv`;
   }
 
   await audit({
@@ -234,7 +217,7 @@ export async function GET(
     action: "export.csv",
     entity: "Tenant",
     entityId: tenant.id,
-    after: { kind },
+    after: { kind, ...(Object.keys(filters).length ? { filters } : {}) },
   });
 
   return new NextResponse(csv, {
