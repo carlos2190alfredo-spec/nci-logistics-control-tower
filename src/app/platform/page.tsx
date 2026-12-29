@@ -104,8 +104,8 @@ export default async function PlatformPage() {
                 <TableHead>
                   <tr>
                     <TableHeaderCell>Empresa</TableHeaderCell>
-                    <TableHeaderCell>Estado</TableHeaderCell>
-                    <TableHeaderCell>Plan</TableHeaderCell>
+                    {/* Estado y plan juntos: con una columna cada uno, «Ver» quedaba fuera a 1440 px. */}
+                    <TableHeaderCell>Estado y plan</TableHeaderCell>
                     <TableHeaderCell className="text-right">Usuarios</TableHeaderCell>
                     <TableHeaderCell className="text-right">Clientes</TableHeaderCell>
                     <TableHeaderCell className="text-right">Viajes</TableHeaderCell>
@@ -125,8 +125,8 @@ export default async function PlatformPage() {
                       </TableCell>
                       <TableCell>
                         <StatusBadge label={tenantStatusLabel[tenant.status]} tone={tenantStatusTone[tenant.status]} />
+                        <span className="mt-1 block text-xs text-muted-foreground">{tenant.plan.name}</span>
                       </TableCell>
-                      <TableCell>{tenant.plan.name}</TableCell>
                       <TableCell className="text-right" numeric>
                         {tenant._count.memberships}
                       </TableCell>
