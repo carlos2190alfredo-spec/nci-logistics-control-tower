@@ -224,6 +224,9 @@ export function tenantAccessRedirect(
       return role ? tenantHomePath(tenantSlug, role) : "/login";
     case "MFA_REQUIRED":
       return "/account/security/mfa/setup";
+    case "TENANT_INACTIVE":
+      // `/inicio` lleva a otra empresa activa de la persona o explica que la suya está suspendida.
+      return "/inicio";
     default:
       return "/login";
   }

@@ -33,6 +33,8 @@ export const PRIVATE_PATH_PREFIXES = [
   "/account",
   "/mfa",
   "/verificar-email",
+  "/confirmar-correo",
+  "/sin-acceso",
   "/recuperar",
   "/invitacion",
   "/seguimiento",
