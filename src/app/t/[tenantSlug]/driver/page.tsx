@@ -15,6 +15,7 @@ import { LiveLocationDevice } from "@/components/offline/live-location-device";
 import { LiveLocationSharing } from "@/components/offline/live-location-sharing";
 import { StopNavigationLinks, TripNavigationLinks } from "@/components/offline/trip-navigation-links";
 import { stopPlaces } from "@/lib/domain/navigation-links";
+import { RejectedEvidenceNotice } from "@/components/offline/rejected-evidence-notice";
 import { TripSiteInfo } from "@/components/trips/trip-site-info";
 import { tripSiteEntries } from "@/lib/domain/site-info";
 import { TRIP_STOP_TYPE_LABEL } from "@/lib/domain/trip-stops";
@@ -180,6 +181,11 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
           <DriverViewSnapshot view={offlineView} />
           <SyncStatus />
           <PendingActionsPanel />
+          <RejectedEvidenceNotice
+            trips={trips.flatMap((trip) =>
+              trip.proof?.status === "REJECTED" ? [{ id: trip.id, reference: trip.reference, reason: trip.proof.rejectionReason }] : [],
+            )}
+          />
           {live && liveOn && live.consentAccepted ? (
             <>
               <LiveLocationSharing hasActiveTrip={live.hasActiveTrip} paused={live.paused} tenantSlug={tenantSlug} />
@@ -205,8 +211,9 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
 
               return (
                 <Card
-                  className="anim-item p-4 sm:p-5"
+                  className="anim-item scroll-mt-20 p-4 sm:p-5"
                   data-testid={`driver-trip-card-${trip.id}`}
+                  id={`viaje-${trip.id}`}
                   key={trip.id}
                   style={{ "--stagger": index } as React.CSSProperties}
                 >

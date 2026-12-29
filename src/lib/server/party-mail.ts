@@ -16,7 +16,7 @@ import { formatDate } from "@/lib/utils";
 
 export type CustomerTripEvent = "confirmed" | "rescheduled" | "cancelled" | "delivered";
 export type CustomerRequestEvent = "rejected" | "info_requested";
-export type DriverTripEvent = "assigned" | "rescheduled" | "removed" | "cancelled";
+export type DriverTripEvent = "assigned" | "rescheduled" | "removed" | "cancelled" | "evidence_rejected";
 
 type Notice = { headline: string; paragraphs: string[] };
 type TripFacts = { reference: string; origin: string; destination: string; scheduledAt: Date };
@@ -65,6 +65,14 @@ const DRIVER_TRIP: Record<DriverTripEvent, (trip: TripFacts) => Notice> = {
   cancelled: (trip) => ({
     headline: `${trip.reference}: viaje cancelado`,
     paragraphs: [`El viaje ${route(trip)} fue cancelado. Consulte con operaciones antes de continuar.`],
+  }),
+  // El motivo no viaja por correo: puede nombrar personas; se lee en la aplicación.
+  evidence_rejected: (trip) => ({
+    headline: `${trip.reference}: evidencia rechazada`,
+    paragraphs: [
+      `Operaciones rechazó la evidencia de entrega del viaje ${route(trip)}.`,
+      "Abra la aplicación del conductor para ver el motivo y capturarla de nuevo.",
+    ],
   }),
 };
 

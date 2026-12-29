@@ -153,3 +153,12 @@ it("un fallo nunca rompe la acción que ya se confirmó", async () => {
   await expect(mailCustomerAboutTrip({ tenantId: "t-1", tripId: "trip-1", event: "confirmed" })).resolves.toBeUndefined();
   expect(logger.error).toHaveBeenCalledWith("party_mail.failed", expect.objectContaining({ tenantId: "t-1" }));
 });
+
+describe("evidencia rechazada", () => {
+  it("avisa al conductor del viaje sin repetir el motivo en el correo", async () => {
+    await mailDriverAboutTrip({ tenantId: "t-1", tripId: "trip-1", event: "evidence_rejected" });
+    expect(sent()).toEqual([
+      expect.objectContaining({ recipient: "conductor@acme.test", customerAccountId: null, subject: expect.stringContaining("evidencia rechazada") }),
+    ]);
+  });
+});

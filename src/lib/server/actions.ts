@@ -62,6 +62,7 @@ import { enforceRateLimit, isRateLimited } from "@/lib/server/rate-limit";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
 import { mailCustomerAboutTrip, mailDriverAboutTrip } from "@/lib/server/party-mail";
+import { createUserNotice } from "@/lib/server/user-notices";
 import { assignmentMails, type AssignmentBefore } from "@/lib/domain/party-mail";
 import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 import { generateProofOfDeliveryPdf } from "@/lib/server/pod-pdf";
@@ -1198,7 +1199,7 @@ export async function rejectProofAction(
   const db = getDb();
   const trip = await db.trip.findFirst({
     where: { id: tripId, tenantId: tenant.id },
-    include: { proof: true },
+    include: { proof: true, driver: { select: { userId: true } } },
   });
   if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
   if (!trip.proof) return actionError("El viaje no tiene evidencia registrada.");
@@ -1268,6 +1269,18 @@ export async function rejectProofAction(
         entityId: trip.proof!.id,
         after: { reason },
       }, tx);
+      // El conductor tiene que enterarse: aviso en la plataforma, junto al rechazo.
+      if (trip.driver?.userId) {
+        await createUserNotice({
+          tenantId: tenant.id,
+          userId: trip.driver.userId,
+          kind: "evidence_rejected",
+          title: `${trip.reference}: evidencia rechazada`,
+          body: `Motivo: ${reason}. Vuelva a capturar la evidencia.`,
+          href: `/t/${tenant.slug}/driver#viaje-${trip.id}`,
+          dedupeKey: `evidence-rejected:${trip.proof!.id}`,
+        }, tx);
+      }
     });
   } catch (error) {
     if (error instanceof StaleStateError) {
@@ -1278,5 +1291,7 @@ export async function rejectProofAction(
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   revalidatePath(`/t/${tenantSlug}/portal`);
+  // Por correo solo si la empresa tiene encendidos los correos a conductores.
+  await mailDriverAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "evidence_rejected" });
   return actionOk("Evidencia rechazada. El conductor deberá capturarla de nuevo.");
 }
