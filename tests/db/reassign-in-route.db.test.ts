@@ -10,7 +10,11 @@ import { createBasics, createTestTenant, createTestUser, destroyTestTenant, dest
 const session = vi.hoisted(() => ({ current: null as unknown, api: null as unknown }));
 vi.mock("@/lib/server/auth", () => ({ requireTenantPermission: async () => session.current }));
 vi.mock("@/lib/server/api-tenant", () => ({ getApiTenantPermission: async () => session.api }));
-vi.mock("@/lib/server/http-security", () => ({ verifyMutationOrigin: () => ({ ok: true }), clientIpFrom: () => "127.0.0.1" }));
+vi.mock("@/lib/server/http-security", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/server/http-security")>()),
+  verifyMutationOrigin: () => ({ ok: true }),
+  clientIpFrom: () => "127.0.0.1",
+}));
 vi.mock("@/lib/server/rate-limit", () => ({ enforceRateLimit: async () => ({ allowed: true }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
