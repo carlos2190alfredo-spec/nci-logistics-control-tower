@@ -48,6 +48,8 @@ vi.mock("@/lib/server/api-tenant", async () => {
     return Promise.reject(new Error("GUARD"));
   };
   return {
+    // Cualquier persona vinculada a la empresa, como `requireTenantAccess`.
+    getApiTenantUser: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
     getApiTenantAccess: (_slug: string, roles: string[]) => guard(roles),
     getApiTenantPermission: (_slug: string, permission: Parameters<typeof getRolesForPermission>[0]) =>
       guard(getRolesForPermission(permission)),
@@ -159,9 +161,11 @@ const PAGES: Entry[] = [
   ["/admin/users", "OA", page(() => import("@/app/t/[tenantSlug]/admin/users/page"))],
   ["/admin/users/new", "OA", page(() => import("@/app/t/[tenantSlug]/admin/users/new/page"))],
   ["/admin/users/[id]/edit", "OA", page(() => import("@/app/t/[tenantSlug]/admin/users/[membershipId]/edit/page"), { membershipId: ID })],
+  ["/notices", "OAMDSR", page(() => import("@/app/t/[tenantSlug]/notices/page"))],
 ];
 
 const APIS: Entry[] = [
+  ["notices/unread", "OAMDSR", request(() => import("@/app/api/t/[tenantSlug]/notices/unread/route"), "GET")],
   ["search", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/search/route"), "GET")],
   ["export/trips", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/export/[kind]/route"), "GET", { kind: "trips" })],
   ["compliance/report.pdf", "OAMS", request(() => import("@/app/api/t/[tenantSlug]/compliance/report.pdf/route"), "GET")],
@@ -292,6 +296,8 @@ const ACTIONS: Entry[] = [
   ["recordOdometerAction", "OAM", bound(maintenance, "recordOdometerAction")],
   ["fixMaintenanceOrderCodeAction", "OAM", bound(maintenance, "fixMaintenanceOrderCodeAction")],
   ["correctMaintenanceCostAction", "OAM", bound(maintenance, "correctMaintenanceCostAction")],
+  ["openNoticeAction", "OAMDSR", bound(() => import("@/lib/server/notice-actions"), "openNoticeAction")],
+  ["markAllNoticesReadAction", "OAMDSR", bound(() => import("@/lib/server/notice-actions"), "markAllNoticesReadAction")],
   ["uploadContainerPhotoAction", "OAMD", bound(() => import("@/lib/server/record-photo-actions"), "uploadContainerPhotoAction")],
   ["uploadHazmatPhotoAction", "OAMS", bound(() => import("@/lib/server/record-photo-actions"), "uploadHazmatPhotoAction")],
   ["saveIntegrationConfigAction", "O", formed(integrations, "saveIntegrationConfigAction")],

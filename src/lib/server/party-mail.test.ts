@@ -18,6 +18,12 @@ const { db, send, logger } = vi.hoisted(() => ({
 vi.mock("@/lib/server/db", () => ({ getDb: () => db }));
 vi.mock("@/lib/providers/notifications", () => ({ sendLocalNotification: send }));
 vi.mock("@/lib/server/logger", () => ({ logger }));
+// Los avisos dentro de la plataforma se prueban aparte (tests/db/user-notices.db.test.ts).
+vi.mock("@/lib/server/event-notices", () => ({
+  noticeCustomerAboutTrip: vi.fn(),
+  noticeCustomerAboutRequest: vi.fn(),
+  noticeDriverAboutTrip: vi.fn(),
+}));
 
 import { mailCustomerAboutRequest, mailCustomerAboutTrip, mailDriverAboutTrip } from "@/lib/server/party-mail";
 
