@@ -10,6 +10,16 @@ import { logoutAction } from "@/lib/server/actions";
 
 type Unsent = { actions: number; photos: number; deliveries: number };
 
+/** Solo lo que de verdad falta: «2 foto(s) y 1 entrega(s) con su firma», sin ceros. */
+function describeUnsent({ actions, photos, deliveries }: Unsent) {
+  const parts = [
+    actions ? `${actions} acción(es)` : "",
+    photos ? `${photos} foto(s)` : "",
+    deliveries ? `${deliveries} entrega(s) con su firma` : "",
+  ].filter(Boolean);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} y ${parts.at(-1)}` : parts[0];
+}
+
 /**
  * «Salir» que no deja rastro en el teléfono (ADR-066, SEG-09): antes de cerrar la sesión borra las colas y las
  * fotos y entregas de esta persona. Si hay algo sin enviar pregunta primero. Sin JavaScript sigue siendo un formulario normal.
@@ -92,15 +102,8 @@ export function DeviceLogout({
               <div className="max-w-md rounded-xl border border-border bg-surface p-5 text-left shadow-lg">
                 <h3 className="text-base font-bold text-foreground">Hay datos sin sincronizar</h3>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  En este dispositivo quedan{" "}
-                  <span className="font-semibold tabular-nums">{unsent.actions}</span> acción(es) pendientes y{" "}
-                  <span className="font-semibold tabular-nums">{unsent.photos}</span> foto(s) sin enviar
-                  {unsent.deliveries ? (
-                    <>
-                      , además de <span className="font-semibold tabular-nums">{unsent.deliveries}</span> entrega(s) con su firma
-                    </>
-                  ) : null}
-                  . Si cierra sesión ahora, se perderán.
+                  En este dispositivo queda sin enviar: <span className="font-semibold tabular-nums">{describeUnsent(unsent)}</span>. Si
+                  cierra sesión ahora, se perderá.
                 </p>
                 <div className="mt-4 grid gap-2 sm:flex sm:justify-end">
                   <button
