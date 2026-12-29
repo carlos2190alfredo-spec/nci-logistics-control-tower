@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   Building2,
   Edit,
+  KeyRound,
   LifeBuoy,
   MessageSquare,
   Route,
@@ -10,8 +11,10 @@ import {
   Users,
 } from "lucide-react";
 import { notFound } from "next/navigation";
+import { ResetMfaForm } from "@/components/reset-mfa-form";
 import { AppShell } from "@/components/shell/app-shell";
 import {
+  Alert,
   Badge,
   Card,
   CardHeader,
@@ -30,11 +33,14 @@ import {
   TimelineItem,
   ConfirmSubmit,
   ActionForm,
+  Field,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { OPTIONAL_MODULES, resolveEnabledModules } from "@/lib/modules";
+import { resetMfaByPlatformAction } from "@/lib/server/mfa-reset-actions";
+import { changeOwnerEmailAction, resendOwnerAccessAction } from "@/lib/server/owner-access-actions";
 import { PLAN_FEATURE_LABEL, PLAN_FEATURES, resolvePlanAccess } from "@/lib/server/plan-features";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { auditActionLabel, auditEntityLabel } from "@/lib/ui/audit-labels";
@@ -59,14 +65,24 @@ import {
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Empresa", robots: { index: false } };
 
+// Avisos que llegan en la dirección tras una redirección: solo textos fijos, nunca lo que venga escrito.
+const PAGE_NOTICES: Record<string, string> = {
+  welcome_email_failed: "La empresa se creó, pero no salió el correo de bienvenida del propietario. Use «Reenviar acceso» cuando el correo funcione.",
+  support_session_not_yours: "No se cerró la sesión de soporte: la abrió otra persona. Solo quien la abrió o un super administrador puede cerrarla.",
+};
+
 export default async function TenantDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenantId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
   const { tenantId } = await params;
   if (!isUuid(tenantId)) notFound();
+  const query = await searchParams;
+  const notices = [query.warning, query.error].flatMap((code) => (typeof code === "string" && Object.hasOwn(PAGE_NOTICES, code) ? [PAGE_NOTICES[code]!] : []));
   const db = getDb();
 
   const tenant = await db.tenant.findUnique({
@@ -76,7 +92,7 @@ export default async function TenantDetailPage({
       branding: true,
       settings: true,
       features: true,
-      memberships: { include: { user: true }, where: { active: true }, orderBy: { createdAt: "desc" } },
+      memberships: { include: { user: { include: { mfaSecret: { select: { verified: true } } } } }, where: { active: true }, orderBy: { createdAt: "desc" } },
       _count: {
         select: {
           trips: true,
@@ -96,10 +112,15 @@ export default async function TenantDetailPage({
 
   if (!tenant) notFound();
 
-  const [recentAudit, activeSupport, supportHistory] = await Promise.all([
+  const [recentAudit, activeSupport, supportHistory, owners] = await Promise.all([
     db.auditLog.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 10 }),
     getActiveSupportSession(tenantId),
     getTenantSupportHistory(tenantId, 8),
+    db.tenantMembership.findMany({
+      where: { tenantId, role: "TENANT_OWNER", active: true },
+      select: { id: true, user: { select: { name: true, email: true, lastLoginAt: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
 
   const isSuperAdmin = user.platformRole === "PLATFORM_SUPER_ADMIN";
@@ -141,6 +162,12 @@ export default async function TenantDetailPage({
           <Badge tone={subscriptionStatusTone[tenant.subscriptionStatus]}>{subscriptionStatusLabel[tenant.subscriptionStatus]}</Badge>
           {tenant.isDemo && <Badge tone="info">Demo</Badge>}
         </div>
+
+        {notices.map((text) => (
+          <Alert key={text} tone="warning">
+            {text}
+          </Alert>
+        ))}
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard icon={<Users />} label="Usuarios" tone="primary" value={tenant._count.memberships} />
@@ -185,6 +212,7 @@ export default async function TenantDetailPage({
                       <TableHeaderCell>Correo</TableHeaderCell>
                       <TableHeaderCell>Rol</TableHeaderCell>
                       <TableHeaderCell>Desde</TableHeaderCell>
+                      {isSuperAdmin ? <TableHeaderCell>Verificación en dos pasos</TableHeaderCell> : null}
                     </tr>
                   </TableHead>
                   <TableBody>
@@ -196,6 +224,19 @@ export default async function TenantDetailPage({
                           <Badge tone="neutral">{tenantRoleLabel[m.role]}</Badge>
                         </TableCell>
                         <TableCell>{fmt(m.createdAt)}</TableCell>
+                        {isSuperAdmin ? (
+                          <TableCell>
+                            <span className="text-xs text-muted-foreground">{m.user.mfaSecret?.verified ? "Activada" : "Sin activar"}</span>
+                            {m.userId !== user.id ? (
+                              <ResetMfaForm
+                                action={resetMfaByPlatformAction}
+                                active={Boolean(m.user.mfaSecret?.verified)}
+                                fields={{ email: m.user.email }}
+                                name={m.user.name}
+                              />
+                            ) : null}
+                          </TableCell>
+                        ) : null}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -255,6 +296,19 @@ export default async function TenantDetailPage({
                       <SubmitButton variant="accent">Reactivar empresa</SubmitButton>
                     </ActionForm>
                   )}
+                  {tenant.status === "ARCHIVED" && (
+                    <ActionForm action={changeTenantStatusAction}>
+                      <input name="tenantId" type="hidden" value={tenantId} />
+                      <input name="action" type="hidden" value="reactivate" />
+                      <ConfirmSubmit
+                        confirmLabel="Sí, reactivar"
+                        label="Reactivar empresa"
+                        message={`¿Reactivar ${tenant.name}? Sus usuarios vuelven a tener acceso.`}
+                        triggerVariant="primary"
+                        variant="primary"
+                      />
+                    </ActionForm>
+                  )}
                   {(tenant.status === "ACTIVE" || tenant.status === "SUSPENDED") && (
                     <ActionForm action={changeTenantStatusAction}>
                       <input name="tenantId" type="hidden" value={tenantId} />
@@ -305,6 +359,50 @@ export default async function TenantDetailPage({
                 </div>
               </Card>
             )}
+
+            {/* Acceso del propietario */}
+            {isSuperAdmin && owners.length > 0 ? (
+              <Card>
+                <CardHeader
+                  description="Para un correo mal escrito o un acceso que no llegó."
+                  icon={<KeyRound />}
+                  title="Acceso del propietario"
+                />
+                <ul className="mt-4 grid gap-4">
+                  {owners.map((owner) => (
+                    <li className="grid gap-2 rounded-lg border border-border p-3" key={owner.id}>
+                      <div className="min-w-0 text-sm">
+                        <p className="font-semibold text-foreground">{owner.user.name}</p>
+                        <p className="break-all text-muted-foreground">{owner.user.email}</p>
+                        <p className="text-xs text-muted-foreground">{owner.user.lastLoginAt ? "Ya ha entrado." : "Todavía no ha entrado."}</p>
+                      </div>
+                      <ActionForm action={resendOwnerAccessAction} className="grid gap-2">
+                        <input name="tenantId" type="hidden" value={tenantId} />
+                        <input name="membershipId" type="hidden" value={owner.id} />
+                        {owner.user.lastLoginAt ? null : (
+                          <SubmitButton size="sm" variant="secondary">
+                            Reenviar acceso
+                          </SubmitButton>
+                        )}
+                      </ActionForm>
+                      <ActionForm action={changeOwnerEmailAction} className="grid gap-2">
+                        <input name="tenantId" type="hidden" value={tenantId} />
+                        <input name="membershipId" type="hidden" value={owner.id} />
+                        {/* El campo va dentro de la confirmación: Intro fuera de ella no puede cambiar el correo. */}
+                        <ConfirmSubmit
+                          confirmLabel="Sí, cambiar el correo"
+                          label="Corregir correo"
+                          message="La contraseña, la verificación en dos pasos y las sesiones de esta cuenta quedan anuladas, y se envía el acceso a la dirección nueva."
+                          size="sm"
+                        >
+                          <Field autoComplete="off" label="Correo nuevo" name="email" required type="email" />
+                        </ConfirmSubmit>
+                      </ActionForm>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ) : null}
 
             {/* Estadisticas adicionales */}
             <Card>

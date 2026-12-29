@@ -14,7 +14,8 @@ export function LoginForm({ demoDefaults }: { demoDefaults?: { email: string; pa
   const params = useSearchParams();
   const passwordResetOk = params.get("password-reset") === "ok";
   const invitationOk = params.get("invitation") === "ok";
-  // El servidor lo valida (solo `/invitacion/<token>`); aquí solo se reenvía tal cual.
+  const emailChanged = params.get("correo") === "cambiado";
+  // El servidor lo valida (lista estrecha en `next-path.ts`); aquí solo se reenvía tal cual.
   const next = params.get("next") ?? "";
 
   return (
@@ -28,6 +29,11 @@ export function LoginForm({ demoDefaults }: { demoDefaults?: { email: string; pa
       {invitationOk ? (
         <Alert tone="success" title="Cuenta creada">
           Ya puede iniciar sesión con su correo y la contraseña que acaba de elegir.
+        </Alert>
+      ) : null}
+      {emailChanged ? (
+        <Alert tone="success" title="Correo cambiado">
+          Inicie sesión con su correo nuevo.
         </Alert>
       ) : null}
       <Field autoComplete="username" defaultValue={demoDefaults?.email} label="Correo" name="email" required type="email" />

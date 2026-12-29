@@ -21,32 +21,21 @@ import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
-import type { StatusTone } from "@/lib/ui/status";
 import type { Prisma } from "@/generated/prisma";
-import { FeedbackStatus, FeedbackType } from "@/generated/prisma";
+import {
+  FEEDBACK_STATUSES,
+  FEEDBACK_TYPES,
+  feedbackPriorityBadge,
+  feedbackStatusBadge,
+  feedbackTypeBadge,
+  isFeedbackStatus,
+  isFeedbackType,
+  summarizeFeedback,
+} from "@/lib/ui/feedback";
 import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Comentarios de empresas", robots: { index: false } };
-
-const feedbackTypeBadge: Record<string, { label: string; tone: StatusTone }> = {
-  BUG: { label: "Bug", tone: "danger" },
-  FEATURE_REQUEST: { label: "Feature", tone: "info" },
-  UX: { label: "UX", tone: "neutral" },
-  PERFORMANCE: { label: "Rendimiento", tone: "warning" },
-  INTEGRATION: { label: "Integración", tone: "neutral" },
-  OTHER: { label: "Otro", tone: "neutral" },
-};
-
-const feedbackStatusBadge: Record<string, { label: string; tone: StatusTone }> = {
-  SUBMITTED: { label: "Enviado", tone: "info" },
-  IN_REVIEW: { label: "En revisión", tone: "warning" },
-  ACKNOWLEDGED: { label: "Reconocido", tone: "neutral" },
-  IN_PROGRESS: { label: "En progreso", tone: "progress" },
-  RESOLVED: { label: "Resuelto", tone: "success" },
-  CLOSED: { label: "Cerrado", tone: "neutral" },
-  WONT_FIX: { label: "No se arreglara", tone: "danger" },
-};
 
 export default async function PlatformFeedbackPage({
   searchParams,
@@ -69,14 +58,15 @@ export default async function PlatformFeedbackPage({
       { tenant: { name: { contains: escapeLikePattern(pg.search), mode: "insensitive" } } },
     ];
   }
-  if (pg.filters.status) {
-    where.status = pg.filters.status as FeedbackStatus;
+  // Un valor inventado en la dirección se ignora (antes rompía la página).
+  if (pg.filters.status && isFeedbackStatus(pg.filters.status)) {
+    where.status = pg.filters.status;
   }
-  if (pg.filters.type) {
-    where.type = pg.filters.type as FeedbackType;
+  if (pg.filters.type && isFeedbackType(pg.filters.type)) {
+    where.type = pg.filters.type;
   }
 
-  const [feedback, total, openCount, resolvedCount] = await Promise.all([
+  const [feedback, total, byStatus] = await Promise.all([
     db.tenantFeedback.findMany({
       where,
       include: {
@@ -89,9 +79,10 @@ export default async function PlatformFeedbackPage({
       take: pg.take,
     }),
     db.tenantFeedback.count({ where }),
-    db.tenantFeedback.count({ where: { status: { in: ["SUBMITTED", "IN_REVIEW", "ACKNOWLEDGED", "IN_PROGRESS"] } } }),
-    db.tenantFeedback.count({ where: { status: { in: ["RESOLVED", "CLOSED"] } } }),
+    db.tenantFeedback.groupBy({ by: ["status"], _count: true }),
   ]);
+  // Las tarjetas resumen todos los comentarios, sin filtros: así suman entre sí.
+  const summary = summarizeFeedback(byStatus);
 
   const result = paginatedResult(feedback, total, pg);
   const basePath = "/platform/feedback";
@@ -110,10 +101,11 @@ export default async function PlatformFeedbackPage({
           title="Feedback de empresas"
         />
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard icon={<MessageSquare />} label="Total feedback" value={total} />
-          <MetricCard icon={<MessageSquare />} label="Abiertos" tone="warning" value={openCount} />
-          <MetricCard icon={<MessageSquare />} label="Resueltos" tone="success" value={resolvedCount} />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard icon={<MessageSquare />} label="Total feedback" value={summary.total} />
+          <MetricCard icon={<MessageSquare />} label="Abiertos" tone="warning" value={summary.open} />
+          <MetricCard icon={<MessageSquare />} label="Resueltos" tone="success" value={summary.resolved} />
+          <MetricCard icon={<MessageSquare />} label="No se arreglarán" value={summary.declined} />
         </div>
 
         <SearchToolbar
@@ -121,27 +113,12 @@ export default async function PlatformFeedbackPage({
             {
               key: "status",
               label: "Estado",
-              options: [
-                { value: "SUBMITTED", label: "Enviado" },
-                { value: "IN_REVIEW", label: "En revisión" },
-                { value: "ACKNOWLEDGED", label: "Reconocido" },
-                { value: "IN_PROGRESS", label: "En progreso" },
-                { value: "RESOLVED", label: "Resuelto" },
-                { value: "CLOSED", label: "Cerrado" },
-                { value: "WONT_FIX", label: "No se arreglara" },
-              ],
+              options: FEEDBACK_STATUSES.map(({ value, label }) => ({ value, label })),
             },
             {
               key: "type",
               label: "Tipo",
-              options: [
-                { value: "BUG", label: "Bug" },
-                { value: "FEATURE_REQUEST", label: "Feature" },
-                { value: "UX", label: "UX" },
-                { value: "PERFORMANCE", label: "Rendimiento" },
-                { value: "INTEGRATION", label: "Integración" },
-                { value: "OTHER", label: "Otro" },
-              ],
+              options: FEEDBACK_TYPES.map(({ value, label }) => ({ value, label })),
             },
           ]}
           placeholder="Buscar por título, descripción o empresa..."
@@ -171,13 +148,13 @@ export default async function PlatformFeedbackPage({
                 {feedback.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="text-center text-faint-foreground py-8">
-                      No hay feedback registrado aun.
+                      No hay feedback registrado aún.
                     </TableCell>
                   </TableRow>
                 ) : (
                   feedback.map((f) => {
-                    const typeBadge = feedbackTypeBadge[f.type] ?? { label: f.type, tone: "neutral" as const };
-                    const statusBd = feedbackStatusBadge[f.status] ?? { label: f.status, tone: "neutral" as const };
+                    const typeBadge = feedbackTypeBadge(f.type);
+                    const statusBd = feedbackStatusBadge(f.status);
                     return (
                       <TableRow key={f.id}>
                         <TableCell>
@@ -190,7 +167,7 @@ export default async function PlatformFeedbackPage({
                           </Link>
                         </TableCell>
                         <TableCell><StatusBadge label={statusBd.label} tone={statusBd.tone} /></TableCell>
-                        <TableCell>{f.priority}</TableCell>
+                        <TableCell>{feedbackPriorityBadge(f.priority).label}</TableCell>
                         <TableCell>{f.user.name}</TableCell>
                         <TableCell className="text-sm" numeric>{f._count.comments}</TableCell>
                         <TableCell className="text-xs text-faint-foreground">{formatDay(f.createdAt)}</TableCell>

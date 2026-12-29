@@ -4,6 +4,7 @@ import {
   Building2,
   CheckCircle2,
   LifeBuoy,
+  MessageSquare,
   PlusCircle,
   Route,
   Users,
@@ -32,6 +33,7 @@ import { buttonStyles } from "@/components/ui/button-styles";
 import { startSupportSessionAction } from "@/lib/server/support-actions";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { OPEN_FEEDBACK_STATUSES } from "@/lib/ui/feedback";
 import { tenantStatusLabel, tenantStatusTone } from "@/lib/ui/status";
 
 export const metadata = { title: "Plataforma" };
@@ -39,16 +41,21 @@ export const metadata = { title: "Plataforma" };
 export default async function PlatformPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
   const db = getDb();
-  const tenants = await db.tenant.findMany({
-    include: { plan: true, _count: { select: { trips: true, customers: true, memberships: true } } },
-    orderBy: { createdAt: "asc" },
-    take: 10,
-  });
-  const totalTenants = await db.tenant.count();
-  const active = await db.tenant.count({ where: { status: "ACTIVE" } });
+  // Las cifras y el selector de soporte salen de TODAS las empresas; la tabla, solo de las más nuevas.
+  const [tenants, allTenants, active, trips, members, openFeedback] = await Promise.all([
+    db.tenant.findMany({
+      include: { plan: true, _count: { select: { trips: true, customers: true, memberships: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+    db.tenant.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.tenant.count({ where: { status: "ACTIVE" } }),
+    db.trip.count(),
+    db.tenantMembership.count(),
+    db.tenantFeedback.count({ where: { status: { in: OPEN_FEEDBACK_STATUSES } } }),
+  ]);
+  const totalTenants = allTenants.length;
   const suspended = totalTenants - active;
-  const trips = tenants.reduce((sum, tenant) => sum + tenant._count.trips, 0);
-  const members = tenants.reduce((sum, tenant) => sum + tenant._count.memberships, 0);
 
   return (
     <AppShell
@@ -64,8 +71,8 @@ export default async function PlatformPage() {
           title="Panel de Plataforma"
         />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard hint="Empresas logisticas registradas" icon={<Building2 />} label="Empresas" tone="primary" value={totalTenants} />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <MetricCard hint="Empresas logísticas registradas" icon={<Building2 />} label="Empresas" tone="primary" value={totalTenants} />
           <MetricCard
             hint={suspended > 0 ? `${suspended} fuera de servicio` : "Toda la base operativa"}
             icon={<CheckCircle2 />}
@@ -73,8 +80,16 @@ export default async function PlatformPage() {
             tone="success"
             value={active}
           />
-          <MetricCard hint="Membresias en todas las empresas" icon={<Users />} label="Usuarios" value={members} />
+          <MetricCard hint="Membresías en todas las empresas" icon={<Users />} label="Usuarios" value={members} />
           <MetricCard hint="Histórico en la plataforma" icon={<Route />} label="Viajes procesados" value={trips} />
+          <MetricCard
+            hint="Sin resolver"
+            href="/platform/feedback"
+            icon={<MessageSquare />}
+            label="Comentarios abiertos"
+            tone={openFeedback > 0 ? "warning" : "default"}
+            value={openFeedback}
+          />
         </div>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)]">
@@ -137,7 +152,7 @@ export default async function PlatformPage() {
               {totalTenants > 10 && (
                 <div className="mt-3 text-right">
                   <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href="/platform/tenants">
-                    Ver todos los tenants ({totalTenants})
+                    Ver todas las empresas ({totalTenants})
                   </Link>
                 </div>
               )}
@@ -167,7 +182,7 @@ export default async function PlatformPage() {
               />
               <ActionForm action={startSupportSessionAction} className="mt-4 grid gap-3.5">
                 <SelectField label="Empresa" name="tenantId">
-                  {tenants.map((tenant) => (
+                  {allTenants.map((tenant) => (
                     <option key={tenant.id} value={tenant.id}>
                       {tenant.name}
                     </option>

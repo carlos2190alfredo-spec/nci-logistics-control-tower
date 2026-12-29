@@ -282,7 +282,8 @@ export async function resolveActiveTenant(tenantSlug: string) {
 export async function requireTenantMembership(tenantSlug: string) {
   const user = await requireAuthenticatedUser();
   const tenant = await resolveActiveTenant(tenantSlug);
-  if (!tenant) redirect("/login");
+  // Empresa suspendida o inexistente: `/inicio` lleva a otra empresa activa o explica por qué no hay ninguna.
+  if (!tenant) redirect("/inicio");
 
   const membership = await getDb().tenantMembership.findFirst({
     where: { tenantId: tenant.id, userId: user.id, active: true },
@@ -303,7 +304,8 @@ export async function requireTenantMembership(tenantSlug: string) {
 export async function requireTenantAccess(tenantSlug: string) {
   const user = await requireAuthenticatedUser();
   const tenant = await resolveActiveTenant(tenantSlug);
-  if (!tenant) redirect("/login");
+  // Empresa suspendida o inexistente: `/inicio` lleva a otra empresa activa o explica por qué no hay ninguna.
+  if (!tenant) redirect("/inicio");
 
   const db = getDb();
   const [tenantMembership, customerMembership] = await Promise.all([
@@ -394,7 +396,8 @@ export async function requireTenantPermission(tenantSlug: string, permission: Te
 export async function requireCustomerMembership(tenantSlug: string, roles?: CustomerRole[]) {
   const user = await requireAuthenticatedUser();
   const tenant = await resolveActiveTenant(tenantSlug);
-  if (!tenant) redirect("/login");
+  // Empresa suspendida o inexistente: `/inicio` lleva a otra empresa activa o explica por qué no hay ninguna.
+  if (!tenant) redirect("/inicio");
 
   const membership = await getDb().customerMembership.findFirst({
     where: {

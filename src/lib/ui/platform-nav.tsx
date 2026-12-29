@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Brain,
   Building2,
+  KeyRound,
   LayoutDashboard,
   LifeBuoy,
   Link2,
@@ -28,6 +29,7 @@ export function getPlatformNavGroups() {
       items: [
         { label: "Empresas", href: "/platform/tenants", icon: <Building2 /> },
         { label: "Crear empresa", href: "/platform/tenants/new", icon: <PlusCircle /> },
+        { label: "Cuentas", href: "/platform/accounts", icon: <KeyRound /> },
         { label: "Planes", href: "/platform/plans", icon: <Settings /> },
         { label: "Textos legales", href: "/platform/legal", icon: <ScrollText /> },
         { label: "Soporte auditado", href: "/platform#soporte", icon: <LifeBuoy /> },

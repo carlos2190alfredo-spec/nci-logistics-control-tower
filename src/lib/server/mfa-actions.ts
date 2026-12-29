@@ -21,6 +21,10 @@ import {
   verifyRecoveryCode,
 } from "@/lib/server/mfa";
 import { verifyPassword } from "@/lib/server/crypto";
+import { resolveHomePath } from "@/lib/server/home-path";
+import { trySendMail } from "@/lib/server/mail";
+import { generateTotpSecret, generateTotpUri, matchTotpStep } from "@/lib/server/mfa-crypto";
+import { hasRecentRecoveryProof, openPhoneTicket, recordRecoveryProof, replacePhoneWithin, sealPhoneTicket } from "@/lib/server/mfa-replace";
 import { getDb } from "@/lib/server/db";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { audit } from "@/lib/server/audit";
@@ -79,18 +83,20 @@ export async function verifyMfaLoginAction(_: { error: string } | null, formData
       return { error: "Código de recuperación inválido o ya utilizado." };
     }
 
-    await promoteSessionToMfaVerified(session.id, (tx) =>
-      audit({
+    await promoteSessionToMfaVerified(session.id, async (tx) => {
+      await recordRecoveryProof(session.userId, session.id, tx);
+      await audit({
         actorId: session.userId,
         actorRole: "USER",
         action: "mfa.login_verified_recovery",
         entity: "Session",
         entityId: session.id,
         after: { remainingCodes: result.remainingCodes },
-      }, tx),
-    );
+      }, tx);
+    });
 
-    redirect(await getPostLoginRedirect(session.userId));
+    // Quien usa un código de recuperación suele haber perdido el teléfono: se le ofrece registrar el nuevo.
+    redirect("/account/security/mfa/nuevo-telefono");
   }
 
   const parsed = totpSchema.safeParse({ code: codeRaw });
@@ -118,27 +124,7 @@ export async function verifyMfaLoginAction(_: { error: string } | null, formData
     }, tx),
   );
 
-  redirect(await getPostLoginRedirect(session.userId));
-}
-
-async function getPostLoginRedirect(userId: string): Promise<string> {
-  const db = getDb();
-  const user = await db.user.findUnique({
-    where: { id: userId },
-    include: {
-      tenantMemberships: { where: { active: true }, include: { tenant: true } },
-      customerMemberships: {
-        where: { active: true },
-        include: { customerAccount: { include: { tenant: true } } },
-      },
-    },
-  });
-
-  if (user?.platformRole) return "/platform";
-  const firstTenant = user?.tenantMemberships[0]?.tenant.slug;
-  if (firstTenant) return `/t/${firstTenant}`;
-  const firstCustomerTenant = user?.customerMemberships[0]?.customerAccount.tenant.slug;
-  return firstCustomerTenant ? `/t/${firstCustomerTenant}/portal` : "/login";
+  redirect(await resolveHomePath(session.userId));
 }
 
 export async function setupMfaAction() {
@@ -294,4 +280,81 @@ export async function requireRecentMfaOrPasswordAction(_: unknown, formData: For
     }, tx);
   });
   return { ok: true as const };
+}
+
+const NEEDS_RECOVERY_CODE = "Escriba uno de sus códigos de recuperación.";
+
+/**
+ * Primer paso para cambiar de teléfono: contraseña y, si no se acaba de entrar con un código de recuperación, uno de
+ * esos códigos. Devuelve el secreto nuevo y su comprobante; todavía no cambia nada.
+ */
+export async function startPhoneReplacementAction(_: unknown, formData: FormData) {
+  const user = await requireAuthenticatedUser();
+  const session = await getPartialSession();
+  if (!session) redirect("/login");
+  if (!(await userHasMfaActive(user.id))) return { error: "Su cuenta no tiene la verificación en dos pasos activada." };
+  if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
+
+  const password = String(formData.get("password") ?? "");
+  if (!password) return { error: "Ingrese su contraseña." };
+  const account = await getDb().user.findUnique({ where: { id: user.id }, select: { passwordHash: true } });
+  if (!account || !(await verifyPassword(account.passwordHash, password))) return { error: "Contraseña incorrecta." };
+
+  if (!(await hasRecentRecoveryProof(user.id, session.id))) {
+    const code = String(formData.get("recoveryCode") ?? "").trim();
+    if (!code) return { error: NEEDS_RECOVERY_CODE };
+    if (!(await verifyRecoveryCode(user.id, code)).valid) {
+      await audit({ actorId: user.id, actorRole: "USER", action: "mfa.reauth_failed", entity: "User", entityId: user.id });
+      return { error: "Código de recuperación inválido o ya utilizado." };
+    }
+    await recordRecoveryProof(user.id, session.id);
+  }
+
+  const secret = generateTotpSecret();
+  return {
+    secret,
+    uri: generateTotpUri(secret, user.email),
+    ticket: sealPhoneTicket({ userId: user.id, sessionId: session.id, secret }),
+  };
+}
+
+/** Segundo paso: un código del teléfono nuevo. Recién entonces deja de valer el anterior. */
+export async function confirmPhoneReplacementAction(_: unknown, formData: FormData) {
+  const user = await requireAuthenticatedUser();
+  const session = await getPartialSession();
+  if (!session) redirect("/login");
+
+  const parsed = totpSchema.safeParse({ code: formData.get("code") });
+  if (!parsed.success) return { error: "Ingrese un código de 6 dígitos." };
+  if (await tooManyAccountAttempts(user.id)) return { error: TOO_MANY_ATTEMPTS };
+
+  const restart = "Pasó demasiado tiempo. Recargue la página y empiece de nuevo.";
+  const secret = openPhoneTicket(String(formData.get("ticket") ?? ""), { userId: user.id, sessionId: session.id });
+  if (!secret || !(await hasRecentRecoveryProof(user.id, session.id))) return { error: restart };
+  const step = matchTotpStep(secret, parsed.data.code);
+  if (step === null) return { error: "Código incorrecto. Revise el del teléfono nuevo e intente de nuevo." };
+
+  const recoveryCodes = await getDb().$transaction(async (tx) => {
+    const codes = await replacePhoneWithin(tx, { userId: user.id, sessionId: session.id, secret, step });
+    if (!codes) return null;
+    await recordIdentityVerification(user.id, session.id, "reauth", tx);
+    await audit({ actorId: user.id, actorRole: "USER", action: "mfa.phone_replaced", entity: "User", entityId: user.id }, tx);
+    return codes;
+  });
+  if (!recoveryCodes) return { error: restart };
+
+  await trySendMail(
+    {
+      to: user.email,
+      subject: "Se registró un teléfono nuevo en su cuenta",
+      text: [
+        "Hola,",
+        "",
+        "Se registró un teléfono nuevo para la verificación en dos pasos de su cuenta y se cerraron las demás sesiones.",
+        "Si no fue usted, cambie su contraseña y avise a su empresa o al soporte de NCI.",
+      ].join("\n"),
+    },
+    { event: "mfa.phone_replaced_notice_failed", component: "mfa" },
+  );
+  return { recoveryCodes };
 }

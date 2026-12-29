@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { raiseAlert, resolveAlert } from "@/lib/observability/alerts";
+import { NO_PENDING_EMAIL } from "@/lib/server/access-cut";
 import { appUrl } from "@/lib/server/app-url";
 import { audit } from "@/lib/server/audit";
 import { hashPassword, hashToken, keyedHash } from "@/lib/server/crypto";
@@ -197,7 +198,8 @@ export async function consumeResetToken(
     // Restablecer por el enlace del correo prueba que la persona controla el buzón: la cuenta queda reclamada.
     await tx.user.update({
       where: { id: record.userId },
-      data: { passwordHash, failedLoginAttempts: 0, emailVerified: true },
+      // Quien recupera la cuenta anula también un cambio de correo que otra persona hubiera dejado pendiente.
+      data: { passwordHash, failedLoginAttempts: 0, emailVerified: true, ...NO_PENDING_EMAIL },
     });
     // CR-07: la revocación va en la MISMA transacción: si falla, ni la contraseña cambia ni el enlace se consume.
     await tx.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: now } });

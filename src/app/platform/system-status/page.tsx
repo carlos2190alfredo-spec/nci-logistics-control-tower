@@ -43,6 +43,8 @@ const statusLabel: Record<ServiceStatus, string> = {
   UNKNOWN: "Desconocido",
 };
 
+const jobStatusLabel: Record<string, string> = { RUNNING: "En curso", SUCCESS: "Correcto", PARTIAL: "Incompleto", FAILED: "Falló" };
+
 // La pantalla nombra cada componente; el identificador del chequeo es técnico.
 const componentLabel: Record<string, string> = {
   postgresql: "Base de datos",
@@ -72,7 +74,7 @@ export default async function SystemStatusPage() {
       <div className="anim-page grid gap-6">
         <PageHeader
           breadcrumbs={[{ label: "NCI Automation" }, { label: "Plataforma", href: "/platform" }, { label: "Estado del sistema" }]}
-          description="Salud de servicios, metricas operativas y alertas activas."
+          description="Salud de servicios, métricas operativas y alertas activas."
           title="Estado del Sistema"
         />
 
@@ -146,11 +148,11 @@ export default async function SystemStatusPage() {
             <CardHeader icon={<HardDrive />} title="Archivos y ClamAV" description="Estado del pipeline de archivos." />
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               <MiniMetric label="Disponibles" value={metrics.files.available} tone="success" />
-              <MiniMetric label="Pendientes de scan" value={metrics.files.pendingScan} tone={metrics.files.pendingScan > 5 ? "warning" : "neutral"} />
+              <MiniMetric label="Pendientes de revisión" value={metrics.files.pendingScan} tone={metrics.files.pendingScan > 5 ? "warning" : "neutral"} />
               <MiniMetric label="En cuarentena" value={metrics.files.quarantine} tone="neutral" />
               <MiniMetric label="Infectados" value={metrics.files.infected} tone={metrics.files.infected > 0 ? "danger" : "neutral"} />
               <MiniMetric label="Rechazados" value={metrics.files.rejected} tone={metrics.files.rejected > 0 ? "warning" : "neutral"} />
-              <MiniMetric label="Escaneando" value={metrics.files.scanning} tone="neutral" />
+              <MiniMetric label="En revisión" value={metrics.files.scanning} tone="neutral" />
             </div>
           </Card>
 
@@ -158,12 +160,12 @@ export default async function SystemStatusPage() {
           <Card>
             <CardHeader icon={<Shield />} title="Seguridad" description="Indicadores de seguridad recientes." />
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <MiniMetric label="Login failures" value={metrics.security.recentLoginFailures} tone={metrics.security.recentLoginFailures > 5 ? "warning" : "neutral"} />
-              <MiniMetric label="Rate limits activos" value={metrics.security.recentRateLimits} tone={metrics.security.recentRateLimits > 0 ? "warning" : "neutral"} />
-              <MiniMetric label="Sesiones MFA" value={metrics.security.activeSessions} tone="success" />
+              <MiniMetric label="Cuentas con contraseñas fallidas" value={metrics.security.recentLoginFailures} tone={metrics.security.recentLoginFailures > 5 ? "warning" : "neutral"} />
+              <MiniMetric label="Accesos con intentos repetidos" value={metrics.security.recentRateLimits} tone={metrics.security.recentRateLimits > 0 ? "warning" : "neutral"} />
+              <MiniMetric label="Sesiones con dos pasos" value={metrics.database.mfaVerifiedSessions} tone="success" />
               <MiniMetric label="Revocadas 24h" value={metrics.security.revokedSessions24h} tone="neutral" />
               <MiniMetric label="Archivos infectados" value={metrics.security.infectedFiles} tone={metrics.security.infectedFiles > 0 ? "danger" : "neutral"} />
-              <MiniMetric label="Uploads rechazados" value={metrics.security.rejectedFiles} tone={metrics.security.rejectedFiles > 0 ? "warning" : "neutral"} />
+              <MiniMetric label="Archivos rechazados" value={metrics.security.rejectedFiles} tone={metrics.security.rejectedFiles > 0 ? "warning" : "neutral"} />
             </div>
           </Card>
 
@@ -184,8 +186,7 @@ export default async function SystemStatusPage() {
               <MiniMetric label="Viajes activos" value={metrics.database.tripsActive} tone="neutral" />
               <MiniMetric label="Viajes cerrados" value={metrics.database.tripsClosed} tone="neutral" />
               <MiniMetric label="Solicitudes" value={metrics.database.serviceRequests} tone="neutral" />
-              <MiniMetric label="Audit logs" value={metrics.database.auditLogs} tone="neutral" />
-              <MiniMetric label="Sesiones activas" value={metrics.database.activeSessions} tone="neutral" />
+              <MiniMetric label="Registros de auditoría" value={metrics.database.auditLogs} tone="neutral" />
             </div>
           </Card>
         </div>
@@ -239,23 +240,23 @@ export default async function SystemStatusPage() {
 
         {/* Backups */}
         <Card>
-          <CardHeader icon={<HardDrive />} title="Backups" description="Estado del último backup y drill." />
+          <CardHeader icon={<HardDrive />} title="Respaldos" description="Último respaldo programado y última prueba de restauración." />
           <div className="mt-4 grid grid-cols-2 gap-3">
             <MiniMetric
-              label="Último backup"
-              value={metrics.backups.lastJobRun ? metrics.backups.lastJobRun.status : "Sin registro"}
+              label="Último respaldo"
+              value={metrics.backups.lastJobRun ? jobStatusLabel[metrics.backups.lastJobRun.status] ?? metrics.backups.lastJobRun.status : "Sin registro"}
               tone={metrics.backups.lastJobRun?.status === "SUCCESS" ? "success" : "warning"}
             />
             <MiniMetric
-              label="Último DR drill"
-              value={metrics.backups.lastDrillRun ? metrics.backups.lastDrillRun.status : "Sin registro"}
+              label="Última prueba de restauración"
+              value={metrics.backups.lastDrillRun ? jobStatusLabel[metrics.backups.lastDrillRun.status] ?? metrics.backups.lastDrillRun.status : "Sin registro"}
               tone={metrics.backups.lastDrillRun?.status === "SUCCESS" ? "success" : "warning"}
             />
           </div>
         </Card>
 
         <p className="text-xs text-faint-foreground">
-          Última actualización: {health.checkedAt.replace("T", " ").slice(0, 19)} UTC — Uptime: {formatUptime(health.uptime)}
+          Última actualización: {health.checkedAt.replace("T", " ").slice(0, 19)} UTC — En marcha: {formatUptime(health.uptime)}
         </p>
       </div>
     </AppShell>

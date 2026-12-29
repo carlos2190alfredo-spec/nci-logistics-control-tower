@@ -129,13 +129,15 @@ export async function createTenantFullAction(_previous: ActionResult, formData: 
       });
 
       // La constancia entra con el alta: queda registrada aunque el correo de abajo falle o la función se corte.
+      // Las notas internas son de la plataforma: no se copian en la auditoría de la empresa.
       await audit({
+        tenantId: t.id,
         actorId: user.id,
         actorRole: user.platformRole,
         action: "tenant.create",
         entity: "Tenant",
         entityId: t.id,
-        after: { ...parsed, ownerUserId: ou.id, ownerAccountPlan: ownerPlan.action },
+        after: { ...parsed, internalNotes: undefined, ownerUserId: ou.id, ownerAccountPlan: ownerPlan.action },
       }, tx);
 
       return { tenant: t, ownerUser: ou, ownerIsNew: isNew };
@@ -220,13 +222,14 @@ export async function updateTenantAction(
       },
     });
     await audit({
+      tenantId,
       actorId: user.id,
       actorRole: user.platformRole,
       action: "tenant.update",
       entity: "Tenant",
       entityId: tenantId,
-      before: existing,
-      after: updated,
+      before: { ...existing, internalNotes: undefined },
+      after: { ...updated, internalNotes: undefined, internalNotesChanged: existing.internalNotes !== updated.internalNotes },
     }, tx);
   });
   revalidatePath("/platform/tenants");
@@ -260,6 +263,7 @@ export async function changeTenantStatusAction(_previous: ActionResult, formData
       },
     });
     await audit({
+      tenantId,
       actorId: user.id,
       actorRole: user.platformRole,
       action: `tenant.${action}`,
@@ -295,6 +299,7 @@ export async function changeSubscriptionStatusAction(_previous: ActionResult, fo
   await db.$transaction(async (tx) => {
     await tx.tenant.update({ where: { id: tenant.id }, data: { subscriptionStatus: next } });
     await audit({
+      tenantId: tenant.id,
       actorId: user.id,
       actorRole: user.platformRole,
       action: "tenant.subscription_status",
@@ -331,6 +336,7 @@ export async function changeTenantPlanAction(_previous: ActionResult, formData: 
       data: { planId: newPlan.id },
     });
     await audit({
+      tenantId,
       actorId: user.id,
       actorRole: user.platformRole,
       action: "tenant.change_plan",

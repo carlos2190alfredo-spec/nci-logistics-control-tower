@@ -12,6 +12,7 @@ import {
   Pagination,
   SearchToolbar,
   SelectField,
+  ServerForm,
   StatusBadge,
   SubmitButton,
   TableBody,
@@ -24,42 +25,22 @@ import {
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { parsePagination, paginatedResult, buildPageUrl } from "@/lib/pagination/parse";
-import type { StatusTone } from "@/lib/ui/status";
 import type { Prisma } from "@/generated/prisma";
-import { FeedbackStatus, FeedbackType } from "@/generated/prisma";
+import { submitFeedbackAction } from "@/lib/server/feedback-actions";
+import {
+  FEEDBACK_STATUSES,
+  FEEDBACK_TYPES,
+  feedbackPriorityBadge,
+  feedbackStatusBadge,
+  feedbackTypeBadge,
+  isFeedbackStatus,
+  isFeedbackType,
+  summarizeFeedback,
+} from "@/lib/ui/feedback";
 import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Comentarios", robots: { index: false } };
-
-const feedbackStatusLabel: Record<string, string> = {
-  SUBMITTED: "Enviado",
-  IN_REVIEW: "En revisión",
-  ACKNOWLEDGED: "Reconocido",
-  IN_PROGRESS: "En progreso",
-  RESOLVED: "Resuelto",
-  CLOSED: "Cerrado",
-  WONT_FIX: "No se arreglara",
-};
-
-const feedbackStatusTone: Record<string, StatusTone> = {
-  SUBMITTED: "info",
-  IN_REVIEW: "warning",
-  ACKNOWLEDGED: "neutral",
-  IN_PROGRESS: "progress",
-  RESOLVED: "success",
-  CLOSED: "neutral",
-  WONT_FIX: "danger",
-};
-
-const feedbackTypeLabel: Record<string, string> = {
-  BUG: "Bug",
-  FEATURE_REQUEST: "Feature",
-  UX: "UX",
-  PERFORMANCE: "Rendimiento",
-  INTEGRATION: "Integración",
-  OTHER: "Otro",
-};
 
 export default async function TenantFeedbackPage({
   params,
@@ -84,14 +65,14 @@ export default async function TenantFeedbackPage({
       { description: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
     ];
   }
-  if (pg.filters.status) {
-    baseWhere.status = pg.filters.status as FeedbackStatus;
+  if (pg.filters.status && isFeedbackStatus(pg.filters.status)) {
+    baseWhere.status = pg.filters.status;
   }
-  if (pg.filters.type) {
-    baseWhere.type = pg.filters.type as FeedbackType;
+  if (pg.filters.type && isFeedbackType(pg.filters.type)) {
+    baseWhere.type = pg.filters.type;
   }
 
-  const [feedback, total, openCount] = await Promise.all([
+  const [feedback, total, byStatus] = await Promise.all([
     db.tenantFeedback.findMany({
       where: baseWhere,
       include: {
@@ -103,47 +84,13 @@ export default async function TenantFeedbackPage({
       take: pg.take,
     }),
     db.tenantFeedback.count({ where: baseWhere }),
-    db.tenantFeedback.count({
-      where: { tenantId: tenant.id, status: { in: ["SUBMITTED", "IN_REVIEW", "ACKNOWLEDGED", "IN_PROGRESS"] } },
-    }),
+    db.tenantFeedback.groupBy({ by: ["status"], where: { tenantId: tenant.id }, _count: true }),
   ]);
+  // Las tarjetas resumen todos los comentarios de la empresa, sin filtros: así suman entre sí.
+  const summary = summarizeFeedback(byStatus);
 
   const result = paginatedResult(feedback, total, pg);
   const basePath = `/t/${tenantSlug}/admin/feedback`;
-
-  async function submitFeedback(formData: FormData) {
-    "use server";
-    const title = formData.get("title") as string;
-    const description = formData.get("description") as string;
-    const type = formData.get("type") as string;
-
-    if (!title?.trim() || !description?.trim()) return;
-
-    const db2 = (await import("@/lib/server/db")).getDb();
-    const ctx = await (await import("@/lib/server/auth")).requireTenantPermission(tenantSlug, "tenant.feedback.submit");
-
-    await db2.tenantFeedback.create({
-      data: {
-        tenantId: ctx.tenant.id,
-        userId: ctx.user.id,
-        type: type as FeedbackType,
-        title: title.trim().slice(0, 200),
-        description: description.trim().slice(0, 2000),
-      },
-    });
-
-    await (await import("@/lib/server/audit")).audit({
-      tenantId: ctx.tenant.id,
-      actorId: ctx.user.id,
-      actorRole: ctx.membership.role,
-      action: "feedback.submit",
-      entity: "TenantFeedback",
-      after: { title, type },
-    });
-
-    const { revalidatePath } = await import("next/cache");
-    revalidatePath(basePath);
-  }
 
   return (
     <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
@@ -153,14 +100,15 @@ export default async function TenantFeedbackPage({
             { label: tenant.name, href: `/t/${tenantSlug}` },
             { label: "Feedback" },
           ]}
-          description={`${total} reporte(s) de feedback. ${openCount} abierto(s).`}
+          description={`${summary.total} reporte(s) de feedback. ${summary.open} abierto(s).`}
           title="Feedback"
         />
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard icon={<MessageSquare />} label="Total" value={total} />
-          <MetricCard icon={<MessageSquare />} label="Abiertos" tone="warning" value={openCount} />
-          <MetricCard icon={<MessageSquare />} label="Resueltos" tone="success" value={total - openCount} />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard icon={<MessageSquare />} label="Total" value={summary.total} />
+          <MetricCard icon={<MessageSquare />} label="Abiertos" tone="warning" value={summary.open} />
+          <MetricCard icon={<MessageSquare />} label="Resueltos" tone="success" value={summary.resolved} />
+          <MetricCard icon={<MessageSquare />} label="No se arreglarán" value={summary.declined} />
         </div>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)]">
@@ -170,24 +118,12 @@ export default async function TenantFeedbackPage({
                 {
                   key: "status",
                   label: "Estado",
-                  options: [
-                    { value: "SUBMITTED", label: "Enviado" },
-                    { value: "IN_REVIEW", label: "En revisión" },
-                    { value: "IN_PROGRESS", label: "En progreso" },
-                    { value: "RESOLVED", label: "Resuelto" },
-                    { value: "CLOSED", label: "Cerrado" },
-                  ],
+                  options: FEEDBACK_STATUSES.map(({ value, label }) => ({ value, label })),
                 },
                 {
                   key: "type",
                   label: "Tipo",
-                  options: [
-                    { value: "BUG", label: "Bug" },
-                    { value: "FEATURE_REQUEST", label: "Feature" },
-                    { value: "UX", label: "UX" },
-                    { value: "PERFORMANCE", label: "Rendimiento" },
-                    { value: "OTHER", label: "Otro" },
-                  ],
+                  options: FEEDBACK_TYPES.map(({ value, label }) => ({ value, label })),
                 },
               ]}
               placeholder="Buscar por título..."
@@ -202,6 +138,7 @@ export default async function TenantFeedbackPage({
                       <TableHeaderCell>Tipo</TableHeaderCell>
                       <TableHeaderCell>Título</TableHeaderCell>
                       <TableHeaderCell>Estado</TableHeaderCell>
+                      <TableHeaderCell>Prioridad</TableHeaderCell>
                       <TableHeaderCell>Reportado por</TableHeaderCell>
                       <TableHeaderCell>Comentarios</TableHeaderCell>
                       <TableHeaderCell>Fecha</TableHeaderCell>
@@ -210,15 +147,15 @@ export default async function TenantFeedbackPage({
                   <TableBody>
                     {feedback.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center text-faint-foreground py-8">
-                          No hay feedback enviado aun.
+                        <TableCell colSpan={7} className="text-center text-faint-foreground py-8">
+                          No hay feedback enviado aún.
                         </TableCell>
                       </TableRow>
                     ) : (
                       feedback.map((f) => (
                         <TableRow key={f.id}>
                           <TableCell>
-                            <StatusBadge label={feedbackTypeLabel[f.type] ?? f.type} tone="neutral" />
+                            <StatusBadge label={feedbackTypeBadge(f.type).label} tone="neutral" />
                           </TableCell>
                           <TableCell>
                             <Link className="font-semibold text-primary hover:text-primary-hover line-clamp-1" href={`${basePath}/${f.id}`}>
@@ -226,11 +163,9 @@ export default async function TenantFeedbackPage({
                             </Link>
                           </TableCell>
                           <TableCell>
-                            <StatusBadge
-                              label={feedbackStatusLabel[f.status] ?? f.status}
-                              tone={feedbackStatusTone[f.status] ?? "neutral"}
-                            />
+                            <StatusBadge label={feedbackStatusBadge(f.status).label} tone={feedbackStatusBadge(f.status).tone} />
                           </TableCell>
+                          <TableCell>{feedbackPriorityBadge(f.priority).label}</TableCell>
                           <TableCell>{f.user.name}</TableCell>
                           <TableCell className="text-sm" numeric>{f._count.comments}</TableCell>
                           <TableCell className="text-xs text-faint-foreground">
@@ -257,20 +192,19 @@ export default async function TenantFeedbackPage({
           </div>
 
           <Card>
-            <CardHeader description="Envia un nuevo reporte a la plataforma." icon={<MessageSquare />} title="Nuevo feedback" />
-            <form action={submitFeedback} className="mt-4 grid gap-3.5">
+            <CardHeader description="Envíe un nuevo reporte a la plataforma." icon={<MessageSquare />} title="Nuevo feedback" />
+            <ServerForm action={submitFeedbackAction.bind(null, tenantSlug)} className="mt-4 grid gap-3.5">
               <SelectField label="Tipo" name="type">
-                <option value="BUG">Bug</option>
-                <option value="FEATURE_REQUEST">Solicitud de funcionalidad</option>
-                <option value="UX">Experiencia de usuario</option>
-                <option value="PERFORMANCE">Rendimiento</option>
-                <option value="INTEGRATION">Integración</option>
-                <option value="OTHER">Otro</option>
+                {FEEDBACK_TYPES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
               </SelectField>
-              <Field label="Título" name="title" placeholder="Resumen breve del reporte" />
-              <TextArea label="Descripción" name="description" placeholder="Detalla el problema o la sugerencia..." />
+              <Field label="Título" maxLength={200} name="title" placeholder="Resumen breve del reporte" />
+              <TextArea label="Descripción" maxLength={2000} name="description" placeholder="Detalle el problema o la sugerencia..." required />
               <SubmitButton>Enviar feedback</SubmitButton>
-            </form>
+            </ServerForm>
           </Card>
         </div>
       </div>
