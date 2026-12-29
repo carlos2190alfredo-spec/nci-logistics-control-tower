@@ -328,6 +328,7 @@ describe("POST /driver/delivery", () => {
     evidenceFile: new File([new Uint8Array(photo)], "entrega.jpg", { type: "image/jpeg" }),
     capturedAt: String(Date.now()),
     deviceNow: String(Date.now()),
+    capturedBy: member.userId,
   });
 
   it("exige origen propio, sesión, empresa propia y una clave válida; con todo eso registra la entrega", async () => {
@@ -345,6 +346,26 @@ describe("POST /driver/delivery", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: "ACCEPTED" });
     expect(await counts(current.id)).toEqual(ONE);
+  });
+
+  it("no acepta la que capturó otra persona, ni una sin ese dato", async () => {
+    const current = await trip();
+    actAs(member);
+    for (const capturedBy of [randomUUID(), ""]) {
+      const response = await post(tenant.slug, { ...fields(current.id), capturedBy });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ error: "SESSION_MISMATCH" });
+    }
+    expect(await counts(current.id)).toEqual(NOTHING);
+  });
+
+  it("corta un envío demasiado grande aunque no declare su tamaño", async () => {
+    const current = await trip();
+    actAs(member);
+    const huge = new File([new Uint8Array(4 * 1024 * 1024)], "entrega.jpg", { type: "image/jpeg" });
+    const response = await post(tenant.slug, { ...fields(current.id), evidenceFile: huge });
+    expect(response.status).toBe(413);
+    expect(await counts(current.id)).toEqual(NOTHING);
   });
 
   it("quien no puede registrar evidencia no puede por esta vía", async () => {

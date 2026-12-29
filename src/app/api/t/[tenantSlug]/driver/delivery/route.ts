@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getApiTenantPermission } from "@/lib/server/api-tenant";
 import { processQueuedDelivery } from "@/lib/server/delivery-sync";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
-import { clientIpFrom, verifyMutationOrigin } from "@/lib/server/http-security";
+import { clientIpFrom, readCappedBody, verifyMutationOrigin } from "@/lib/server/http-security";
 import { logger } from "@/lib/server/logger";
 import { readDeliveryForm } from "@/lib/server/proof-submission";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -22,12 +22,14 @@ function errorJson(code: keyof typeof ErrorCodes, status: number) {
  * POST /api/t/[tenantSlug]/driver/delivery — la entrega que el teléfono guardó (ADR-093).
  * Mismo permiso y mismas comprobaciones que `submitProofAction`. Un 200 lleva la respuesta de negocio
  * (`ACCEPTED`, `DUPLICATE`, `REJECTED` con su motivo o `BUSY`); cualquier otra cosa se reintenta o pide sesión.
+ * `capturedBy` es quien la guardó en el teléfono: solo sirve para no atribuirla a otra sesión, nunca para autorizar.
  */
 export async function POST(request: Request, context: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await context.params;
   const receivedAt = new Date();
 
   if (!verifyMutationOrigin(request).ok) return errorJson("ORIGIN_MISMATCH", 403);
+  // Si declara que se pasa, no se mira nada más.
   if (Number(request.headers.get("content-length") ?? "0") > MAX_REQUEST_BYTES) return errorJson("UPLOAD_REJECTED", 413);
 
   const access = await getApiTenantPermission(tenantSlug, "tenant.evidence.submit");
@@ -49,13 +51,18 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
 
   let formData: FormData;
   try {
-    formData = await request.formData();
+    // La cabecera de tamaño puede faltar: se lee con tope.
+    const body = await readCappedBody(request, MAX_REQUEST_BYTES);
+    if (!body) return errorJson("UPLOAD_REJECTED", 413);
+    formData = await new Response(body, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
   } catch {
     return errorJson("INVALID_PAYLOAD", 400);
   }
   // La clave forma parte del nombre del archivo: solo se acepta un UUID.
   const key = z.string().uuid().safeParse(formData.get("idempotencyKey"));
   if (!key.success) return errorJson("INVALID_PAYLOAD", 400);
+  // En el mismo teléfono pudo entrar otra persona: lo capturado no se firma con su sesión.
+  if (formData.get("capturedBy") !== user.id) return errorJson("SESSION_MISMATCH", 409);
 
   try {
     const input = readDeliveryForm(formData);

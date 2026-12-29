@@ -19,6 +19,7 @@ export const ErrorCodes = {
   PAYLOAD_TAMPERED: "PAYLOAD_TAMPERED",
   PLAN_LIMIT: "PLAN_LIMIT",
   DEPARTURE_BLOCKED: "DEPARTURE_BLOCKED",
+  SESSION_MISMATCH: "SESSION_MISMATCH",
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
@@ -39,4 +40,5 @@ export const errorMessages: Record<ErrorCode, string> = {
   PAYLOAD_TAMPERED: "El contenido de la solicitud fue alterado.",
   PLAN_LIMIT: "Su plan no admite más. Solicite ampliarlo a NCI Automation.",
   DEPARTURE_BLOCKED: "El viaje no puede salir todavía: avise a operaciones.",
+  SESSION_MISMATCH: "La entrega la guardó otra persona: entre con su cuenta para enviarla.",
 };
