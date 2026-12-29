@@ -9,7 +9,13 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/invitacion/abc-DEF_1234567890abcdef")).toBe("/invitacion/abc-DEF_1234567890abcdef");
   });
 
+  it("acepta la confirmación de un correo nuevo", () => {
+    expect(safeNextPath(`/confirmar-correo/${TOKEN}`)).toBe(`/confirmar-correo/${TOKEN}`);
+  });
+
   it.each([
+    `/confirmar-correo/${TOKEN}/../../platform`,
+    "/confirmar-correo/corto",
     "",
     "/",
     "/platform",

@@ -6,6 +6,7 @@
  * La plataforma (super administrador) puede con cualquiera salvo consigo mismo y no pasa por aquí.
  */
 import type { PlatformRole, TenantRole } from "@/generated/prisma";
+import { canGrantRole } from "@/lib/server/membership-rules";
 
 export type MfaResetDenial = "SELF" | "PLATFORM_ACCOUNT" | "SHARED_ACCOUNT" | "OWNER_PROTECTED";
 
@@ -36,7 +37,7 @@ export function evaluateCompanyMfaReset(input: {
   if (target.platformRole) return "PLATFORM_ACCOUNT";
   const memberships = [...target.teamMemberships, ...target.customerMemberships];
   if (memberships.some((membership) => membership.tenantId !== tenantId)) return "SHARED_ACCOUNT";
-  const isOwner = target.teamMemberships.some((membership) => membership.role === "TENANT_OWNER");
-  if (isOwner && actor.role !== "TENANT_OWNER") return "OWNER_PROTECTED";
+  // La misma jerarquía que al editar usuarios: sobre quien tiene un rol que usted no puede dar, no actúa.
+  if (target.teamMemberships.some((membership) => !canGrantRole(actor.role, membership.role))) return "OWNER_PROTECTED";
   return null;
 }

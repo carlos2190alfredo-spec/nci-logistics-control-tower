@@ -112,14 +112,18 @@ export default async function TenantDetailPage({
 
   if (!tenant) notFound();
 
-  const [recentAudit, activeSupport, supportHistory] = await Promise.all([
+  const [recentAudit, activeSupport, supportHistory, owners] = await Promise.all([
     db.auditLog.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 10 }),
     getActiveSupportSession(tenantId),
     getTenantSupportHistory(tenantId, 8),
+    db.tenantMembership.findMany({
+      where: { tenantId, role: "TENANT_OWNER", active: true },
+      select: { id: true, user: { select: { name: true, email: true, lastLoginAt: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
 
   const isSuperAdmin = user.platformRole === "PLATFORM_SUPER_ADMIN";
-  const owners = tenant.memberships.filter((membership) => membership.role === "TENANT_OWNER");
   const access = resolvePlanAccess(tenant);
   const enabledModules = new Set(resolveEnabledModules(tenant.features));
 

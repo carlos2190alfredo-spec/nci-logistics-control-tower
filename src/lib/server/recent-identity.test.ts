@@ -70,7 +70,7 @@ const GATED: Record<string, string[]> = {
   actions: ["transitionTripAction"],
   "maintenance-actions": ["transitionMaintenanceOrderAction"],
   "mfa-actions": ["activateMfaAction"],
-  "account-actions": ["changePasswordAction"],
+  "account-actions": ["changePasswordAction", "requestEmailChangeAction"],
   "mfa-reset-actions": ["resetTeamMemberMfaAction", "resetPortalUserMfaAction", "resetMfaByPlatformAction"],
   "owner-access-actions": ["changeOwnerEmailAction", "resendOwnerAccessAction"],
   "plan-actions": ["updatePlanLimitsAction"],
