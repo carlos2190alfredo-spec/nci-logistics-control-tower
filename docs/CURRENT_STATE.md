@@ -1,6 +1,8 @@
 # CURRENT STATE
 
-Fecha: 2026-12-28
+Fecha: 2026-12-29
+
+> **En PR sin fusionar (rama `feat/plataforma-completa`, con la migración `20261229000000_complete_platform` sin aplicar en Neon) — plataforma completa, 2026-12-29:** despacho e incidencias; recuperación de acceso y gestión desde Plataforma; ficha del viaje, buscadores, descargas y comprobante con fotos; portal del cliente, conductor y contenedores; flota, fotos, avisos, recordatorios (apagados) y alertas; registrar la entrega sin señal. Dos revisiones de seguridad (la segunda no halló fugas entre empresas; hallazgos corregidos) y una de pantallas en el navegador, que corrigió que la app del conductor no abría con un viaje asignado. Plan en `PLAN_PLATAFORMA_COMPLETA.md`; ADR-087, 088, 090, 092 y 093. Sin servicios externos, variables ni dependencias nuevas.
 
 > **En Production (PR #65, `263f89c`, 2026-12-28; 3 migraciones aplicadas en Neon) — ADR-086:** correos a cliente y conductor (apagados por defecto), privacidad y términos (sin texto), logotipo, reglas de documentos, foto en documentos, contactos de cliente, campos de contenedor y carga peligrosa, seguimiento de incidencias, solicitudes rechazadas, seis roles nuevos, capacidad de flota, estado de suscripción y botón de demostración (solo local). Sin servicios externos, por decisión del dueño.
 

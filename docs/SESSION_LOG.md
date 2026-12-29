@@ -761,3 +761,10 @@
 - Al juntar: conflictos en ajustes y contenedor (campo «Peso bruto» duplicado), y una prueba de permisos que había que
   actualizar. Al revisar: el reintento de correos ignoraba los interruptores; la recomendación sin candidato decía «Pendiente».
 
+## 2026-12-29 — Plataforma completa (sesión principal y agentes)
+
+- El dueño pidió terminar toda la programación antes de probar, con varios agentes y cuidando la capacidad del equipo.
+- Seis agentes para las partes del plan y uno para las pantallas, en copias separadas, como máximo dos escribiendo a la vez, más dos revisiones de seguridad.
+- La sesión principal pidió por error confirmar identidad al suspender o archivar una empresa, contra la decisión del 2026-12-24; se revirtió antes de publicar.
+- Un recorrido arrancó por error contra otra aplicación local que ocupaba el puerto 3000; se cortó y se pasó a otro puerto.
+- Bases locales temporales borradas. La nube no se tocó.

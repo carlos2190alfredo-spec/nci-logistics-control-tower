@@ -1,5 +1,19 @@
 # VERIFICATION LATEST
 
+## 2026-12-29 — Plataforma completa (rama `feat/plataforma-completa`)
+
+| Verificación | Resultado |
+|---|---|
+| Sobre todo unido (`291fc7d`): cliente Prisma, `pnpm typecheck`, `pnpm lint`, `pnpm security:check` | Correctos |
+| `pnpm test` | 3162/3162 |
+| `pnpm db:seed` + `pnpm test:db` | 625/625 |
+| `prisma migrate deploy` en base vacía, `migrate diff`, `pnpm db:precheck` local | Correctos, sin diferencias |
+| E2E en `next dev`, antes de unir los arreglos de seguridad | 36/36 de las cambiadas; de las otras 194, 188 a la primera, 4 al reintentar y 2 fallos |
+| Los 2 fallos | `ENSAYO-001` pasó al repetirla; `PSEARCH-002` falla porque el botón de desarrollo de Next tapa «Inicio» |
+| Pantallas en el navegador | 39 de administrador, 14 de plataforma, conductor y portal vistas; despacho y operaciones solo con control automático |
+| `pnpm build` y E2E completa sobre todo unido | Las corre la CI del PR |
+| Nube, teléfono real y correo saliente | No probados |
+
 ## 2026-12-28 — PR #65 en Production
 
 | Verificación | Resultado |
