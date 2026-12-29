@@ -26,6 +26,8 @@ vi.mock("@/lib/server/auth", () => ({
   requireCustomerMembership: (...a: unknown[]) => auth.requireCustomerMembership(...a),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// El contenedor del viaje se prueba con base real (tests/db/trip-container.db.test.ts).
+vi.mock("@/lib/server/modules", () => ({ isModuleEnabled: async () => false }));
 vi.mock("@/lib/server/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/providers/notifications", () => ({ sendLocalNotification: vi.fn() }));
 vi.mock("@/lib/server/party-mail", () => ({ mailCustomerAboutTrip: vi.fn(), mailCustomerAboutRequest: vi.fn() }));

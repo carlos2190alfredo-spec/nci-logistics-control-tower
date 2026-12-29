@@ -19,6 +19,7 @@ import {
   getTenantVehicles,
 } from "@/lib/server/tenant-dashboard-data";
 import { getTripsBlockers, getTripsEligibility } from "@/lib/server/compliance-data";
+import { getTripCargo } from "@/lib/server/trip-cargo";
 import { getDb } from "@/lib/server/db";
 import { getBlockedAssets } from "@/lib/server/maintenance-data";
 import { DispatchBoard } from "@/components/operations/dispatch-board";
@@ -84,6 +85,7 @@ export default async function TenantTripsPage({
     })),
   );
   const blockers = await getTripsBlockers(tenant.id, trips);
+  const linkedCargo = await getTripCargo(tenant.id, trips.map((t) => t.id), { containers: enabledModules.includes("containers") });
   const trackingLinks = trackingEnabled ? await getTripTrackingLinks(tenant.id, trips.map((t) => t.id)) : new Map();
   const tripPositions = positionsEnabled ? await getTripPositions(tenant.id, trips.map((t) => t.id)) : new Map();
 
@@ -163,6 +165,8 @@ export default async function TenantTripsPage({
                 <TripOperationsCard
                   blockedAssets={blockedAssets}
                   blockers={blockers.get(trip.id)}
+                  linkedCargo={linkedCargo.get(trip.id)}
+                  hazmatModuleEnabled={enabledModules.includes("hazmat")}
                   canCalculateRoute={tenant.isDemo || getRouteMode() === "google"}
                   isDemo={tenant.isDemo}
                   complianceEnabled={enabledModules.includes("compliance")}

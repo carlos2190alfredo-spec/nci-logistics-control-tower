@@ -51,7 +51,9 @@ import {
   type ComplianceLight,
 } from "@/lib/ui/compliance";
 import { TripDocumentBlockers } from "@/components/operations/trip-document-blockers";
+import { TripLinkedCargo } from "@/components/operations/trip-linked-cargo";
 import type { TripBlocker } from "@/lib/server/compliance-data";
+import type { TripCargo } from "@/lib/server/trip-cargo";
 
 export type OperationsTrip = Prisma.TripGetPayload<{
   include: {
@@ -106,6 +108,8 @@ export function TripOperationsCard({
   isDemo = false,
   canCalculateRoute = false,
   blockers = [],
+  linkedCargo,
+  hazmatModuleEnabled = false,
 }: {
   trip: OperationsTrip;
   tenantSlug: string;
@@ -134,6 +138,9 @@ export function TripOperationsCard({
   canCalculateRoute?: boolean;
   /** Documentos que frenan el despacho de este viaje. */
   blockers?: TripBlocker[];
+  /** Contenedores y carga peligrosa enlazados al viaje. */
+  linkedCargo?: TripCargo;
+  hazmatModuleEnabled?: boolean;
 }) {
   const next = nextStatuses(trip.status, role);
   const exceptions = exceptionStatuses(trip.status, role);
@@ -286,6 +293,14 @@ export function TripOperationsCard({
             {cargo.contact ? <li>Contacto en sitio: {cargo.contact}</li> : null}
           </ul>
         ) : null}
+        <TripLinkedCargo
+          cargo={linkedCargo}
+          linkHazmat={hazmatModuleEnabled}
+          showContainers={hasPermission(role, "tenant.containers.view")}
+          showHazmat={hasPermission(role, "tenant.hazmat.view")}
+          tenantSlug={tenantSlug}
+          tripId={trip.id}
+        />
         {trip.events.length ? (
           <div className="mt-4 border-t border-border pt-3.5">
             <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-faint-foreground">Últimos hitos</p>

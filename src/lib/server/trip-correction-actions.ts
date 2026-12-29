@@ -14,6 +14,7 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { requiredText } from "@/lib/server/form-schemas";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
+import { untouchedTripContainer } from "@/lib/server/trip-container";
 import { tripStatusLabel } from "@/lib/ui/status";
 
 const schema = z.object({
@@ -122,7 +123,7 @@ export async function correctTripAction(
       // Todo esto guarda el cliente actual: al cambiarlo quedaría a la vista del cliente equivocado.
       if (
         trip._count.incidents > 0 ||
-        (await tx.container.count({ where: scope })) > 0 ||
+        (await tx.container.count({ where: { ...scope, NOT: { AND: [untouchedTripContainer(trip.reference)] } } })) > 0 ||
         (await tx.hazmatShipment.count({ where: scope })) > 0
       ) {
         return { error: reject("El viaje ya tiene incidentes, contenedores o carga peligrosa registrados: no se puede cambiar de cliente.", field) };
@@ -218,6 +219,13 @@ export async function correctTripAction(
     // Lo calculado para la ruta anterior deja de valer.
     if (routeChanged) {
       await tx.tripRouteEstimate.updateMany({ where: { tenantId: tenant.id, tripId: trip.id }, data: { status: "STALE" } });
+    }
+    // El expediente de contenedor que nació con el viaje se corrige con él.
+    if (routeChanged || customerChanged) {
+      await tx.container.updateMany({
+        where: { tenantId: tenant.id, tripId: trip.id, ...untouchedTripContainer(trip.reference) },
+        data: { origin: next.origin, destination: next.destination, customerAccountId: next.customerAccountId },
+      });
     }
     // La solicitud del portal queda como la escribió el cliente; la que anotó operaciones se corrige con el viaje.
     if (trip.serviceRequest && trip.serviceRequest.source !== "PORTAL") {

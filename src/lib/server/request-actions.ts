@@ -13,6 +13,8 @@ import { audit } from "@/lib/server/audit";
 import { requireCustomerMembership, requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { isUniqueViolation } from "@/lib/server/db-errors";
+import { isModuleEnabled } from "@/lib/server/modules";
+import { createContainerForTrip } from "@/lib/server/trip-container";
 import { createTripFromRequest, lockTenantForCreate } from "@/lib/server/trip-creation";
 import { sendLocalNotification } from "@/lib/providers/notifications";
 import { mailCustomerAboutRequest, mailCustomerAboutTrip } from "@/lib/server/party-mail";
@@ -71,6 +73,9 @@ export async function confirmRequestAsTripAction(
     return actionError(`No se puede convertir una solicitud en estado "${requestStatusLabel[request.status]}".`);
   }
 
+  // Se consulta antes de la transacción: dentro solo se usa `tx`.
+  const containersEnabled = await isModuleEnabled(tenant.id, "containers");
+
   let trip;
   try {
     trip = await db.$transaction(async (tx) => {
@@ -94,6 +99,16 @@ export async function confirmRequestAsTripAction(
         entityId: created.id,
         after: created,
       }, tx);
+      if (containersEnabled) {
+        await createContainerForTrip(tx, {
+          tenantId: tenant.id,
+          actorId: user.id,
+          actorRole: membership.role,
+          trip: created,
+          cargoDetails: request.cargoDetails,
+          serviceName: request.serviceType.name,
+        });
+      }
       return created;
     }, TRIP_CREATION_TX_OPTIONS);
   } catch (error) {
