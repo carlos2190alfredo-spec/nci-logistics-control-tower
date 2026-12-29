@@ -14,7 +14,14 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { BILLED_TRIP_MESSAGE, lockBilledTrip } from "@/lib/server/billed-trip";
 import { resolveCustomerTripLink } from "@/lib/server/customer-trip-link";
-import { CHARGE_SIDES, VOIDED_CHARGE_PREFIX, chargeEntry, isVoidedCharge } from "@/lib/containers/charge-entry";
+import {
+  CHARGE_SIDES,
+  DISPUTED_CHARGE_PREFIX,
+  RESOLVED_DISPUTE_PREFIX,
+  VOIDED_CHARGE_PREFIX,
+  chargeEntry,
+  isVoidedCharge,
+} from "@/lib/containers/charge-entry";
 import { BILLING_CURRENCY, isBillableIncome } from "@/lib/finance/billing";
 import { escapeLikePattern } from "@/lib/server/like";
 import { containerChargeLabel } from "@/lib/ui/containers";
@@ -489,6 +496,7 @@ export async function closeContainerChargeAction(
   });
   if (!charge) return actionError("El cargo no existe.");
   if (isVoidedCharge(charge)) return actionError("El cargo está anulado.");
+  if (charge.status === "DISPUTADO") return actionError("El cargo está en disputa: resuélvala antes de cerrarlo.");
 
   const now = new Date();
   const computed = chargeTime(
@@ -565,6 +573,7 @@ export async function transferContainerChargeAction(
   });
   if (!charge) return actionError("El cargo no existe.");
   if (isVoidedCharge(charge)) return actionError("El cargo está anulado.");
+  if (charge.status === "DISPUTADO") return actionError("El cargo está en disputa: resuélvala antes de pasarlo al viaje.");
   if (charge.status !== "CERRADO") return actionError("Solo se pasa al viaje un cargo cerrado que no se haya pasado antes.");
   const amount = charge.actualAmount;
   if (!amount || Number(amount) <= 0) return actionError("El cargo no tiene monto que registrar.");
@@ -652,10 +661,12 @@ export async function voidContainerChargeAction(
   const transferred = "Ese cargo ya está en las cuentas del viaje; la corrección se registra en Finanzas.";
   if (charge.status === "CONCILIADO") return actionError(transferred);
   if (isVoidedCharge(charge)) return actionError("El cargo ya está anulado.");
+  // Un cargo en disputa puede venir de las cuentas del viaje: primero se resuelve y luego se decide.
+  if (charge.status === "DISPUTADO") return actionError("El cargo está en disputa: resuélvala antes de anularlo.");
 
   const voided = await db.$transaction(async (tx) => {
     const result = await tx.containerCharge.updateMany({
-      where: { id: charge.id, tenantId: tenant.id, status: { notIn: ["CONCILIADO", "ANULADO"] } },
+      where: { id: charge.id, tenantId: tenant.id, status: { notIn: ["CONCILIADO", "ANULADO", "DISPUTADO"] } },
       data: {
         status: "ANULADO",
         actualAmount: "0",
@@ -685,4 +696,119 @@ export async function voidContainerChargeAction(
 
   revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
   return actionOk("Cargo anulado.");
+}
+
+const disputeSchema = z.object({
+  chargeId: z.string().uuid(),
+  reason: requiredText("el motivo de la disputa", 3, 200),
+});
+
+/**
+ * Marca un cargo como discutido (con la naviera, la terminal o el cliente). No cambia montos ni las cuentas del viaje:
+ * mientras dure, no se cierra, ni se anula, ni se pasa al viaje. El estado que tenía queda en la auditoría y se
+ * recupera al resolverla.
+ */
+export async function disputeContainerChargeAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
+  await requireModuleEnabled(tenant.id, "containers");
+  if (!hasPermission(membership.role, "tenant.containers.charges")) return actionError("Su rol no puede marcar cargos en disputa.");
+
+  formData.set("chargeId", toRecordId(formData.get("chargeId")));
+  const form = parseForm(disputeSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const { chargeId, reason } = form.data;
+
+  const db = getDb();
+  const charge = await db.containerCharge.findFirst({ where: { id: chargeId, tenantId: tenant.id } });
+  if (!charge) return actionError("El cargo no existe.");
+  if (isVoidedCharge(charge)) return actionError("El cargo está anulado.");
+  if (charge.status === "DISPUTADO") return actionError("El cargo ya está en disputa.");
+
+  const disputed = await db.$transaction(async (tx) => {
+    // Condicional al estado leído: es el que se anota para volver a él.
+    const result = await tx.containerCharge.updateMany({
+      where: { id: charge.id, tenantId: tenant.id, status: charge.status },
+      data: { status: "DISPUTADO", notes: [`${DISPUTED_CHARGE_PREFIX}${reason}`, charge.notes].filter(Boolean).join(" · ") },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "container.charge.dispute",
+      entity: "ContainerCharge",
+      entityId: charge.id,
+      before: { status: charge.status },
+      after: { status: "DISPUTADO", reason },
+    }, tx);
+    return true;
+  });
+  if (!disputed) return actionError("El cargo cambió mientras tanto. Recargue la página.");
+
+  revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
+  return actionOk("Cargo marcado en disputa.");
+}
+
+const resolveDisputeSchema = z.object({
+  chargeId: z.string().uuid(),
+  resolution: requiredText("cómo se resolvió la disputa", 3, 200),
+});
+
+const BEFORE_DISPUTE = ["PROYECTADO", "EN_CURSO", "CERRADO", "CONCILIADO"] as const;
+
+/** Cierra la disputa y devuelve el cargo al estado que tenía. Si hay que cambiar el monto o anularlo, se hace después. */
+export async function resolveContainerChargeDisputeAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.containers.charges");
+  await requireModuleEnabled(tenant.id, "containers");
+  if (!hasPermission(membership.role, "tenant.containers.charges")) return actionError("Su rol no puede resolver disputas.");
+
+  formData.set("chargeId", toRecordId(formData.get("chargeId")));
+  const form = parseForm(resolveDisputeSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const { chargeId, resolution } = form.data;
+
+  const db = getDb();
+  const charge = await db.containerCharge.findFirst({ where: { id: chargeId, tenantId: tenant.id } });
+  if (!charge) return actionError("El cargo no existe.");
+  if (charge.status !== "DISPUTADO") return actionError("El cargo no está en disputa.");
+
+  const entry = await db.auditLog.findFirst({
+    where: { tenantId: tenant.id, action: "container.charge.dispute", entityId: charge.id },
+    orderBy: { createdAt: "desc" },
+    select: { before: true },
+  });
+  const recorded = (entry?.before as { status?: unknown } | null)?.status;
+  // Sin constancia (un cargo cargado a mano), un cargo con fecha de fin estaba cerrado.
+  const restored = BEFORE_DISPUTE.find((status) => status === recorded) ?? (charge.endAt ? "CERRADO" : "PROYECTADO");
+
+  const resolved = await db.$transaction(async (tx) => {
+    const result = await tx.containerCharge.updateMany({
+      where: { id: charge.id, tenantId: tenant.id, status: "DISPUTADO" },
+      data: { status: restored, notes: [`${RESOLVED_DISPUTE_PREFIX}${resolution}`, charge.notes].filter(Boolean).join(" · ") },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "container.charge.dispute_resolve",
+      entity: "ContainerCharge",
+      entityId: charge.id,
+      before: { status: "DISPUTADO" },
+      after: { status: restored, resolution },
+    }, tx);
+    return true;
+  });
+  if (!resolved) return actionError("La disputa ya se había resuelto. Recargue la página.");
+
+  revalidatePath(`/t/${tenantSlug}/containers/${charge.containerId}`);
+  return actionOk("Disputa resuelta.");
 }
