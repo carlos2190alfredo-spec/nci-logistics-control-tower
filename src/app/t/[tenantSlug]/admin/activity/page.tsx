@@ -87,7 +87,7 @@ export default async function TenantActivityPage({
           <CardHeader
             description={`${total} acción(es) ${filtered ? "coinciden con los filtros" : "registradas"}.`}
             icon={<ClipboardList />}
-            title="Log de auditoría"
+            title="Acciones registradas"
           />
           <form action={base} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" key={JSON.stringify(chosen)} method="get">
             <label className="grid min-w-0 gap-1 text-sm text-foreground">

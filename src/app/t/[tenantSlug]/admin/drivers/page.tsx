@@ -18,6 +18,7 @@ import {
   TableRow,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
+import { driverStatusBadge } from "@/lib/ui/status";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
@@ -131,8 +132,7 @@ export default async function TenantDriversPage({
                     <TableCell>{d.license}</TableCell>
                     <TableCell>
                       <StatusBadge
-                        label={d.status === "AVAILABLE" ? "Disponible" : d.status === "ON_TRIP" ? "En viaje" : d.status === "OFF_DUTY" ? "Fuera de servicio" : "Inactivo"}
-                        tone={d.status === "AVAILABLE" ? "success" : d.status === "ON_TRIP" ? "progress" : "neutral"}
+                        {...driverStatusBadge(d.status)}
                       />
                     </TableCell>
                     <TableCell>{d.user ? d.user.email : "—"}</TableCell>

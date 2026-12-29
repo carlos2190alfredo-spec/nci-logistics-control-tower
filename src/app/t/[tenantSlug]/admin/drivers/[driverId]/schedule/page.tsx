@@ -30,6 +30,7 @@ import {
   deleteAvailabilityExceptionAction,
 } from "@/lib/server/driver-schedule-actions";
 import { Collapsible } from "@/components/ui/collapsible";
+import { driverStatusBadge } from "@/lib/ui/status";
 import { DAY_LABELS, WEEK_DAYS } from "@/lib/drivers/schedule";
 import { AVAILABILITY_TYPE_LABELS } from "@/lib/drivers/availability";
 import { tenantDayBounds } from "@/lib/datetime";
@@ -88,13 +89,8 @@ export default async function DriverSchedulePage({
             { label: driver.name },
             { label: "Horario" },
           ]}
-          description={`Gestiona el horario laboral y las excepciones de disponibilidad de ${driver.name}.`}
-          meta={
-            <StatusBadge
-              label={driver.status === "AVAILABLE" ? "Disponible" : driver.status}
-              tone={driver.status === "AVAILABLE" ? "success" : "warning"}
-            />
-          }
+          description={`Horario laboral y excepciones de disponibilidad de ${driver.name}.`}
+          meta={<StatusBadge {...driverStatusBadge(driver.status)} />}
           title={`Horario — ${driver.name}`}
         />
 
@@ -115,7 +111,7 @@ export default async function DriverSchedulePage({
 
         <Card>
           <CardHeader
-            description="Define los días y horarios laborales del conductor."
+            description={schedules.length ? "Días y horas en que trabaja el conductor." : "Todavía no hay horario guardado: lo que ve es una propuesta hasta que la guarde."}
             icon={<Clock />}
             title="Horario semanal"
           />
@@ -185,7 +181,7 @@ export default async function DriverSchedulePage({
 
         <Card>
           <CardHeader
-            description="Registra días libres, vacaciones, incapacidades o turnos extra."
+            description="Días libres, vacaciones, incapacidades o turnos extra."
             icon={<Calendar />}
             title="Excepciones de disponibilidad"
           />

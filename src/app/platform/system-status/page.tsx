@@ -29,6 +29,7 @@ import { collectMetrics } from "@/lib/observability/metrics";
 import { getActiveAlerts } from "@/lib/observability/alerts";
 import { MAINTENANCE_JOB_NAME, maintenanceState } from "@/lib/domain/maintenance-run";
 import { getDb } from "@/lib/server/db";
+import { alertSeverityLabel, alertSeverityTone } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 import type { ServiceStatus } from "@/lib/observability/health";
 
@@ -234,10 +235,7 @@ export default async function SystemStatusPage() {
                   {alerts.map((alert) => (
                     <TableRow key={alert.id}>
                       <TableCell>
-                        <StatusBadge
-                          label={alert.severity}
-                          tone={alert.severity === "P0" ? "danger" : alert.severity === "P1" ? "warning" : "neutral"}
-                        />
+                        <StatusBadge label={alertSeverityLabel[alert.severity] ?? alert.severity} tone={alertSeverityTone[alert.severity] ?? "neutral"} />
                       </TableCell>
                       <TableCell className="font-semibold">{alert.title}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">{alert.source}</TableCell>

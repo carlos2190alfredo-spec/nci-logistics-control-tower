@@ -234,7 +234,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
           <div className="grid gap-6">
             <Card>
               <CardHeader
-                description={`Plan ${fullTenant.plan.code} y consumo actual de los límites.`}
+                description={`Plan ${fullTenant.plan.name} y consumo actual de los límites.`}
                 icon={<Gauge />}
                 title="Plan y límites"
               />
