@@ -1,11 +1,12 @@
 import { INTEGRATIONS_AVAILABLE } from "@/lib/integrations/registry";
-import { Gauge, Mail, Palette, ToggleRight } from "lucide-react";
+import { Building2, Gauge, Mail, Palette, ToggleRight } from "lucide-react";
 import { TenantShell } from "@/components/shell/tenant-shell";
 import { Badge, BrandMark, Card, CardHeader, CheckboxField, Field, PageHeader, ServerForm, SubmitButton } from "@/components/ui";
 import { readEmailPrefs } from "@/lib/domain/party-mail";
 import {
   removeTenantLogoAction,
   updateBrandingAction,
+  updateCompanyDataAction,
   updateEmailPrefsAction,
   updateSupportMailAction,
   uploadTenantLogoAction,
@@ -78,6 +79,23 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
 
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="grid gap-6">
+            <Card>
+              <CardHeader
+                description="Encabezan el comprobante de entrega (PDF) que reciben sus clientes."
+                icon={<Building2 />}
+                title="Datos de la empresa"
+              />
+              <div className="mt-4">
+                <ServerForm action={updateCompanyDataAction.bind(null, tenantSlug)} className="grid gap-3" resetOnSuccess={false} testId="company-data-form">
+                  <Field defaultValue={fullTenant.legalName} label="Razón social" maxLength={200} name="legalName" />
+                  <Field defaultValue={fullTenant.taxId ?? ""} label="RUC" maxLength={50} name="taxId" required={false} />
+                  <Field defaultValue={fullTenant.branding?.phone ?? ""} label="Teléfono" maxLength={40} name="phone" required={false} type="tel" />
+                  <Field defaultValue={fullTenant.branding?.address ?? ""} label="Dirección" maxLength={200} name="address" required={false} />
+                  <SubmitButton>Guardar datos</SubmitButton>
+                </ServerForm>
+              </div>
+            </Card>
+
             <Card>
               <CardHeader
                 description="Logotipo, colores y textos de su empresa."

@@ -14,7 +14,7 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
-import { requiredText } from "@/lib/server/form-schemas";
+import { optionalText, requiredText } from "@/lib/server/form-schemas";
 import { ImageCdrError, reencodeImage } from "@/lib/server/image-cdr";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { extensionForMime, uploadBuffer, UploadRejectedError, validateUploadedFile } from "@/lib/server/storage";
@@ -241,4 +241,59 @@ export async function removeTenantLogoAction(
 
   revalidatePath(`/t/${tenantSlug}`, "layout");
   return actionOk("Logotipo quitado. Se muestran las iniciales.");
+}
+
+const companySchema = z.object({
+  legalName: requiredText("la razón social", 2, 200),
+  taxId: optionalText("el RUC", 50),
+  phone: optionalText("el teléfono", 40),
+  address: optionalText("la dirección", 200),
+});
+
+/**
+ * Datos de la empresa que encabezan el comprobante de entrega. No dependen del plan: el comprobante tampoco.
+ * El teléfono y la dirección viven junto a la marca; si no había ficha de marca, se crea con el nombre de la empresa.
+ */
+export async function updateCompanyDataAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
+  const parsed = parseForm(companySchema, formData);
+  if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
+  const { legalName } = parsed.data;
+  const taxId = parsed.data.taxId ?? null;
+  const contact = { phone: parsed.data.phone ?? null, address: parsed.data.address ?? null };
+
+  await getDb().$transaction(async (tx) => {
+    const current = await tx.tenant.findUniqueOrThrow({
+      where: { id: tenant.id },
+      select: { legalName: true, taxId: true, branding: { select: { phone: true, address: true } } },
+    });
+    await tx.tenant.update({ where: { id: tenant.id }, data: { legalName, taxId } });
+    await tx.tenantBranding.upsert({
+      where: { tenantId: tenant.id },
+      update: contact,
+      create: { tenantId: tenant.id, wordmark: tenant.name, ...contact },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "tenant.company_data.update",
+      entity: "Tenant",
+      entityId: tenant.id,
+      before: {
+        legalName: current.legalName,
+        taxId: current.taxId,
+        phone: current.branding?.phone ?? null,
+        address: current.branding?.address ?? null,
+      },
+      after: { legalName, taxId, ...contact },
+    }, tx);
+  });
+
+  revalidatePath(`/t/${tenantSlug}/settings`);
+  return actionOk("Datos de la empresa guardados.");
 }
