@@ -1,6 +1,6 @@
 import type { ComplianceDocStatus } from "@/generated/prisma";
 import type { ComplianceLight } from "@/lib/ui/compliance";
-import { computeExpiry, documentBlocksNow, reconcileStatus } from "@/lib/compliance/expiry";
+import { canBlockDispatch, computeExpiry, documentBlocksNow, reconcileStatus } from "@/lib/compliance/expiry";
 
 /** Forma mínima de documento requerida para evaluar el semáforo. */
 export type EvaluableDocument = {
@@ -8,6 +8,8 @@ export type EvaluableDocument = {
   expiresAt: Date | null;
   alertDaysBefore: number[];
   blocksDispatch: boolean;
+  /** Si viene, solo bloquean los tipos que el despacho comprueba. */
+  entityType?: string;
 };
 
 export type EvaluatedDocument<T extends EvaluableDocument = EvaluableDocument> = T & {
@@ -87,13 +89,17 @@ export function summarizeCompliance<T extends EvaluableDocument>(
       now,
     });
     const effectiveStatus = reconcileStatus(doc.status, expiry.derived);
-    const blocksNow = documentBlocksNow({ blocksDispatch: doc.blocksDispatch, status: effectiveStatus });
+    const blocksNow = documentBlocksNow({ blocksDispatch: doc.blocksDispatch, status: effectiveStatus, entityType: doc.entityType });
 
     return { ...doc, effectiveStatus, daysUntilExpiry: expiry.daysUntilExpiry, blocksNow };
   });
 
   const totals = summarizeTallies(
-    documents.map((doc) => ({ effectiveStatus: doc.effectiveStatus, blocksDispatch: doc.blocksDispatch, count: 1 })),
+    documents.map((doc) => ({
+      effectiveStatus: doc.effectiveStatus,
+      blocksDispatch: doc.blocksDispatch && (doc.entityType === undefined || canBlockDispatch(doc.entityType)),
+      count: 1,
+    })),
   );
   return { ...totals, documents };
 }

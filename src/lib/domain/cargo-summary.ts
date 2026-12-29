@@ -24,6 +24,11 @@ export function cargoContact(cargoDetails: unknown): { name: string | null; phon
   return { name: text(contact?.name, 60), phone: text(contact?.phone, 30) };
 }
 
+/** Número de contenedor que trae la solicitud; con él se buscan también sus documentos de cumplimiento. */
+export function cargoContainerNumber(cargoDetails: unknown): string | null {
+  return text(record(record(cargoDetails)?.container)?.number, 40);
+}
+
 export function summarizeCargo(cargoDetails: unknown): CargoSummary | null {
   const root = record(cargoDetails);
   if (!root) return null;

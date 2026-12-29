@@ -18,7 +18,7 @@ import { UploadRejectedError, validateUploadedFile } from "@/lib/server/storage"
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { blockingDocumentsNow } from "@/lib/compliance/eligibility";
-import { computeExpiry, parseAlertDays } from "@/lib/compliance/expiry";
+import { canBlockDispatch, computeExpiry, parseAlertDays } from "@/lib/compliance/expiry";
 
 const ENTITY_TYPES = [
   "TENANT", "CLIENTE", "PROVEEDOR", "SUBCONTRATISTA", "CONDUCTOR", "VEHICULO",
@@ -57,12 +57,33 @@ async function resolveEntity(tenantId: string, entityType: (typeof ENTITY_TYPES)
   const where = { tenantId, code: same };
   if (entityType === "CONDUCTOR") return (await db.driver.findFirst({ where, select: { code: true } }))?.code ?? null;
   if (entityType === "EQUIPO") return (await db.equipment.findFirst({ where, select: { code: true } }))?.code ?? null;
+  if (entityType === "CLIENTE") {
+    const byCode = await db.customerAccount.findFirst({ where, select: { code: true } });
+    return byCode?.code ?? (await db.customerAccount.findFirst({ where: { tenantId, name: same }, select: { name: true } }))?.name ?? null;
+  }
   if (entityType !== "VEHICULO") return written;
   const byCode = await db.vehicle.findFirst({ where, select: { code: true } });
   return byCode?.code ?? (await db.vehicle.findFirst({ where: { tenantId, plate: same }, select: { plate: true } }))?.plate ?? null;
 }
 
+/**
+ * El contenedor de un viaje puede venir solo como número en la solicitud, sin registro propio: no se rechaza, pero se
+ * avisa cuando ningún contenedor registrado coincide, porque un número mal escrito no bloquearía nunca.
+ */
+async function containerNotice(tenantId: string, entityType: string, entityId: string, blocksDispatch: boolean) {
+  if (entityType !== "CONTENEDOR" || !blocksDispatch) return "";
+  const same = { equals: escapeLikePattern(entityId), mode: "insensitive" as const };
+  const found = await getDb().container.findFirst({
+    where: { tenantId, OR: [{ reference: same }, { containerNumber: same }] },
+    select: { id: true },
+  });
+  return found
+    ? ""
+    : " Aviso: ningún contenedor registrado tiene esa referencia o número; solo bloqueará un viaje cuya solicitud indique ese mismo número.";
+}
+
 const UNKNOWN_ENTITY: Partial<Record<(typeof ENTITY_TYPES)[number], string>> = {
+  CLIENTE: "No hay un cliente con ese código o nombre.",
   CONDUCTOR: "No hay un conductor con ese código.",
   VEHICULO: "No hay un vehículo con ese código o placa.",
   EQUIPO: "No hay un equipo con ese código.",
@@ -95,6 +116,8 @@ export async function createComplianceDocumentAction(
     return actionError(message, { fieldErrors: { entityId: message } });
   }
 
+  // En los tipos que el despacho no comprueba la marca no tendría efecto: no se guarda (ADR-087).
+  const blocksDispatch = parsed.blocksDispatch && canBlockDispatch(parsed.entityType);
   await getDb().$transaction(async (tx) => {
     const created = await tx.complianceDocument.create({
       data: {
@@ -109,7 +132,7 @@ export async function createComplianceDocumentAction(
         issuedAt: parseDate(parsed.issuedAt),
         expiresAt: parseDate(parsed.expiresAt),
         criticality: parsed.criticality,
-        blocksDispatch: parsed.blocksDispatch,
+        blocksDispatch,
         notes: parsed.notes ?? null,
         alertDaysBefore: parseAlertDays(parsed.alertDaysBefore ?? "")!,
         status: "PENDIENTE",
@@ -122,12 +145,12 @@ export async function createComplianceDocumentAction(
       action: "compliance.document.create",
       entity: "ComplianceDocument",
       entityId: created.id,
-      after: { entityType: parsed.entityType, documentType: parsed.documentType, blocksDispatch: parsed.blocksDispatch },
+      after: { entityType: parsed.entityType, documentType: parsed.documentType, blocksDispatch },
     }, tx);
   });
 
   revalidatePath(`/t/${tenantSlug}/compliance`);
-  return actionOk("Documento registrado.");
+  return actionOk(`Documento registrado.${await containerNotice(tenant.id, parsed.entityType, entityId, blocksDispatch)}`);
 }
 
 const updateSchema = createSchema.extend({ documentId: z.string().uuid() });
@@ -177,7 +200,7 @@ export async function updateComplianceDocumentAction(
     issuedAt: date(parsed.issuedAt, doc.issuedAt),
     expiresAt: date(parsed.expiresAt, doc.expiresAt),
     criticality: parsed.criticality,
-    blocksDispatch: parsed.blocksDispatch,
+    blocksDispatch: parsed.blocksDispatch && canBlockDispatch(parsed.entityType),
     notes: parsed.notes ?? null,
     alertDaysBefore: parseAlertDays(parsed.alertDaysBefore ?? "")!,
   };
@@ -223,7 +246,9 @@ export async function updateComplianceDocumentAction(
   if (!saved) return actionError("El documento cambió mientras lo editaba. Recargue la página.");
 
   revalidatePath(`/t/${tenantSlug}/compliance`);
-  return actionOk(reverify ? "Documento actualizado. Vuelve a Pendiente: hay que verificarlo de nuevo." : "Documento actualizado.");
+  const notice = await containerNotice(tenant.id, data.entityType, data.entityId, data.blocksDispatch);
+  const message = reverify ? "Documento actualizado. Vuelve a Pendiente: hay que verificarlo de nuevo." : "Documento actualizado.";
+  return actionOk(`${message}${notice}`);
 }
 
 const verifySchema = z.object({

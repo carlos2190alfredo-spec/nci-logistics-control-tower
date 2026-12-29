@@ -1,6 +1,7 @@
 "use server";
 
-import { toRecordId } from "@/lib/ids";
+import { isUuid, toRecordId } from "@/lib/ids";
+import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { parseForm } from "@/lib/catalog/form";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { choice, optionalText, requiredText } from "@/lib/server/form-schemas";
@@ -17,10 +18,38 @@ import { hasPermission } from "@/lib/domain/tenant-permissions";
 
 const SCOPES = ["TRIP", "ASSET"] as const;
 
+const ASSET_KEY = /^(VEHICULO|EQUIPO|CONDUCTOR):(.+)$/;
+
+/**
+ * El objetivo se elige de una lista; aquí se comprueba que existe en la empresa y se guarda como lo busca el despacho
+ * (ADR-087). Un objetivo escrito a mano no cubría nada y nadie lo sabía.
+ */
+async function resolveTarget(tenantId: string, gate: ComplianceExceptionGate, scope: (typeof SCOPES)[number], written: string) {
+  const db = getDb();
+  if (scope === "TRIP") {
+    const trip = isUuid(written)
+      ? await db.trip.findFirst({ where: { id: written, tenantId, status: { notIn: [...TERMINAL_TRIP_STATUSES] } }, select: { id: true } })
+      : null;
+    return trip ? { key: trip.id } : { error: "Elija un viaje de la lista." };
+  }
+  const [, kind, code] = ASSET_KEY.exec(written) ?? [];
+  if (kind === "CONDUCTOR" && gate === "MAINTENANCE") return { error: "El mantenimiento solo bloquea vehículos y equipos." };
+  const query = { where: { tenantId, code }, select: { code: true } };
+  const found =
+    kind === "VEHICULO"
+      ? await db.vehicle.findFirst(query)
+      : kind === "EQUIPO"
+        ? await db.equipment.findFirst(query)
+        : kind === "CONDUCTOR"
+          ? await db.driver.findFirst(query)
+          : null;
+  return found ? { key: `${kind}:${found.code}` } : { error: "Elija un activo de la lista." };
+}
+
 const createSchema = z.object({
   gate: z.enum(ComplianceExceptionGate, { error: "Seleccione el bloqueo." }),
   scope: choice(SCOPES, "el alcance"),
-  targetKey: requiredText("el objetivo", 1, 120),
+  targetKey: z.string({ error: "Elija el activo o el viaje." }).min(1).max(120),
   justification: requiredText("la justificación", 4, 1000),
   evidenceRef: optionalText("la referencia de evidencia", 200),
   // Hora de pared de Panamá. Un valor ilegible se rechaza: guardarlo vacío dejaría la excepción sin vencimiento.
@@ -41,6 +70,9 @@ export async function approveComplianceExceptionAction(
   const form = parseForm(createSchema, formData);
   if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
   const parsed = form.data;
+  const target = await resolveTarget(tenant.id, parsed.gate, parsed.scope, parsed.targetKey);
+  if (!target.key) return actionError(target.error!, { fieldErrors: { targetKey: target.error! } });
+  const targetKey = target.key;
 
   await getDb().$transaction(async (tx) => {
     const created = await tx.complianceException.create({
@@ -48,7 +80,7 @@ export async function approveComplianceExceptionAction(
         tenantId: tenant.id,
         gate: parsed.gate,
         scope: parsed.scope,
-        targetKey: parsed.targetKey,
+        targetKey,
         justification: parsed.justification,
         evidenceRef: parsed.evidenceRef ?? null,
         expiresAt: parsed.expiresAt ? parseTenantLocal(parsed.expiresAt) : null,
@@ -65,7 +97,7 @@ export async function approveComplianceExceptionAction(
       after: {
         gate: parsed.gate,
         scope: parsed.scope,
-        targetKey: parsed.targetKey,
+        targetKey,
         expiresAt: parsed.expiresAt ?? null,
       },
     }, tx);

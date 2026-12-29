@@ -1,7 +1,8 @@
 import type { Driver, Equipment, Prisma, Vehicle } from "@/generated/prisma";
-import { blockingDocumentsNow, unverifiedDocumentsNow } from "@/lib/compliance/eligibility";
+import { blockingDocumentsNow, filterDocsForRefs, unverifiedDocumentsNow, type EntityRef } from "@/lib/compliance/eligibility";
 import { missingNames } from "@/lib/compliance/rules";
 import { hasActiveException } from "@/lib/compliance/exceptions";
+import { cargoContainerNumber } from "@/lib/domain/cargo-summary";
 import { isDriverAuthorized } from "@/lib/domain/driver-authorizations";
 import { fleetWarnings, knownCargoKg } from "@/lib/fleet/load";
 import { findMissingForUnits, getRulesInForce } from "@/lib/server/compliance-rules-data";
@@ -26,6 +27,70 @@ const unavailableNames = (vehicle: { code: string; status?: string } | null, equ
     codes.equipment && equipment?.status !== "AVAILABLE" ? `equipo ${codes.equipment}` : null,
     driver?.status !== "AVAILABLE" ? `conductor ${codes.driver}` : null,
   ].filter(Boolean);
+
+const TRIP_DOCUMENT_TYPES = ["TENANT", "CLIENTE", "CONTENEDOR"] as const;
+
+const DOCUMENT_SELECT = {
+  status: true,
+  expiresAt: true,
+  alertDaysBefore: true,
+  blocksDispatch: true,
+  entityType: true,
+  entityId: true,
+  name: true,
+} satisfies Prisma.ComplianceDocumentSelect;
+
+/** Documentos que bloquean del conductor, el vehículo y el equipo elegidos. */
+function findUnitDocuments(tenantId: string, vehicle: Vehicle, equipment: Equipment | null, driver: Driver) {
+  return getDb().complianceDocument.findMany({
+    where: {
+      tenantId,
+      blocksDispatch: true,
+      OR: [
+        // Sin distinguir mayúsculas, como el semáforo y hazmat.
+        { entityType: "CONDUCTOR", entityId: { in: [driver.code].filter(Boolean), mode: "insensitive" } },
+        { entityType: "VEHICULO", entityId: { in: [vehicle.code, vehicle.plate].filter(Boolean), mode: "insensitive" } },
+        ...(equipment
+          ? [{ entityType: "EQUIPO" as const, entityId: { in: [equipment.code].filter(Boolean), mode: "insensitive" as const } }]
+          : []),
+      ],
+    },
+    select: DOCUMENT_SELECT,
+  });
+}
+
+/** Documentos que bloquean de la empresa, del cliente del viaje y de su contenedor (ADR-087). */
+async function findTripDocuments(tenantId: string, tripId: string) {
+  const db = getDb();
+  const docs = await db.complianceDocument.findMany({
+    where: { tenantId, blocksDispatch: true, entityType: { in: [...TRIP_DOCUMENT_TYPES] } },
+    select: DOCUMENT_SELECT,
+  });
+  // Los de la empresa valen para todos los viajes: sin otros no hace falta mirar el viaje.
+  const company = docs.filter((doc) => doc.entityType === "TENANT");
+  if (company.length === docs.length) return company;
+
+  const [trip, containers] = await Promise.all([
+    db.trip.findFirst({
+      where: { id: tripId, tenantId },
+      select: { customerAccount: { select: { code: true, name: true } }, serviceRequest: { select: { cargoDetails: true } } },
+    }),
+    db.container.findMany({
+      where: { tenantId, tripId, status: { not: "CANCELADO" } },
+      select: { reference: true, containerNumber: true },
+    }),
+  ]);
+  const refs: EntityRef[] = [
+    ...[trip?.customerAccount.code, trip?.customerAccount.name].flatMap((entityId) =>
+      entityId ? [{ entityType: "CLIENTE" as const, entityId }] : [],
+    ),
+    ...[
+      ...containers.flatMap((container) => [container.reference, container.containerNumber]),
+      cargoContainerNumber(trip?.serviceRequest?.cargoDetails),
+    ].flatMap((entityId) => (entityId ? [{ entityType: "CONTENEDOR" as const, entityId }] : [])),
+  ];
+  return [...company, ...filterDocsForRefs(docs, refs)];
+}
 
 export async function checkDispatchGates(
   input: Combination & { tripId: string; serviceType: { code: string; name: string }; now: Date },
@@ -71,42 +136,28 @@ export async function checkDispatchGates(
 
   // Guarda determinista: documentos de cumplimiento bloqueantes vencidos/suspendidos
   // /rechazados impiden la asignación, salvo excepción aprobada vigente. Los que siguen sin
-  // verificar solo avisan (D5).
+  // verificar solo avisan (D5). Los de la empresa, el cliente y el contenedor no son de un activo:
+  // solo los levanta una excepción del viaje (ADR-087).
+  const tripComplianceExempt = hasActiveException(exceptionCandidates, "COMPLIANCE", { tripId, assetKeys: [] }, now);
+  const complianceDocs = [
+    ...(complianceExempt ? [] : await findUnitDocuments(tenantId, vehicle, equipment, driver)),
+    ...(tripComplianceExempt ? [] : await findTripDocuments(tenantId, tripId)),
+  ];
   let unverifiedNotice = "";
-  if (!complianceExempt) {
-    const complianceDocs = await db.complianceDocument.findMany({
-      where: {
-        tenantId,
-        blocksDispatch: true,
-        OR: [
-          // Sin distinguir mayúsculas, como el semáforo y hazmat.
-          { entityType: "CONDUCTOR", entityId: { in: [driver.code].filter(Boolean), mode: "insensitive" } },
-          { entityType: "VEHICULO", entityId: { in: [vehicle.code, vehicle.plate].filter(Boolean), mode: "insensitive" } },
-          ...(equipment
-            ? [{ entityType: "EQUIPO" as const, entityId: { in: [equipment.code].filter(Boolean), mode: "insensitive" as const } }]
-            : []),
-        ],
-      },
-      select: {
-        status: true,
-        expiresAt: true,
-        alertDaysBefore: true,
-        blocksDispatch: true,
-        entityType: true,
-        entityId: true,
-        name: true,
-      },
-    });
-    const blockingCompliance = blockingDocumentsNow(complianceDocs, now);
-    if (blockingCompliance.length > 0) {
-      const names = blockingCompliance.map((doc) => `${doc.name} (${doc.entityId})`).join(", ");
-      return blocked(`Documentos de cumplimiento bloqueantes: ${names}. Renuévelos o registre una excepción aprobada.`);
-    }
-    const unverified = unverifiedDocumentsNow(complianceDocs, now);
-    if (unverified.length > 0) {
-      unverifiedNotice = ` Aviso: documentos sin verificar: ${unverified.map((doc) => `${doc.name} (${doc.entityId})`).join(", ")}.`;
-    }
+  const blockingCompliance = blockingDocumentsNow(complianceDocs, now);
+  if (blockingCompliance.length > 0) {
+    const names = blockingCompliance.map((doc) => `${doc.name} (${doc.entityId})`).join(", ");
+    const tripOnly = blockingCompliance.some((doc) => TRIP_DOCUMENT_TYPES.some((type) => type === doc.entityType))
+      ? " Los de la empresa, el cliente o el contenedor solo admiten una excepción del viaje."
+      : "";
+    return blocked(`Documentos de cumplimiento bloqueantes: ${names}. Renuévelos o registre una excepción aprobada.${tripOnly}`);
+  }
+  const unverified = unverifiedDocumentsNow(complianceDocs, now);
+  if (unverified.length > 0) {
+    unverifiedNotice = ` Aviso: documentos sin verificar: ${unverified.map((doc) => `${doc.name} (${doc.entityId})`).join(", ")}.`;
+  }
 
+  if (!complianceExempt) {
     // Reglas de la empresa (ADR-086): lo que falta avisa; solo impide asignar si la regla dice «bloquea».
     const missing = await findMissingForUnits(
       tenantId,
