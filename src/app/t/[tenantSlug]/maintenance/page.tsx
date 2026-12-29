@@ -174,13 +174,13 @@ export default async function MaintenancePage({
 
         <Card data-testid="odometers">
           <CardHeader
-            description="Última lectura del odómetro de cada vehículo. Con ella, «Servicios por vencer» avisa cuando faltan 1 000 km o menos para el próximo servicio. Al completar una orden con odómetro, la lectura se actualiza sola."
+            description="Última lectura del odómetro de cada vehículo. Con ella, «Servicios por vencer» avisa cuando faltan 1 000 km o menos para el próximo servicio. Al completar una orden con odómetro, la lectura se actualiza sola. Escriba el código o la placa del vehículo."
             icon={<Gauge />}
             title="Odómetro de vehículos"
           />
           {canManage ? (
             <ServerForm action={recordOdometerAction.bind(null, tenantSlug)} className="mt-4 flex flex-wrap items-end gap-2" testId="odometer-form">
-              <Field help="Código o placa del vehículo." label="Vehículo" list="maintenance-vehicle-codes" name="assetCode" placeholder="VH-1" required />
+              <Field label="Vehículo" list="maintenance-vehicle-codes" name="assetCode" placeholder="VH-1" required />
               <datalist id="maintenance-vehicle-codes">
                 {fleetCodes.vehicles.map((code) => (
                   <option key={code} value={code} />
