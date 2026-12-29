@@ -791,12 +791,12 @@ describe("buildCargoDetails", () => {
 
   /**
    * Claves de un bloque `nombre: { … }` dentro del `cargoDetails` que escribe el portal de clientes.
-   * No depende de la sangría ni del formato: toma una ventana de texto desde `cargoDetails:` y busca el
+   * No depende de la sangría ni del formato: toma una ventana de texto desde `const cargoDetails` y busca el
    * primer bloque de ese nombre (sus valores son expresiones sin llaves propias).
    */
   function portalKeys(block: "contact" | "container"): string[] {
-    const start = portalSource.indexOf("cargoDetails:");
-    if (start === -1) throw new Error("No se encontró cargoDetails en createServiceRequestAction: ¿cambió su forma?");
+    const start = portalSource.indexOf("const cargoDetails = {");
+    if (start === -1) throw new Error("No se encontró cargoDetails en el formulario del portal: ¿cambió su forma?");
     const inner = new RegExp(`\\b${block}:\\s*\\{([^{}]*)\\}`).exec(portalSource.slice(start, start + 2500));
     if (!inner) throw new Error(`No se encontró el bloque ${block} en cargoDetails del portal`);
     return [...inner[1].matchAll(/^\s*(\w+):/gm)].map((m) => m[1]).sort();

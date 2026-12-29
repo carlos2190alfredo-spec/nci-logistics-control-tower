@@ -36,6 +36,8 @@ vi.mock("@/lib/server/auth", async () => {
     requireTenantRole: (_slug: string, roles: string[]) => guard(roles),
     requireTenantPermission: (_slug: string, permission: Parameters<typeof getRolesForPermission>[0]) =>
       guard(getRolesForPermission(permission)),
+    // Portal del cliente: ningún rol del equipo; solo la membresía de una cuenta de cliente.
+    requireCustomerMembership: () => guard([]),
   };
 });
 
@@ -330,6 +332,11 @@ const ACTIONS: Entry[] = [
   ["resumeLiveSharingAction", "R", bound(live, "resumeLiveSharingAction")],
   ["createDeviceCodeAction", "R", bound(live, "createDeviceCodeAction")],
   ["removeDeviceCodeAction", "R", bound(live, "removeDeviceCodeAction")],
+  // Portal del cliente: nadie del equipo de la empresa.
+  ["updateDraftRequestAction", "", load(trips, "updateDraftRequestAction", "acme", ID, IDLE, form())],
+  ["createPortalContactAction", "", bound(() => import("@/lib/server/portal-contact-actions"), "createPortalContactAction")],
+  ["updatePortalContactAction", "", load(() => import("@/lib/server/portal-contact-actions"), "updatePortalContactAction", "acme", ID, IDLE, form())],
+  ["deletePortalContactAction", "", load(() => import("@/lib/server/portal-contact-actions"), "deletePortalContactAction", "acme", ID, IDLE, form())],
 ];
 
 beforeEach(() => {

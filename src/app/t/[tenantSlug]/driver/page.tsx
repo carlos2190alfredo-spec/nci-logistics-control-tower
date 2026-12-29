@@ -15,7 +15,13 @@ import { LiveLocationDevice } from "@/components/offline/live-location-device";
 import { LiveLocationSharing } from "@/components/offline/live-location-sharing";
 import { StopNavigationLinks, TripNavigationLinks } from "@/components/offline/trip-navigation-links";
 import { stopPlaces } from "@/lib/domain/navigation-links";
+import { RejectedEvidenceNotice } from "@/components/offline/rejected-evidence-notice";
+import { DriverCargoInfo } from "@/components/trips/driver-cargo-info";
 import { TripSiteInfo } from "@/components/trips/trip-site-info";
+import { driverContainers } from "@/lib/domain/driver-cargo";
+import { isDepartureTransition } from "@/lib/hazmat/departure";
+import { hazmatDepartureProblem } from "@/lib/server/hazmat-departure";
+import { getTripCargo } from "@/lib/server/trip-cargo";
 import { tripSiteEntries } from "@/lib/domain/site-info";
 import { TRIP_STOP_TYPE_LABEL } from "@/lib/domain/trip-stops";
 import { hasActiveConsent } from "@/lib/domain/driver-position";
@@ -102,6 +108,22 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
 
   const enabledModules = await getEnabledModules(tenant.id);
 
+  // Contenedor y carga peligrosa de cada viaje; los viajes ya vienen limitados a la empresa y al conductor.
+  const tripCargo = await getTripCargo(tenant.id, trips.map((trip) => trip.id), { containers: enabledModules.includes("containers") });
+  const hazmatBlocked = new Set(
+    (
+      await Promise.all(
+        trips
+          .filter(
+            (trip) =>
+              tripCargo.get(trip.id)?.hazmat.length &&
+              nextStatuses(trip.status, membership.role).some((next) => isDepartureTransition(trip.status, next)),
+          )
+          .map(async (trip) => ((await hazmatDepartureProblem(tenant.id, trip.id)) ? trip.id : null)),
+      )
+    ).filter(Boolean),
+  );
+
   // Enlaces a Google Maps / Waze (ADR-057): los lugares del catálogo de ESTE tenant solo afinan el destino.
   const navigationOn = enabledModules.includes("navigation_links");
   const navigationPlaces =
@@ -180,6 +202,11 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
           <DriverViewSnapshot view={offlineView} />
           <SyncStatus />
           <PendingActionsPanel />
+          <RejectedEvidenceNotice
+            trips={trips.flatMap((trip) =>
+              trip.proof?.status === "REJECTED" ? [{ id: trip.id, reference: trip.reference, reason: trip.proof.rejectionReason }] : [],
+            )}
+          />
           {live && liveOn && live.consentAccepted ? (
             <>
               <LiveLocationSharing hasActiveTrip={live.hasActiveTrip} paused={live.paused} tenantSlug={tenantSlug} />
@@ -205,8 +232,9 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
 
               return (
                 <Card
-                  className="anim-item p-4 sm:p-5"
+                  className="anim-item scroll-mt-20 p-4 sm:p-5"
                   data-testid={`driver-trip-card-${trip.id}`}
+                  id={`viaje-${trip.id}`}
                   key={trip.id}
                   style={{ "--stagger": index } as React.CSSProperties}
                 >
@@ -251,6 +279,13 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                       </ol>
                     </section>
                   ) : null}
+
+                  <DriverCargoInfo
+                    containers={driverContainers(tripCargo.get(trip.id)?.containers ?? [], trip.serviceRequest?.cargoDetails)}
+                    departureBlocked={hazmatBlocked.has(trip.id)}
+                    hazmat={tripCargo.get(trip.id)?.hazmat ?? []}
+                    testId={`driver-cargo-${trip.id}`}
+                  />
 
                   <TripSiteInfo entries={tripSiteEntries(trip.serviceRequest, trip.stops)} testId={`driver-site-info-${trip.id}`} />
 

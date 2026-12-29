@@ -11,6 +11,8 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { isUniqueViolation } from "@/lib/server/db-errors";
 import { sendLocalNotification } from "@/lib/providers/notifications";
+import { isModuleEnabled } from "@/lib/server/modules";
+import { createContainerForTrip } from "@/lib/server/trip-container";
 import { createTripFromRequest, lockTenantForCreate, nextReference } from "@/lib/server/trip-creation";
 
 /**
@@ -82,6 +84,8 @@ export async function createTripByOperationsAction(
   if (existing?.trip) redirect(tripsPath(tenantSlug, existing.trip.reference, existing.trip.id));
 
   const cargoDetails = buildCargoDetails(input);
+  // Se consulta antes de la transacción: dentro solo se usa `tx`.
+  const containersEnabled = await isModuleEnabled(tenant.id, "containers");
   let created: { requestId: string; requestReference: string; tripId: string; tripReference: string } | null = null;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS && !created; attempt += 1) {
@@ -116,6 +120,16 @@ export async function createTripByOperationsAction(
             expectedDurationSec: input.durationHours,
             initialNote: "Servicio programado por su transportista.",
           });
+          if (containersEnabled) {
+            await createContainerForTrip(tx, {
+              tenantId: tenant.id,
+              actorId: user.id,
+              actorRole: membership.role,
+              trip,
+              cargoDetails,
+              serviceName: serviceType.name,
+            });
+          }
           await audit({
             tenantId: tenant.id,
             actorId: user.id,

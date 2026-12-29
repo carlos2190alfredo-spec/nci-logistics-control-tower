@@ -8,6 +8,8 @@ import { hasActiveConsent, normalizePosition, type NormalizedPosition } from "@/
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import { getDb } from "@/lib/server/db";
 import { ErrorCodes, type ErrorCode } from "@/lib/server/errors";
+import { isDepartureTransition } from "@/lib/hazmat/departure";
+import { hazmatDepartureProblem } from "@/lib/server/hazmat-departure";
 import { authorizeLateUpload } from "@/lib/server/late-evidence";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
@@ -91,6 +93,59 @@ async function recordConflictReceipt(ctx: SyncContext, command: OfflineCommand, 
   }
 }
 
+/**
+ * Salida hecha sin señal que la carga peligrosa no permite (ADR-087): queda el recibo rechazado, para que un reenvío
+ * reciba la misma respuesta, con su constancia. Operaciones recibe un aviso una sola vez.
+ */
+async function rejectDeparture(
+  ctx: SyncContext,
+  command: OfflineCommand,
+  trip: { id: string; reference: string; status: TripStatus; customerAccountId: string },
+  attempted: TripStatus,
+  payloadHash: string,
+  problem: string,
+) {
+  try {
+    await getDb().$transaction(async (tx) => {
+      await tx.offlineCommandReceipt.create({
+        data: {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          driverId: ctx.driverId,
+          tripId: trip.id,
+          idempotencyKey: command.idempotencyKey,
+          actionType: command.payload.actionType,
+          payloadHash,
+          status: "REJECTED",
+          errorCode: ErrorCodes.HAZMAT_BLOCKED,
+          clientQueuedAt: new Date(command.clientQueuedAt),
+          expiresAt: new Date(Date.now() + RECEIPT_TTL_DAYS * 24 * 60 * 60 * 1000),
+        },
+      });
+      await audit({
+        tenantId: ctx.tenantId,
+        actorId: ctx.userId,
+        actorRole: ctx.role,
+        action: "trip.departure_blocked",
+        entity: "Trip",
+        entityId: trip.id,
+        after: { status: trip.status, attempted, idempotencyKey: command.idempotencyKey },
+      }, tx);
+    });
+  } catch (error) {
+    if (!isPrismaUniqueViolation(error)) throw error;
+    return;
+  }
+  await sendLocalNotification({
+    tenantId: ctx.tenantId,
+    customerAccountId: trip.customerAccountId,
+    channel: "PORTAL",
+    recipient: "operations",
+    subject: `Salida frenada ${trip.reference}`,
+    body: `El conductor registró sin señal la salida del viaje ${trip.reference} y no se aplicó. ${problem}`,
+  });
+}
+
 async function resolvePositionToStore(ctx: SyncContext, command: OfflineCommand): Promise<NormalizedPosition | null> {
   if (command.payload.actionType !== "trip.transition") return null;
   const position = normalizePosition(command.payload.position, { clientQueuedAt: new Date(command.clientQueuedAt) });
@@ -172,6 +227,17 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
       currentServerState: trip.status,
       nextAllowedActions: nextStatuses(trip.status, ctx.role),
     });
+  }
+
+  if (isDepartureTransition(trip.status, nextStatus)) {
+    const problem = await hazmatDepartureProblem(ctx.tenantId, trip.id);
+    if (problem) {
+      await rejectDeparture(ctx, command, trip, nextStatus, payloadHash, problem);
+      return reject(command, ErrorCodes.HAZMAT_BLOCKED, false, {
+        currentServerState: trip.status,
+        nextAllowedActions: nextStatuses(trip.status, ctx.role),
+      });
+    }
   }
 
   // Posición del conductor (ADR-044): solo si la lectura es utilizable, el módulo está encendido y ESTE

@@ -1,0 +1,27 @@
+import { TriangleAlert } from "lucide-react";
+import type { TripBlocker } from "@/lib/server/compliance-data";
+
+/** Los documentos que frenan el despacho de un viaje, debajo de su semáforo. */
+export function TripDocumentBlockers({ tripId, blockers }: { tripId: string; blockers: TripBlocker[] }) {
+  if (blockers.length === 0) return null;
+  const blocked = blockers.some((row) => !row.exempt);
+  return (
+    <div
+      className={`mt-3 rounded-lg border px-3 py-2 text-sm ${blocked ? "border-danger/30 bg-danger-soft" : "border-border bg-surface"}`}
+      data-testid={`trip-blockers-${tripId}`}
+    >
+      <p className="flex items-center gap-1.5 font-semibold text-foreground">
+        <TriangleAlert aria-hidden className="size-4 shrink-0" />
+        {blocked ? "Documentos que frenan el despacho" : "Documentos cubiertos por una excepción aprobada"}
+      </p>
+      <ul className="mt-1 grid gap-0.5">
+        {blockers.map((row) => (
+          <li className="break-words text-foreground" key={row.text}>
+            {row.text}
+            {row.exempt && blocked ? " (con excepción aprobada)" : ""}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
