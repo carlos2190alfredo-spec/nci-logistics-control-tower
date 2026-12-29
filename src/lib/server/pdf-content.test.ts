@@ -90,6 +90,45 @@ describe("firma guardada dañada", () => {
   }, 15_000);
 });
 
+describe("saltos de página del comprobante", () => {
+  /** pdfkit escribe el texto de cada página en su propio flujo comprimido. */
+  const pageTexts = (pdf: Buffer) =>
+    [...pdf.toString("latin1").matchAll(/stream\r?\n([\s\S]*?)\nendstream/g)]
+      .map((match) => pdfText(Buffer.from(`stream\n${match[1]}\nendstream`, "latin1")))
+      .filter(Boolean);
+
+  // Con observaciones y documentos de distinto largo los saltos caen en sitios distintos.
+  it("ni el pie «Generado» ni un título quedan solos, con el contenido que sea", async () => {
+    let pagesSeen = 1;
+    for (let count = 0; count <= 70; count += 1) {
+      const pdf = await generateProofOfDeliveryPdf({
+        id: "t4",
+        reference: "TR-4",
+        origin: "a",
+        destination: "b",
+        scheduledAt: LATE,
+        tenant: { name: "Empresa", branding: null },
+        customerAccount: { name: "Cliente" },
+        serviceType: { name: "Carga" },
+        proof: null,
+        documents: Array.from({ length: count % 36 }, (_, i) => ({ filename: `guia-${i}.pdf`, mimeType: "application/pdf", visibility: "CUSTOMER_VISIBLE", uploadedById: null })),
+        fileAttachments: [],
+        events: Array.from({ length: count }, () => ({ createdAt: LATE, toStatus: "IN_TRANSIT", note: "En camino", visibleToCustomer: true })),
+      } as never);
+      const pages = pageTexts(pdf);
+      pagesSeen = Math.max(pagesSeen, pages.length);
+      for (const page of pages) {
+        expect(page.split("\n").at(-1), `${count} eventos`).not.toMatch(/^(Línea de tiempo|Firma del receptor)$/);
+      }
+      const last = pages.at(-1) ?? "";
+      expect(last, `${count} eventos`).toContain("Generado:");
+      expect(last.split("\n").length, `${count} eventos`).toBeGreaterThan(1);
+    }
+    // El recorrido tiene que haber pasado por varios saltos de página.
+    expect(pagesSeen).toBeGreaterThan(1);
+  }, 60_000);
+});
+
 describe("reporte financiero (FIN-08, FIN-13)", () => {
   it("fecha en hora de Panamá y declara lo que recorta", async () => {
     const trips = Array.from({ length: 31 }, (_, i) => ({ tripId: `t${i}`, reference: `TR-${i}`, customerId: "c", customerCode: "C1", customerName: "Cliente", route: "A → B", driverId: "", driverName: "", driverCode: "", vehicleCode: "", equipmentCode: "", summary, billing: null, toBill: 0 }));
