@@ -84,6 +84,7 @@ describe("rescheduleTripAction", () => {
       visibleToCustomer: true,
     });
     expect(event.note).toMatch(/^Servicio reprogramado para el .*2099/);
+    expect(event.note).not.toContain("..");
     // El cliente recibe la fecha nueva, nunca el motivo.
     expect(event.note).not.toContain("carga lista");
     expect(JSON.stringify(notify.mock.calls)).not.toContain("carga lista");

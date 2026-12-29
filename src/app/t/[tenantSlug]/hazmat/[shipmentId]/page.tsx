@@ -43,7 +43,7 @@ import {
   hazmatStatusLabel,
   hazmatStatusTone,
 } from "@/lib/ui/hazmat";
-import { formatDate } from "@/lib/utils";
+import { formatDate, sentence } from "@/lib/utils";
 
 export const metadata = { title: "Envío peligroso" };
 
@@ -268,7 +268,7 @@ export default async function HazmatDetailPage({
                 <StatusBadge label={hazmatComplianceLabel[readiness.state]} tone={hazmatComplianceTone[readiness.state]} />
               </div>
               {shipment.approvedAt ? (
-                <p className="mt-3 text-sm text-success">Despacho aprobado {formatDate(shipment.approvedAt)}.</p>
+                <p className="mt-3 text-sm text-success">{sentence(`Despacho aprobado ${formatDate(shipment.approvedAt)}`)}</p>
               ) : !canApprove ? (
                 <p className="mt-3 text-sm text-muted-foreground">Requiere rol de seguridad/administración.</p>
               ) : !canApproveHazmat(shipment.status, shipment.approvedAt) ? (

@@ -7,7 +7,7 @@ import { requirePlatformRole } from "@/lib/server/auth";
 import { publishLegalDocumentAction } from "@/lib/server/legal-actions";
 import { getLegalDocument } from "@/lib/server/legal-data";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
-import { formatDate } from "@/lib/utils";
+import { formatDate, sentence } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Textos legales", robots: { index: false } };
@@ -40,7 +40,7 @@ export default async function PlatformLegalPage() {
               }
               description={
                 published
-                  ? `Versión ${published.version}, publicada el ${formatDate(published.publishedAt)}.`
+                  ? sentence(`Versión ${published.version}, publicada el ${formatDate(published.publishedAt)}`)
                   : "Sin publicar: la página dice que el texto está pendiente y no hay enlaces hacia ella."
               }
               icon={<ScrollText />}

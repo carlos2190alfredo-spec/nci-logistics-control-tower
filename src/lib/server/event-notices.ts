@@ -10,7 +10,7 @@ import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
 import { hasPlanFeature } from "@/lib/server/plan-features";
 import { createUserNotice } from "@/lib/server/user-notices";
-import { formatDate } from "@/lib/utils";
+import { formatDate, sentence } from "@/lib/utils";
 
 async function safely(tenantId: string, run: () => Promise<void>): Promise<void> {
   try {
@@ -104,7 +104,7 @@ export async function noticeDriverAboutTrip(input: { tenantId: string; tripId: s
       userId: driver.userId,
       kind: `trip.${event}`,
       title: title(trip.reference),
-      body: `${trip.origin} → ${trip.destination}. Fecha programada: ${formatDate(trip.scheduledAt)}.`,
+      body: sentence(`${trip.origin} → ${trip.destination}. Fecha programada: ${formatDate(trip.scheduledAt)}`),
       href: `/t/${trip.tenant.slug}/driver`,
     });
   });
@@ -148,7 +148,7 @@ export async function noticeCustomerAboutTrip(input: { tenantId: string; tripId:
       customerAccountId: trip.customerAccountId,
       kind: `trip.${event}`,
       title: title(trip.reference),
-      body: `${trip.origin} → ${trip.destination}. Fecha programada: ${formatDate(trip.scheduledAt)}.`,
+      body: sentence(`${trip.origin} → ${trip.destination}. Fecha programada: ${formatDate(trip.scheduledAt)}`),
     });
   });
 }

@@ -16,7 +16,7 @@ import { driverAvailabilityNotice } from "@/lib/server/driver-availability";
 import { requiredText } from "@/lib/server/form-schemas";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
 import { tripStatusLabel } from "@/lib/ui/status";
-import { formatDate } from "@/lib/utils";
+import { formatDate, sentence } from "@/lib/utils";
 
 const schema = z.object({
   tripId: z.string({ error: "Recargue la página." }).uuid("Recargue la página."),
@@ -98,7 +98,7 @@ export async function rescheduleTripAction(
         actorId: user.id,
         fromStatus: trip.status,
         toStatus: trip.status,
-        note: `${RESCHEDULE_NOTE_PREFIX} ${formatDate(scheduledAt)}.`,
+        note: sentence(`${RESCHEDULE_NOTE_PREFIX} ${formatDate(scheduledAt)}`),
         reason,
         visibleToCustomer: true,
       },
@@ -138,12 +138,12 @@ export async function rescheduleTripAction(
     channel: "PORTAL",
     recipient: "customer",
     subject: `${trip.reference}: servicio reprogramado`,
-    body: `${RESCHEDULE_NOTE_PREFIX} ${formatDate(scheduledAt)}.`,
+    body: sentence(`${RESCHEDULE_NOTE_PREFIX} ${formatDate(scheduledAt)}`),
   });
   await mailCustomerAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "rescheduled" });
   await mailDriverAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "rescheduled" });
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   revalidatePath(`/t/${tenantSlug}/portal`);
-  return actionOk(`${trip.reference} reprogramado para el ${formatDate(scheduledAt)}.${outcome.notice}`);
+  return actionOk(`${sentence(`${trip.reference} reprogramado para el ${formatDate(scheduledAt)}`)}${outcome.notice}`);
 }

@@ -55,6 +55,11 @@ export function formatCalendarDate(date: Date | string | null | undefined) {
   return new Intl.DateTimeFormat("es-PA", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(date));
 }
 
+/** Cierra la frase sin duplicar el punto: la hora en español ya termina en uno («a. m.»). */
+export function sentence(text: string) {
+  return text.endsWith(".") ? text : `${text}.`;
+}
+
 /** Solo hora, para hitos dentro de un mismo día: "14:32". */
 export function formatTime(date: Date | string | null | undefined) {
   if (!date) return "";
