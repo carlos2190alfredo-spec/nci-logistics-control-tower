@@ -438,7 +438,7 @@ describe("cambiar el propio nombre", () => {
     expect((await userById(actor.userId)).name).toBe("Nombre Tres");
 
     actAs(admin);
-    const page = texts(await TenantActivityPage({ params: Promise.resolve({ tenantSlug: companyA.slug }) }));
+    const page = texts(await TenantActivityPage({ params: Promise.resolve({ tenantSlug: companyA.slug }), searchParams: Promise.resolve({}) }));
     expect(page).toContain("Nombre Tres");
     expect(page).toContain(actor.email);
   });
