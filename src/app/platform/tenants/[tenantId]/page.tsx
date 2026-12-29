@@ -205,7 +205,7 @@ export default async function TenantDetailPage({
             {/* Usuarios */}
             <Card>
               <CardHeader
-                description={`${tenant.memberships.length} miembros activos`}
+                description={tenant.memberships.length === 1 ? "1 miembro activo" : `${tenant.memberships.length} miembros activos`}
                 icon={<Users />}
                 title="Usuarios de la empresa"
               />
@@ -213,8 +213,7 @@ export default async function TenantDetailPage({
                 <DataTable caption="Usuarios activos de la empresa">
                   <TableHead>
                     <tr>
-                      <TableHeaderCell>Nombre</TableHeaderCell>
-                      <TableHeaderCell>Correo</TableHeaderCell>
+                      <TableHeaderCell>Persona</TableHeaderCell>
                       <TableHeaderCell>Rol</TableHeaderCell>
                       <TableHeaderCell>Desde</TableHeaderCell>
                       {isSuperAdmin ? <TableHeaderCell>Verificación en dos pasos</TableHeaderCell> : null}
@@ -223,8 +222,10 @@ export default async function TenantDetailPage({
                   <TableBody>
                     {tenant.memberships.map((m) => (
                       <TableRow key={m.id}>
-                        <TableCell>{m.user.name}</TableCell>
-                        <TableCell><span className="text-xs">{m.user.email}</span></TableCell>
+                        <TableCell>
+                          {m.user.name}
+                          <span className="block break-words text-xs text-muted-foreground">{m.user.email}</span>
+                        </TableCell>
                         <TableCell>
                           <Badge tone="neutral">{tenantRoleLabel[m.role]}</Badge>
                         </TableCell>

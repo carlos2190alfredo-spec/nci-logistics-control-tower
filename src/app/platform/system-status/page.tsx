@@ -30,7 +30,7 @@ import { getActiveAlerts } from "@/lib/observability/alerts";
 import { MAINTENANCE_JOB_NAME, maintenanceState } from "@/lib/domain/maintenance-run";
 import { getDb } from "@/lib/server/db";
 import { alertSeverityLabel, alertSeverityTone, alertSourceLabel } from "@/lib/ui/status";
-import { formatDate } from "@/lib/utils";
+import { formatDate, sentence } from "@/lib/utils";
 import type { ServiceStatus } from "@/lib/observability/health";
 
 const statusTone: Record<ServiceStatus, "success" | "warning" | "danger" | "neutral"> = {
@@ -123,7 +123,7 @@ export default async function SystemStatusPage() {
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <StatusBadge label={maintenance.label} tone={maintenance.tone} />
             <p className="text-sm text-muted-foreground">
-              {lastMaintenance ? `Última corrida: ${formatDate(lastMaintenance.startedAt)}. ` : null}
+              {lastMaintenance ? `${sentence(`Última corrida: ${formatDate(lastMaintenance.startedAt)}`)} ` : null}
               {maintenance.detail}
             </p>
           </div>
@@ -278,7 +278,7 @@ export default async function SystemStatusPage() {
         </Card>
 
         <p className="text-xs text-faint-foreground">
-          Última actualización: {health.checkedAt.replace("T", " ").slice(0, 19)} UTC — En marcha: {formatUptime(health.uptime)}
+          Última actualización: {formatDate(health.checkedAt)} — En marcha: {formatUptime(health.uptime)}
         </p>
       </div>
     </AppShell>
