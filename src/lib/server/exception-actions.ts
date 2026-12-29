@@ -33,7 +33,7 @@ async function resolveTarget(tenantId: string, gate: ComplianceExceptionGate, sc
     return trip ? { key: trip.id } : { error: "Elija un viaje de la lista." };
   }
   const [, kind, code] = ASSET_KEY.exec(written) ?? [];
-  if (kind === "CONDUCTOR" && gate === "MAINTENANCE") return { error: "El mantenimiento solo bloquea vehículos y equipos." };
+  if (kind === "CONDUCTOR" && gate === ComplianceExceptionGate.MAINTENANCE) return { error: "El mantenimiento solo bloquea vehículos y equipos." };
   const query = { where: { tenantId, code }, select: { code: true } };
   const found =
     kind === "VEHICULO"
