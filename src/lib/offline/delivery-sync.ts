@@ -161,12 +161,15 @@ export async function sendDelivery(target: Pick<StoredDelivery, "id" | "idempote
 export async function syncDeliveries(ownerKey: string, deps: DeliveryDeps, options: { force?: boolean } = {}) {
   await expireDeliveries(deps.backend, deps.now());
   let sent = 0;
+  let rejected = 0;
   for (const record of await listDeliveries(ownerKey, deps.backend)) {
     if (record.status !== "PENDING") continue;
     if (!options.force && record.nextRetryAt && record.nextRetryAt > deps.now()) continue;
-    if ((await sendDelivery(record, deps)).kind === "sent") sent++;
+    const { kind } = await sendDelivery(record, deps);
+    if (kind === "sent") sent++;
+    if (kind === "rejected") rejected++;
   }
-  return { sent };
+  return { sent, rejected };
 }
 
 /** «Volver a intentar» y «Enviar sin esas fotos». */

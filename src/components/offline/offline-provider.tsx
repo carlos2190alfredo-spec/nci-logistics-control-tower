@@ -82,7 +82,8 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
     async (options: { force?: boolean } = {}) => {
       try {
         const outcome = await withDeliveryLock(() => syncDeliveries(ownerKey, browserDeliveryDeps, options));
-        if (outcome?.sent) router.refresh();
+        // Con un rechazo también: el viaje cambió en el servidor (cancelado o reasignado) y la lista quedó vieja.
+        if (outcome?.sent || outcome?.rejected) router.refresh();
       } catch {
         // Sin IndexedDB no hay entregas guardadas que enviar.
       }
@@ -149,6 +150,11 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
     };
     const onOnline = () => trigger(true);
     window.addEventListener("online", onOnline);
+    // Otra pestaña pudo guardar o enviar algo: al volver a esta se relee, no se espera al próximo reintento.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") trigger();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     trigger();
     const interval = window.setInterval(() => trigger(), 45_000);
     const photoInterval = window.setInterval(() => { void syncPhotos().then(() => sendDeliveries()); }, 30_000);
@@ -158,6 +164,7 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
     }, 5 * 60_000);
     return () => {
       window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(interval);
       window.clearInterval(photoInterval);
       window.clearInterval(cleanupInterval);
