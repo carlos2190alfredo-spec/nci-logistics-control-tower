@@ -175,10 +175,11 @@ test("FORM6-001 una solicitud del portal con un dato inválido dice cuál es y c
 
 test("FORM6-002 una excepción con justificación corta conserva el formulario", async ({ page }) => {
   test.setTimeout(120_000);
+  await db.vehicle.create({ data: { tenantId: tenant.id, code: "ZZ-1", plate: "ZZ-EXC-1", type: "Camión" } });
   await login(page, tenant.owner.email, tenant.owner.password);
   await page.goto(`/t/${tenant.slug}/compliance`);
   await page.locator("summary:visible", { hasText: "Aprobar excepción" }).click();
-  await page.locator('[name="targetKey"]:visible').fill("VEHICULO:ZZ-1");
+  await page.locator('[name="targetKey"]:visible').selectOption("VEHICULO:ZZ-1");
   await page.locator('[name="justification"]:visible').fill("ok");
   await page.getByRole("button", { name: "Aprobar excepción" }).click();
 

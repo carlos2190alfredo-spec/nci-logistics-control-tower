@@ -2,6 +2,7 @@ import { ActionForm } from "@/components/ui";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { redirect } from "next/navigation";
 import { LogOut, ShieldCheck, Smartphone } from "lucide-react";
+import { AccountHeader } from "@/components/account-header";
 import { getCurrentSession, requireAuthenticatedUser } from "@/lib/server/auth";
 import { listUserSessions } from "@/lib/server/session-management";
 import { revokeAllSessionsAction, revokeOtherSessionsAction, revokeSessionAction } from "@/lib/server/session-actions";
@@ -26,16 +27,12 @@ export default async function ActiveSessionsPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       <div className="anim-page grid gap-6">
-        <header className="grid gap-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-faint-foreground">Cuenta</p>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-            <ShieldCheck aria-hidden className="size-5 text-primary" />
-            Sesiones activas
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Estas son las sesiones abiertas en su cuenta. Cierre las que no reconozca.
-          </p>
-        </header>
+        <AccountHeader
+          description="Estas son las sesiones abiertas en su cuenta. Cierre las que no reconozca."
+          eyebrow="Cuenta"
+          icon={<ShieldCheck aria-hidden />}
+          title="Sesiones activas"
+        />
 
         <Card className="grid gap-3">
           {sessions.map((session) => (

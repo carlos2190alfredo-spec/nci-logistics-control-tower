@@ -348,10 +348,11 @@ export type ImportValidation<K extends ImportKind> = {
 
 /**
  * Deshace el apóstrofo con el que `toCsv` (src/lib/export/csv.ts) neutraliza las fórmulas de Excel
- * (`'-79.5`, `'+507…`): un archivo exportado por el sistema y reimportado conserva sus valores.
+ * (`'-79.5`, `'+507…`), al principio y tras `;`, tabulación o salto de línea: un archivo exportado por el sistema y
+ * reimportado conserva sus valores.
  */
 function unescapeFormulaGuard(cell: string): string {
-  return /^'[=+\-@]/.test(cell) ? cell.slice(1) : cell;
+  return cell.replace(/(^|[;\t\r\n][" ]*)'(?=[=+\-@])/g, "$1");
 }
 
 function labelOf(kind: ImportKind, key: string): string {

@@ -3,10 +3,7 @@ import Link from "next/link";
 import {
   Brain,
   Building2,
-  CheckCircle2,
-  Circle,
   Link2,
-  ListChecks,
   MessageSquare,
   Route,
   Truck,
@@ -19,13 +16,6 @@ import { getDb } from "@/lib/server/db";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Administración", robots: { index: false } };
-
-interface OnboardingStep {
-  label: string;
-  description: string;
-  href: string;
-  done: boolean;
-}
 
 export default async function TenantAdminPage({
   params,
@@ -61,43 +51,6 @@ export default async function TenantAdminPage({
   ]);
 
   const base = `/t/${tenantSlug}/admin`;
-  const steps: OnboardingStep[] = [
-    {
-      label: "Agregar usuarios",
-      description: "Registra al menos un usuario adicional a la empresa.",
-      href: `${base}/users/new`,
-      done: memberCount > 1,
-    },
-    {
-      label: "Registrar conductores",
-      description: "Agrega al menos un conductor para asignar a viajes.",
-      href: `${base}/drivers/new`,
-      done: driverCount > 0,
-    },
-    ...(INTEGRATIONS_AVAILABLE
-      ? [{
-      label: "Configurar integraciones",
-      description: "Revisa y configura los conectores disponibles.",
-      href: `${base}/integrations`,
-      done: integrationCount > 0,
-    }]
-      : []),
-    {
-      label: "Activar motor IA",
-      description: "Habilita el motor de recomendaciones basadas en reglas.",
-      href: `${base}/recommendations`,
-      done: aiSettingEnabled?.enabled === true,
-    },
-    {
-      label: "Crear primer viaje",
-      description: "La empresa debe tener al menos un viaje registrado.",
-      href: `/t/${tenantSlug}`,
-      done: tripCount > 0,
-    },
-  ];
-
-  const completedSteps = steps.filter((s) => s.done).length;
-  const allDone = completedSteps === steps.length;
 
   return (
     <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
@@ -120,51 +73,6 @@ export default async function TenantAdminPage({
             value={pendingInvitations}
           />
         </div>
-
-        {!allDone && (
-          <Card>
-            <CardHeader
-              description={`${completedSteps} de ${steps.length} pasos completados.`}
-              icon={<ListChecks />}
-              title="Checklist de configuración"
-            />
-            <div className="mt-4 grid gap-0.5">
-              {steps.map((step) => (
-                <Link
-                  key={step.label}
-                  className="group flex items-start gap-3 rounded-lg p-3 transition-colors hover:bg-surface-hover"
-                  href={step.href}
-                >
-                  {step.done ? (
-                    <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
-                  ) : (
-                    <Circle className="mt-0.5 size-5 shrink-0 text-faint-foreground" />
-                  )}
-                  <div>
-                    <p className={`text-sm font-semibold ${step.done ? "text-faint-foreground line-through" : "text-foreground"}`}>
-                      {step.label}
-                    </p>
-                    <p className="text-xs text-faint-foreground">{step.description}</p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </Card>
-        )}
-
-        {allDone && (
-          <Card>
-            <CardHeader
-              description="Todos los pasos de configuración inicial están completos."
-              icon={<CheckCircle2 />}
-              title="Configuración completa"
-            />
-            <p className="mt-2 text-sm text-faint-foreground">
-              La empresa está configurada y lista para operar. Usa el menú lateral para
-              gestionar usuarios, conductores, integraciones y recomendaciones.
-            </p>
-          </Card>
-        )}
 
         <div className="grid gap-4 sm:grid-cols-3">
           <Card>

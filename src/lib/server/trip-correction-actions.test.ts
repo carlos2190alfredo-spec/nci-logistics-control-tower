@@ -9,7 +9,7 @@ const { tx, audit, requireTenantPermission } = vi.hoisted(() => ({
     serviceType: { findFirst: vi.fn() },
     serviceRequest: { updateMany: vi.fn() },
     driver: { findFirst: vi.fn() },
-    container: { count: vi.fn() },
+    container: { count: vi.fn(), updateMany: vi.fn() },
     hazmatShipment: { count: vi.fn() },
     trackingLink: { count: vi.fn() },
     tripEvent: { create: vi.fn() },

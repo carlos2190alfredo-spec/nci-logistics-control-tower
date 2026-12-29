@@ -1,5 +1,7 @@
 import { ShieldCheck, TriangleAlert, FileWarning, ListChecks, Pencil, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
+import { ComplianceEntityFields } from "@/components/tenant/compliance-entity-fields";
+import { ExceptionTargetFields } from "@/components/tenant/exception-target-fields";
 import { CompliancePhotoForm } from "@/components/tenant/compliance-photo-form";
 import {
   Card,
@@ -28,8 +30,9 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { hasPlanFeature } from "@/lib/server/plan-features";
 import { getPlanUsage } from "@/lib/server/plan-limits";
 import { complianceKey, getCompliancePage } from "@/lib/server/compliance-data";
-import { DEFAULT_ALERT_DAYS } from "@/lib/compliance/expiry";
+import { canBlockDispatch, DEFAULT_ALERT_DAYS } from "@/lib/compliance/expiry";
 import { pageBounds, parsePagination } from "@/lib/pagination/parse";
+import { SearchForm } from "@/components/tenant/search-form";
 import { getMissingDocuments } from "@/lib/server/compliance-rules-data";
 import { lightWithMissing, missingReasonLabel } from "@/lib/compliance/rules";
 import {
@@ -43,6 +46,7 @@ import {
 } from "@/lib/server/exception-actions";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
+import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import {
@@ -71,14 +75,12 @@ const SEVERITY_OPTIONS = Object.entries(complianceSeverityLabel);
 function DocumentFields({ doc }: { doc?: ComplianceDocument }) {
   return (
     <>
-      <SelectField defaultValue={doc?.entityType} label="Tipo de entidad" name="entityType">
-        {ENTITY_OPTIONS.map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </SelectField>
-      <Field defaultValue={doc?.entityId} help="Conductor o equipo: su código. Vehículo: código o placa." label="Entidad" name="entityId" placeholder="DRV-001" required />
+      <ComplianceEntityFields
+        defaultBlocks={doc?.blocksDispatch}
+        defaultEntity={doc?.entityId}
+        defaultType={doc?.entityType}
+        options={ENTITY_OPTIONS}
+      />
       <Field defaultValue={doc?.documentType} label="Tipo de documento" name="documentType" placeholder="Licencia, PPC, Seguro…" required />
       <Field defaultValue={doc?.name} label="Nombre" name="name" placeholder="Licencia categoría C" required />
       <Field defaultValue={doc?.number ?? ""} label="Número" name="number" placeholder="LC-123456" required={false} />
@@ -100,15 +102,53 @@ function DocumentFields({ doc }: { doc?: ComplianceDocument }) {
         name="alertDaysBefore"
         required={false}
       />
-      <label className="flex items-center gap-2 self-end text-sm text-foreground">
-        <input className="size-4 rounded border-border accent-primary" defaultChecked={doc?.blocksDispatch} name="blocksDispatch" type="checkbox" />
-        Bloquea el despacho si vence
-      </label>
       <div className="sm:col-span-2">
         <TextArea defaultValue={doc?.notes ?? ""} label="Observaciones" name="notes" />
       </div>
     </>
   );
+}
+
+/** Lo que se puede exceptuar (activos y viajes en curso) y cómo se lee cada objetivo ya aprobado. */
+async function getExceptionTargets(tenantId: string, canApprove: boolean, exceptions: { scope: string; targetKey: string }[]) {
+  const db = getDb();
+  const tripSelect = { id: true, reference: true, origin: true, destination: true, scheduledAt: true } as const;
+  const approvedTripIds = exceptions.filter((ex) => ex.scope === "TRIP" && isUuid(ex.targetKey)).map((ex) => ex.targetKey);
+  const [vehicles, equipment, drivers, openTrips, approvedTrips] = await Promise.all([
+    canApprove
+      ? db.vehicle.findMany({ where: { tenantId, status: { not: "INACTIVE" } }, select: { code: true, plate: true }, orderBy: { code: "asc" } })
+      : [],
+    canApprove
+      ? db.equipment.findMany({ where: { tenantId, status: { not: "INACTIVE" } }, select: { code: true, type: true }, orderBy: { code: "asc" } })
+      : [],
+    canApprove
+      ? db.driver.findMany({ where: { tenantId, status: { not: "INACTIVE" } }, select: { code: true, name: true }, orderBy: { name: "asc" } })
+      : [],
+    canApprove
+      ? db.trip.findMany({
+          where: { tenantId, status: { notIn: [...TERMINAL_TRIP_STATUSES] } },
+          select: tripSelect,
+          orderBy: { scheduledAt: "desc" },
+          take: 200,
+        })
+      : [],
+    approvedTripIds.length ? db.trip.findMany({ where: { tenantId, id: { in: approvedTripIds } }, select: tripSelect }) : [],
+  ]);
+  const tripLabel = (trip: (typeof openTrips)[number]) =>
+    `${trip.reference} · ${trip.origin} → ${trip.destination} · ${formatDateShort(trip.scheduledAt)}`;
+  const assets = [
+    ...vehicles.map((v) => ({ value: `VEHICULO:${v.code}`, label: `Vehículo ${v.code} · ${v.plate}` })),
+    ...equipment.map((e) => ({ value: `EQUIPO:${e.code}`, label: `Equipo ${e.code} · ${e.type}` })),
+    ...drivers.map((d) => ({ value: `CONDUCTOR:${d.code}`, label: `Conductor ${d.code} · ${d.name}` })),
+  ];
+  return {
+    assets,
+    trips: openTrips.map((trip) => ({ value: trip.id, label: tripLabel(trip) })),
+    labels: new Map([
+      ...assets.map((asset) => [asset.value, asset.label] as const),
+      ...approvedTrips.map((trip) => [trip.id, trip.reference] as const),
+    ]),
+  };
 }
 
 export default async function CompliancePage({
@@ -132,8 +172,11 @@ export default async function CompliancePage({
     where: { tenantId: tenant.id, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     orderBy: [{ approvedAt: "desc" }],
   });
+  const targets = await getExceptionTargets(tenant.id, canApproveExceptions, exceptions);
   const query = await searchParams;
-  const overview = await getCompliancePage(tenant.id, parsePagination(query).page);
+  const { page: requestedPage, search } = parsePagination(query);
+  const overview = await getCompliancePage(tenant.id, requestedPage, new Date(), search);
+  const searchQuery = search ? `q=${encodeURIComponent(search)}&` : "";
   // El documento que se edita se busca siempre dentro de la empresa.
   const editing =
     canManage && typeof query.editar === "string" && isUuid(query.editar)
@@ -349,6 +392,14 @@ export default async function CompliancePage({
 
         <Card>
           <CardHeader description="Documentos registrados y su estado efectivo." icon={<ShieldCheck />} title="Documentos" />
+          <div className="mt-4">
+            <SearchForm
+              action={`/t/${tenantSlug}/compliance`}
+              label="Buscar documentos de cumplimiento"
+              placeholder="Entidad, documento, número o titular"
+              query={search}
+            />
+          </div>
           <div className="mt-4 overflow-x-auto">
             {overview.rows.length ? (
               <DataTable caption="Documentos de cumplimiento">
@@ -377,7 +428,7 @@ export default async function CompliancePage({
                           <Link
                             aria-label={`Editar ${doc.name}`}
                             className="text-xs font-semibold text-primary hover:underline"
-                            href={`/t/${tenantSlug}/compliance?page=${overview.page}&editar=${doc.id}`}
+                            href={`/t/${tenantSlug}/compliance?${searchQuery}page=${overview.page}&editar=${doc.id}`}
                           >
                             Editar
                           </Link>
@@ -424,7 +475,7 @@ export default async function CompliancePage({
                           tone={complianceSeverityTone[doc.criticality]}
                         />
                       </TableCell>
-                      <TableCell>{doc.blocksDispatch ? "Sí" : "No"}</TableCell>
+                      <TableCell>{doc.blocksDispatch && canBlockDispatch(doc.entityType) ? "Sí" : "No"}</TableCell>
                       {canVerify ? (
                         <TableCell>
                           {decisionsFor(doc).length ? (
@@ -457,15 +508,15 @@ export default async function CompliancePage({
               </DataTable>
             ) : (
               <EmptyState
-                description="Registre licencias, permisos, seguros e inspecciones para controlar sus vencimientos."
+                description={search ? "Revise lo escrito o quite la búsqueda." : "Registre licencias, permisos, seguros e inspecciones para controlar sus vencimientos."}
                 icon={<ShieldCheck />}
-                title="Sin documentos de cumplimiento"
+                title={search ? "Sin resultados" : "Sin documentos de cumplimiento"}
               />
             )}
           </div>
           <div className="mt-4">
             <Pagination
-              buildUrl={(target) => `/t/${tenantSlug}/compliance?page=${target}`}
+              buildUrl={(target) => `/t/${tenantSlug}/compliance?${searchQuery}page=${target}`}
               hasNext={overview.page < overview.pageCount}
               hasPrev={overview.page > 1}
               page={overview.page}
@@ -478,7 +529,7 @@ export default async function CompliancePage({
 
         <Card>
           <CardHeader
-            description="Excepciones aprobadas que permiten un despacho pese a un bloqueo. Requieren justificación, alcance y expiración."
+            description="Excepciones aprobadas que permiten un despacho pese a un bloqueo. Requieren justificación y alcance; sin fecha de vencimiento valen hasta que se revoquen."
             icon={<ShieldCheck />}
             title="Excepciones vigentes"
           />
@@ -487,7 +538,7 @@ export default async function CompliancePage({
               <DataTable caption="Excepciones aprobadas">
                 <TableHead>
                   <tr>
-                    <TableHeaderCell>Motivo (gate)</TableHeaderCell>
+                    <TableHeaderCell>Bloqueo</TableHeaderCell>
                     <TableHeaderCell>Alcance</TableHeaderCell>
                     <TableHeaderCell>Objetivo</TableHeaderCell>
                     <TableHeaderCell>Vence</TableHeaderCell>
@@ -504,7 +555,7 @@ export default async function CompliancePage({
                     <TableRow key={ex.id}>
                       <TableCell>{{ COMPLIANCE: "Cumplimiento", MAINTENANCE: "Mantenimiento" }[ex.gate]}</TableCell>
                       <TableCell>{ex.scope === "TRIP" ? "Viaje" : "Activo"}</TableCell>
-                      <TableCell className="font-mono text-xs">{ex.targetKey}</TableCell>
+                      <TableCell className="font-mono text-xs">{targets.labels.get(ex.targetKey) ?? ex.targetKey}</TableCell>
                       <TableCell numeric>{ex.expiresAt ? formatDateShort(ex.expiresAt) : "—"}</TableCell>
                       <TableCell>
                         <span className="line-clamp-2 text-sm">{ex.justification}</span>
@@ -545,21 +596,11 @@ export default async function CompliancePage({
                 action={approveComplianceExceptionAction.bind(null, tenantSlug)}
                 className="mt-3 grid gap-3 sm:grid-cols-2"
               >
-                <SelectField label="Gate" name="gate">
+                <SelectField label="Bloqueo" name="gate">
                   <option value="COMPLIANCE">Cumplimiento</option>
                   <option value="MAINTENANCE">Mantenimiento</option>
                 </SelectField>
-                <SelectField label="Alcance" name="scope">
-                  <option value="ASSET">Activo</option>
-                  <option value="TRIP">Viaje específico</option>
-                </SelectField>
-                <Field
-                  help="Alcance ASSET: use VEHICULO:CODIGO / EQUIPO:CODIGO / CONDUCTOR:CODIGO. Alcance TRIP: id del viaje."
-                  label="Objetivo"
-                  name="targetKey"
-                  placeholder="VEHICULO:VH-1"
-                  required
-                />
+                <ExceptionTargetFields assets={targets.assets} trips={targets.trips} />
                 <Field label="Vence" name="expiresAt" required={false} type="datetime-local" />
                 <div className="sm:col-span-2">
                   <TextArea label="Justificación" name="justification" required />

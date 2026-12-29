@@ -1,5 +1,14 @@
 # HANDOFF LATEST
 
+## 2026-12-29 — Plataforma completa (rama `feat/plataforma-completa`, en PR)
+
+- Antes de fusionar, con aprobación del dueño: respaldo de Neon, `pnpm db:precheck`, `pnpm db:deploy --status`, `pnpm db:deploy` (una migración, solo añade) y después fusionar.
+- Sin probar: en la nube, en un teléfono real (entrega sin señal y cámara) ni el correo saliente.
+- Entrega sin señal: «Mis viajes» debe estar abierta cuando se pierde la señal; envía solo con la aplicación abierta; la firma queda sin cifrar en el teléfono hasta enviarse; entrar como otra persona borra las fotos sin enviar.
+- Otros límites: cancelar un viaje deja abierto su contenedor; el reintento de una entrega fallida no se vuelve a revisar; las fotos de contenedor y carga peligrosa (máximo 12 por registro) no se borran y el cliente no las ve; si el mantenimiento diario deja de ejecutarse no se levanta ninguna alerta; corregir el correo de un propietario no borra lo que esa persona creó.
+- Sin decidir: cuentas por cobrar; si la ficha de un vehículo debe decir «Bloqueado» cuando mantenimiento lo frena (hoy dice «Disponible»); nombres para «Slug», «Feedback», «Tax ID», los plurales «(s)» y los códigos de Tipos de servicio.
+- Menores sin corregir: mensajes técnicos o en inglés en «Estado del sistema»; fecha en formato técnico en la alerta de respaldo; algunos nombres de demostración sin tilde; una segunda pestaña tarda en enterarse de una entrega enviada; el formulario de incidencia vacío crea una con los valores por defecto (sin confirmar si es intencional).
+
 ## 2026-12-28 — PR #65 fusionado y en Production (ADR-086)
 
 - Respaldo verificado de Neon, `pnpm db:precheck`, `pnpm db:deploy` (tres migraciones, «Tablas sin RLS: 0») y fusión

@@ -78,7 +78,7 @@ describe("followUpIncidentAction", () => {
 
 describe("updateIncidentDetailsAction", () => {
   const createdAt = new Date("2026-12-01T15:00:00Z");
-  const incident = { id: ID, status: "OPEN", priority: "MEDIUM", createdAt, dueAt: null, rootCause: null, correctiveAction: null };
+  const incident = { id: ID, status: "OPEN", category: "Retraso", priority: "MEDIUM" as const, createdAt, dueAt: null, rootCause: null, correctiveAction: null };
   const save = (fields: Record<string, string>) => updateIncidentDetailsAction("acme", idle, form({ incidentId: ID, ...fields }));
   beforeEach(() => db.incident.findFirst.mockResolvedValue(incident));
 
@@ -95,6 +95,22 @@ describe("updateIncidentDetailsAction", () => {
   it("si la fecha es la que ya salía de la prioridad, no la guarda", async () => {
     await save({ rootCause: "Llanta vieja", dueAt: "2026-12-04T10:00" });
     expect(db.incident.updateMany.mock.calls[0][0].data.dueAt).toBeNull();
+  });
+
+  it("corrige tipo y gravedad; la fecha límite que salía de la gravedad sigue calculándose", async () => {
+    await expect(save({ category: "Accidente", priority: "CRITICAL", dueAt: "2026-12-04T10:00" })).resolves.toMatchObject({ status: "success" });
+    expect(db.incident.updateMany.mock.calls[0][0].data).toMatchObject({ category: "Accidente", priority: "CRITICAL", dueAt: null });
+  });
+
+  it("un tipo fuera de la lista se rechaza", async () => {
+    await expect(save({ category: "Inventado" })).resolves.toMatchObject({ status: "error", fieldErrors: { category: expect.any(String) } });
+    expect(db.incident.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("resuelta: corregir la gravedad deja escrita la fecha límite que tenía", async () => {
+    db.incident.findFirst.mockResolvedValue({ ...incident, status: "RESOLVED" });
+    await save({ priority: "LOW" });
+    expect(db.incident.updateMany.mock.calls[0][0].data).toMatchObject({ priority: "LOW", dueAt: incidentDueAt(incident) });
   });
 
   it("rechaza una fecha límite anterior al reporte", async () => {

@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma";
 import type { NotificationChannel } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
+import { noticeOffice } from "@/lib/server/event-notices";
 import { logger } from "@/lib/server/logger";
 import { hasPlanFeature } from "@/lib/server/plan-features";
 import { trySendMail } from "@/lib/server/mail";
@@ -57,6 +58,11 @@ export async function sendLocalNotification(input: NotificationInput) {
         error instanceof Error ? error.message.slice(0, 200) : "persist failed",
     });
     return null;
+  }
+
+  // Los avisos a operaciones llegan además a la bandeja de cada persona de la oficina que se ocupa de ello.
+  if (input.channel === "PORTAL" && input.recipient === "operations") {
+    await noticeOffice({ tenantId: input.tenantId, subject: input.subject, body: input.body });
   }
 
   let failure: { code: string; message: string } | null = null;

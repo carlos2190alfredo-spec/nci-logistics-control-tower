@@ -5,7 +5,7 @@ import { ErrorCodes, errorMessages } from "@/lib/server/errors";
 import { logger } from "@/lib/server/logger";
 import { processOfflineBatch } from "@/lib/server/offline-sync";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { clientIpFrom, requireJsonContentType, verifyMutationOrigin } from "@/lib/server/http-security";
+import { clientIpFrom, readCappedBody, requireJsonContentType, verifyMutationOrigin } from "@/lib/server/http-security";
 import { parseOfflineSyncRequest, type OfflineSyncResponse } from "@/lib/offline/protocol";
 
 const MAX_BODY_BYTES = 512 * 1024;
@@ -45,8 +45,9 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
     );
   }
 
-  const bodyText = await request.text();
-  if (bodyText.length > MAX_BODY_BYTES) return errorResponse("INVALID_PAYLOAD", 413);
+  const capped = await readCappedBody(request, MAX_BODY_BYTES);
+  if (!capped) return errorResponse("INVALID_PAYLOAD", 413);
+  const bodyText = await capped.text();
 
   let body: unknown;
   try {

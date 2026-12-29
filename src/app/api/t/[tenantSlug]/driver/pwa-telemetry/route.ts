@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getApiTenantPermission } from "@/lib/server/api-tenant";
-import { verifyMutationOrigin, requireJsonContentType, clientIpFrom } from "@/lib/server/http-security";
+import { verifyMutationOrigin, requireJsonContentType, clientIpFrom, readCappedBody } from "@/lib/server/http-security";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { logger } from "@/lib/observability/logger";
 
@@ -58,8 +58,9 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
     return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } });
   }
 
-  const bodyText = await request.text();
-  if (bodyText.length > MAX_BODY) return NextResponse.json({ error: "PAYLOAD_TOO_LARGE" }, { status: 413 });
+  const capped = await readCappedBody(request, MAX_BODY);
+  if (!capped) return NextResponse.json({ error: "PAYLOAD_TOO_LARGE" }, { status: 413 });
+  const bodyText = await capped.text();
 
   let body: unknown;
   try {

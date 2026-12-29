@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { LogOut, Shield } from "lucide-react";
+import { Shield } from "lucide-react";
 import { LegalLinks } from "@/components/legal/legal-links";
-import { logoutAction } from "@/lib/server/actions";
+import { ShellLogout } from "@/components/offline/shell-logout";
 import { BrandMark } from "@/components/ui/brand";
 import { ConnectivityIndicator } from "@/components/shell/connectivity-indicator";
+import { NoticesLink } from "@/components/shell/notices-link";
 
 /**
  * Shell del conductor: móvil primero, sin sidebar, alto contraste,
@@ -44,6 +45,7 @@ export function DriverShell({
             <p className="truncate text-xs text-nav-muted">{user.name}</p>
           </div>
           <ConnectivityIndicator />
+          <NoticesLink className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-nav-border px-3 text-nav-foreground transition-colors hover:bg-nav-surface" />
           <Link
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-nav-border px-3 text-sm font-semibold text-nav-foreground transition-colors hover:bg-nav-surface"
             aria-label="Seguridad de la cuenta"
@@ -52,16 +54,12 @@ export function DriverShell({
           >
             <Shield aria-hidden className="size-4" />
           </Link>
+          {/* Sin ranura propia también se limpia el teléfono al salir (ADR-066, ADR-093). */}
           {logoutSlot ?? (
-            <form action={logoutAction}>
-              <button
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-nav-border px-3 text-sm font-semibold text-nav-foreground transition-colors hover:bg-nav-surface"
-                type="submit"
-              >
-                <LogOut aria-hidden className="size-4" />
-                Salir
-              </button>
-            </form>
+            <ShellLogout
+              buttonClassName="inline-flex min-h-11 items-center gap-2 rounded-lg border border-nav-border px-3 text-sm font-semibold text-nav-foreground transition-colors hover:bg-nav-surface"
+              sync={false}
+            />
           )}
         </div>
         {topNav ? <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 pb-3">{topNav}</div> : null}

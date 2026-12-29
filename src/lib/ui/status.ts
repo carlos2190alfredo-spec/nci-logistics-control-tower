@@ -208,6 +208,39 @@ export const fileStatusTone: Record<FileStatus, StatusTone> = {
   REJECTED: "danger",
 };
 
+/** El estado del conductor es texto libre en la base: uno que no se conozca se trata como inactivo. */
+export function driverStatusBadge(status: string): { label: string; tone: StatusTone } {
+  if (status === "AVAILABLE") return { label: "Disponible", tone: "success" };
+  if (status === "ON_TRIP") return { label: "En viaje", tone: "progress" };
+  if (status === "OFF_DUTY") return { label: "Fuera de servicio", tone: "neutral" };
+  return { label: "Inactivo", tone: "neutral" };
+}
+
+/** Alertas de operación: en pantalla no se muestran los códigos P0/P1/P2 ni los nombres internos de las tareas. */
+export const alertSeverityLabel: Record<string, string> = { P0: "Crítica", P1: "Alta", P2: "Media" };
+export const alertSeverityTone: Record<string, StatusTone> = { P0: "danger", P1: "warning", P2: "neutral" };
+
+const ALERT_SOURCE_LABELS: Record<string, string> = {
+  maintenance: "Mantenimiento",
+  health: "Salud del sistema",
+  backup: "Respaldos",
+  "mail:password-reset": "Correo",
+};
+
+export function alertSourceLabel(source: string): string {
+  return ALERT_SOURCE_LABELS[source] ?? source;
+}
+
+const JOB_LABELS: Record<string, string> = {
+  "maintenance.daily": "Mantenimiento diario",
+  "backup:scheduled": "Respaldo programado",
+  "backup:drill": "Prueba de restauración",
+};
+
+export function jobLabel(jobName: string): string {
+  return JOB_LABELS[jobName] ?? jobName;
+}
+
 export const subscriptionStatusLabel: Record<SubscriptionStatus, string> = {
   TRIAL: "Prueba",
   ACTIVE: "Activa",

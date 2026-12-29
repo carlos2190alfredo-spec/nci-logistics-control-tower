@@ -10,9 +10,38 @@ import { Card } from "@/components/ui/card";
 
 type SetupData = { secret: string; uri: string } | null;
 
+/**
+ * QR del autenticador, para el alta y para el teléfono nuevo. Es el único `dangerouslySetInnerHTML` permitido
+ * (`security:check`): el SVG lo genera la librería a partir de la dirección que devolvió el servidor.
+ */
+export function TotpQr({ uri }: { uri: string }) {
+  const [qrSvg, setQrSvg] = useState<string>("");
+
+  useEffect(() => {
+    let cancelled = false;
+    import("qrcode").then((QRCode) => {
+      QRCode.toString(uri, { type: "svg", margin: 2 }).then((svg) => {
+        if (!cancelled) setQrSvg(svg);
+      });
+    });
+    return () => { cancelled = true; };
+  }, [uri]);
+
+  return qrSvg ? (
+    <div
+      className="mx-auto w-48 rounded-xl border border-border bg-white p-3"
+      dangerouslySetInnerHTML={{ __html: qrSvg }}
+      data-testid="mfa-qr-code"
+    />
+  ) : (
+    <div className="mx-auto flex size-48 items-center justify-center rounded-xl border border-border bg-muted">
+      <p className="text-xs text-muted-foreground">Generando QR...</p>
+    </div>
+  );
+}
+
 export function MfaSetupFlow(_props: { userEmail: string }) {
   const [setupData, setSetupData] = useState<SetupData>(null);
-  const [qrSvg, setQrSvg] = useState<string>("");
   const [copied, setCopied] = useState(false);
   const [activateState, activateAction] = useActionState(activateMfaAction, null);
 
@@ -27,17 +56,6 @@ export function MfaSetupFlow(_props: { userEmail: string }) {
     });
     return () => { cancelled = true; };
   }, []);
-
-  useEffect(() => {
-    if (!setupData?.uri) return;
-    let cancelled = false;
-    import("qrcode").then((QRCode) => {
-      QRCode.toString(setupData.uri, { type: "svg", margin: 2 }).then((svg) => {
-        if (!cancelled) setQrSvg(svg);
-      });
-    });
-    return () => { cancelled = true; };
-  }, [setupData?.uri]);
 
   function handleCopySecret() {
     if (!setupData?.secret) return;
@@ -102,17 +120,7 @@ export function MfaSetupFlow(_props: { userEmail: string }) {
         </p>
       </div>
 
-      {qrSvg ? (
-        <div
-          className="mx-auto w-48 rounded-xl border border-border bg-white p-3"
-          dangerouslySetInnerHTML={{ __html: qrSvg }}
-          data-testid="mfa-qr-code"
-        />
-      ) : (
-        <div className="mx-auto flex size-48 items-center justify-center rounded-xl border border-border bg-muted">
-          <p className="text-xs text-muted-foreground">Generando QR...</p>
-        </div>
-      )}
+      <TotpQr uri={setupData.uri} />
 
       <div>
         <p className="text-sm font-medium text-foreground">¿No puede escanear? Ingrese este código manualmente:</p>

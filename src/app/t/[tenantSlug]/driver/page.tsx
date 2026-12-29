@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarClock, CircleAlert, MapPin, Truck, TriangleAlert } from "lucide-react";
 import { DriverShell } from "@/components/shell/driver-shell";
 import { OfflineProvider } from "@/components/offline/offline-provider";
-import { EvidenceForm } from "@/components/offline/evidence-form";
+import { DeliverySection } from "@/components/offline/delivery-section";
+import { PendingDeliveriesPanel } from "@/components/offline/pending-deliveries-panel";
 import { SyncStatus } from "@/components/offline/sync-status";
 import { PendingActionsPanel } from "@/components/offline/pending-actions-panel";
 import { OfflineTransitionButton } from "@/components/offline/offline-transition-button";
@@ -15,7 +16,13 @@ import { LiveLocationDevice } from "@/components/offline/live-location-device";
 import { LiveLocationSharing } from "@/components/offline/live-location-sharing";
 import { StopNavigationLinks, TripNavigationLinks } from "@/components/offline/trip-navigation-links";
 import { stopPlaces } from "@/lib/domain/navigation-links";
+import { RejectedEvidenceNotice } from "@/components/offline/rejected-evidence-notice";
+import { DriverCargoInfo } from "@/components/trips/driver-cargo-info";
 import { TripSiteInfo } from "@/components/trips/trip-site-info";
+import { driverContainers, driverViewHazmat } from "@/lib/domain/driver-cargo";
+import { isDepartureTransition } from "@/lib/hazmat/departure";
+import { departureProblems } from "@/lib/server/departure-problem";
+import { getTripCargo } from "@/lib/server/trip-cargo";
 import { tripSiteEntries } from "@/lib/domain/site-info";
 import { TRIP_STOP_TYPE_LABEL } from "@/lib/domain/trip-stops";
 import { hasActiveConsent } from "@/lib/domain/driver-position";
@@ -33,7 +40,7 @@ import {
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { EVIDENCE_SUBMITTABLE_STATUSES, nextStatuses } from "@/lib/domain/state-machine";
+import { nextStatuses } from "@/lib/domain/state-machine";
 import { isInRouteReassignEvent } from "@/lib/domain/reassign";
 import { isRescheduleEvent } from "@/lib/domain/reschedule";
 import { isCorrectionEvent } from "@/lib/domain/trip-correction";
@@ -41,8 +48,6 @@ import { tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
 export const metadata = { title: "Mis viajes" };
-
-const evidenceStatuses: readonly string[] = EVIDENCE_SUBMITTABLE_STATUSES;
 
 export default async function DriverPage({ params }: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await params;
@@ -67,6 +72,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
           <div className="anim-page grid gap-4">
             <SyncStatus />
             <PendingActionsPanel />
+            <PendingDeliveriesPanel />
             <PlanNotIncludedNotice title="App del conductor" />
           </div>
         </DriverShell>
@@ -101,6 +107,14 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
   });
 
   const enabledModules = await getEnabledModules(tenant.id);
+
+  // Contenedor y carga peligrosa de cada viaje; los viajes ya vienen limitados a la empresa y al conductor.
+  const tripCargo = await getTripCargo(tenant.id, trips.map((trip) => trip.id), { containers: enabledModules.includes("containers") });
+  // Por qué no puede salir cada viaje al que le toca salir (ADR-087).
+  const departureBlocked = await departureProblems(
+    tenant.id,
+    trips.filter((trip) => nextStatuses(trip.status, membership.role).some((next) => isDepartureTransition(trip.status, next))).map((trip) => trip.id),
+  );
 
   // Enlaces a Google Maps / Waze (ADR-057): los lugares del catálogo de ESTE tenant solo afinan el destino.
   const navigationOn = enabledModules.includes("navigation_links");
@@ -150,6 +164,9 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
             destination: trip.destination,
             scheduled: formatDate(trip.scheduledAt),
             unit: [trip.vehicle?.code ?? "Unidad pendiente", trip.equipment?.code].filter(Boolean).join(" · "),
+            containers: driverContainers(tripCargo.get(trip.id)?.containers ?? [], trip.serviceRequest?.cargoDetails),
+            hazmat: driverViewHazmat(tripCargo.get(trip.id)?.hazmat ?? []),
+            blocked: departureBlocked.has(trip.id),
           })),
         }
       : null;
@@ -180,6 +197,12 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
           <DriverViewSnapshot view={offlineView} />
           <SyncStatus />
           <PendingActionsPanel />
+          <PendingDeliveriesPanel />
+          <RejectedEvidenceNotice
+            trips={trips.flatMap((trip) =>
+              trip.proof?.status === "REJECTED" ? [{ id: trip.id, reference: trip.reference, reason: trip.proof.rejectionReason }] : [],
+            )}
+          />
           {live && liveOn && live.consentAccepted ? (
             <>
               <LiveLocationSharing hasActiveTrip={live.hasActiveTrip} paused={live.paused} tenantSlug={tenantSlug} />
@@ -200,13 +223,12 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
               const next = nextStatuses(trip.status, membership.role);
               const proofRejected = trip.proof?.status === "REJECTED";
               const proofWaiting = trip.proof?.status === "SUBMITTED" && trip.status === "EVIDENCE_SUBMITTED";
-              // Enviada y en revisión: el formulario se oculta. Si operaciones la rechaza, vuelve.
-              const showEvidence = evidenceStatuses.includes(trip.status) && !proofWaiting;
 
               return (
                 <Card
-                  className="anim-item p-4 sm:p-5"
+                  className="anim-item scroll-mt-20 p-4 sm:p-5"
                   data-testid={`driver-trip-card-${trip.id}`}
+                  id={`viaje-${trip.id}`}
                   key={trip.id}
                   style={{ "--stagger": index } as React.CSSProperties}
                 >
@@ -252,6 +274,18 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                     </section>
                   ) : null}
 
+                  <DriverCargoInfo
+                    containers={driverContainers(tripCargo.get(trip.id)?.containers ?? [], trip.serviceRequest?.cargoDetails)}
+                    hazmat={tripCargo.get(trip.id)?.hazmat ?? []}
+                    testId={`driver-cargo-${trip.id}`}
+                  />
+
+                  {departureBlocked.has(trip.id) ? (
+                    <Alert className="mt-3" title="Salida frenada" tone="danger">
+                      {departureBlocked.get(trip.id)}
+                    </Alert>
+                  ) : null}
+
                   <TripSiteInfo entries={tripSiteEntries(trip.serviceRequest, trip.stops)} testId={`driver-site-info-${trip.id}`} />
 
                   {navigationOn ? (
@@ -282,16 +316,19 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                     <OfflineIncidentFormClient requiresReview={membership.role === "DRIVER"} tripId={trip.id} tripReference={trip.reference} />
                   </Collapsible>
 
-                  {showEvidence ? (
-                    <EvidenceForm
-                      tenantSlug={tenantSlug}
-                      tripId={trip.id}
-                      ownerKey={ownerKey}
-                      proofRejected={proofRejected ?? false}
-                      rejectionReason={trip.proof?.rejectionReason}
-                      rejectedFileIds={trip.fileAttachments.map((file) => file.id)}
-                    />
-                  ) : null}
+                  {/* Enviada y en revisión: el formulario se oculta. Si operaciones la rechaza, vuelve. */}
+                  <DeliverySection
+                    ownerKey={ownerKey}
+                    proofRejected={proofRejected ?? false}
+                    proofWaiting={proofWaiting}
+                    rejectedFileIds={trip.fileAttachments.map((file) => file.id)}
+                    rejectionReason={trip.proof?.rejectionReason}
+                    renderedAt={renderedAt}
+                    role={membership.role}
+                    serverStatus={trip.status}
+                    tripId={trip.id}
+                    tripReference={trip.reference}
+                  />
 
                   {trip.events.length ? (
                     <details className="group mt-4">

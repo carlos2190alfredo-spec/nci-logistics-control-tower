@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ShieldCheck, Key, Smartphone, ArrowRight, AlertTriangle } from "lucide-react";
+import { AccountHeader } from "@/components/account-header";
 import { requireAuthenticatedUser, requiresMfaForRole } from "@/lib/server/auth";
 import { userHasMfaActive, getRemainingRecoveryCodes } from "@/lib/server/mfa";
 import { PasskeyManager } from "@/components/security/passkey-manager";
@@ -28,16 +29,26 @@ export default async function AccountSecurityPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       <div className="anim-page grid gap-6">
-        <header className="grid gap-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-faint-foreground">Cuenta</p>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
-            <ShieldCheck aria-hidden className="size-5 text-primary" />
-            Seguridad de la cuenta
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Administre la autenticación de dos factores y la seguridad de su cuenta.
-          </p>
-        </header>
+        <AccountHeader
+          description="Administre la autenticación de dos factores y la seguridad de su cuenta."
+          eyebrow="Cuenta"
+          icon={<ShieldCheck aria-hidden />}
+          title="Seguridad de la cuenta"
+        />
+
+        <Card className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-semibold text-foreground">Mi cuenta</p>
+            <p className="text-sm text-muted-foreground">Cambie su nombre o su correo de acceso.</p>
+          </div>
+          <Link
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            href="/account"
+          >
+            Ir a Mi cuenta
+            <ArrowRight aria-hidden className="size-4" />
+          </Link>
+        </Card>
 
         {mfaRequired && !hasMfa ? (
           <Card className="border-warning bg-warning-soft/30">

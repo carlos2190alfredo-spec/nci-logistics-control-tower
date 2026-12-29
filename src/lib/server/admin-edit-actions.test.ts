@@ -178,7 +178,7 @@ describe("anular un cargo de contenedor", () => {
   it("lo deja anulado, en cero y con el motivo, sin borrarlo", async () => {
     await expect(voidIt()).resolves.toMatchObject({ status: "success" });
     expect(db.containerCharge.updateMany).toHaveBeenCalledWith({
-      where: { id: ID, tenantId: "tenant-1", status: { notIn: ["CONCILIADO", "ANULADO"] } },
+      where: { id: ID, tenantId: "tenant-1", status: { notIn: ["CONCILIADO", "ANULADO", "DISPUTADO"] } },
       data: expect.objectContaining({ status: "ANULADO", actualAmount: "0", billable: false, notes: "Anulado: duplicado · patio" }),
     });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "container.charge.void" }), db);

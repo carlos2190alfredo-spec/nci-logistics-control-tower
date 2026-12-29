@@ -4,6 +4,7 @@ import { AlertTriangle, Ban, Clock, RefreshCcw, TriangleAlert } from "lucide-rea
 import { useOfflineContext } from "@/components/offline/offline-provider";
 import { useOnline } from "@/components/offline/use-online";
 import { discardCommand } from "@/lib/offline/queue";
+import { followsBlockedDeparture } from "@/lib/offline/queue-order";
 import type { LocalCommandRecord } from "@/lib/offline/db";
 import { tripStatusLabel } from "@/lib/ui/status";
 import type { TripStatus } from "@/generated/prisma";
@@ -21,7 +22,11 @@ const errorMessage: Record<string, string> = {
   SYNC_REJECTED: "La acción fue rechazada por el servidor.",
   RESOURCE_NOT_FOUND: "El viaje no existe o ya no le pertenece.",
   INVALID_PAYLOAD: "Algún dato no es válido (vacío o demasiado largo). Descártela y regístrela de nuevo.",
+  DEPARTURE_BLOCKED:
+    "No salió: algo frena la salida (un documento vencido o suspendido, una orden de taller o la carga peligrosa). Avise a operaciones y repita el paso cuando lo corrijan.",
 };
+
+const AFTER_BLOCKED_DEPARTURE = "No se aplicó: antes se frenó la salida del viaje.";
 
 function describe(record: LocalCommandRecord): string {
   const payload = (record.command as { payload: { actionType: string; nextStatus?: TripStatus } }).payload;
@@ -67,7 +72,9 @@ export function PendingActionsPanel({ className }: { className?: string }) {
                   <p className="font-medium">{describe(record)}</p>
                   {record.lastErrorCode ? (
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {errorMessage[record.lastErrorCode] ?? "Error temporal."}
+                      {followsBlockedDeparture(record, conflicts.concat(rejected))
+                        ? AFTER_BLOCKED_DEPARTURE
+                        : (errorMessage[record.lastErrorCode] ?? "Error temporal.")}
                     </p>
                   ) : null}
                   {record.nextRetryAt ? (

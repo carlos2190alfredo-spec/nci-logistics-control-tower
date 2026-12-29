@@ -1,5 +1,7 @@
 "use client";
 
+import type { DriverContainer, DriverViewHazmat } from "@/lib/domain/driver-cargo";
+
 /**
  * Copia mínima de los viajes del conductor para verlos al abrir la app sin señal (D9, ADR-071). Hay un solo hueco en
  * el teléfono: cada lectura con señal lo reemplaza entero. La lee `public/offline-driver.js`, que repite la clave y
@@ -16,6 +18,10 @@ export type DriverViewTrip = {
   destination: string;
   scheduled: string;
   unit: string;
+  containers: DriverContainer[];
+  hazmat: DriverViewHazmat[];
+  /** La salida está frenada por la carga peligrosa. */
+  blocked: boolean;
 };
 
 export type DriverViewInput = { userId: string; tenantId: string; tenantSlug: string; trips: DriverViewTrip[] };

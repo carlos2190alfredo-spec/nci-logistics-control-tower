@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { driverViewHazmat } from "@/lib/domain/driver-cargo";
+import { DELIVERY_DB_NAME, DELIVERY_STORE } from "./delivery-store";
 import { clearDriverViewUnlessOwner, DRIVER_VIEW_KEY, DRIVER_VIEW_TTL_MS, saveDriverView } from "./driver-view";
 
 const store = new Map<string, string>();
@@ -47,5 +49,29 @@ describe("copia de viajes sin señal (ADR-071)", () => {
 
   it("la pantalla sin señal lee la misma clave", () => {
     expect(readFileSync("public/offline-driver.js", "utf8")).toContain(`"${DRIVER_VIEW_KEY}"`);
+  });
+});
+
+describe("carga en la copia sin señal (ADR-093)", () => {
+  it("guarda ONU, clase y contactos con su etiqueta, y la pantalla sin señal los pinta", () => {
+    const [order] = driverViewHazmat([
+      {
+        reference: "HZ-1",
+        productName: "Diésel",
+        unNumber: "UN1202",
+        hazardClass: "CLASE_3_LIQUIDOS_INFLAMABLES",
+        emergencyContacts: "Bomberos 103",
+        authorizedRoute: null,
+        authorizedSchedule: null,
+      },
+    ]);
+    expect(order).toMatchObject({ product: "Diésel", unNumber: "UN1202", hazardClass: "Clase 3 · Líquidos inflamables", contacts: "Bomberos 103" });
+
+    const script = readFileSync("public/offline-driver.js", "utf8");
+    for (const field of ["trip.containers", "container.number", "container.seal", "container.booking", "order.unNumber", "order.hazardClass", "order.contacts"]) {
+      expect(script).toContain(field);
+    }
+    expect(script).toContain(`"${DELIVERY_DB_NAME}"`);
+    expect(script).toContain(`"${DELIVERY_STORE}"`);
   });
 });

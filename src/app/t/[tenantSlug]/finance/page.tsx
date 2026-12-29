@@ -231,7 +231,7 @@ export default async function FinancePage({
           </div>
         </Card>
 
-        <div className="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
+        <div className="grid gap-6 2xl:grid-cols-2 [&>*]:min-w-0">
           {[
             { title: "Por cliente", rows: byClient, head: "Cliente" },
             { title: "Por ruta", rows: byRoute, head: "Ruta" },
@@ -273,7 +273,7 @@ export default async function FinancePage({
             { title: "Por equipo", rows: byVehicle, head: "Vehículo", testId: "profit-vehicle" },
             { title: "Por remolque o chasis", rows: byEquipment, head: "Equipo", testId: "profit-equipment" },
           ].map((group) => (
-            <Card className="xl:col-span-2" key={group.title}>
+            <Card className="2xl:col-span-2" key={group.title}>
               <CardHeader description="Margen de los viajes menos el mantenimiento completado. Los totales de arriba y las demás tablas no lo descuentan." icon={<DollarSign />} title={group.title} />
               <div className="mt-4 overflow-x-auto" data-testid={group.testId}>
                 {group.rows.length ? (

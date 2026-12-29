@@ -5,6 +5,7 @@ import { logger } from "@/lib/server/logger";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import {
   clientIpFrom,
+  readCappedBody,
   requireJsonContentType,
   verifyMutationOrigin,
 } from "@/lib/server/http-security";
@@ -61,8 +62,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const bodyText = await request.text();
-  if (bodyText.length > MAX_BODY_BYTES) return errorResponse("INVALID_PAYLOAD", 413);
+  const capped = await readCappedBody(request, MAX_BODY_BYTES);
+  if (!capped) return errorResponse("INVALID_PAYLOAD", 413);
+  const bodyText = await capped.text();
 
   let body: unknown;
   try {

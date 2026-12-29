@@ -26,7 +26,14 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { getApiSessionUser, requireTenantPermission, resolveTenantAccess } from "./auth";
+import {
+  getApiSessionUser,
+  requireCustomerMembership,
+  requireTenantAccess,
+  requireTenantMembership,
+  requireTenantPermission,
+  resolveTenantAccess,
+} from "./auth";
 
 const TENANT = { id: "tenant-1", slug: "acme", status: "ACTIVE" };
 
@@ -138,5 +145,42 @@ describe("getApiSessionUser", () => {
     expect(await getApiSessionUser()).toBeNull();
     mockSession("MFA_VERIFIED");
     expect(await getApiSessionUser()).toMatchObject({ id: "user-1" });
+  });
+});
+
+describe("empresa suspendida o inexistente: no se revela cuáles existen", () => {
+  const linkedTo = (team: boolean, portal: boolean) => {
+    db.tenantMembership.findFirst.mockResolvedValue(team ? { id: "m-1" } : null);
+    db.customerMembership.findFirst.mockResolvedValue(portal ? { id: "c-1" } : null);
+  };
+  const guards = [
+    () => requireTenantMembership("acme"),
+    () => requireTenantAccess("acme"),
+    () => requireCustomerMembership("acme"),
+    () => requireTenantPermission("acme", "tenant.activity.view"),
+  ];
+
+  it("quien es de la empresa va a /inicio; cualquier otro a /login, exista o no", async () => {
+    mockSession("MFA_VERIFIED");
+    for (const tenant of [{ ...TENANT, status: "SUSPENDED" }, null]) {
+      db.tenant.findUnique.mockResolvedValue(tenant);
+      for (const guard of guards) {
+        linkedTo(false, false);
+        await expect(guard()).rejects.toThrow("REDIRECT:/login");
+      }
+    }
+    db.tenant.findUnique.mockResolvedValue({ ...TENANT, status: "SUSPENDED" });
+    for (const [team, portal] of [[true, false], [false, true]] as const) {
+      for (const guard of guards) {
+        linkedTo(team, portal);
+        await expect(guard()).rejects.toThrow("REDIRECT:/inicio");
+      }
+    }
+  });
+
+  it("en una empresa activa, a quien no es de ella el portal le responde igual", async () => {
+    mockSession("MFA_VERIFIED");
+    linkedTo(false, false);
+    await expect(requireCustomerMembership("acme")).rejects.toThrow("REDIRECT:/login");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCalendarDate, formatDate, formatDateShort, formatDay, formatTime } from "./utils";
+import { formatCalendarDate, formatDate, formatDateShort, formatDay, formatTime, sentence } from "./utils";
 
 // 2026-11-13 09:18 UTC = 04:18 en Panamá (UTC−5, sin horario de verano).
 const instant = new Date("2026-11-13T09:18:00Z");
@@ -26,5 +26,12 @@ describe("formato de fechas de la interfaz", () => {
     expect(formatDateShort(null)).toBe("Sin fecha");
     expect(formatCalendarDate(null)).toBe("Sin fecha");
     expect(formatTime(null)).toBe("");
+  });
+});
+
+describe("sentence", () => {
+  it("no duplica el punto cuando el texto termina en una hora", () => {
+    expect(sentence(`Fecha programada: ${formatDate(instant)}`)).not.toContain("..");
+    expect(sentence("Fecha programada: 13 nov 2026")).toBe("Fecha programada: 13 nov 2026.");
   });
 });

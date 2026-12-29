@@ -54,6 +54,19 @@ describe("csv serializer", () => {
     expect(csv).toContain("'@cmd");
   });
 
+  it("neutraliza también lo que sigue a ; o tabulación, donde Excel en español abre otra celda", () => {
+    const csv = toCsv([{ name: "Calle 1;=HYPERLINK(1)", qty: 1, note: 'x\t@cmd; "+1,2";\n-3', when: new Date(0) }], cols);
+    expect(csv).toContain("Calle 1;'=HYPERLINK(1)");
+    expect(csv).toContain("x\t'@cmd; \"\"'+1,2\"\";\n'-3");
+    // Ninguna celda, partiendo también por ; y tabulación, empieza como fórmula.
+    for (const cell of csv.slice(BOM.length).split(/[,;\t\r\n]/)) expect(cell.replace(/^[" ]+/, "")).not.toMatch(/^[=+\-@]/);
+  });
+
+  it("no toca un ; o un guion que no abren fórmula", () => {
+    const csv = toCsv([{ name: "Norte; Sur - 2", qty: 1, note: "a-b;c", when: new Date(0) }], cols);
+    expect(csv).toContain("Norte; Sur - 2,1,a-b;c,");
+  });
+
   it("maneja salto de linea dentro de un campo", () => {
     const csv = toCsv([{ name: "linea1\nlinea2", qty: 1, note: null, when: new Date(0) }], cols);
     expect(csv).toContain('"linea1\nlinea2"');

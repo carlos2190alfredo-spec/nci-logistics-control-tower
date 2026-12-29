@@ -30,17 +30,13 @@ import {
   deleteAvailabilityExceptionAction,
 } from "@/lib/server/driver-schedule-actions";
 import { Collapsible } from "@/components/ui/collapsible";
+import { driverStatusBadge } from "@/lib/ui/status";
 import { DAY_LABELS, WEEK_DAYS } from "@/lib/drivers/schedule";
+import { AVAILABILITY_TYPE_LABELS } from "@/lib/drivers/availability";
+import { tenantDayBounds } from "@/lib/datetime";
+import { formatEventDay } from "@/lib/utils";
 
 export const metadata = { title: "Horario del conductor" };
-
-const EXCEPTION_TYPE_LABELS: Record<string, string> = {
-  DAY_OFF: "Día libre",
-  VACATION: "Vacaciones",
-  SICK_LEAVE: "Incapacidad",
-  EXTRA_SHIFT: "Turno extra",
-  CUSTOM_UNAVAILABLE: "No disponible",
-};
 
 export default async function DriverSchedulePage({
   params,
@@ -66,14 +62,17 @@ export default async function DriverSchedulePage({
   const exceptions = await db.driverAvailabilityException.findMany({
     where: { tenantId: tenant.id, driverId: driver.id },
     orderBy: { date: "desc" },
-    take: 20,
+    take: 100,
   });
 
+  // «Hoy» es el día de la empresa, no el del servidor.
+  const today = tenantDayBounds(new Date());
   const todayTrips = await db.trip.count({
     where: {
       tenantId: tenant.id,
       driverId: driver.id,
       status: { notIn: ["CANCELLED", "CLOSED"] },
+      scheduledAt: { gte: today?.start, lt: today?.end },
     },
   });
 
@@ -91,13 +90,8 @@ export default async function DriverSchedulePage({
             { label: driver.name },
             { label: "Horario" },
           ]}
-          description={`Gestiona el horario laboral y las excepciones de disponibilidad de ${driver.name}.`}
-          meta={
-            <StatusBadge
-              label={driver.status === "AVAILABLE" ? "Disponible" : driver.status}
-              tone={driver.status === "AVAILABLE" ? "success" : "warning"}
-            />
-          }
+          description={`Horario laboral y excepciones de disponibilidad de ${driver.name}.`}
+          meta={<StatusBadge {...driverStatusBadge(driver.status)} />}
           title={`Horario — ${driver.name}`}
         />
 
@@ -118,7 +112,7 @@ export default async function DriverSchedulePage({
 
         <Card>
           <CardHeader
-            description="Define los días y horarios laborales del conductor."
+            description={schedules.length ? "Días y horas en que trabaja el conductor." : "Todavía no hay horario guardado: lo que ve es una propuesta hasta que la guarde."}
             icon={<Clock />}
             title="Horario semanal"
           />
@@ -188,7 +182,7 @@ export default async function DriverSchedulePage({
 
         <Card>
           <CardHeader
-            description="Registra días libres, vacaciones, incapacidades o turnos extra."
+            description="Días libres, vacaciones, incapacidades o turnos extra."
             icon={<Calendar />}
             title="Excepciones de disponibilidad"
           />
@@ -196,7 +190,8 @@ export default async function DriverSchedulePage({
           <Collapsible icon={<Plus />} summary="Agregar excepción">
             <ServerForm action={addAvailabilityExceptionAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2">
               <input name="driverId" type="hidden" value={driver.id} />
-              <Field label="Fecha" name="date" type="date" />
+              <Field label="Desde" name="date" type="date" />
+              <Field help="Déjela vacía si es un solo día." label="Hasta" name="dateTo" required={false} type="date" />
               <SelectField label="Tipo" name="type">
                 <option value="DAY_OFF">Día libre</option>
                 <option value="VACATION">Vacaciones</option>
@@ -231,11 +226,11 @@ export default async function DriverSchedulePage({
                   {exceptions.map((exc) => (
                     <TableRow key={exc.id}>
                       <TableCell className="tabular-nums">
-                        {exc.date.toISOString().slice(0, 10)}
+                        {formatEventDay(exc.date)}
                       </TableCell>
                       <TableCell>
                         <StatusBadge
-                          label={EXCEPTION_TYPE_LABELS[exc.type] ?? exc.type}
+                          label={AVAILABILITY_TYPE_LABELS[exc.type] ?? exc.type}
                           tone={exc.type === "EXTRA_SHIFT" ? "success" : "warning"}
                         />
                       </TableCell>

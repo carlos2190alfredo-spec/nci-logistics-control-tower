@@ -10,13 +10,14 @@
 import { readEmailPrefs, type EmailPrefs } from "@/lib/domain/party-mail";
 import { sendLocalNotification } from "@/lib/providers/notifications";
 import { getDb } from "@/lib/server/db";
+import { noticeCustomerAboutRequest, noticeCustomerAboutTrip, noticeDriverAboutTrip } from "@/lib/server/event-notices";
 import { partyNoticeEmail } from "@/lib/server/email-templates";
 import { logger } from "@/lib/server/logger";
-import { formatDate } from "@/lib/utils";
+import { formatDate, sentence } from "@/lib/utils";
 
 export type CustomerTripEvent = "confirmed" | "rescheduled" | "cancelled" | "delivered";
 export type CustomerRequestEvent = "rejected" | "info_requested";
-export type DriverTripEvent = "assigned" | "rescheduled" | "removed" | "cancelled";
+export type DriverTripEvent = "assigned" | "rescheduled" | "removed" | "cancelled" | "evidence_rejected";
 
 type Notice = { headline: string; paragraphs: string[] };
 type TripFacts = { reference: string; origin: string; destination: string; scheduledAt: Date };
@@ -26,11 +27,11 @@ const route = (trip: TripFacts) => `${trip.origin} → ${trip.destination}`;
 const CUSTOMER_TRIP: Record<CustomerTripEvent, (trip: TripFacts) => Notice> = {
   confirmed: (trip) => ({
     headline: `Servicio confirmado ${trip.reference}`,
-    paragraphs: [`Su solicitud fue confirmada: ${route(trip)}.`, `Fecha programada: ${formatDate(trip.scheduledAt)}.`],
+    paragraphs: [`Su solicitud fue confirmada: ${route(trip)}.`, sentence(`Fecha programada: ${formatDate(trip.scheduledAt)}`)],
   }),
   rescheduled: (trip) => ({
     headline: `${trip.reference}: servicio reprogramado`,
-    paragraphs: [`Su servicio ${route(trip)} fue reprogramado para el ${formatDate(trip.scheduledAt)}.`],
+    paragraphs: [sentence(`Su servicio ${route(trip)} fue reprogramado para el ${formatDate(trip.scheduledAt)}`)],
   }),
   cancelled: (trip) => ({
     headline: `${trip.reference}: servicio cancelado`,
@@ -50,13 +51,13 @@ const DRIVER_TRIP: Record<DriverTripEvent, (trip: TripFacts) => Notice> = {
     headline: `Viaje asignado ${trip.reference}`,
     paragraphs: [
       `Se le asignó el viaje ${route(trip)}.`,
-      `Fecha programada: ${formatDate(trip.scheduledAt)}.`,
+      sentence(`Fecha programada: ${formatDate(trip.scheduledAt)}`),
       "Revise los detalles en la aplicación del conductor.",
     ],
   }),
   rescheduled: (trip) => ({
     headline: `${trip.reference}: viaje reprogramado`,
-    paragraphs: [`El viaje ${route(trip)} se reprogramó para el ${formatDate(trip.scheduledAt)}.`],
+    paragraphs: [sentence(`El viaje ${route(trip)} se reprogramó para el ${formatDate(trip.scheduledAt)}`)],
   }),
   removed: (trip) => ({
     headline: `${trip.reference}: ya no tiene este viaje`,
@@ -65,6 +66,14 @@ const DRIVER_TRIP: Record<DriverTripEvent, (trip: TripFacts) => Notice> = {
   cancelled: (trip) => ({
     headline: `${trip.reference}: viaje cancelado`,
     paragraphs: [`El viaje ${route(trip)} fue cancelado. Consulte con operaciones antes de continuar.`],
+  }),
+  // El motivo no viaja por correo: puede nombrar personas; se lee en la aplicación.
+  evidence_rejected: (trip) => ({
+    headline: `${trip.reference}: evidencia rechazada`,
+    paragraphs: [
+      `Operaciones rechazó la evidencia de entrega del viaje ${route(trip)}.`,
+      "Abra la aplicación del conductor para ver el motivo y capturarla de nuevo.",
+    ],
   }),
 };
 
@@ -147,6 +156,8 @@ const NO_CUSTOMER_ADDRESS = "El cliente no tiene correo de contacto ni un usuari
 
 export async function mailCustomerAboutTrip(input: { tenantId: string; tripId: string; event: CustomerTripEvent }) {
   const { tenantId, tripId, event } = input;
+  // El aviso dentro de la plataforma no depende del interruptor del correo (aquí y en las dos funciones siguientes).
+  await noticeCustomerAboutTrip(input);
   await safely(tenantId, "emailCustomers", async () => {
     const trip = await getDb().trip.findFirst({ where: { id: tripId, tenantId }, select: TRIP_SELECT });
     if (!trip) return;
@@ -170,6 +181,7 @@ export async function mailCustomerAboutRequest(input: {
   reason: string;
 }) {
   const { tenantId, requestId, event, reason } = input;
+  await noticeCustomerAboutRequest(input);
   await safely(tenantId, "emailCustomers", async () => {
     const request = await getDb().serviceRequest.findFirst({
       where: { id: requestId, tenantId },
@@ -197,6 +209,7 @@ export async function mailCustomerAboutRequest(input: {
 /** Sin `driverId` se avisa al conductor que tiene el viaje. Solo a un usuario activo y con acceso a esta empresa. */
 export async function mailDriverAboutTrip(input: { tenantId: string; tripId: string; driverId?: string; event: DriverTripEvent }) {
   const { tenantId, tripId, event } = input;
+  await noticeDriverAboutTrip(input);
   await safely(tenantId, "emailDrivers", async () => {
     const db = getDb();
     const trip = await db.trip.findFirst({ where: { id: tripId, tenantId }, select: TRIP_SELECT });

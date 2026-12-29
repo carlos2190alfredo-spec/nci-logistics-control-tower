@@ -24,6 +24,10 @@ export function chargeEntry(type: ContainerChargeType, side: ChargeSide): { kind
   return side === "COBRO" ? { kind: "INGRESO", category: income } : { kind: "COSTO", category: cost };
 }
 
+/** El motivo de una disputa y cómo se resolvió se anotan al inicio de las observaciones, con estos prefijos. */
+export const DISPUTED_CHARGE_PREFIX = "En disputa: ";
+export const RESOLVED_DISPUTE_PREFIX = "Disputa resuelta: ";
+
 /** El motivo de la anulación se guarda al inicio de las observaciones, con este prefijo. */
 export const VOIDED_CHARGE_PREFIX = "Anulado: ";
 

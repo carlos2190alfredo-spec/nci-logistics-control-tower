@@ -60,7 +60,7 @@ describe("evaluateTenantAccess (AT-04)", () => {
     });
     expect(tenantAccessRedirect("CUSTOMER_ONLY", "acme", null)).toBe("/t/acme/portal");
     expect(tenantAccessRedirect("NO_MEMBERSHIP", "acme", null)).toBe("/login");
-    expect(tenantAccessRedirect("TENANT_INACTIVE", "acme", null)).toBe("/login");
+    expect(tenantAccessRedirect("TENANT_INACTIVE", "acme", null)).toBe("/inicio");
   });
 
   it("requires verified MFA for owner and admin, and for none of the other previous roles", () => {

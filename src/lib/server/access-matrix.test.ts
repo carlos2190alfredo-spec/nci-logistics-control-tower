@@ -32,10 +32,13 @@ vi.mock("@/lib/server/auth", async () => {
   return {
     // Cualquier miembro de la empresa (o usuario de su portal, que no tiene rol del equipo).
     requireTenantAccess: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
+    requireTenantPerson: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
     requirePlatformRole: (roles: string[]) => guard(roles),
     requireTenantRole: (_slug: string, roles: string[]) => guard(roles),
     requireTenantPermission: (_slug: string, permission: Parameters<typeof getRolesForPermission>[0]) =>
       guard(getRolesForPermission(permission)),
+    // Portal del cliente: ningún rol del equipo; solo la membresía de una cuenta de cliente.
+    requireCustomerMembership: () => guard([]),
   };
 });
 
@@ -48,6 +51,8 @@ vi.mock("@/lib/server/api-tenant", async () => {
     return Promise.reject(new Error("GUARD"));
   };
   return {
+    // Cualquier persona vinculada a la empresa, como `requireTenantAccess`.
+    getApiTenantUser: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
     getApiTenantAccess: (_slug: string, roles: string[]) => guard(roles),
     getApiTenantPermission: (_slug: string, permission: Parameters<typeof getRolesForPermission>[0]) =>
       guard(getRolesForPermission(permission)),
@@ -140,6 +145,7 @@ const PAGES: Entry[] = [
   ["/settings", "OA", page(() => import("@/app/t/[tenantSlug]/settings/page"))],
   ["/trips", "OAMDS", page(() => import("@/app/t/[tenantSlug]/trips/page"))],
   ["/trips/new", "OMD", page(() => import("@/app/t/[tenantSlug]/trips/new/page"))],
+  ["/trips/[id]", "OAMDS", page(() => import("@/app/t/[tenantSlug]/trips/[tripId]/page"), { tripId: ID })],
   ["/admin", "OA", page(() => import("@/app/t/[tenantSlug]/admin/page"))],
   ["/admin/activity", "OA", page(() => import("@/app/t/[tenantSlug]/admin/activity/page"))],
   ["/admin/drivers", "OAM", page(() => import("@/app/t/[tenantSlug]/admin/drivers/page"))],
@@ -158,18 +164,23 @@ const PAGES: Entry[] = [
   ["/admin/users", "OA", page(() => import("@/app/t/[tenantSlug]/admin/users/page"))],
   ["/admin/users/new", "OA", page(() => import("@/app/t/[tenantSlug]/admin/users/new/page"))],
   ["/admin/users/[id]/edit", "OA", page(() => import("@/app/t/[tenantSlug]/admin/users/[membershipId]/edit/page"), { membershipId: ID })],
+  ["/notices", "OAMDSR", page(() => import("@/app/t/[tenantSlug]/notices/page"))],
 ];
 
 const APIS: Entry[] = [
+  ["notices/unread", "OAMDSR", request(() => import("@/app/api/t/[tenantSlug]/notices/unread/route"), "GET")],
   ["search", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/search/route"), "GET")],
   ["export/trips", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/export/[kind]/route"), "GET", { kind: "trips" })],
   ["compliance/report.pdf", "OAMS", request(() => import("@/app/api/t/[tenantSlug]/compliance/report.pdf/route"), "GET")],
   ["compliance/[id]/photo", "OAMS", request(() => import("@/app/api/t/[tenantSlug]/compliance/[documentId]/photo/route"), "GET", { documentId: ID })],
+  ["containers/[id]/photos/[fileId]", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/containers/[containerId]/photos/[fileId]/route"), "GET", { containerId: ID, fileId: ID })],
+  ["hazmat/[id]/photos/[fileId]", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/hazmat/[shipmentId]/photos/[fileId]/route"), "GET", { shipmentId: ID, fileId: ID })],
   ["finance/report.pdf", "OA", request(() => import("@/app/api/t/[tenantSlug]/finance/report.pdf/route"), "GET")],
   ["evidence/[id]", "OAM", request(() => import("@/app/api/t/[tenantSlug]/evidence/[documentId]/route"), "GET", { documentId: ID })],
   ["driver/attachment POST", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/attachment/route"), "POST")],
   ["driver/attachment GET", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/attachment/route"), "GET")],
   ["driver/sync", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/sync/route"), "POST")],
+  ["driver/delivery", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/delivery/route"), "POST")],
   ["driver/live-location", "R", request(() => import("@/app/api/t/[tenantSlug]/driver/live-location/route"), "POST")],
   ["driver/pwa-telemetry", "R", request(() => import("@/app/api/t/[tenantSlug]/driver/pwa-telemetry/route"), "POST")],
   ["branding/logo", "OAMDSR", request(() => import("@/app/api/t/[tenantSlug]/branding/logo/route"), "GET")],
@@ -235,6 +246,7 @@ const ACTIONS: Entry[] = [
   ["getCopilotStatusAction", "OAM", load(copilot, "getCopilotStatusAction", "acme")],
   ["changeFeedbackStatusAction", "OAM", formed(feedback, "changeFeedbackStatusAction")],
   ["addFeedbackCommentAction", "OAM", formed(feedback, "addFeedbackCommentAction")],
+  ["submitFeedbackAction", "OAM", bound(feedback, "submitFeedbackAction")],
   ["saveRateCardAction", "OA", bound(billing, "saveRateCardAction")],
   ["setRateCardActiveAction", "OA", load(billing, "setRateCardActiveAction", "acme", ID, false)],
   ["markTripBilledAction", "OA", load(billing, "markTripBilledAction", "acme", ID, IDLE, form())],
@@ -287,6 +299,11 @@ const ACTIONS: Entry[] = [
   ["transitionMaintenanceOrderAction", "OAM", bound(maintenance, "transitionMaintenanceOrderAction")],
   ["recordOdometerAction", "OAM", bound(maintenance, "recordOdometerAction")],
   ["fixMaintenanceOrderCodeAction", "OAM", bound(maintenance, "fixMaintenanceOrderCodeAction")],
+  ["correctMaintenanceCostAction", "OAM", bound(maintenance, "correctMaintenanceCostAction")],
+  ["openNoticeAction", "OAMDSR", bound(() => import("@/lib/server/notice-actions"), "openNoticeAction")],
+  ["markAllNoticesReadAction", "OAMDSR", bound(() => import("@/lib/server/notice-actions"), "markAllNoticesReadAction")],
+  ["uploadContainerPhotoAction", "OAMD", bound(() => import("@/lib/server/record-photo-actions"), "uploadContainerPhotoAction")],
+  ["uploadHazmatPhotoAction", "OAMS", bound(() => import("@/lib/server/record-photo-actions"), "uploadHazmatPhotoAction")],
   ["saveIntegrationConfigAction", "O", formed(integrations, "saveIntegrationConfigAction")],
   ["toggleIntegrationAction", "O", formed(integrations, "toggleIntegrationAction")],
   ["testIntegrationAction", "O", load(integrations, "testIntegrationAction", form())],
@@ -296,6 +313,8 @@ const ACTIONS: Entry[] = [
   ["createTenantUserAction", "OA", bound(users, "createTenantUserAction")],
   ["updateTenantUserAction", "OA", bound(users, "updateTenantUserAction")],
   ["toggleMembershipAction", "OA", formed(users, "toggleMembershipAction")],
+  ["resetTeamMemberMfaAction", "OA", bound(() => import("@/lib/server/mfa-reset-actions"), "resetTeamMemberMfaAction")],
+  ["resetPortalUserMfaAction", "OA", bound(() => import("@/lib/server/mfa-reset-actions"), "resetPortalUserMfaAction")],
   ["createDriverAction", "OAM", load(users, "createDriverAction", "acme", form())],
   ["updateDriverAction", "OAM", load(users, "updateDriverAction", "acme", ID, form())],
   ["linkDriverUserAction", "OAM", load(() => import("@/lib/server/driver-link-actions"), "linkDriverUserAction", "acme", ID, form())],
@@ -305,9 +324,13 @@ const ACTIONS: Entry[] = [
   ["setTenantModuleAction", "OA", load(() => import("@/lib/server/module-actions"), "setTenantModuleAction", "acme", "finance", true)],
   ["updateSupportMailAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateSupportMailAction")],
   ["updateEmailPrefsAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateEmailPrefsAction")],
+  ["updateExpiryRemindersAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateExpiryRemindersAction")],
   // Administración y módulos.
   ["resendInvitation", "OA", load(invitations, "resendInvitation", "acme", ID)],
   ["updateBrandingAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateBrandingAction")],
+  ["updateCompanyDataAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateCompanyDataAction")],
+  ["disputeContainerChargeAction", "OAMD", bound(containers, "disputeContainerChargeAction")],
+  ["resolveContainerChargeDisputeAction", "OAMD", bound(containers, "resolveContainerChargeDisputeAction")],
   ["uploadTenantLogoAction", "OA", bound(() => import("@/lib/server/settings-actions"), "uploadTenantLogoAction")],
   ["removeTenantLogoAction", "OA", bound(() => import("@/lib/server/settings-actions"), "removeTenantLogoAction")],
   ["updateContainerAction", "OAMD", bound(containers, "updateContainerAction")],
@@ -323,6 +346,11 @@ const ACTIONS: Entry[] = [
   ["resumeLiveSharingAction", "R", bound(live, "resumeLiveSharingAction")],
   ["createDeviceCodeAction", "R", bound(live, "createDeviceCodeAction")],
   ["removeDeviceCodeAction", "R", bound(live, "removeDeviceCodeAction")],
+  // Portal del cliente: nadie del equipo de la empresa.
+  ["updateDraftRequestAction", "", load(trips, "updateDraftRequestAction", "acme", ID, IDLE, form())],
+  ["createPortalContactAction", "", bound(() => import("@/lib/server/portal-contact-actions"), "createPortalContactAction")],
+  ["updatePortalContactAction", "", load(() => import("@/lib/server/portal-contact-actions"), "updatePortalContactAction", "acme", ID, IDLE, form())],
+  ["deletePortalContactAction", "", load(() => import("@/lib/server/portal-contact-actions"), "deletePortalContactAction", "acme", ID, IDLE, form())],
 ];
 
 beforeEach(() => {
@@ -361,8 +389,8 @@ describe("roles por área: qué acciones aceptan", () => {
     ["AUDITOR", []],
     ["FINANCE", [
       "addContainerChargeAction", "addFinancialEntryAction", "annulBillingMarkAction", "closeContainerChargeAction",
-      "markTripBilledAction", "saveRateCardAction", "setRateCardActiveAction", "transferContainerChargeAction",
-      "voidContainerChargeAction", "voidFinancialEntryAction",
+      "disputeContainerChargeAction", "markTripBilledAction", "resolveContainerChargeDisputeAction", "saveRateCardAction",
+      "setRateCardActiveAction", "transferContainerChargeAction", "voidContainerChargeAction", "voidFinancialEntryAction",
     ]],
     ["COMPLIANCE", [
       "createComplianceDocumentAction",
@@ -377,10 +405,11 @@ describe("roles por área: qué acciones aceptan", () => {
       "updateComplianceRuleAction",
       "updateHazmatShipmentAction",
       "uploadCompliancePhotoAction",
+      "uploadHazmatPhotoAction",
       "verifyComplianceDocumentAction",
     ]],
     ["MAINTENANCE", [
-      "createEquipmentAction", "createMaintenanceOrderAction", "createVehicleAction", "fixMaintenanceOrderCodeAction",
+      "correctMaintenanceCostAction", "createEquipmentAction", "createMaintenanceOrderAction", "createVehicleAction", "fixMaintenanceOrderCodeAction",
       "recordOdometerAction", "setAssetActiveAction", "transitionMaintenanceOrderAction", "updateEquipmentAction",
       "updateMaintenanceOrderAction", "updateVehicleAction",
     ]],
@@ -407,6 +436,28 @@ describe("plataforma", () => {
     expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN"]]);
   }, 30_000);
 
+  it.each([
+    ["resetMfaByPlatformAction", () => import("@/lib/server/mfa-reset-actions")],
+    ["changeOwnerEmailAction", () => import("@/lib/server/owner-access-actions")],
+    ["resendOwnerAccessAction", () => import("@/lib/server/owner-access-actions")],
+  ] as const)("%s: solo el super administrador", async (name, loader) => {
+    const run = formed(loader, name);
+    await expect(run()).rejects.toThrow("GUARD");
+    expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN"]]);
+  }, 30_000);
+
+  it("la prioridad de un comentario: solo el equipo de la plataforma", async () => {
+    const run = formed(() => import("@/lib/server/feedback-actions"), "changeFeedbackPriorityAction");
+    await expect(run()).rejects.toThrow("GUARD");
+    expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]]);
+  }, 30_000);
+
+  it.each(["acknowledgeAlertAction", "closeAlertAction"])("%s: solo el equipo de la plataforma", async (name) => {
+    const run = formed(() => import("@/lib/server/alert-actions"), name);
+    await expect(run()).rejects.toThrow("GUARD");
+    expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]]);
+  }, 30_000);
+
   it("publicar textos legales: solo el super administrador", async () => {
     const run = formed(() => import("@/lib/server/legal-actions"), "publishLegalDocumentAction");
     await expect(run()).rejects.toThrow("GUARD");
@@ -415,7 +466,7 @@ describe("plataforma", () => {
 });
 
 describe("exportaciones de dinero", () => {
-  it.each(["finance", "billing"])("%s: además de entrar, hay que poder ver finanzas", async (kind) => {
+  it.each(["finance", "billing", "billed"])("%s: además de entrar, hay que poder ver finanzas", async (kind) => {
     const run = request(() => import("@/app/api/t/[tenantSlug]/export/[kind]/route"), "GET", { kind });
     const allowed: string[] = [];
     for (const code of ORDER) {
@@ -426,5 +477,24 @@ describe("exportaciones de dinero", () => {
       else if (response) expect(response.status).toBe(403);
     }
     expect(allowed.join("")).toBe("OA");
+  }, 30_000);
+});
+
+describe("exportaciones con permiso propio", () => {
+  const run = (kind: string, code: string) => {
+    state.passAs = CODES[code]!;
+    return request(() => import("@/app/api/t/[tenantSlug]/export/[kind]/route"), "GET", { kind })().catch(() => null) as Promise<Response | null>;
+  };
+
+  it("los cargos de contenedor: quien ve contenedores (con el módulo apagado, 404)", async () => {
+    const allowed: string[] = [];
+    for (const code of ORDER) {
+      if ((await run("container-charges", code))?.status === 404) allowed.push(code);
+    }
+    expect(allowed.join("")).toBe("OAMDS");
+  }, 30_000);
+
+  it.each(["M", "D", "S"])("la actividad de la empresa no la descarga %s", async (code) => {
+    expect((await run("audit", code))?.status).toBe(403);
   }, 30_000);
 });

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getApiTenantPermission } from "@/lib/server/api-tenant";
 import { ErrorCodes, errorMessages } from "@/lib/server/errors";
-import { requireJsonContentType, verifyMutationOrigin } from "@/lib/server/http-security";
+import { readCappedBody, requireJsonContentType, verifyMutationOrigin } from "@/lib/server/http-security";
 import { recordLivePoint } from "@/lib/server/live-location";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 
@@ -33,8 +33,9 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
   const rate = await enforceRateLimit({ scope: "live_position.app", key: `${access.tenant.id}:${access.user.id}`, limit: 20, windowSeconds: 60 });
   if (!rate.allowed) return errorResponse("RATE_LIMITED", 429);
 
-  const body = await request.text();
-  if (body.length > MAX_BODY_BYTES) return errorResponse("INVALID_PAYLOAD", 413);
+  const capped = await readCappedBody(request, MAX_BODY_BYTES);
+  if (!capped) return errorResponse("INVALID_PAYLOAD", 413);
+  const body = await capped.text();
   let parsed: z.infer<typeof pointSchema>;
   try {
     parsed = pointSchema.parse(JSON.parse(body));

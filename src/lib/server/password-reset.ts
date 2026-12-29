@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { raiseAlert, resolveAlert } from "@/lib/observability/alerts";
+import { NO_PENDING_EMAIL } from "@/lib/server/access-cut";
 import { appUrl } from "@/lib/server/app-url";
 import { audit } from "@/lib/server/audit";
 import { hashPassword, hashToken, keyedHash } from "@/lib/server/crypto";
@@ -29,18 +30,25 @@ export function passwordResetUrl(token: string) {
 
 /**
  * Invalida los tokens vigentes del usuario y crea uno nuevo (solo se guarda el
- * hash). Devuelve el token en claro para incluirlo en el correo.
+ * hash). Devuelve el token en claro para incluirlo en el correo a `email`.
+ *
+ * Devuelve `null` si la cuenta ya no tiene ese correo: el bloqueo espera a quien lo esté cambiando, así que nunca sale
+ * a la dirección anterior un enlace que sobreviva al cambio.
  */
 async function createResetToken(
   userId: string,
+  email: string,
   ttlMs: number,
   requesterIp?: string,
   record?: (tx: Prisma.TransactionClient) => Promise<void>,
-): Promise<string> {
+): Promise<string | null> {
   const now = new Date();
   const token = generateToken();
   const tokenHash = hashToken(token);
-  await getDb().$transaction(async (tx) => {
+  const created = await getDb().$transaction(async (tx) => {
+    const current = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM users WHERE id = ${userId}::uuid AND lower(email) = lower(${email}) FOR NO KEY UPDATE`;
+    if (current.length === 0) return false;
     await tx.passwordResetToken.updateMany({
       where: { userId, usedAt: null, revokedAt: null, expiresAt: { gt: now } },
       data: { revokedAt: now },
@@ -54,8 +62,9 @@ async function createResetToken(
       },
     });
     await record?.(tx);
+    return true;
   });
-  return token;
+  return created ? token : null;
 }
 
 /**
@@ -64,8 +73,10 @@ async function createResetToken(
  * nace con una contrasena aleatoria que nadie conoce y la persona entra por el
  * mismo formulario `/recuperar/[token]`.
  */
-export async function issuePasswordSetupToken(userId: string): Promise<string> {
-  return createResetToken(userId, SETUP_TOKEN_TTL_HOURS * 60 * 60 * 1000);
+export async function issuePasswordSetupToken(userId: string, email: string): Promise<string> {
+  const token = await createResetToken(userId, email, SETUP_TOKEN_TTL_HOURS * 60 * 60 * 1000);
+  if (!token) throw new Error("El correo de la cuenta cambió antes de enviar el acceso.");
+  return token;
 }
 
 /** Contrasena aleatoria sin dueno, para cuentas que se activan con enlace. */
@@ -110,7 +121,7 @@ export async function requestPasswordReset(email: string, requesterIp: string): 
     return null;
   }
 
-  const token = await createResetToken(user.id, TOKEN_TTL_MINUTES * 60 * 1000, requesterIp, (tx) =>
+  const token = await createResetToken(user.id, user.email, TOKEN_TTL_MINUTES * 60 * 1000, requesterIp, (tx) =>
     audit({
       actorId: user.id,
       actorRole: user.platformRole ?? "USER",
@@ -120,7 +131,7 @@ export async function requestPasswordReset(email: string, requesterIp: string): 
     }, tx),
   );
 
-  return () => deliverResetEmail(user.email, token);
+  return token ? () => deliverResetEmail(user.email, token) : null;
 }
 
 async function deliverResetEmail(email: string, token: string): Promise<void> {
@@ -197,7 +208,8 @@ export async function consumeResetToken(
     // Restablecer por el enlace del correo prueba que la persona controla el buzón: la cuenta queda reclamada.
     await tx.user.update({
       where: { id: record.userId },
-      data: { passwordHash, failedLoginAttempts: 0, emailVerified: true },
+      // Quien recupera la cuenta anula también un cambio de correo que otra persona hubiera dejado pendiente.
+      data: { passwordHash, failedLoginAttempts: 0, emailVerified: true, ...NO_PENDING_EMAIL },
     });
     // CR-07: la revocación va en la MISMA transacción: si falla, ni la contraseña cambia ni el enlace se consume.
     await tx.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: now } });

@@ -1,4 +1,5 @@
 import { ActionForm, Badge, Collapsible, Field, SelectField, StatusBadge, SubmitButton, TextArea } from "@/components/ui";
+import { cargoContact, containerDetails } from "@/lib/domain/cargo-summary";
 import { TRIP_DURATION_HELP, TRIP_DURATION_HOURS } from "@/lib/domain/trip-duration";
 import { requestStatusLabel, requestStatusTone } from "@/lib/ui/status";
 import { formatDateShort } from "@/lib/utils";
@@ -24,6 +25,9 @@ export function RequestCard({
   const actions = hasPermission(role, "tenant.requests.manage") ? availableRequestActions(request.status, "OPERATIONS") : [];
   const canConvert = actions.includes("convert");
   const reviewActions = actions.filter((action) => action === "request_info" || action === "reject");
+  const contact = cargoContact(request.cargoDetails);
+  const contactLine = [contact.name, contact.phone].filter(Boolean).join(" · ");
+  const container = containerDetails(request.cargoDetails);
 
   return (
     <div
@@ -44,6 +48,21 @@ export function RequestCard({
         {request.priority === "URGENT" ? <Badge tone="danger">Urgente</Badge> : null}
         <span>{request.serviceType.name}</span>
       </div>
+      {contactLine ? (
+        <p className="mt-2 text-xs text-foreground" data-testid={`request-contact-${request.id}`}>
+          <span className="text-muted-foreground">Contacto en sitio:</span> {contactLine}
+        </p>
+      ) : null}
+      {container.length ? (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs" data-testid={`request-container-${request.id}`}>
+          {container.map(({ label, value }) => (
+            <div className="contents" key={label}>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="min-w-0 break-words text-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {request.status === "INFORMATION_REQUIRED" && request.statusReason ? (
         <p className="mt-2 text-xs text-warning-strong">Esperando al cliente: {request.statusReason}</p>
       ) : null}

@@ -23,8 +23,10 @@ import {
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
+import { parsePagination } from "@/lib/pagination/parse";
 import { getFleetAssetCodes, getMaintenanceOrders, getOrphanOrders, getServicesDue, getVehicleOdometers, summarizeMaintenance } from "@/lib/server/maintenance-data";
 import {
+  correctMaintenanceCostAction,
   createMaintenanceOrderAction,
   fixMaintenanceOrderCodeAction,
   recordOdometerAction,
@@ -45,7 +47,9 @@ import {
   maintenanceTypeLabel,
 } from "@/lib/ui/maintenance";
 import { serviceDueSummary } from "@/lib/fleet/service-due";
-import { formatCalendarDate, formatDateShort } from "@/lib/utils";
+import { formatMinor } from "@/lib/finance/billing";
+import { SearchForm } from "@/components/tenant/search-form";
+import { formatCalendarDate, formatDateShort, formatDay } from "@/lib/utils";
 
 export const metadata = { title: "Mantenimiento" };
 
@@ -55,6 +59,9 @@ const NOTICES = {
 
 export const dynamic = "force-dynamic";
 
+/** Las órdenes se registran en USD. */
+const usd = (amount: { toString(): string }) => `${formatMinor(Math.round(Number(amount.toString()) * 100))} USD`;
+
 export default async function MaintenancePage({
   params,
   searchParams,
@@ -63,7 +70,8 @@ export default async function MaintenancePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { aviso, editar } = await searchParams;
+  const { aviso, editar, costo, q } = await searchParams;
+  const search = parsePagination({ q }).search;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.view");
   await requireModuleEnabled(tenant.id, "maintenance");
 
@@ -74,6 +82,8 @@ export default async function MaintenancePage({
     getOrphanOrders(tenant.id),
     getVehicleOdometers(tenant.id),
   ]);
+  // Las cifras son de toda la empresa; la búsqueda solo acota la tabla.
+  const rows = search ? await getMaintenanceOrders(tenant.id, search) : orders;
   const counts = summarizeMaintenance(orders);
   const canManage = hasPermission(membership.role, "tenant.maintenance.manage");
   // La orden que se edita se busca siempre dentro de la empresa, y solo si sigue abierta.
@@ -83,6 +93,14 @@ export default async function MaintenancePage({
           where: { id: editar, tenantId: tenant.id, status: { in: ["PROGRAMADO", "EN_PROGRESO"] } },
         })
       : null;
+  const costing =
+    canManage && typeof costo === "string" && isUuid(costo)
+      ? await getDb().maintenanceOrder.findFirst({
+          where: { id: costo, tenantId: tenant.id, status: { not: "CANCELADO" } },
+        })
+      : null;
+  const orderLink = (param: "editar" | "costo", id: string) =>
+    `/t/${tenantSlug}/maintenance?${search ? `q=${encodeURIComponent(search)}&` : ""}${param}=${id}`;
 
   return (
     <AppShell
@@ -156,13 +174,13 @@ export default async function MaintenancePage({
 
         <Card data-testid="odometers">
           <CardHeader
-            description="Última lectura del odómetro de cada vehículo. Con ella, «Servicios por vencer» avisa cuando faltan 1 000 km o menos para el próximo servicio. Al completar una orden con odómetro, la lectura se actualiza sola."
+            description="Última lectura del odómetro de cada vehículo. Con ella, «Servicios por vencer» avisa cuando faltan 1 000 km o menos para el próximo servicio. Al completar una orden con odómetro, la lectura se actualiza sola. Escriba el código o la placa del vehículo."
             icon={<Gauge />}
             title="Odómetro de vehículos"
           />
           {canManage ? (
             <ServerForm action={recordOdometerAction.bind(null, tenantSlug)} className="mt-4 flex flex-wrap items-end gap-2" testId="odometer-form">
-              <Field help="Código o placa del vehículo." label="Vehículo" list="maintenance-vehicle-codes" name="assetCode" placeholder="VH-1" required />
+              <Field label="Vehículo" list="maintenance-vehicle-codes" name="assetCode" placeholder="VH-1" required />
               <datalist id="maintenance-vehicle-codes">
                 {fleetCodes.vehicles.map((code) => (
                   <option key={code} value={code} />
@@ -305,37 +323,105 @@ export default async function MaintenancePage({
           </Card>
         ) : null}
 
+        {costing ? (
+          <Card>
+            <CardHeader
+              description={
+                costing.cost === null
+                  ? "La orden no tiene costo anotado. Escriba el costo y de dónde sale (factura, cotización…)."
+                  : `Costo anotado: ${usd(costing.cost)}. El cambio queda registrado con su motivo.`
+              }
+              icon={<Pencil />}
+              title={`Costo de la orden de ${maintenanceAssetLabel[costing.assetType]} ${costing.assetCode}`}
+            />
+            <ServerForm
+              action={correctMaintenanceCostAction.bind(null, tenantSlug)}
+              className="mt-4 grid gap-3 sm:grid-cols-2"
+              key={costing.id}
+              resetOnSuccess={false}
+              testId="maintenance-cost"
+            >
+              <input name="orderId" type="hidden" value={costing.id} />
+              <Field defaultValue={costing.cost?.toFixed(2) ?? ""} inputMode="decimal" label="Costo (USD)" name="cost" required />
+              <Field label="Motivo" maxLength={200} name="reason" placeholder="Factura del taller" required />
+              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                <SubmitButton>Guardar costo</SubmitButton>
+                <Link className="text-sm font-semibold text-primary hover:underline" href={`/t/${tenantSlug}/maintenance`}>
+                  Cerrar
+                </Link>
+              </div>
+            </ServerForm>
+          </Card>
+        ) : null}
+
         <Card>
-          <CardHeader description="Órdenes registradas." icon={<Wrench />} title="Órdenes" />
+          <CardHeader description="Órdenes registradas, con su proveedor, costo, cierre y próximo servicio." icon={<Wrench />} title="Órdenes" />
+          <div className="mt-4">
+            <SearchForm
+              action={`/t/${tenantSlug}/maintenance`}
+              label="Buscar órdenes de mantenimiento"
+              placeholder="Activo, descripción o proveedor"
+              query={search}
+            />
+          </div>
           <div className="mt-4 overflow-x-auto">
-            {orders.length ? (
+            {rows.length ? (
               <DataTable caption="Órdenes de mantenimiento">
                 <TableHead>
                   <tr>
+                    {/* Datos afines en una misma columna: con una por dato, las acciones quedaban fuera de la vista. */}
                     <TableHeaderCell>Activo</TableHeaderCell>
-                    <TableHeaderCell>Tipo</TableHeaderCell>
                     <TableHeaderCell>Descripción</TableHeaderCell>
                     <TableHeaderCell>Estado</TableHeaderCell>
-                    <TableHeaderCell>Bloquea</TableHeaderCell>
-                    <TableHeaderCell>Programada</TableHeaderCell>
+                    <TableHeaderCell>Fechas</TableHeaderCell>
+                    <TableHeaderCell>Costo</TableHeaderCell>
+                    <TableHeaderCell>Próximo servicio</TableHeaderCell>
                     {canManage ? <TableHeaderCell><span className="sr-only">Acciones</span></TableHeaderCell> : null}
                   </tr>
                 </TableHead>
                 <TableBody>
-                  {orders.map((o) => {
+                  {rows.map((o) => {
                     const isOpen = o.status === "PROGRAMADO" || o.status === "EN_PROGRESO";
                     return (
                       <TableRow key={o.id}>
                         <TableCell>
-                          <span className="font-medium text-foreground">{maintenanceAssetLabel[o.assetType]} {o.assetCode}</span>
+                          <span className="block font-medium text-foreground">{maintenanceAssetLabel[o.assetType]} {o.assetCode}</span>
+                          <span className="block text-xs text-muted-foreground">{maintenanceTypeLabel[o.type]}</span>
                         </TableCell>
-                        <TableCell>{maintenanceTypeLabel[o.type]}</TableCell>
-                        <TableCell><span className="line-clamp-2">{o.description}</span></TableCell>
+                        <TableCell>
+                          <span className="line-clamp-2">{o.description}</span>
+                          {o.provider ? <span className="block text-xs text-muted-foreground">Proveedor: {o.provider}</span> : null}
+                        </TableCell>
                         <TableCell>
                           <StatusBadge label={maintenanceStatusLabel[o.status]} tone={maintenanceStatusTone[o.status]} />
+                          {isOpen && o.blocksAsset ? <span className="mt-1 block text-xs text-muted-foreground">Bloquea el activo</span> : null}
                         </TableCell>
-                        <TableCell>{o.blocksAsset ? "Sí" : "No"}</TableCell>
-                        <TableCell numeric>{o.scheduledAt ? formatCalendarDate(o.scheduledAt) : "—"}</TableCell>
+                        <TableCell numeric>
+                          <span className="block">{o.scheduledAt ? `Programada: ${formatCalendarDate(o.scheduledAt)}` : "Sin programar"}</span>
+                          {o.completedAt ? <span className="block">Cierre: {formatDay(o.completedAt)}</span> : null}
+                        </TableCell>
+                        <TableCell numeric>
+                          <span className="block whitespace-nowrap">{o.cost === null ? "—" : usd(o.cost)}</span>
+                          {canManage && o.status !== "CANCELADO" ? (
+                            <Link
+                              aria-label={`${o.cost === null ? "Añadir" : "Corregir"} el costo de la orden de ${o.assetCode}`}
+                              className="text-xs font-semibold text-primary hover:underline"
+                              href={orderLink("costo", o.id)}
+                            >
+                              {o.cost === null ? "Añadir" : "Corregir"}
+                            </Link>
+                          ) : null}
+                        </TableCell>
+                        <TableCell numeric>
+                          {o.nextServiceAt || o.nextServiceKm !== null ? (
+                            <>
+                              {o.nextServiceAt ? <span className="block whitespace-nowrap">{formatCalendarDate(o.nextServiceAt)}</span> : null}
+                              {o.nextServiceKm !== null ? <span className="block whitespace-nowrap">{o.nextServiceKm.toLocaleString("es-PA")} km</span> : null}
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </TableCell>
                         {canManage ? (
                           <TableCell>
                             {isOpen ? (
@@ -343,7 +429,7 @@ export default async function MaintenancePage({
                                 <Link
                                   aria-label={`Editar la orden de ${o.assetCode}`}
                                   className="px-1 text-xs font-semibold text-primary hover:underline"
-                                  href={`/t/${tenantSlug}/maintenance?editar=${o.id}`}
+                                  href={orderLink("editar", o.id)}
                                 >
                                   Editar
                                 </Link>
@@ -359,6 +445,16 @@ export default async function MaintenancePage({
                                   <input name="action" type="hidden" value="complete" />
                                   <input aria-label={`Costo final de ${o.assetCode} en USD (opcional)`} className="min-h-10 w-28 rounded-md border border-border bg-surface px-2 text-xs" inputMode="decimal" name="cost" placeholder="Costo (USD)" />
                                   <SubmitButton className="min-h-10 rounded-md border border-success/40 bg-success/10 px-3 py-1.5 font-medium text-success hover:bg-success/20" size="sm" variant="ghost">Completar</SubmitButton>
+                                  <details className="mt-1 w-full text-xs">
+                                    <summary className="min-h-8 cursor-pointer py-1 font-semibold text-primary">
+                                      {o.cost === null ? "Próximo servicio" : "Próximo servicio y motivo del costo"}
+                                    </summary>
+                                    <div className="grid w-56 gap-2 pt-1">
+                                      <Field label="Próximo servicio (fecha)" name="nextServiceAt" required={false} type="date" />
+                                      {o.assetType === "VEHICULO" ? <Field label="Próximo servicio (km)" name="nextServiceKm" required={false} type="number" /> : null}
+                                      {o.cost === null ? null : <Field help="Solo si el costo final es distinto." label="Motivo del cambio de costo" maxLength={200} name="costReason" required={false} />}
+                                    </div>
+                                  </details>
                                 </ActionForm>
                               </div>
                             ) : (
@@ -373,9 +469,9 @@ export default async function MaintenancePage({
               </DataTable>
             ) : (
               <EmptyState
-                description="Registre órdenes de mantenimiento para controlar la disponibilidad de la flota."
+                description={search ? "Revise lo escrito o quite la búsqueda." : "Registre órdenes de mantenimiento para controlar la disponibilidad de la flota."}
                 icon={<Wrench />}
-                title="Sin órdenes de mantenimiento"
+                title={search ? "Sin resultados" : "Sin órdenes de mantenimiento"}
               />
             )}
           </div>

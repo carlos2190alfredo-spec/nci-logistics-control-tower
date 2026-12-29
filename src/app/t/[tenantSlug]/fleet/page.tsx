@@ -127,7 +127,7 @@ export default async function FleetPage({
               ],
             },
           ]}
-          placeholder={view === "vehiculos" ? "Buscar por placa, unidad o tipo…" : "Buscar por código o tipo…"}
+          placeholder={view === "vehiculos" ? "Buscar por placa, unidad o tipo…" : "Buscar por código, placa o tipo…"}
         />
 
         {result.total === 0 ? (
@@ -172,7 +172,7 @@ export default async function FleetPage({
                     </TableCell>
                     <TableCell>
                       <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${basePath}/vehicles/${vehicle.id}`}>
-                        Editar<span className="sr-only"> {vehicle.plate}</span>
+                        {canManage ? "Editar" : "Ver ficha"}<span className="sr-only"> {vehicle.plate}</span>
                       </Link>
                     </TableCell>
                   </TableRow>
@@ -181,6 +181,7 @@ export default async function FleetPage({
                   <TableRow data-testid={`equipment-row-${item.id}`} key={item.id}>
                     <TableCell>
                       <span className="block font-mono font-semibold text-foreground">{item.code}</span>
+                      {item.plate ? <span className="block text-xs text-muted-foreground">Placa {item.plate}</span> : null}
                     </TableCell>
                     <TableCell>{item.type}</TableCell>
                     <TableCell>{item.capacityKg ? formatKg(item.capacityKg) : "—"}</TableCell>
@@ -189,7 +190,7 @@ export default async function FleetPage({
                     </TableCell>
                     <TableCell>
                       <Link className="text-sm font-semibold text-primary hover:text-primary-hover" href={`${basePath}/equipment/${item.id}`}>
-                        Editar<span className="sr-only"> {item.code}</span>
+                        {canManage ? "Editar" : "Ver ficha"}<span className="sr-only"> {item.code}</span>
                       </Link>
                     </TableCell>
                   </TableRow>

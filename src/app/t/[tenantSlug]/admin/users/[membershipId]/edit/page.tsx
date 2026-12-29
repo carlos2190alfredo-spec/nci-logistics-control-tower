@@ -1,6 +1,7 @@
 import { isUuid } from "@/lib/ids";
-import { Edit } from "lucide-react";
+import { Edit, ShieldCheck } from "lucide-react";
 import { notFound } from "next/navigation";
+import { ResetMfaForm } from "@/components/reset-mfa-form";
 import { TenantShell } from "@/components/shell/tenant-shell";
 import {
   Card,
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { resetTeamMemberMfaAction } from "@/lib/server/mfa-reset-actions";
 import { updateTenantUserAction } from "@/lib/server/tenant-user-actions";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +32,7 @@ export default async function EditTenantUserPage({
 
   const membership = await db.tenantMembership.findFirst({
     where: { id: membershipId, tenantId: tenant.id },
-    include: { user: true },
+    include: { user: { include: { mfaSecret: { select: { verified: true } } } } },
   });
   if (!membership) notFound();
 
@@ -88,6 +90,28 @@ export default async function EditTenantUserPage({
             <SubmitButton>Guardar cambios</SubmitButton>
           </ServerForm>
         </Card>
+
+        {membership.userId !== user.id ? (
+          <Card className="max-w-lg">
+            <CardHeader
+              description={
+                membership.user.mfaSecret?.verified
+                  ? "Reiníciela solo si esta persona perdió el teléfono y los códigos de recuperación."
+                  : "Esta persona no tiene la verificación en dos pasos activada."
+              }
+              icon={<ShieldCheck />}
+              title="Verificación en dos pasos"
+            />
+            <div className="mt-4">
+              <ResetMfaForm
+                action={resetTeamMemberMfaAction.bind(null, tenantSlug)}
+                active={Boolean(membership.user.mfaSecret?.verified)}
+                fields={{ membershipId: membership.id }}
+                name={membership.user.name}
+              />
+            </div>
+          </Card>
+        ) : null}
       </div>
     </TenantShell>
   );

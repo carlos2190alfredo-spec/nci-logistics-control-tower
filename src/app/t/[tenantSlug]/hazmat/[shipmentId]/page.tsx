@@ -2,6 +2,7 @@ import { isUuid } from "@/lib/ids";
 import { notFound } from "next/navigation";
 import { ArrowRight, CheckCircle2, Flame, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
+import { RecordPhotos } from "@/components/tenant/record-photos";
 import {
   Card,
   CardHeader,
@@ -19,6 +20,7 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { isModuleNotInPlan, requireModuleEnabled } from "@/lib/server/modules";
 import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { getHazmatShipment, computeHazmatReadiness } from "@/lib/server/hazmat-data";
+import { listRecordPhotos } from "@/lib/server/record-photo-data";
 import { CustomerTripFields } from "@/components/tenant/customer-trip-fields";
 import { getCustomerTripOptions } from "@/lib/server/customer-trip-link";
 import { getDb } from "@/lib/server/db";
@@ -41,7 +43,7 @@ import {
   hazmatStatusLabel,
   hazmatStatusTone,
 } from "@/lib/ui/hazmat";
-import { formatDate } from "@/lib/utils";
+import { formatDate, sentence } from "@/lib/utils";
 
 export const metadata = { title: "Envío peligroso" };
 
@@ -64,6 +66,7 @@ export default async function HazmatDetailPage({
   if (!shipment) notFound();
 
   const readiness = await computeHazmatReadiness(tenant.id, shipment);
+  const photos = await listRecordPhotos(tenant.id, { hazmatShipmentId: shipment.id });
   const canManage = hasPermission(membership.role, "tenant.hazmat.manage");
   const canApprove = hasPermission(membership.role, "tenant.hazmat.approve");
   const nextStates = nextHazmatStatuses(shipment.status);
@@ -254,6 +257,8 @@ export default async function HazmatDetailPage({
                 </ActionForm>
               ) : null}
             </Card>
+
+            <RecordPhotos canUpload={canManage && shipment.status !== "CANCELADA"} photos={photos} recordId={shipment.id} tenantSlug={tenantSlug} type="hazmat" />
           </div>
 
           <div className="grid min-w-0 content-start gap-6">
@@ -263,7 +268,7 @@ export default async function HazmatDetailPage({
                 <StatusBadge label={hazmatComplianceLabel[readiness.state]} tone={hazmatComplianceTone[readiness.state]} />
               </div>
               {shipment.approvedAt ? (
-                <p className="mt-3 text-sm text-success">Despacho aprobado {formatDate(shipment.approvedAt)}.</p>
+                <p className="mt-3 text-sm text-success">{sentence(`Despacho aprobado ${formatDate(shipment.approvedAt)}`)}</p>
               ) : !canApprove ? (
                 <p className="mt-3 text-sm text-muted-foreground">Requiere rol de seguridad/administración.</p>
               ) : !canApproveHazmat(shipment.status, shipment.approvedAt) ? (

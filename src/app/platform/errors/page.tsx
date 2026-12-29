@@ -1,31 +1,29 @@
 import { AlertTriangle } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import {
+  ActionForm,
   Card,
   CardHeader,
   DataTable,
   MetricCard,
   PageHeader,
   StatusBadge,
+  SubmitButton,
   TableBody,
   TableCell,
   TableHead,
   TableHeaderCell,
   TableRow,
 } from "@/components/ui";
+import { acknowledgeAlertAction, closeAlertAction } from "@/lib/server/alert-actions";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
+import { alertSeverityLabel, alertSeverityTone, alertSourceLabel, jobLabel } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Errores", robots: { index: false } };
-
-const severityTone: Record<string, "danger" | "warning" | "neutral"> = {
-  P0: "danger",
-  P1: "warning",
-  P2: "neutral",
-};
 
 export default async function PlatformErrorsPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
@@ -37,6 +35,7 @@ export default async function PlatformErrorsPage() {
 
   const active = await db.operationalAlert.count({ where: { status: "ACTIVE" } });
   const resolved = await db.operationalAlert.count({ where: { status: "RESOLVED" } });
+  const acknowledged = await db.operationalAlert.count({ where: { status: "ACKNOWLEDGED" } });
 
   const failedJobs = await db.jobRun.findMany({
     where: { status: { in: ["FAILED", "PARTIAL"] } },
@@ -58,13 +57,18 @@ export default async function PlatformErrorsPage() {
           title="Errores y Alertas"
         />
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <MetricCard icon={<AlertTriangle />} label="Alertas activas" tone="danger" value={active} />
+          <MetricCard icon={<AlertTriangle />} label="Reconocidas" value={acknowledged} />
           <MetricCard icon={<AlertTriangle />} label="Resueltas" tone="success" value={resolved} />
         </div>
 
         <Card>
-          <CardHeader description="Últimas 50 alertas operativas." icon={<AlertTriangle />} title="Alertas" />
+          <CardHeader
+            description="Últimas 50 alertas operativas. «Reconocer» deja constancia de que alguien se ocupa; «Cerrar» la da por resuelta."
+            icon={<AlertTriangle />}
+            title="Alertas"
+          />
           <div className="mt-4">
             <DataTable caption="Alertas operativas">
               <TableHead>
@@ -75,12 +79,13 @@ export default async function PlatformErrorsPage() {
                   <TableHeaderCell>Estado</TableHeaderCell>
                   <TableHeaderCell className="text-right">Ocurrencias</TableHeaderCell>
                   <TableHeaderCell>Última vez</TableHeaderCell>
+                  <TableHeaderCell>Acciones</TableHeaderCell>
                 </tr>
               </TableHead>
               <TableBody>
                 {alerts.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-faint-foreground py-8">
+                    <TableCell colSpan={7} className="text-center text-faint-foreground py-8">
                       No hay alertas registradas.
                     </TableCell>
                   </TableRow>
@@ -88,10 +93,10 @@ export default async function PlatformErrorsPage() {
                   alerts.map((a) => (
                     <TableRow key={a.id}>
                       <TableCell>
-                        <StatusBadge label={a.severity} tone={severityTone[a.severity] ?? "neutral"} />
+                        <StatusBadge label={alertSeverityLabel[a.severity] ?? a.severity} tone={alertSeverityTone[a.severity] ?? "neutral"} />
                       </TableCell>
-                      <TableCell>{a.source}</TableCell>
-                      <TableCell><span className="line-clamp-1">{a.title}</span></TableCell>
+                      <TableCell>{alertSourceLabel(a.source)}</TableCell>
+                      <TableCell>{a.title}</TableCell>
                       <TableCell>
                         <StatusBadge
                           label={a.status === "ACTIVE" ? "Activa" : a.status === "RESOLVED" ? "Resuelta" : "Reconocida"}
@@ -101,6 +106,28 @@ export default async function PlatformErrorsPage() {
                       <TableCell className="text-right" numeric>{a.occurrenceCount}</TableCell>
                       <TableCell className="text-xs text-faint-foreground">
                         {formatDate(a.lastSeenAt)}
+                      </TableCell>
+                      <TableCell>
+                        {a.status === "RESOLVED" ? null : (
+                          <div className="flex flex-wrap gap-2">
+                            {a.status === "ACTIVE" ? (
+                              <ActionForm action={acknowledgeAlertAction}>
+                                <input name="alertId" type="hidden" value={a.id} />
+                                <SubmitButton size="sm" variant="outline">
+                                  Reconocer
+                                  <span className="sr-only">: {a.title}</span>
+                                </SubmitButton>
+                              </ActionForm>
+                            ) : null}
+                            <ActionForm action={closeAlertAction}>
+                              <input name="alertId" type="hidden" value={a.id} />
+                              <SubmitButton size="sm" variant="secondary">
+                                Cerrar
+                                <span className="sr-only">: {a.title}</span>
+                              </SubmitButton>
+                            </ActionForm>
+                          </div>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))
@@ -112,12 +139,12 @@ export default async function PlatformErrorsPage() {
 
         {failedJobs.length > 0 && (
           <Card>
-            <CardHeader description="Jobs que fallaron recientemente." icon={<AlertTriangle />} title="Jobs fallidos" />
+            <CardHeader description="Tareas programadas que fallaron o quedaron a medias." icon={<AlertTriangle />} title="Tareas con fallos" />
             <div className="mt-4">
-              <DataTable caption="Jobs con errores">
+              <DataTable caption="Tareas con fallos">
                 <TableHead>
                   <tr>
-                    <TableHeaderCell>Job</TableHeaderCell>
+                    <TableHeaderCell>Tarea</TableHeaderCell>
                     <TableHeaderCell>Estado</TableHeaderCell>
                     <TableHeaderCell>Error</TableHeaderCell>
                     <TableHeaderCell>Duración</TableHeaderCell>
@@ -127,9 +154,9 @@ export default async function PlatformErrorsPage() {
                 <TableBody>
                   {failedJobs.map((j) => (
                     <TableRow key={j.id}>
-                      <TableCell className="font-semibold">{j.jobName}</TableCell>
+                      <TableCell className="font-semibold">{jobLabel(j.jobName)}</TableCell>
                       <TableCell>
-                        <StatusBadge label={j.status} tone={j.status === "FAILED" ? "danger" : "warning"} />
+                        <StatusBadge label={j.status === "FAILED" ? "Falló" : "Incompleta"} tone={j.status === "FAILED" ? "danger" : "warning"} />
                       </TableCell>
                       <TableCell><span className="line-clamp-1 text-xs">{j.safeErrorMessage ?? "—"}</span></TableCell>
                       <TableCell>{j.durationMs ? `${j.durationMs}ms` : "—"}</TableCell>

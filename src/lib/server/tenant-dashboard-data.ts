@@ -1,13 +1,14 @@
 import { PENDING_CUSTOMER_MESSAGE_WHERE, overdueIncidentWhere } from "@/lib/domain/incident-followup";
 import type { Prisma, TenantRole, TripStatus } from "@/generated/prisma";
 import { countByDispatchPhase, DISPATCH_PHASES, statusesOfPhase, type DispatchPhaseKey } from "@/lib/domain/dispatch-phase";
-import { escapeLikePattern } from "@/lib/server/like";
 import { OPERATIONS_INBOX_REQUEST_STATUSES } from "@/lib/domain/request-state-machine";
 import { isUuid } from "@/lib/ids";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { isOperationsPhotoKey, OPERATIONS_OBJECT_KEY_SEGMENT } from "@/lib/domain/proof-evidence";
 import { LIST_PAGE_SIZE, pageBounds } from "@/lib/pagination/parse";
+import { tripFilterWhere, type TripFilters } from "@/lib/domain/trip-filters";
+import { requestSearchWhere, tripSearchWhere } from "@/lib/server/list-search";
 
 export { LIST_PAGE_SIZE };
 
@@ -29,20 +30,28 @@ function assertCanViewOperations(viewer: TenantViewer) {
   }
 }
 
-export async function getTenantRequests(viewer: TenantViewer) {
+export async function getTenantRequests(viewer: TenantViewer, search = "") {
   assertCanViewOperations(viewer);
   return getDb().serviceRequest.findMany({
-    where: { tenantId: viewer.tenantId, status: { in: OPERATIONS_INBOX_REQUEST_STATUSES } },
+    where: {
+      tenantId: viewer.tenantId,
+      status: { in: OPERATIONS_INBOX_REQUEST_STATUSES },
+      ...(search ? { AND: [requestSearchWhere(search)] } : {}),
+    },
     include: { customerAccount: true, serviceType: true },
     orderBy: { createdAt: "desc" },
   });
 }
 
 /** Las que ya no esperan nada: rechazadas por operaciones o canceladas por el cliente. La más reciente primero. */
-export async function getTenantClosedRequestsPage(viewer: TenantViewer, requested: number) {
+export async function getTenantClosedRequestsPage(viewer: TenantViewer, requested: number, search = "") {
   assertCanViewOperations(viewer);
   const db = getDb();
-  const where = { tenantId: viewer.tenantId, status: { in: ["REJECTED", "CANCELLED"] as ("REJECTED" | "CANCELLED")[] } };
+  const where = {
+    tenantId: viewer.tenantId,
+    status: { in: ["REJECTED", "CANCELLED"] as ("REJECTED" | "CANCELLED")[] },
+    ...(search ? { AND: [requestSearchWhere(search)] } : {}),
+  };
   const total = await db.serviceRequest.count({ where });
   const bounds = pageBounds(total, requested);
   const requests = await db.serviceRequest.findMany({
@@ -75,7 +84,7 @@ const activeTripInclude = {
   // La tarjeta toma el último como «el más reciente»: sin orden era cualquiera (COD-22).
   events: { orderBy: { createdAt: "asc" } },
   // Quién llevaba el viaje y desde cuándo: marca las fotos subidas tras un cambio en ruta (ADR-072).
-  assignments: { select: { createdAt: true, driver: { select: { userId: true } } }, orderBy: { createdAt: "asc" } },
+  assignments: { select: { createdAt: true, active: true, notes: true, driver: { select: { userId: true } } }, orderBy: { createdAt: "asc" } },
   stops: { orderBy: { sequence: "asc" } },
   routeEstimates: { orderBy: { createdAt: "asc" } },
   driverRecommendations: true,
@@ -84,10 +93,12 @@ const activeTripInclude = {
 /** `id` desempata los viajes con la misma hora: sin orden total una página podría repetir u omitir filas. */
 const activeTripOrder = [{ scheduledAt: "asc" }, { id: "asc" }] satisfies Prisma.TripOrderByWithRelationInput[];
 
-function activeTripWhere(viewer: TenantViewer, phase: DispatchPhaseKey | null): Prisma.TripWhereInput {
+/** `AND` y no `OR` suelto: quien añade su propio `OR` (la página de un viaje) no puede pisar la búsqueda. */
+function activeTripWhere(viewer: TenantViewer, phase: DispatchPhaseKey | null, search = ""): Prisma.TripWhereInput {
   return {
     tenantId: viewer.tenantId,
     status: phase ? { in: statusesOfPhase(phase) } : { notIn: TERMINAL_TRIP_STATUSES },
+    ...(search ? { AND: [tripSearchWhere(search)] } : {}),
   };
 }
 
@@ -120,8 +131,8 @@ async function overviewTrips(viewer: TenantViewer) {
 }
 
 /** Totales reales por estado de los viajes activos (una sola consulta): alimenta pestañas, tablero y paginador. */
-async function activeTripCounts(viewer: TenantViewer) {
-  const rows = await getDb().trip.groupBy({ by: ["status"], where: activeTripWhere(viewer, null), _count: { _all: true } });
+async function activeTripCounts(viewer: TenantViewer, search = "") {
+  const rows = await getDb().trip.groupBy({ by: ["status"], where: activeTripWhere(viewer, null, search), _count: { _all: true } });
   const phaseCounts = countByDispatchPhase(rows.map((row) => ({ status: row.status, count: row._count._all })));
   return { phaseCounts, totalActive: rows.reduce((sum, row) => sum + row._count._all, 0) };
 }
@@ -130,11 +141,15 @@ async function activeTripCounts(viewer: TenantViewer) {
  * Página en la que cae un viaje concreto (enlaces `?viaje=` y `?creado=`, ADR-069). Solo se busca dentro de
  * la empresa y del filtro actual: un identificador ajeno, inventado o de un viaje ya cerrado no devuelve nada.
  */
-async function pageOfTrip(viewer: TenantViewer, phase: DispatchPhaseKey | null, target: { tripId?: string | null; reference?: string | null }) {
+async function pageOfTrip(
+  viewer: TenantViewer,
+  phase: DispatchPhaseKey | null,
+  target: { tripId?: string | null; reference?: string | null; search?: string },
+) {
   const identity = target.tripId && isUuid(target.tripId) ? { id: target.tripId } : target.reference ? { reference: target.reference } : null;
   if (!identity) return null;
   const db = getDb();
-  const where = activeTripWhere(viewer, phase);
+  const where = activeTripWhere(viewer, phase, target.search);
   const trip = await db.trip.findFirst({ where: { ...where, ...identity }, select: { id: true, scheduledAt: true } });
   if (!trip) return null;
   const before = await db.trip.count({
@@ -149,15 +164,15 @@ async function pageOfTrip(viewer: TenantViewer, phase: DispatchPhaseKey | null, 
  */
 export async function getTenantActiveTripsPage(
   viewer: TenantViewer,
-  options: { page: number | null; phase: DispatchPhaseKey | null; tripId?: string | null; reference?: string | null },
+  options: { page: number | null; phase: DispatchPhaseKey | null; tripId?: string | null; reference?: string | null; search?: string },
 ) {
   assertCanViewOperations(viewer);
-  const { phaseCounts, totalActive } = await activeTripCounts(viewer);
+  const { phaseCounts, totalActive } = await activeTripCounts(viewer, options.search);
   const total = options.phase ? phaseCounts[options.phase] : totalActive;
   const requested = options.page ?? (await pageOfTrip(viewer, options.phase, options)) ?? 1;
   const bounds = pageBounds(total, requested);
   const trips = await getDb().trip.findMany({
-    where: activeTripWhere(viewer, options.phase),
+    where: activeTripWhere(viewer, options.phase, options.search),
     include: activeTripInclude,
     orderBy: activeTripOrder,
     skip: bounds.skip,
@@ -178,14 +193,14 @@ export async function getTenantActiveTripsPage(
  * Tablero de despacho: cada columna trae su total real y las primeras `LIST_PAGE_SIZE` tarjetas, que son
  * exactamente la primera página de la lista filtrada por esa fase; el resto se ve allí.
  */
-export async function getTenantDispatchBoard(viewer: TenantViewer) {
+export async function getTenantDispatchBoard(viewer: TenantViewer, search = "") {
   assertCanViewOperations(viewer);
-  const { phaseCounts, totalActive } = await activeTripCounts(viewer);
+  const { phaseCounts, totalActive } = await activeTripCounts(viewer, search);
   const columns = await Promise.all(
     DISPATCH_PHASES.map(async (phase) => {
       const trips = phaseCounts[phase.key]
         ? await getDb().trip.findMany({
-            where: activeTripWhere(viewer, phase.key),
+            where: activeTripWhere(viewer, phase.key, search),
             select: {
               id: true,
               reference: true,
@@ -219,14 +234,10 @@ export async function getTenantClosedTrips(viewer: TenantViewer, take = 20) {
  * Páginas sin topes (ADR-065): la lista se recorre entera y el total es el real, no el de la página.
  * Una página fuera de rango muestra la última.
  */
-export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { page: number; search: string }) {
+export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { page: number; filters: TripFilters }) {
   assertCanViewOperations(viewer);
   const db = getDb();
-  const where = {
-    tenantId: viewer.tenantId,
-    status: { in: ["CLOSED", "CANCELLED"] as ("CLOSED" | "CANCELLED")[] },
-    ...(options.search ? { reference: { contains: escapeLikePattern(options.search), mode: "insensitive" as const } } : {}),
-  };
+  const where = tripFilterWhere(viewer.tenantId, options.filters, { history: true });
   const total = await db.trip.count({ where });
   const bounds = pageBounds(total, options.page);
   // La evidencia solo viaja a los roles que pueden abrirla (ADR-059).
@@ -235,6 +246,9 @@ export async function getTenantClosedTripsPage(viewer: TenantViewer, options: { 
     where,
     include: {
       customerAccount: true,
+      driver: { select: { name: true } },
+      vehicle: { select: { code: true } },
+      equipment: { select: { code: true } },
       documents: {
         // La evidencia de la entrega y las fotos que adjuntó operaciones.
         where: {
@@ -387,4 +401,18 @@ export async function getTenantOverview(viewer: TenantViewer) {
     notifications,
     pendingProofs,
   };
+}
+
+/** Opciones de los filtros del historial. Incluye lo inactivo: hay viajes antiguos hechos con ello. */
+export async function getTripFilterOptions(viewer: TenantViewer) {
+  assertCanViewOperations(viewer);
+  const db = getDb();
+  const where = { tenantId: viewer.tenantId };
+  const [customers, drivers, vehicles, equipment] = await Promise.all([
+    db.customerAccount.findMany({ where, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.driver.findMany({ where, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.vehicle.findMany({ where, select: { id: true, code: true, plate: true }, orderBy: { code: "asc" } }),
+    db.equipment.findMany({ where, select: { id: true, code: true, plate: true }, orderBy: { code: "asc" } }),
+  ]);
+  return { customers, drivers, vehicles, equipment };
 }

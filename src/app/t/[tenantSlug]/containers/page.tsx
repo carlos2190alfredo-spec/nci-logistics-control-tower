@@ -20,6 +20,8 @@ import {
   ServerForm,
 } from "@/components/ui";
 import { ExportCsvButton } from "@/components/tenant/export-csv-button";
+import { PeriodDownloadForm } from "@/components/tenant/period-download-form";
+import { SearchForm } from "@/components/tenant/search-form";
 import { ContainerFields } from "@/components/tenant/container-fields";
 import { getCustomerTripOptions } from "@/lib/server/customer-trip-link";
 import { requireTenantPermission } from "@/lib/server/auth";
@@ -60,9 +62,12 @@ export default async function ContainersPage({
   }
   await requireModuleEnabled(tenant.id, "containers");
 
+  const query = parsePagination(await searchParams);
   const { rows: containers, counts, total, page, pageCount, pageSize } = await getContainersPage(
     tenant.id,
-    parsePagination(await searchParams).page,
+    query.page,
+    new Date(),
+    query.search,
   );
   const canManage = hasPermission(membership.role, "tenant.containers.manage");
   const linkOptions = canManage ? await getCustomerTripOptions(tenant.id) : null;
@@ -127,6 +132,14 @@ export default async function ContainersPage({
 
         <Card>
           <CardHeader description="Contenedores registrados y su estado." icon={<Boxes />} title="Listado" />
+          <div className="mt-4">
+            <SearchForm
+              action={`/t/${tenantSlug}/containers`}
+              label="Buscar contenedores"
+              placeholder="Referencia, número, booking o cliente"
+              query={query.search}
+            />
+          </div>
           <div className="mt-4 overflow-x-auto">
             {containers.length ? (
               <DataTable caption="Contenedores">
@@ -188,21 +201,41 @@ export default async function ContainersPage({
               </DataTable>
             ) : (
               <EmptyState
-                description="Registre operaciones de contenedores para controlar liberación, retiro, entrega y devolución de vacío."
+                description={
+                  query.search
+                    ? "Revise lo escrito o quite la búsqueda."
+                    : "Registre operaciones de contenedores para controlar liberación, retiro, entrega y devolución de vacío."
+                }
                 icon={<Boxes />}
-                title="Sin contenedores registrados"
+                title={query.search ? "Sin resultados" : "Sin contenedores registrados"}
               />
             )}
           </div>
           <div className="mt-4">
             <Pagination
-              buildUrl={(target) => `/t/${tenantSlug}/containers?page=${target}`}
+              buildUrl={(target) =>
+                `/t/${tenantSlug}/containers?${query.search ? `q=${encodeURIComponent(query.search)}&` : ""}page=${target}`
+              }
               hasNext={page < pageCount}
               hasPrev={page > 1}
               page={page}
               pageSize={pageSize}
               total={total}
               totalPages={pageCount}
+            />
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader
+            description="Cargos por demora, detención y otros, con su cliente, viaje y estado."
+            icon={<Clock />}
+            title="Descargar cargos de contenedores"
+          />
+          <div className="mt-4">
+            <PeriodDownloadForm
+              action={`/api/t/${tenantSlug}/export/container-charges`}
+              help="El periodo mira la fecha en que se registró cada cargo (días de Panamá)."
             />
           </div>
         </Card>

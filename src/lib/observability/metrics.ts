@@ -58,7 +58,6 @@ export async function collectMetrics(): Promise<SystemMetrics> {
   const db = getDb();
   const now = new Date();
   const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
 
   const [
     tenantCount,
@@ -90,12 +89,14 @@ export async function collectMetrics(): Promise<SystemMetrics> {
     db.auditLog.count(),
     db.serviceRequest.count(),
     db.user.count({ where: { failedLoginAttempts: { gt: 0 } } }),
-    db.rateLimitBucket.count({ where: { windowEnd: { gt: oneHourAgo }, count: { gt: 5 } } }),
+    // Solo acceso y solo ventanas abiertas ahora: un contador ya vencido no es un ataque en curso.
+    db.rateLimitBucket.count({ where: { scope: { startsWith: "auth." }, windowEnd: { gt: now }, count: { gt: 5 } } }),
     db.session.count({ where: { revokedAt: { gte: oneDayAgo } } }),
     db.fileAttachment.groupBy({ by: ["status"], _count: true }),
     db.offlineCommandReceipt.count({ where: { status: "CONFLICT" } }),
     db.offlineCommandReceipt.count({ where: { status: "FAILED" } }),
-    db.jobRun.findFirst({ where: { jobName: { startsWith: "backup" } }, orderBy: { startedAt: "desc" } }),
+    // Solo el respaldo programado: el simulacro («backup:drill») tiene su propio indicador.
+    db.jobRun.findFirst({ where: { jobName: "backup:scheduled" }, orderBy: { startedAt: "desc" } }),
     db.jobRun.findFirst({ where: { jobName: "backup:drill" }, orderBy: { startedAt: "desc" } }),
     db.operationalAlert.count({ where: { status: "ACTIVE", severity: "P0" } }),
     db.operationalAlert.count({ where: { status: "ACTIVE", severity: "P1" } }),

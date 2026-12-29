@@ -80,7 +80,7 @@ export function blockingDocumentsNow<T extends BlockingCandidate>(
       now,
     });
     const effectiveStatus = reconcileStatus(doc.status, derived.derived);
-    if (documentBlocksNow({ blocksDispatch: doc.blocksDispatch, status: effectiveStatus })) {
+    if (documentBlocksNow({ blocksDispatch: doc.blocksDispatch, status: effectiveStatus, entityType: doc.entityType })) {
       out.push({ ...doc, effectiveStatus });
     }
   }

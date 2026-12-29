@@ -55,6 +55,22 @@ export function projectTripStatus(
   return status;
 }
 
+/**
+ * Un paso en conflicto porque antes, en el mismo viaje, se frenó la salida por la carga peligrosa: el aviso genérico de
+ * «el estado cambió» confundiría al conductor.
+ */
+export function followsBlockedDeparture(record: LocalCommandRecord, records: readonly LocalCommandRecord[]): boolean {
+  if (record.status !== "CONFLICT") return false;
+  const payload = queuedPayload(record);
+  if (payload.actionType !== "trip.transition") return false;
+  return records.some(
+    (other) =>
+      other.lastErrorCode === "DEPARTURE_BLOCKED" &&
+      other.localSequence < record.localSequence &&
+      queuedPayload(other).tripId === payload.tripId,
+  );
+}
+
 function isDue(record: LocalCommandRecord, now: number) {
   if (record.status === "PENDING" || record.status === "SYNCING") return true;
   // La espera creciente es para fallos del servidor o de la red. Con la sesión vencida no aplica: en cuanto la

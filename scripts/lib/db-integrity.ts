@@ -31,6 +31,7 @@ export const LINK_PARENTS = {
   container_id: "containers",
   trip_event_id: "trip_events",
   file_attachment_id: "file_attachments",
+  hazmat_shipment_id: "hazmat_shipments",
 } as const;
 
 /**
@@ -61,7 +62,7 @@ export const TENANT_LINKS: Record<string, (keyof typeof LINK_PARENTS)[]> = {
   tracking_links: ["trip_id"],
   trip_status_positions: ["trip_id", "trip_event_id", "driver_id"],
   trip_live_positions: ["trip_id", "driver_id"],
-  file_attachments: ["trip_id", "proof_id"],
+  file_attachments: ["trip_id", "proof_id", "container_id", "hazmat_shipment_id"],
   compliance_documents: ["file_attachment_id"],
   driver_work_schedules: ["driver_id"],
   driver_availability_exceptions: ["driver_id"],

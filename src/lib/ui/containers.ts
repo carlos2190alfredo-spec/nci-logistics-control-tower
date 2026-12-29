@@ -4,6 +4,7 @@ import type {
   ContainerSize,
   ContainerOperationType,
   ContainerChargeType,
+  ContainerChargeStatus,
 } from "@/generated/prisma";
 import type { FreeTimeRisk } from "@/lib/containers/free-time";
 import type { StatusTone } from "@/lib/ui/status";
@@ -102,6 +103,15 @@ export const containerChargeLabel: Record<ContainerChargeType, string> = {
   REENTREGA: "Reentrega",
   REPROGRAMACION: "Reprogramación",
   TERCEROS: "Cargos de terceros",
+};
+
+export const containerChargeStatusLabel: Record<ContainerChargeStatus, string> = {
+  PROYECTADO: "Proyectado",
+  EN_CURSO: "En curso",
+  CERRADO: "Cerrado",
+  CONCILIADO: "En las cuentas del viaje",
+  DISPUTADO: "En disputa",
+  ANULADO: "Anulado",
 };
 
 export const freeTimeRiskLabel: Record<FreeTimeRisk, string> = {

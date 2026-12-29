@@ -35,7 +35,7 @@ import {
   isExternalAiAllowed,
   readExternalAiConsent,
 } from "@/lib/ai/external-consent";
-import type { StatusTone } from "@/lib/ui/status";
+import { incidentPriorityLabel, type StatusTone } from "@/lib/ui/status";
 import type { Prisma } from "@/generated/prisma";
 import { AiRecommendationStatus, AiRecommendationType } from "@/generated/prisma";
 import { formatDay } from "@/lib/utils";
@@ -213,7 +213,7 @@ export default async function TenantRecommendationsPage({
                           </TableCell>
                           <TableCell>
                             <StatusBadge
-                              label={r.priority}
+                              label={incidentPriorityLabel[r.priority]}
                               tone={priorityTone[r.priority] ?? "neutral"}
                             />
                           </TableCell>

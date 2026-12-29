@@ -1,4 +1,5 @@
 import { escapeLikePattern } from "@/lib/server/like";
+import { maintenanceSearchWhere } from "@/lib/server/list-search";
 import { getDb } from "@/lib/server/db";
 import { summarizeAssetMaintenance } from "@/lib/fleet/maintenance";
 import { computeServicesDue, odometerKey, type OdometerReading, type ServiceDue } from "@/lib/fleet/service-due";
@@ -6,9 +7,9 @@ import type { MaintenanceOrder } from "@/generated/prisma";
 import { isOrphanAssetCode, normalizeFleetCode, resolveFleetAssetCode } from "@/lib/fleet/asset-code";
 import type { Prisma } from "@/generated/prisma";
 
-export async function getMaintenanceOrders(tenantId: string): Promise<MaintenanceOrder[]> {
+export async function getMaintenanceOrders(tenantId: string, search = ""): Promise<MaintenanceOrder[]> {
   return getDb().maintenanceOrder.findMany({
-    where: { tenantId },
+    where: { tenantId, ...(search ? { AND: [maintenanceSearchWhere(search)] } : {}) },
     orderBy: [{ status: "asc" }, { scheduledAt: "asc" }, { createdAt: "desc" }],
     take: 1000,
   });
@@ -163,28 +164,39 @@ export async function findFleetAssetCandidates(
   });
 }
 
+type BlockingOrder = { assetType: string; assetCode: string };
+type OrderDb = Pick<Prisma.TransactionClient, "maintenanceOrder">;
+
 /**
- * Códigos con orden abierta bloqueante para el vehículo (y equipo) que se quiere asignar. Compara sin distinguir
- * mayúsculas ni espacios (ADR-049): las órdenes antiguas guardaron texto libre. Siempre acotado por `tenantId`;
- * las órdenes abiertas bloqueantes de una empresa son pocas, por eso se filtra en memoria y SIN tope (un tope haría fallar hacia «permitir»).
+ * Órdenes abiertas que bloquean un activo de la empresa. Siempre acotado por `tenantId`; las órdenes abiertas
+ * bloqueantes de una empresa son pocas, por eso se filtra en memoria y SIN tope (un tope haría fallar hacia «permitir»).
  */
+export function findBlockingOrders(tenantId: string, db: OrderDb = getDb()): Promise<BlockingOrder[]> {
+  return db.maintenanceOrder.findMany({
+    where: { tenantId, status: { in: ["PROGRAMADO", "EN_PROGRESO"] }, blocksAsset: true },
+    select: { assetType: true, assetCode: true },
+  });
+}
+
+/** Códigos de esas órdenes que tocan al vehículo o al equipo. Compara sin distinguir mayúsculas ni espacios (ADR-049). */
+export function blockingCodesFor(orders: BlockingOrder[], vehicleCode: string | null, equipmentCode?: string | null): string[] {
+  const vehicleKey = vehicleCode ? normalizeFleetCode(vehicleCode) : null;
+  const equipmentKey = equipmentCode ? normalizeFleetCode(equipmentCode) : null;
+  const hits = orders.filter((o) => {
+    const key = normalizeFleetCode(o.assetCode);
+    return (o.assetType === "VEHICULO" && vehicleKey !== null && key === vehicleKey) || (o.assetType === "EQUIPO" && equipmentKey !== null && key === equipmentKey);
+  });
+  return [...new Set(hits.map((o) => o.assetCode))];
+}
+
+/** Códigos con orden abierta bloqueante para el vehículo (y equipo) que se quiere asignar. */
 export async function findBlockingOrderCodes(
   tenantId: string,
   vehicleCode: string,
   equipmentCode?: string | null,
-  db: Pick<Prisma.TransactionClient, "maintenanceOrder"> = getDb(),
+  db: OrderDb = getDb(),
 ): Promise<string[]> {
-  const orders = await db.maintenanceOrder.findMany({
-    where: { tenantId, status: { in: ["PROGRAMADO", "EN_PROGRESO"] }, blocksAsset: true },
-    select: { assetType: true, assetCode: true },
-  });
-  const vehicleKey = normalizeFleetCode(vehicleCode);
-  const equipmentKey = equipmentCode ? normalizeFleetCode(equipmentCode) : null;
-  const hits = orders.filter((o) => {
-    const key = normalizeFleetCode(o.assetCode);
-    return (o.assetType === "VEHICULO" && key === vehicleKey) || (o.assetType === "EQUIPO" && equipmentKey !== null && key === equipmentKey);
-  });
-  return [...new Set(hits.map((o) => o.assetCode))];
+  return blockingCodesFor(await findBlockingOrders(tenantId, db), vehicleCode, equipmentCode);
 }
 
 export type OrphanOrder = { id: string; assetType: "VEHICULO" | "EQUIPO"; assetCode: string; status: string; description: string };

@@ -8,10 +8,9 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { Prisma, TenantRole, Trip, TripStatus } from "@/generated/prisma";
+import type { TenantRole, Trip, TripStatus } from "@/generated/prisma";
 import {
   ASSIGNABLE_TRIP_STATUSES,
-  EVIDENCE_SUBMITTABLE_STATUSES,
   MIN_REASON_LENGTH,
   TERMINAL_TRIP_STATUSES,
   canCloseTrip,
@@ -28,17 +27,18 @@ import {
   proofApprovalBlock,
   releasedProofPhotoIds,
 } from "@/lib/domain/proof-evidence";
-import { isCustomerMessagePending, publishesCustomerMessage } from "@/lib/domain/incident-followup";
+import { isCustomerMessagePending, publishesCustomerMessage, toIncidentCategory, toIncidentPriority } from "@/lib/domain/incident-followup";
 import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import { parseTenantLocal } from "@/lib/datetime";
 import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
 import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
+import { isDepartureTransition } from "@/lib/hazmat/departure";
+import { departureProblem } from "@/lib/server/departure-problem";
+import { driverAvailabilityNotice } from "@/lib/server/driver-availability";
 import { pendingSuggestion } from "@/lib/domain/driver-suggestion";
-import { linkPreviousDriverEvidence } from "@/lib/server/late-evidence";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
-import { signatureHasInk } from "@/lib/server/signature-ink";
 import { audit } from "@/lib/server/audit";
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import {
@@ -59,17 +59,16 @@ import { enforceRateLimit, isRateLimited } from "@/lib/server/rate-limit";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
 import { mailCustomerAboutTrip, mailDriverAboutTrip } from "@/lib/server/party-mail";
+import { createUserNotice } from "@/lib/server/user-notices";
 import { assignmentMails, type AssignmentBefore } from "@/lib/domain/party-mail";
 import { hasPlanFeature, planFeatureMessage } from "@/lib/server/plan-features";
 import { generateProofOfDeliveryPdf } from "@/lib/server/pod-pdf";
 import {
   getStorageBucket,
-  isValidSignaturePng,
   uploadBuffer,
-  UploadRejectedError,
-  validateUploadedFile,
 } from "@/lib/server/storage";
-import { processUploadThroughPipeline } from "@/lib/server/file-pipeline";
+import { readDeliveryForm, submitDelivery } from "@/lib/server/proof-submission";
+import { sentence } from "@/lib/utils";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -203,6 +202,75 @@ const containerRequestSchema = requestSchema.extend({
   bookingReference: requiredText("el booking", 2, 120),
 });
 
+/** Lee y valida el formulario de una solicitud del portal (alta y borrador). El tenant llega de la sesión. */
+async function readRequestForm(tenantId: string, formData: FormData) {
+  // El FK de ServiceRequest solo apunta a service_types.id: un UUID ajeno pasaria.
+  // El tipo de servicio debe ser un tipo activo de ESTE tenant. Se lee antes de validar porque
+  // decide si los datos del contenedor son obligatorios.
+  const chosen = requestSchema.shape.serviceTypeId.safeParse(formData.get("serviceTypeId"));
+  const serviceType = chosen.success
+    ? await getDb().serviceType.findFirst({
+        where: { id: chosen.data, tenantId, active: true },
+        select: { id: true, requiresContainerData: true },
+      })
+    : null;
+  const withContainer = serviceType?.requiresContainerData === true;
+  const form = parseForm(withContainer ? containerRequestSchema : requestSchema, formData);
+  if (!form.ok) return { ok: false as const, error: actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values }) };
+  if (!serviceType) {
+    const message = "Ese tipo de servicio no está disponible. Elija otro.";
+    return { ok: false as const, error: actionError(message, { fieldErrors: { serviceTypeId: message } }) };
+  }
+  const parsed = form.data;
+  const container = withContainer ? (parsed as z.output<typeof containerRequestSchema>) : null;
+  const cargoDetails = {
+    contact: {
+      name: parsed.contactName,
+      phone: parsed.contactPhone,
+    },
+    ...(container
+      ? {
+          container: {
+            number: container.containerNumber,
+            size: container.containerSize,
+            type: container.containerType,
+            shippingLine: container.shippingLine,
+            terminal: container.terminal,
+            sealNumber: container.sealNumber,
+            loadStatus: container.loadStatus,
+            emptyReturnRequired: container.emptyReturnRequired === "YES",
+            bookingReference: container.bookingReference,
+          },
+        }
+      : {}),
+  };
+  return { ok: true as const, parsed, serviceType, cargoDetails };
+}
+
+/** Avisos a operaciones de una solicitud recién enviada; un borrador no avisa a nadie. */
+async function notifyNewRequest(
+  tenant: { id: string; branding: { supportMail?: string | null } | null },
+  customer: { id: string; name: string },
+  request: { reference: string; origin: string; destination: string; priority: string },
+) {
+  await sendLocalNotification({
+    tenantId: tenant.id,
+    customerAccountId: customer.id,
+    channel: "PORTAL",
+    recipient: "operations",
+    subject: `Nueva solicitud ${request.reference}`,
+    body: `${customer.name} solicitó transporte de ${request.origin} a ${request.destination}.`,
+  });
+  await sendLocalNotification({
+    tenantId: tenant.id,
+    customerAccountId: customer.id,
+    channel: "EMAIL",
+    recipient: tenant.branding?.supportMail ?? "",
+    subject: `Solicitud ${request.reference} enviada`,
+    body: `${customer.name} envió una solicitud ${request.priority} para ${request.origin} -> ${request.destination}.`,
+  });
+}
+
 export async function createServiceRequestAction(
   tenantSlug: string,
   _previous: ActionResult,
@@ -211,27 +279,10 @@ export async function createServiceRequestAction(
   const { user, tenant, customerAccount } = await requireCustomerMembership(tenantSlug, ["CUSTOMER_ADMIN"]);
   if (!(await hasPlanFeature(tenant.id, "portal"))) return actionError(planFeatureMessage("portal"));
   const db = getDb();
-  // El FK de ServiceRequest solo apunta a service_types.id: un UUID ajeno pasaria.
-  // El tipo de servicio debe ser un tipo activo de ESTE tenant. Se lee antes de validar porque
-  // decide si los datos del contenedor son obligatorios.
-  const chosen = requestSchema.shape.serviceTypeId.safeParse(formData.get("serviceTypeId"));
-  const serviceType = chosen.success
-    ? await db.serviceType.findFirst({
-        where: { id: chosen.data, tenantId: tenant.id, active: true },
-        select: { id: true, requiresContainerData: true },
-      })
-    : null;
-  const withContainer = serviceType?.requiresContainerData === true;
-  const form = parseForm(withContainer ? containerRequestSchema : requestSchema, formData);
-  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
-  const parsed = form.data;
-  const container = withContainer ? (parsed as z.output<typeof containerRequestSchema>) : null;
+  const form = await readRequestForm(tenant.id, formData);
+  if (!form.ok) return form.error;
+  const { parsed, serviceType, cargoDetails } = form;
   const clientRequestKey = parsed.idempotencyKey ?? randomUUID();
-
-  if (!serviceType) {
-    const message = "Ese tipo de servicio no está disponible. Elija otro.";
-    return actionError(message, { fieldErrors: { serviceTypeId: message } });
-  }
 
   const existing = await db.serviceRequest.findFirst({
     where: {
@@ -265,27 +316,7 @@ export async function createServiceRequestAction(
             requestedDate: parsed.requestedDate,
             priority: parsed.priority,
             clientRequestKey,
-            cargoDetails: {
-              contact: {
-                name: parsed.contactName,
-                phone: parsed.contactPhone,
-              },
-              ...(container
-                ? {
-                    container: {
-                      number: container.containerNumber,
-                      size: container.containerSize,
-                      type: container.containerType,
-                      shippingLine: container.shippingLine,
-                      terminal: container.terminal,
-                      sealNumber: container.sealNumber,
-                      loadStatus: container.loadStatus,
-                      emptyReturnRequired: container.emptyReturnRequired === "YES",
-                      bookingReference: container.bookingReference,
-                    },
-                  }
-                : {}),
-            },
+            cargoDetails,
             customerNotes: parsed.customerNotes,
             createdById: user.id,
           },
@@ -329,27 +360,64 @@ export async function createServiceRequestAction(
     }
   }
 
-  await sendLocalNotification({
-    tenantId: tenant.id,
-    customerAccountId: customerAccount.id,
-    channel: "PORTAL",
-    recipient: "operations",
-    subject: `Nueva solicitud ${request.reference}`,
-    body: `${customerAccount.name} solicitó transporte de ${request.origin} a ${request.destination}.`,
-  });
-  await sendLocalNotification({
-    tenantId: tenant.id,
-    customerAccountId: customerAccount.id,
-    channel: "EMAIL",
-    recipient: tenant.branding?.supportMail ?? "",
-    subject: `Solicitud ${request.reference} enviada`,
-    body: `${customerAccount.name} envió una solicitud ${request.priority} para ${request.origin} -> ${request.destination}.`,
-  });
+  if (parsed.intent === "REQUESTED") await notifyNewRequest(tenant, customerAccount, request);
 
   revalidatePath(`/t/${tenantSlug}/portal`);
   return actionOk(
     parsed.intent === "DRAFT" ? `Borrador ${request.reference} guardado.` : `Solicitud ${request.reference} enviada.`,
   );
+}
+
+/** Seguir un borrador: cambiar sus datos y, si se quiere, enviarlo. Solo borradores de la cuenta de quien lo pide. */
+export async function updateDraftRequestAction(
+  tenantSlug: string,
+  requestId: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, customerAccount } = await requireCustomerMembership(tenantSlug, ["CUSTOMER_ADMIN"]);
+  if (!(await hasPlanFeature(tenant.id, "portal"))) return actionError(planFeatureMessage("portal"));
+  const db = getDb();
+  const form = await readRequestForm(tenant.id, formData);
+  if (!form.ok) return form.error;
+  const { parsed, serviceType, cargoDetails } = form;
+
+  const own = { tenantId: tenant.id, customerAccountId: customerAccount.id };
+  const draft = await db.serviceRequest.findFirst({ where: { id: toRecordId(requestId), ...own } });
+  if (!draft) return actionError("La solicitud no existe o no tiene acceso a ella.");
+
+  const send = parsed.intent === "REQUESTED";
+  const data = {
+    serviceTypeId: serviceType.id,
+    status: parsed.intent,
+    origin: parsed.origin,
+    destination: parsed.destination,
+    requestedDate: parsed.requestedDate,
+    priority: parsed.priority,
+    cargoDetails,
+    customerNotes: parsed.customerNotes ?? null,
+  };
+  const saved = await db.$transaction(async (tx) => {
+    const result = await tx.serviceRequest.updateMany({ where: { id: draft.id, ...own, status: "DRAFT" }, data });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: "CUSTOMER_ADMIN",
+      action: send ? "service_request.customer_submit_draft" : "service_request.customer_update_draft",
+      entity: "ServiceRequest",
+      entityId: draft.id,
+      before: draft,
+      after: data,
+    }, tx);
+    return true;
+  });
+  if (!saved) return actionError("Esta solicitud ya no es un borrador. Recargue la página.");
+
+  if (send) await notifyNewRequest(tenant, customerAccount, { reference: draft.reference, ...data });
+  revalidatePath(`/t/${tenantSlug}/portal`);
+  revalidatePath(`/t/${tenantSlug}/portal/requests/${draft.id}`);
+  return actionOk(send ? `Solicitud ${draft.reference} enviada.` : `Borrador ${draft.reference} guardado.`);
 }
 
 const assignmentSchema = z.object({
@@ -431,6 +499,8 @@ export async function assignTripAction(
   const scheduledAt = parsed.scheduledAt ? parseTenantLocal(parsed.scheduledAt) : trip.scheduledAt;
   if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) return actionError("La fecha programada no es válida.");
   const requested = { start: scheduledAt, durationSeconds: trip.expectedDuration };
+  // Vacaciones, incapacidad u horario avisan; no impiden asignar.
+  const availabilityNotice = await driverAvailabilityNotice(tenant.id, driver.id, scheduledAt);
 
   // Seccion critica: se bloquean (FOR UPDATE) el viaje y los tres recursos en
   // orden fijo (viaje -> vehiculo -> equipo -> conductor) para que dos
@@ -578,7 +648,7 @@ export async function assignTripAction(
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk(
-    `Viaje ${trip.reference} asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.${unverifiedNotice}`,
+    `Viaje ${trip.reference} asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.${unverifiedNotice}${availabilityNotice}`,
   );
 }
 
@@ -639,6 +709,24 @@ export async function transitionTripAction(
   if (nextStatus === "CANCELLED") {
     const identity = await requireRecentIdentity();
     if (identity) return identity;
+  }
+  // Salir repite lo revisado al asignar: documentos, taller y carga peligrosa pueden haber cambiado (ADR-087).
+  if (isDepartureTransition(trip.status, nextStatus)) {
+    const problem = await departureProblem(tenant.id, trip.id);
+    if (problem) {
+      await db.$transaction(async (tx) => {
+        await audit({
+          tenantId: tenant.id,
+          actorId: user.id,
+          actorRole: membership.role,
+          action: "trip.departure_blocked",
+          entity: "Trip",
+          entityId: trip.id,
+          after: { status: trip.status, attempted: nextStatus },
+        }, tx);
+      });
+      return actionError(problem);
+    }
   }
 
   const applied = await db.$transaction(async (tx) => {
@@ -719,7 +807,7 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.incidents.report");
   const tripId = toRecordId(formData.get("tripId"));
   const customerMessage = String(formData.get("customerMessage") ?? "").trim().slice(0, 500);
-  const internalDescription = String(formData.get("internalDescription") ?? "").slice(0, 500);
+  const internalDescription = String(formData.get("internalDescription") ?? "").trim().slice(0, 500);
   const db = getDb();
   // AUTZ-01: el conductor solo sobre un viaje suyo sin cerrar; la misma regla que la sincronización sin conexión.
   const trip = await db.trip.findFirst({
@@ -737,8 +825,8 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
         tenantId: tenant.id,
         customerAccountId: trip.customerAccountId,
         tripId: trip.id,
-        category: String(formData.get("category") ?? "Retraso").slice(0, 64),
-        priority: "MEDIUM",
+        category: toIncidentCategory(formData.get("category")),
+        priority: toIncidentPriority(formData.get("priority")),
         internalDescription: internalDescription || customerMessage || "Incidencia registrada.",
         customerMessage: customerMessage || null,
         // ADR-077: el mensaje del conductor no sale hasta que operaciones lo revise.
@@ -756,250 +844,27 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
     }, tx);
     return created;
   });
-  if (isCustomerMessagePending(incident)) {
+  const pending = isCustomerMessagePending(incident);
+  if (pending) {
     await notifyCustomerMessageToReview({ tenantId: tenant.id, customerAccountId: trip.customerAccountId, tripReference: trip.reference });
   }
-  revalidatePath(`/t/${tenantSlug}`);
+  // Sin redirigir: quien registra sigue donde estaba (ADR-087).
+  revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/portal`);
-  redirect(`/t/${tenantSlug}`);
+  return actionOk(
+    pending ? `${trip.reference}: incidencia registrada. El mensaje al cliente espera revisión.` : `${trip.reference}: incidencia registrada.`,
+  );
 }
 
-/** Claves de las fotos capturadas que cumplen la regla de ADR-077: imagen de ESTE viaje, liberada y sin rechazo. */
-async function releasedCapturedPhotoKeys(
-  client: Pick<Prisma.TransactionClient, "fileAttachment">,
-  tenantId: string,
-  tripId: string,
-  attachmentIds: string[],
-): Promise<string[]> {
-  if (!attachmentIds.length) return [];
-  const files = await client.fileAttachment.findMany({
-    where: { id: { in: attachmentIds }, tenantId, tripId, status: "AVAILABLE", rejectedAt: null, mimeType: { startsWith: "image/" } },
-    select: { objectKey: true },
-  });
-  return files.map((file) => file.objectKey).filter((key): key is string => Boolean(key));
-}
-
+/** La entrega: mismas comprobaciones que la que llega guardada del teléfono (`submitDelivery`, ADR-093). */
 export async function submitProofAction(
   tenantSlug: string,
   _previous: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.evidence.submit");
-  const tripId = toRecordId(formData.get("tripId"));
-  const receiverName = String(formData.get("receiverName") ?? "").trim();
-  const observation = String(formData.get("observation") ?? "");
-  const signatureData = String(formData.get("signatureData") ?? "");
-  const evidenceFile = formData.get("evidenceFile");
-  const availablePhotoIds = String(formData.get("availablePhotoIds") ?? "")
-    .split(",")
-    .map((id) => id.trim())
-    .filter(Boolean)
-    .map(toRecordId);
-  const db = getDb();
-  const trip = await db.trip.findFirst({ where: { id: tripId, tenantId: tenant.id }, include: { proof: true } });
-  if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
-
-  const driver = await db.driver.findFirst({ where: { tenantId: tenant.id, userId: user.id } });
-  if (membership.role === "DRIVER" && trip.driverId !== driver?.id) return actionError("Este viaje no está asignado a usted.");
-  if (!EVIDENCE_SUBMITTABLE_STATUSES.includes(trip.status)) {
-    return actionError(`No se puede registrar evidencia con el viaje en "${tripStatusLabel[trip.status]}".`);
-  }
-  if (trip.proof?.status === "APPROVED") return actionError("La evidencia de este viaje ya fue aprobada.");
-  if (!receiverName) return actionError("Escriba el nombre de quien recibe la carga.");
-  if (receiverName.length < 2) return actionError("Escriba el nombre completo de quien recibe la carga.");
-  if (!isValidSignaturePng(signatureData) || !(await signatureHasInk(signatureData))) {
-    return actionError("El receptor debe firmar en el recuadro antes de enviar la evidencia.");
-  }
-  // El archivo es opcional solo si la entrega se queda con alguna foto capturada que ya se pueda abrir (ADR-082).
-  let validated: Awaited<ReturnType<typeof validateUploadedFile>> | null = null;
-  if (evidenceFile instanceof File && evidenceFile.size > 0) {
-    try {
-      validated = await validateUploadedFile(evidenceFile);
-    } catch (error) {
-      if (error instanceof UploadRejectedError) return actionError(error.message);
-      throw error;
-    }
-  } else {
-    const keys = await releasedCapturedPhotoKeys(db, tenant.id, trip.id, availablePhotoIds);
-    const usable = keys.length
-      ? await db.document.count({
-          where: {
-            tenantId: tenant.id,
-            tripId: trip.id,
-            objectKey: { in: keys },
-            OR: [{ proofId: null }, ...(trip.proof ? [{ proofId: trip.proof.id }] : [])],
-          },
-        })
-      : 0;
-    if (!usable) {
-      return actionError("Adjunte una fotografía o documento de evidencia, o capture una foto y espere a que diga «Listo».");
-    }
-  }
-
-  // DB-11: enviar, aprobar y rechazar toman las filas en el mismo orden (prueba y después viaje). Una aprobación
-  // en curso termina primero y aquí se ve; nada se sobrescribe sobre una evidencia ya aprobada.
-  const saved = await db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM proofs_of_delivery WHERE trip_id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
-    const [locked] = await tx.$queryRaw<{ status: TripStatus }[]>`
-      SELECT status FROM trips WHERE id = ${trip.id}::uuid AND tenant_id = ${tenant.id}::uuid FOR UPDATE`;
-    const before = await tx.proofOfDelivery.findUnique({
-      where: { tripId: trip.id },
-      select: { receiverName: true, observation: true, status: true },
-    });
-    if (before?.status === "APPROVED" || !locked || !EVIDENCE_SUBMITTABLE_STATUSES.includes(locked.status)) return null;
-    const proof = await tx.proofOfDelivery.upsert({
-      where: { tripId: trip.id },
-      create: {
-        tenantId: tenant.id,
-        tripId: trip.id,
-        receiverName,
-        observation,
-        signatureSvg: signatureData,
-        status: "SUBMITTED",
-      },
-      // COD-22: el estado y el motivo de rechazo cambian solo cuando el archivo ya subió.
-      update: { receiverName, observation, signatureSvg: signatureData },
-    });
-    return { proof, before };
-  });
-  if (!saved) return actionError("La evidencia o el viaje cambiaron mientras enviaba. Recargue la página.");
-  const { proof, before } = saved;
-
-  if (validated) {
-    const { filename, buffer, mimeType } = validated;
-    const targetKey = `tenants/${tenant.slug}/trips/${trip.reference}/evidence/${Date.now()}-${randomUUID().slice(0, 8)}-${filename}`;
-    const pipelineResult = await processUploadThroughPipeline({
-      tenantId: tenant.id,
-      tripId: trip.id,
-      proofId: proof.id,
-      uploadedById: user.id,
-      filename,
-      mimeType,
-      buffer,
-      targetKey,
-    });
-
-    if (pipelineResult.verdict === "INFECTED") {
-      logger.warn("infected evidence file rejected", {
-        tenantId: tenant.id,
-        tripId: trip.id,
-        fileAttachmentId: pipelineResult.fileAttachmentId,
-      });
-      return actionError("El archivo fue bloqueado por el antivirus. Capture otra fotografía.");
-    }
-    if (pipelineResult.objectKey) {
-      await db.document.create({
-        data: {
-          tenantId: tenant.id,
-          customerAccountId: trip.customerAccountId,
-          tripId: trip.id,
-          proofId: proof.id,
-          filename,
-          mimeType: mimeType,
-          sizeBytes: pipelineResult.sizeBytes,
-          bucket: getStorageBucket(),
-          objectKey: pipelineResult.objectKey,
-          // La evidencia del conductor no es visible al cliente hasta que operaciones
-          // la apruebe (approveProofAction la publica junto con el POD).
-          visibility: EVIDENCE_DOCUMENT_VISIBILITY,
-          uploadedById: user.id,
-        },
-      });
-    }
-  }
-
-  if (availablePhotoIds.length > 0) {
-    const validAttachments = await db.fileAttachment.findMany({
-      where: {
-        id: { in: availablePhotoIds },
-        tenantId: tenant.id,
-        tripId: trip.id,
-        status: "AVAILABLE",
-        // CR-01: una foto que operaciones ya rechazó no vuelve a ligarse aunque el teléfono la siga enviando.
-        rejectedAt: null,
-      },
-      select: { objectKey: true },
-    });
-    const objectKeys = validAttachments.map((a) => a.objectKey).filter(Boolean) as string[];
-    if (objectKeys.length > 0) {
-      await db.document.updateMany({
-        where: {
-          tenantId: tenant.id,
-          tripId: trip.id,
-          objectKey: { in: objectKeys },
-          proofId: null,
-        },
-        // Al ligarlas a la prueba quedan en revision: INTERNAL hasta la aprobacion.
-        data: { proofId: proof.id, visibility: EVIDENCE_DOCUMENT_VISIBILITY },
-      });
-    }
-  }
-
-  await linkPreviousDriverEvidence(tenant.id, trip.id, proof.id);
-
-  let submitted = true;
-  try {
-    await db.$transaction(async (tx) => {
-      // DB-11: si la aprobaron mientras subía el archivo, no vuelve a «En revisión».
-      const claimed = await tx.proofOfDelivery.updateMany({
-        where: { id: proof.id, tenantId: tenant.id, status: { not: "APPROVED" } },
-        data: { status: "SUBMITTED", rejectionReason: null },
-      });
-      const moved = await tx.trip.updateMany({
-        // ADR-072: si al conductor le quitaron el viaje mientras subía, su envío no lo mueve.
-        where: { id: trip.id, tenantId: tenant.id, status: { in: [...EVIDENCE_SUBMITTABLE_STATUSES] }, ...(membership.role === "DRIVER" ? { driverId: driver?.id } : {}) },
-        data: {
-          status: "EVIDENCE_SUBMITTED",
-          customerVisibleStatus: customerVisibleStatus.EVIDENCE_SUBMITTED,
-        },
-      });
-      if (claimed.count === 0 || moved.count === 0) throw new StaleStateError();
-      if (!validated) {
-        // Sin archivo, la foto tiene que haber quedado ligada: operaciones pudo rechazarla entretanto.
-        const keys = await releasedCapturedPhotoKeys(tx, tenant.id, trip.id, availablePhotoIds);
-        const linked = await tx.document.count({
-          where: { tenantId: tenant.id, tripId: trip.id, proofId: proof.id, objectKey: { in: keys } },
-        });
-        if (!linked) throw new StaleStateError();
-      }
-      await tx.tripEvent.create({
-        data: {
-          tenantId: tenant.id,
-          tripId: trip.id,
-          actorId: user.id,
-          fromStatus: trip.status,
-          toStatus: "EVIDENCE_SUBMITTED",
-          note: "Evidencia y firma registradas.",
-          visibleToCustomer: true,
-        },
-      });
-      await audit({
-        tenantId: tenant.id,
-        actorId: user.id,
-        actorRole: membership.role,
-        action: "proof.submit",
-        entity: "ProofOfDelivery",
-        entityId: proof.id,
-        before: before ?? undefined,
-        after: proof,
-      }, tx);
-    });
-  } catch (error) {
-    if (!(error instanceof StaleStateError)) throw error;
-    submitted = false;
-  }
-  if (!submitted) {
-    return actionError("La evidencia o el viaje cambiaron mientras enviaba (aprobación o cancelación). Avise a operaciones.");
-  }
-
-  await sendLocalNotification({
-    tenantId: tenant.id,
-    customerAccountId: trip.customerAccountId,
-    channel: "PORTAL",
-    recipient: "operations",
-    subject: `Evidencia recibida ${trip.reference}`,
-    body: `El conductor envió evidencia para ${trip.reference}.`,
-  });
+  const outcome = await submitDelivery({ tenant, userId: user.id, role: membership.role }, readDeliveryForm(formData));
+  if (!outcome.ok) return actionError(outcome.message);
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   revalidatePath(`/t/${tenantSlug}/portal`);
@@ -1171,7 +1036,7 @@ export async function rejectProofAction(
   const db = getDb();
   const trip = await db.trip.findFirst({
     where: { id: tripId, tenantId: tenant.id },
-    include: { proof: true },
+    include: { proof: true, driver: { select: { userId: true } } },
   });
   if (!trip) return actionError("El viaje no existe o no pertenece a esta empresa.");
   if (!trip.proof) return actionError("El viaje no tiene evidencia registrada.");
@@ -1241,6 +1106,18 @@ export async function rejectProofAction(
         entityId: trip.proof!.id,
         after: { reason },
       }, tx);
+      // El conductor tiene que enterarse: aviso en la plataforma, junto al rechazo.
+      if (trip.driver?.userId) {
+        await createUserNotice({
+          tenantId: tenant.id,
+          userId: trip.driver.userId,
+          kind: "evidence_rejected",
+          title: `${trip.reference}: evidencia rechazada`,
+          body: `${sentence(`Motivo: ${reason}`)} Vuelva a capturar la evidencia.`,
+          href: `/t/${tenant.slug}/driver#viaje-${trip.id}`,
+          dedupeKey: `evidence-rejected:${trip.proof!.id}`,
+        }, tx);
+      }
     });
   } catch (error) {
     if (error instanceof StaleStateError) {
@@ -1251,5 +1128,7 @@ export async function rejectProofAction(
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   revalidatePath(`/t/${tenantSlug}/portal`);
+  // Por correo solo si la empresa tiene encendidos los correos a conductores.
+  await mailDriverAboutTrip({ tenantId: tenant.id, tripId: trip.id, event: "evidence_rejected" });
   return actionOk("Evidencia rechazada. El conductor deberá capturarla de nuevo.");
 }

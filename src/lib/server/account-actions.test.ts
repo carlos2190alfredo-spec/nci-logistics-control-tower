@@ -62,7 +62,8 @@ describe("changePasswordAction", () => {
     expect(mocks.verifyPassword).toHaveBeenCalledWith("hash-actual", CURRENT);
     expect(mocks.tx.user.updateMany).toHaveBeenCalledWith({
       where: { id: "user-1", passwordHash: "hash-actual" },
-      data: { passwordHash: "hash-nuevo", failedLoginAttempts: 0 },
+      // También anula un cambio de correo pendiente.
+      data: { passwordHash: "hash-nuevo", failedLoginAttempts: 0, pendingEmail: null, pendingEmailTokenHash: null, pendingEmailExpiresAt: null },
     });
     expect(mocks.tx.session.updateMany.mock.calls[0][0].where).toEqual({
       userId: "user-1",

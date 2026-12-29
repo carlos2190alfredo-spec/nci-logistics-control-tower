@@ -8,10 +8,12 @@ import { hasActiveConsent, normalizePosition, type NormalizedPosition } from "@/
 import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import { getDb } from "@/lib/server/db";
 import { ErrorCodes, type ErrorCode } from "@/lib/server/errors";
+import { isDepartureTransition } from "@/lib/hazmat/departure";
+import { departureProblem } from "@/lib/server/departure-problem";
 import { authorizeLateUpload } from "@/lib/server/late-evidence";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
-import { publishesCustomerMessage } from "@/lib/domain/incident-followup";
+import { publishesCustomerMessage, toIncidentCategory, toIncidentPriority } from "@/lib/domain/incident-followup";
 import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import {
   canonicalizePayload,
@@ -89,6 +91,59 @@ async function recordConflictReceipt(ctx: SyncContext, command: OfflineCommand, 
   } catch (error) {
     if (!isPrismaUniqueViolation(error)) throw error;
   }
+}
+
+/**
+ * Salida hecha sin señal que no se permite (documentos, taller o carga peligrosa, ADR-087): queda el recibo rechazado,
+ * para que un reenvío reciba la misma respuesta, con su constancia. Operaciones recibe un aviso una sola vez.
+ */
+async function rejectDeparture(
+  ctx: SyncContext,
+  command: OfflineCommand,
+  trip: { id: string; reference: string; status: TripStatus; customerAccountId: string },
+  attempted: TripStatus,
+  payloadHash: string,
+  problem: string,
+) {
+  try {
+    await getDb().$transaction(async (tx) => {
+      await tx.offlineCommandReceipt.create({
+        data: {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          driverId: ctx.driverId,
+          tripId: trip.id,
+          idempotencyKey: command.idempotencyKey,
+          actionType: command.payload.actionType,
+          payloadHash,
+          status: "REJECTED",
+          errorCode: ErrorCodes.DEPARTURE_BLOCKED,
+          clientQueuedAt: new Date(command.clientQueuedAt),
+          expiresAt: new Date(Date.now() + RECEIPT_TTL_DAYS * 24 * 60 * 60 * 1000),
+        },
+      });
+      await audit({
+        tenantId: ctx.tenantId,
+        actorId: ctx.userId,
+        actorRole: ctx.role,
+        action: "trip.departure_blocked",
+        entity: "Trip",
+        entityId: trip.id,
+        after: { status: trip.status, attempted, idempotencyKey: command.idempotencyKey },
+      }, tx);
+    });
+  } catch (error) {
+    if (!isPrismaUniqueViolation(error)) throw error;
+    return;
+  }
+  await sendLocalNotification({
+    tenantId: ctx.tenantId,
+    customerAccountId: trip.customerAccountId,
+    channel: "PORTAL",
+    recipient: "operations",
+    subject: `Salida frenada ${trip.reference}`,
+    body: `El conductor registró sin señal la salida del viaje ${trip.reference} y no se aplicó. ${problem}`,
+  });
 }
 
 async function resolvePositionToStore(ctx: SyncContext, command: OfflineCommand): Promise<NormalizedPosition | null> {
@@ -172,6 +227,17 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
       currentServerState: trip.status,
       nextAllowedActions: nextStatuses(trip.status, ctx.role),
     });
+  }
+
+  if (isDepartureTransition(trip.status, nextStatus)) {
+    const problem = await departureProblem(ctx.tenantId, trip.id);
+    if (problem) {
+      await rejectDeparture(ctx, command, trip, nextStatus, payloadHash, problem);
+      return reject(command, ErrorCodes.DEPARTURE_BLOCKED, false, {
+        currentServerState: trip.status,
+        nextAllowedActions: nextStatuses(trip.status, ctx.role),
+      });
+    }
   }
 
   // Posición del conductor (ADR-044): solo si la lectura es utilizable, el módulo está encendido y ESTE
@@ -315,7 +381,9 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
 
 async function processIncident(ctx: SyncContext, command: OfflineCommand): Promise<OfflineCommandResult> {
   if (command.payload.actionType !== "trip.incident") throw new Error("wrong action");
-  const { tripId, category, internalDescription } = command.payload;
+  const { tripId, internalDescription } = command.payload;
+  const category = toIncidentCategory(command.payload.category);
+  const priority = toIncidentPriority(command.payload.priority);
   const customerMessage = command.payload.customerMessage?.trim() || null;
   const payloadHash = hashPayload(command.payload);
 
@@ -371,7 +439,7 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
           customerAccountId: trip.customerAccountId,
           tripId: trip.id,
           category,
-          priority: "MEDIUM",
+          priority,
           internalDescription: late ? `${LATE_INCIDENT_PREFIX}${internalDescription}` : internalDescription,
           customerMessage,
           // ADR-077: el del conductor espera revisión; el tardío tampoco se publica solo, sea quien sea (ADR-072).
@@ -389,7 +457,7 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
         action: "offline.trip.incident",
         entity: "Incident",
         entityId: incident.id,
-        after: { idempotencyKey: command.idempotencyKey, category, ...(late ? { late: true } : {}) },
+        after: { idempotencyKey: command.idempotencyKey, category, priority, ...(late ? { late: true } : {}) },
       }, tx);
       return incident.id;
     });

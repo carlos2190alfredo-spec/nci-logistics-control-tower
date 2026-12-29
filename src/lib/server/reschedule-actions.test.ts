@@ -9,6 +9,8 @@ const { tx, audit, notify, mailCustomer, mailDriver, requireTenantPermission } =
     trip: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     tripAssignment: { updateMany: vi.fn() },
     tripEvent: { create: vi.fn() },
+    driverWorkSchedule: { findMany: vi.fn(async () => []) },
+    driverAvailabilityException: { findMany: vi.fn(async (): Promise<unknown[]> => []) },
   },
   audit: vi.fn(),
   notify: vi.fn(),
@@ -82,6 +84,7 @@ describe("rescheduleTripAction", () => {
       visibleToCustomer: true,
     });
     expect(event.note).toMatch(/^Servicio reprogramado para el .*2099/);
+    expect(event.note).not.toContain("..");
     // El cliente recibe la fecha nueva, nunca el motivo.
     expect(event.note).not.toContain("carga lista");
     expect(JSON.stringify(notify.mock.calls)).not.toContain("carga lista");

@@ -16,7 +16,7 @@
  * - Actualizacion controlada: no ejecuta skipWaiting automaticamente.
  *   El cliente decide cuando activar la nueva version.
  */
-const CACHE_VERSION = "nci-lct-v6";
+const CACHE_VERSION = "nci-lct-v7";
 const SHELL_URLS = ["/", "/offline", "/offline-driver.html", "/offline-driver.js", "/manifest.webmanifest"];
 const DRIVER_ENTRY = /^\/(inicio|t\/[^/]+\/driver)\/?$/;
 const STATIC_PREFIXES = ["/_next/static/", "/icons/"];

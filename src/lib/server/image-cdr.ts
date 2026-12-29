@@ -165,3 +165,13 @@ export async function reencodeUploadedImage(buffer: Buffer, mimeType: string): P
     throw error;
   }
 }
+
+/**
+ * Copia liviana para incrustar en un documento: reconstruida como cualquier subida, sobre fondo blanco y en JPEG
+ * (pdfkit no admite WebP). Lanza `ImageCdrError` igual que `reencodeImage`.
+ */
+export async function toDocumentJpeg(buffer: Buffer, mimeType: string, maxSide: number): Promise<Buffer> {
+  const clean = await reencodeImage(buffer, mimeType, maxSide);
+  const sharp = await loadSharp();
+  return sharp(clean.buffer).flatten({ background: "#ffffff" }).jpeg({ quality: 75 }).toBuffer();
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TripStatus } from "@/generated/prisma";
 import type { LocalCommandRecord } from "@/lib/offline/db";
-import { projectTripStatus, selectEligible } from "@/lib/offline/queue-order";
+import { followsBlockedDeparture, projectTripStatus, selectEligible } from "@/lib/offline/queue-order";
 
 function record(
   localSequence: number,
@@ -75,5 +75,22 @@ describe("selectEligible", () => {
       record(1, "DRIVER_CONFIRMED", { status: "RETRYABLE_ERROR", nextRetryAt: now - 1 }),
     ];
     expect(selectEligible(records, now).map((item) => item.localSequence)).toEqual([1, 2]);
+  });
+});
+
+describe("followsBlockedDeparture", () => {
+  const blocked = record(1, "EN_ROUTE_TO_ORIGIN", { status: "REJECTED", lastErrorCode: "DEPARTURE_BLOCKED" });
+
+  it("reconoce el paso que no se aplicó porque antes se frenó la salida", () => {
+    const later = record(2, "ARRIVED_AT_ORIGIN", { status: "CONFLICT", lastErrorCode: "STATE_CONFLICT" });
+    expect(followsBlockedDeparture(later, [blocked, later])).toBe(true);
+  });
+
+  it("no lo confunde con otro viaje, con un paso anterior ni con el propio rechazo", () => {
+    const other = record(2, "ARRIVED_AT_ORIGIN", { status: "CONFLICT", tripId: "trip-2" });
+    const earlier = record(0, "DRIVER_CONFIRMED", { status: "CONFLICT" });
+    expect(followsBlockedDeparture(other, [blocked, other])).toBe(false);
+    expect(followsBlockedDeparture(earlier, [blocked, earlier])).toBe(false);
+    expect(followsBlockedDeparture(blocked, [blocked])).toBe(false);
   });
 });

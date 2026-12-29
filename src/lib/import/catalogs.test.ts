@@ -451,6 +451,12 @@ describe("validateImport: lugares", () => {
     expect(result.valid[0].data).toMatchObject({ latitude: 8.95, longitude: -79.56 });
   });
 
+  it("devuelve igual un valor con un guion o un = detrás de un ;", () => {
+    const text = toCsv([{ n: "Puerto;-Muelle 2" }], [{ header: "Nombre", value: (r) => r.n }]);
+    expect(text).toContain("Puerto;'-Muelle 2");
+    expect(run("locations", text).valid[0].data).toMatchObject({ name: "Puerto;-Muelle 2" });
+  });
+
   it("una sola coordenada se rechaza y el error nombra la columna que falta", () => {
     const result = run("locations", "Nombre,Latitud,Longitud\nPuerto,8.9,\n");
     expect(result.invalid).toEqual([

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CornerDownLeft, FileText, Lock, Route as RouteIcon, Search, Truck, UserRound, Users, X } from "lucide-react";
+import { Container, CornerDownLeft, FileText, Lock, Route as RouteIcon, Search, Truck, UserRound, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ShellNavGroup } from "@/components/shell/shell-chrome";
 import type { SearchHit, SearchHitKind } from "@/lib/server/global-search";
@@ -18,6 +18,7 @@ type Row = { id: string; label: string; detail?: string; href: string; icon: Rea
 
 const hitIcon: Record<SearchHitKind, ReactNode> = {
   trip: <RouteIcon />,
+  container: <Container />,
   customer: <Users />,
   vehicle: <Truck />,
   equipment: <FileText />,
@@ -225,7 +226,7 @@ export function GlobalSearch({ groups, endpoint }: { groups: ShellNavGroup[]; en
                   setRemote(endpoint && value.replace(/\s+/g, " ").trim().length >= 2 ? { status: "loading" } : { status: "idle" });
                 }}
                 onKeyDown={onInputKeyDown}
-                placeholder={endpoint ? "Viaje, cliente, placa, conductor o pantalla…" : "Buscar una pantalla…"}
+                placeholder={endpoint ? "Viaje, contenedor, cliente, placa, conductor o pantalla…" : "Buscar una pantalla…"}
                 ref={inputRef}
                 role="combobox"
                 spellCheck={false}

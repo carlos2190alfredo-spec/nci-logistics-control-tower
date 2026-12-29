@@ -1,6 +1,8 @@
 import type { TenantRole } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
+import { isModuleEnabled } from "@/lib/server/modules";
+import { containerStatusLabel } from "@/lib/ui/containers";
 import { tripStatusLabel } from "@/lib/ui/status";
 import { escapeLikePattern } from "@/lib/server/like";
 
@@ -15,7 +17,7 @@ export const SEARCH_MIN_LENGTH = 2;
 export const SEARCH_MAX_LENGTH = 60;
 export const SEARCH_HITS_PER_KIND = 5;
 
-export type SearchHitKind = "trip" | "customer" | "vehicle" | "equipment" | "driver";
+export type SearchHitKind = "trip" | "container" | "customer" | "vehicle" | "equipment" | "driver";
 
 export type SearchHit = {
   kind: SearchHitKind;
@@ -44,12 +46,26 @@ export async function searchTenantRecords(viewer: SearchViewer, rawQuery: string
   const tenantId = viewer.tenantId;
   const can = (permission: Parameters<typeof hasPermission>[1]) => hasPermission(viewer.role, permission);
 
-  const [trips, customers, vehicles, equipment, drivers] = await Promise.all([
+  // Contenedores: además del permiso, el módulo encendido y dentro del plan (ADR-084).
+  const seeContainers = can("tenant.containers.view") && (await isModuleEnabled(tenantId, "containers"));
+
+  const [trips, containers, customers, vehicles, equipment, drivers] = await Promise.all([
     can("tenant.view")
       ? db.trip.findMany({
           where: { tenantId, OR: [{ reference: contains }, { origin: contains }, { destination: contains }] },
           select: { id: true, reference: true, status: true, origin: true, destination: true, customerAccount: { select: { name: true } } },
           orderBy: { scheduledAt: "desc" },
+          take,
+        })
+      : [],
+    seeContainers
+      ? db.container.findMany({
+          where: {
+            tenantId,
+            OR: [{ reference: contains }, { containerNumber: contains }, { booking: contains }, { billOfLading: contains }, { sealNumber: contains }],
+          },
+          select: { id: true, reference: true, containerNumber: true, booking: true, status: true },
+          orderBy: { createdAt: "desc" },
           take,
         })
       : [],
@@ -71,8 +87,8 @@ export async function searchTenantRecords(viewer: SearchViewer, rawQuery: string
       : [],
     can("tenant.catalogs.view")
       ? db.equipment.findMany({
-          where: { tenantId, code: contains },
-          select: { id: true, code: true, type: true },
+          where: { tenantId, OR: [{ code: contains }, { plate: contains }] },
+          select: { id: true, code: true, type: true, plate: true },
           orderBy: { code: "asc" },
           take,
         })
@@ -94,12 +110,19 @@ export async function searchTenantRecords(viewer: SearchViewer, rawQuery: string
       id: trip.id,
       title: trip.reference,
       subtitle: `${tripStatusLabel[trip.status]} · ${trip.customerAccount.name} · ${trip.origin} → ${trip.destination}`,
-      // Los viajes cerrados o cancelados ya no están en «Viajes activos»: su lugar es el historial.
-      href: trip.status === "CLOSED" || trip.status === "CANCELLED" ? `${base}/history?q=${encodeURIComponent(trip.reference)}` : `${base}/trips?viaje=${trip.id}#trip-${trip.id}`,
+      // La ficha sirve igual para un viaje abierto, cerrado o cancelado.
+      href: `${base}/trips/${trip.id}`,
+    })),
+    ...containers.map((c): SearchHit => ({
+      kind: "container",
+      id: c.id,
+      title: c.containerNumber ? `${c.reference} · ${c.containerNumber}` : c.reference,
+      subtitle: `Contenedor · ${containerStatusLabel[c.status]}${c.booking ? ` · Booking ${c.booking}` : ""}`,
+      href: `${base}/containers/${c.id}`,
     })),
     ...customers.map((c): SearchHit => ({ kind: "customer", id: c.id, title: c.name, subtitle: `Cliente · ${c.code}`, href: `${base}/customers?q=${query}` })),
     ...vehicles.map((v): SearchHit => ({ kind: "vehicle", id: v.id, title: `${v.code} · ${v.plate}`, subtitle: `Vehículo · ${v.type}`, href: `${base}/fleet?vista=vehiculos&q=${query}` })),
-    ...equipment.map((e): SearchHit => ({ kind: "equipment", id: e.id, title: e.code, subtitle: `Equipo · ${e.type}`, href: `${base}/fleet?vista=equipos&q=${query}` })),
+    ...equipment.map((e): SearchHit => ({ kind: "equipment", id: e.id, title: e.plate ? `${e.code} · ${e.plate}` : e.code, subtitle: `Equipo · ${e.type}`, href: `${base}/fleet?vista=equipos&q=${query}` })),
     ...drivers.map((d): SearchHit => ({ kind: "driver", id: d.id, title: d.name, subtitle: `Conductor · ${d.code}`, href: `${base}/admin/drivers?q=${query}` })),
   ];
 }

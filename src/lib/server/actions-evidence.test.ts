@@ -916,7 +916,7 @@ describe("loginAction (AT-03)", () => {
     db.user.findUnique.mockResolvedValue({
       id: USER.id,
       platformRole: null,
-      tenantMemberships: [{ role, tenant: { slug: "acme" } }],
+      tenantMemberships: [{ role, tenant: { slug: "acme", status: "ACTIVE" } }],
       customerMemberships: [],
     });
     return loginAction(

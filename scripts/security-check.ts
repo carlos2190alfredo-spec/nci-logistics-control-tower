@@ -195,9 +195,11 @@ const checks: Check[] = [
   {
     name: "submitProofAction uses quarantine pipeline",
     run: () => {
-      const source = readFileSync("src/lib/server/actions.ts", "utf8");
-      const ok = source.includes("processUploadThroughPipeline");
-      return { ok, detail: ok ? "" : "actions.ts no usa pipeline de cuarentena para upload." };
+      // ADR-093: la acción y la ruta de entregas guardadas comparten `proof-submission.ts`.
+      const callers = ["src/lib/server/actions.ts", "src/lib/server/delivery-sync.ts"].every((file) => readFileSync(file, "utf8").includes("submitDelivery("));
+      const source = readFileSync("src/lib/server/proof-submission.ts", "utf8");
+      const ok = callers && source.includes("processUploadThroughPipeline") && !source.includes("uploadBuffer(");
+      return { ok, detail: ok ? "" : "La entrega (acción o ruta) no usa el pipeline de cuarentena para upload." };
     },
   },
   {

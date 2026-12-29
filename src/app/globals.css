@@ -365,9 +365,19 @@ button:not(:disabled),
     display: grid;
     grid-template-columns: minmax(5.5rem, 36%) minmax(0, 1fr);
     align-items: start;
-    gap: 0.75rem;
+    gap: 0.125rem 0.75rem;
     padding: 0.2rem 0;
     text-align: left;
+  }
+  /* Una celda con varias cosas (dato, aclaración, formulario) las apila a la derecha, no bajo la etiqueta. */
+  table[data-stack="ready"] tbody td > * {
+    grid-column: 2;
+  }
+  table[data-stack="ready"] tbody td > span:not(.block) {
+    justify-self: start;
+  }
+  table[data-stack="ready"] tbody td[data-label=""] > * {
+    grid-column: auto;
   }
   table[data-stack="ready"] tbody td::before {
     content: attr(data-label);
@@ -528,6 +538,13 @@ details > summary::-webkit-details-marker {
 /* Portal (ADR-065): los datos del contenedor solo se muestran si el tipo de servicio elegido los pide. */
 form:has(select[name="serviceTypeId"] option:checked:not([data-container])) [data-container-fields] {
   display: none;
+}
+
+/* En una fila de dos columnas, la ayuda de un campo estiraba a su vecino y le separaba la etiqueta del control. */
+@layer base {
+  div:has(> label + :is(input, select, textarea)) {
+    align-content: start;
+  }
 }
 
 /* UI-12: al recorrer con Tab, el foco no queda debajo de la barra inferior del teléfono. */
