@@ -140,6 +140,7 @@ const PAGES: Entry[] = [
   ["/settings", "OA", page(() => import("@/app/t/[tenantSlug]/settings/page"))],
   ["/trips", "OAMDS", page(() => import("@/app/t/[tenantSlug]/trips/page"))],
   ["/trips/new", "OMD", page(() => import("@/app/t/[tenantSlug]/trips/new/page"))],
+  ["/trips/[id]", "OAMDS", page(() => import("@/app/t/[tenantSlug]/trips/[tripId]/page"), { tripId: ID })],
   ["/admin", "OA", page(() => import("@/app/t/[tenantSlug]/admin/page"))],
   ["/admin/activity", "OA", page(() => import("@/app/t/[tenantSlug]/admin/activity/page"))],
   ["/admin/drivers", "OAM", page(() => import("@/app/t/[tenantSlug]/admin/drivers/page"))],
@@ -311,6 +312,9 @@ const ACTIONS: Entry[] = [
   // Administración y módulos.
   ["resendInvitation", "OA", load(invitations, "resendInvitation", "acme", ID)],
   ["updateBrandingAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateBrandingAction")],
+  ["updateCompanyDataAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateCompanyDataAction")],
+  ["disputeContainerChargeAction", "OAMD", bound(containers, "disputeContainerChargeAction")],
+  ["resolveContainerChargeDisputeAction", "OAMD", bound(containers, "resolveContainerChargeDisputeAction")],
   ["uploadTenantLogoAction", "OA", bound(() => import("@/lib/server/settings-actions"), "uploadTenantLogoAction")],
   ["removeTenantLogoAction", "OA", bound(() => import("@/lib/server/settings-actions"), "removeTenantLogoAction")],
   ["updateContainerAction", "OAMD", bound(containers, "updateContainerAction")],
@@ -364,8 +368,8 @@ describe("roles por área: qué acciones aceptan", () => {
     ["AUDITOR", []],
     ["FINANCE", [
       "addContainerChargeAction", "addFinancialEntryAction", "annulBillingMarkAction", "closeContainerChargeAction",
-      "markTripBilledAction", "saveRateCardAction", "setRateCardActiveAction", "transferContainerChargeAction",
-      "voidContainerChargeAction", "voidFinancialEntryAction",
+      "disputeContainerChargeAction", "markTripBilledAction", "resolveContainerChargeDisputeAction", "saveRateCardAction",
+      "setRateCardActiveAction", "transferContainerChargeAction", "voidContainerChargeAction", "voidFinancialEntryAction",
     ]],
     ["COMPLIANCE", [
       "createComplianceDocumentAction",
@@ -434,7 +438,7 @@ describe("plataforma", () => {
 });
 
 describe("exportaciones de dinero", () => {
-  it.each(["finance", "billing"])("%s: además de entrar, hay que poder ver finanzas", async (kind) => {
+  it.each(["finance", "billing", "billed"])("%s: además de entrar, hay que poder ver finanzas", async (kind) => {
     const run = request(() => import("@/app/api/t/[tenantSlug]/export/[kind]/route"), "GET", { kind });
     const allowed: string[] = [];
     for (const code of ORDER) {
@@ -445,5 +449,24 @@ describe("exportaciones de dinero", () => {
       else if (response) expect(response.status).toBe(403);
     }
     expect(allowed.join("")).toBe("OA");
+  }, 30_000);
+});
+
+describe("exportaciones con permiso propio", () => {
+  const run = (kind: string, code: string) => {
+    state.passAs = CODES[code]!;
+    return request(() => import("@/app/api/t/[tenantSlug]/export/[kind]/route"), "GET", { kind })().catch(() => null) as Promise<Response | null>;
+  };
+
+  it("los cargos de contenedor: quien ve contenedores (con el módulo apagado, 404)", async () => {
+    const allowed: string[] = [];
+    for (const code of ORDER) {
+      if ((await run("container-charges", code))?.status === 404) allowed.push(code);
+    }
+    expect(allowed.join("")).toBe("OAMDS");
+  }, 30_000);
+
+  it.each(["M", "D", "S"])("la actividad de la empresa no la descarga %s", async (code) => {
+    expect((await run("audit", code))?.status).toBe(403);
   }, 30_000);
 });
