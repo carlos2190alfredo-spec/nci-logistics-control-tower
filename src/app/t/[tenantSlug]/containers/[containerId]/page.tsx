@@ -2,6 +2,7 @@ import { isUuid } from "@/lib/ids";
 import { notFound } from "next/navigation";
 import { ArrowRight, Boxes, DollarSign, Pencil, Plus } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
+import { RecordPhotos } from "@/components/tenant/record-photos";
 import {
   Card,
   CardHeader,
@@ -28,6 +29,7 @@ import { isModuleEnabled, isModuleNotInPlan, requireModuleEnabled } from "@/lib/
 import { getDb } from "@/lib/server/db";
 import { PlanNotIncludedScreen } from "@/components/tenant/plan-not-included";
 import { getContainerDetail } from "@/lib/server/container-data";
+import { listRecordPhotos } from "@/lib/server/record-photo-data";
 import {
   addContainerChargeAction,
   closeContainerChargeAction,
@@ -94,6 +96,7 @@ export default async function ContainerDetailPage({
       : null,
     canManage ? getCustomerTripOptions(tenant.id, container) : null,
   ]);
+  const photos = await listRecordPhotos(tenant.id, { containerId: container.id });
   const nextStates = nextContainerStatuses(container.status);
   const now = new Date();
   const day = (date: Date | null) => (date ? eventDay(date) : "");
@@ -450,6 +453,8 @@ export default async function ContainerDetailPage({
                 </Collapsible>
               ) : null}
             </Card>
+
+            <RecordPhotos canUpload={canManage && container.status !== "CANCELADO"} photos={photos} recordId={container.id} tenantSlug={tenantSlug} type="container" />
           </div>
 
           <div className="grid min-w-0 content-start gap-6">
