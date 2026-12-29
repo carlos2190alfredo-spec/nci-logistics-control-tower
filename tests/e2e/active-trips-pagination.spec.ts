@@ -111,6 +111,9 @@ test("PAG-003 los enlaces directos abren la página donde está el viaje", async
   await page.getByRole("button", { name: "Buscar Ctrl K" }).filter({ visible: true }).first().click();
   await page.getByRole("combobox", { name: "Buscar pantallas y registros" }).fill(last.reference);
   await page.getByRole("option", { name: new RegExp(last.reference) }).click();
+  // La búsqueda abre la ficha; desde ella se va a la tarjeta, que está en la página 3.
+  await expect(page).toHaveURL(new RegExp(`/trips/${last.id}$`), { timeout: 60_000 });
+  await page.getByRole("link", { name: "Abrir en Viajes activos" }).click();
   await expect(page).toHaveURL(new RegExp(`viaje=${last.id}`), { timeout: 60_000 });
   await expect(card(page, last.id)).toBeInViewport();
   await expect(pager(page)).toContainText("41–47 de 47");

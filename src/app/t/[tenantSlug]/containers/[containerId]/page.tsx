@@ -31,6 +31,8 @@ import { getContainerDetail } from "@/lib/server/container-data";
 import {
   addContainerChargeAction,
   closeContainerChargeAction,
+  disputeContainerChargeAction,
+  resolveContainerChargeDisputeAction,
   transferContainerChargeAction,
   saveContainerDatesAction,
   setContainerReleaseAction,
@@ -40,13 +42,14 @@ import {
 } from "@/lib/server/container-actions";
 import { ContainerFields } from "@/components/tenant/container-fields";
 import { getCustomerTripOptions } from "@/lib/server/customer-trip-link";
-import { VOIDED_CHARGE_PREFIX, isVoidedCharge } from "@/lib/containers/charge-entry";
+import { DISPUTED_CHARGE_PREFIX, VOIDED_CHARGE_PREFIX, isVoidedCharge } from "@/lib/containers/charge-entry";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { nextContainerStatuses } from "@/lib/containers/lifecycle";
 import { getTenantNavGroups } from "@/lib/ui/tenant-nav";
 import { tenantRoleLabel } from "@/lib/ui/status";
 import {
   containerChargeLabel,
+  containerChargeStatusLabel,
   containerOperationLabel,
   containerSizeLabel,
   containerStatusLabel,
@@ -261,6 +264,7 @@ export default async function ContainerDetailPage({
                           now,
                         );
                         const open = ch.status === "PROYECTADO" || ch.status === "EN_CURSO";
+                        const disputed = ch.status === "DISPUTADO";
                         const start = ch.startAt ?? (ch.type === "DEMURRAGE" ? container.availableAt : ch.type === "DETENTION" ? container.gateOutAt : null);
                         return (
                           <TableRow data-testid="container-charge" key={ch.id}>
@@ -270,7 +274,38 @@ export default async function ContainerDetailPage({
                             <TableCell>{ch.billable ? "Sí" : "No"}</TableCell>
                             <TableCell numeric>{start ? formatEventDay(start) : "—"}</TableCell>
                             <TableCell numeric>
-                              {open ? (
+                              {disputed ? (
+                                <>
+                                  <span className="block">
+                                    {ch.actualAmount !== null
+                                      ? `${ch.currency} ${money(Number(ch.actualAmount))}`
+                                      : time?.amount != null
+                                        ? `${ch.currency} ${money(time.amount)} · ${time.chargeableDays} d (proyectado)`
+                                        : "—"}
+                                  </span>
+                                  <StatusBadge label={containerChargeStatusLabel.DISPUTADO} tone="warning" />
+                                  {ch.notes?.startsWith(DISPUTED_CHARGE_PREFIX) ? (
+                                    <span className="block max-w-xs text-xs text-muted-foreground">{ch.notes}</span>
+                                  ) : null}
+                                  {canCharge ? (
+                                    <ServerForm action={resolveContainerChargeDisputeAction.bind(null, tenantSlug)} className="mt-1 flex flex-wrap items-center gap-1.5">
+                                      <input name="chargeId" type="hidden" value={ch.id} />
+                                      <input
+                                        aria-label="Cómo se resolvió la disputa"
+                                        className="w-44 rounded-md border border-border bg-surface px-2 py-1 text-xs"
+                                        maxLength={200}
+                                        minLength={3}
+                                        name="resolution"
+                                        placeholder="Cómo se resolvió"
+                                        required
+                                      />
+                                      <button className="rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium hover:bg-muted" type="submit">
+                                        Resolver disputa
+                                      </button>
+                                    </ServerForm>
+                                  ) : null}
+                                </>
+                              ) : open ? (
                                 <>
                                   <span className="block">
                                     {time?.amount != null ? `${ch.currency} ${money(time.amount)} · ${time.chargeableDays} d (proyectado)` : "—"}
@@ -327,7 +362,29 @@ export default async function ContainerDetailPage({
                                   ) : null}
                                 </>
                               )}
-                              {canCharge && ch.status !== "CONCILIADO" && !isVoidedCharge(ch) ? (
+                              {canCharge && !disputed && !isVoidedCharge(ch) ? (
+                                <ServerForm action={disputeContainerChargeAction.bind(null, tenantSlug)} className="mt-1">
+                                  <input name="chargeId" type="hidden" value={ch.id} />
+                                  <ConfirmSubmit
+                                    confirmLabel="Sí, marcar"
+                                    label="Marcar en disputa"
+                                    message="¿Marcar este cargo en disputa? No se podrá cerrar, anular ni pasar al viaje hasta resolverla."
+                                    size="sm"
+                                    variant="outline"
+                                  >
+                                    <input
+                                      aria-label="Motivo de la disputa"
+                                      className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs"
+                                      maxLength={200}
+                                      minLength={3}
+                                      name="reason"
+                                      placeholder="Motivo"
+                                      required
+                                    />
+                                  </ConfirmSubmit>
+                                </ServerForm>
+                              ) : null}
+                              {canCharge && !disputed && ch.status !== "CONCILIADO" && !isVoidedCharge(ch) ? (
                                 <ServerForm action={voidContainerChargeAction.bind(null, tenantSlug)} className="mt-1">
                                   <input name="chargeId" type="hidden" value={ch.id} />
                                   <ConfirmSubmit

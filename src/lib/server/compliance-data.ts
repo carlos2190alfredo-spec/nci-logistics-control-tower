@@ -10,6 +10,7 @@ import {
 import { PANAMA_TZ, tenantLocalDate } from "@/lib/datetime";
 import { filterDocsForRefs, tripEntityRefs } from "@/lib/compliance/eligibility";
 import { pageBounds } from "@/lib/pagination/parse";
+import { complianceSearchWhere } from "@/lib/server/list-search";
 import type { ComplianceLight } from "@/lib/ui/compliance";
 import type { ComplianceDocument } from "@/generated/prisma";
 
@@ -143,12 +144,16 @@ async function findReplacedKeys(tenantId: string, docs: ComplianceDocumentRow[],
  * Una página de documentos (ADR-069). El semáforo y las cifras son de TODOS los documentos de la empresa y se
  * cuentan en la base; de ahí solo salen las filas de la página. `replaced` cubre las entidades de esas filas.
  */
-export async function getCompliancePage(tenantId: string, requested: number, now: Date = new Date()) {
+export async function getCompliancePage(tenantId: string, requested: number, now: Date = new Date(), search = "") {
   const { light, counts, blockingCount } = await getComplianceTotals(tenantId, now);
-  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  // Con búsqueda, `total` es el de las coincidencias; las cifras de arriba siguen siendo de toda la empresa.
+  const where = search ? { tenantId, AND: [complianceSearchWhere(search)] } : { tenantId };
+  const total = search
+    ? await getDb().complianceDocument.count({ where })
+    : Object.values(counts).reduce((sum, n) => sum + n, 0);
   const { skip, take, ...bounds } = pageBounds(total, requested);
   const found = await getDb().complianceDocument.findMany({
-    where: { tenantId },
+    where,
     orderBy: [{ expiresAt: "asc" }, { createdAt: "desc" }, { id: "desc" }],
     skip,
     take,

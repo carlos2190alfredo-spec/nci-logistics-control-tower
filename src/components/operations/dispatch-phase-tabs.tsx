@@ -19,11 +19,15 @@ export function DispatchPhaseTabs({
   basePath,
   counts,
   active,
+  search = "",
 }: {
   basePath: string;
   counts: Record<DispatchPhaseKey, number>;
   active: DispatchPhaseKey | null;
+  /** Búsqueda en curso: cambiar de fase no la borra. */
+  search?: string;
 }) {
+  const query = search ? `q=${encodeURIComponent(search)}` : "";
   const total = DISPATCH_PHASES.reduce((sum, phase) => sum + counts[phase.key], 0);
   const item = "flex min-h-14 flex-col justify-center rounded-lg border px-3 py-2 text-left transition-colors";
   return (
@@ -31,7 +35,7 @@ export function DispatchPhaseTabs({
       <Link
         aria-current={active === null ? "page" : undefined}
         className={cn(item, active === null ? "border-primary bg-primary/5" : "border-border bg-surface hover:bg-muted")}
-        href={basePath}
+        href={query ? `${basePath}?${query}` : basePath}
         prefetch={false}
       >
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Todos</span>
@@ -44,7 +48,7 @@ export function DispatchPhaseTabs({
           <Link
             aria-current={isActive ? "page" : undefined}
             className={cn(item, isActive ? "border-primary bg-primary/5" : "border-border bg-surface hover:bg-muted", count === 0 && !isActive && "border-dashed")}
-            href={`${basePath}?fase=${phase.key}`}
+            href={`${basePath}?fase=${phase.key}${query ? `&${query}` : ""}`}
             key={phase.key}
             prefetch={false}
             title={phase.hint}

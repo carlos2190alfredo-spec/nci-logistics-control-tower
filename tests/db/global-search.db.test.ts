@@ -83,12 +83,12 @@ describe("búsqueda global (BD real)", () => {
     expect(await searchTenantRecords(viewer(a, "TENANT_OWNER"), "ZZSRCH-VH-B")).toEqual([]);
   });
 
-  it("un viaje cerrado lleva al historial y uno activo a su tarjeta", async () => {
+  it("un viaje, cerrado o activo, lleva a su ficha", async () => {
     const hits = await searchTenantRecords(viewer(a, "TENANT_OWNER"), "ZZ-SRCH-A");
     const closed = hits.find((h) => h.title.endsWith("0002"))!;
     const active = hits.find((h) => h.title.endsWith("0001"))!;
-    expect(closed.href).toBe(`/t/${a.slug}/history?q=${encodeURIComponent(closed.title)}`);
-    expect(active.href).toMatch(new RegExp(`^/t/${a.slug}/trips\\?viaje=([0-9a-f-]+)#trip-\\1$`));
+    expect(closed.href).toBe(`/t/${a.slug}/trips/${closed.id}`);
+    expect(active.href).toBe(`/t/${a.slug}/trips/${active.id}`);
   });
 
   it("el despachador no ve conductores (como en el menú) y el conductor no ve nada", async () => {

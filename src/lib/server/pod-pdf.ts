@@ -16,6 +16,7 @@ import type {
 import { customerVisibleStatus } from "@/lib/domain/state-machine";
 import { logger } from "@/lib/server/logger";
 import { pdfDate } from "@/lib/server/pdf-date";
+import { loadPodPhotos, type PodPhotos } from "@/lib/server/pod-photos";
 import { cleanSignaturePng } from "@/lib/server/signature-ink";
 import { readObject } from "@/lib/server/storage";
 
@@ -41,6 +42,33 @@ function collectPdf(doc: PDFKit.PDFDocument) {
   return { chunks, finished };
 }
 
+const PHOTO_WIDTH = 252;
+const PHOTO_HEIGHT = 189;
+const PHOTO_GAP = 12;
+
+/** Dos fotos por fila; una fila que no cabe pasa entera a la página siguiente. */
+function addPhotos(doc: PDFKit.PDFDocument, { images, omitted, unreadable }: PodPhotos) {
+  if (!images.length && !omitted && !unreadable) return;
+  const bottom = () => doc.page.height - doc.page.margins.bottom;
+  const left = doc.page.margins.left;
+  // El título no queda solo al pie de una página.
+  if (images.length && doc.y + 20 + PHOTO_HEIGHT > bottom()) doc.addPage();
+  doc.fontSize(12).fillColor("#0f2d46").text("Fotos de la entrega", left);
+  doc.moveDown(0.3);
+  for (let index = 0; index < images.length; index += 2) {
+    if (doc.y + PHOTO_HEIGHT > bottom()) doc.addPage();
+    const y = doc.y;
+    images.slice(index, index + 2).forEach((image, column) => {
+      doc.image(image, left + column * (PHOTO_WIDTH + PHOTO_GAP), y, { fit: [PHOTO_WIDTH, PHOTO_HEIGHT], align: "center", valign: "center" });
+    });
+    doc.y = y + PHOTO_HEIGHT + PHOTO_GAP;
+  }
+  doc.fontSize(9).fillColor("#64748b");
+  if (omitted) doc.text(`Hay ${omitted} foto(s) más: se ven en el sistema.`, left);
+  if (unreadable) doc.text(`${unreadable} foto(s) no se pudieron incluir en este documento.`, left);
+  doc.moveDown();
+}
+
 const PNG_MIN_BYTES = 200;
 
 /**
@@ -57,6 +85,7 @@ function isValidSignatureDataUrl(input: string | null | undefined): input is str
 }
 
 export async function generateProofOfDeliveryPdf(trip: PodTrip) {
+  const photos = await loadPodPhotos(trip);
   const doc = new PDFDocument({ margin: 48, size: "LETTER" });
   const { finished } = collectPdf(doc);
   const branding = trip.tenant.branding;
@@ -74,6 +103,15 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
     }
   }
   doc.fontSize(18).fillColor("#0f2d46").text(branding?.wordmark ?? trip.tenant.name);
+  // Datos de la empresa que edita en Configuración; lo que no se haya escrito no aparece.
+  const company = [
+    ["Razón social", trip.tenant.legalName],
+    ["RUC", trip.tenant.taxId],
+    ["Teléfono", branding?.phone],
+    ["Dirección", branding?.address],
+  ].filter(([, value]) => value);
+  doc.fontSize(9).fillColor("#334155");
+  for (const [label, value] of company) doc.text(`${label}: ${value}`);
   doc.fontSize(9).fillColor("#64748b").text("Tecnología desarrollada por NCI Automation");
   doc.moveDown();
 
@@ -86,8 +124,10 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
   doc.text(`Origen: ${trip.origin}`);
   doc.text(`Destino: ${trip.destination}`);
   doc.text(`Fecha programada: ${pdfDate(trip.scheduledAt)}`);
-  doc.text(`Vehículo: ${trip.vehicle?.code ?? "No asignado"}`);
-  doc.text(`Equipo: ${trip.equipment?.code ?? "No asignado"}`);
+  const withPlate = (unit: { code: string; plate: string | null } | null) =>
+    unit ? [unit.code, unit.plate ? `Placa ${unit.plate}` : null].filter(Boolean).join(" · ") : "No asignado";
+  doc.text(`Vehículo: ${withPlate(trip.vehicle)}`);
+  doc.text(`Equipo: ${withPlate(trip.equipment)}`);
   doc.text(`Conductor: ${trip.driver?.name ?? "No asignado"}`);
   doc.moveDown();
 
@@ -143,7 +183,9 @@ export async function generateProofOfDeliveryPdf(trip: PodTrip) {
   }
   doc.moveDown();
 
-  doc.fontSize(12).fillColor("#0f2d46").text("Línea de tiempo");
+  addPhotos(doc, photos);
+
+  doc.fontSize(12).fillColor("#0f2d46").text("Línea de tiempo", doc.page.margins.left);
   // El documento es para el cliente: solo sus eventos visibles y con los nombres que ve en el portal (COD-10).
   trip.events
     .filter((event) => event.visibleToCustomer)

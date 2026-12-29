@@ -2,6 +2,7 @@ import { Inbox } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import { Card, CardHeader, EmptyState, PageHeader, Pagination, SegmentedLinks } from "@/components/ui";
 import { RequestCard } from "@/components/tenant/request-card";
+import { SearchForm } from "@/components/tenant/search-form";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { parsePagination } from "@/lib/pagination/parse";
 import { getTenantClosedRequestsPage, getTenantRequests } from "@/lib/server/tenant-dashboard-data";
@@ -24,8 +25,9 @@ export default async function TenantRequestsPage({
   const query = await searchParams;
   const closed = query.ver === "cerradas";
   const viewer = { tenantId: tenant.id, role: membership.role };
-  const closedPage = closed ? await getTenantClosedRequestsPage(viewer, parsePagination(query).page) : null;
-  const requests = closedPage ? closedPage.requests : await getTenantRequests(viewer);
+  const { page, search } = parsePagination(query);
+  const closedPage = closed ? await getTenantClosedRequestsPage(viewer, page, search) : null;
+  const requests = closedPage ? closedPage.requests : await getTenantRequests(viewer, search);
   const basePath = `/t/${tenantSlug}/requests`;
 
   return (
@@ -42,7 +44,9 @@ export default async function TenantRequestsPage({
             { label: "Solicitudes" },
           ]}
           description={
-            closedPage
+            search
+              ? `${closedPage ? closedPage.total : requests.length} solicitud(es) coinciden con la búsqueda.`
+              : closedPage
               ? `${closedPage.total} solicitud(es) rechazada(s) o cancelada(s).`
               : requests.length === 0
                 ? "No hay solicitudes pendientes en este momento."
@@ -59,6 +63,14 @@ export default async function TenantRequestsPage({
           label="Estado de las solicitudes"
         />
 
+        <SearchForm
+          action={basePath}
+          keep={{ ver: closed ? "cerradas" : null }}
+          label="Buscar solicitudes"
+          placeholder="Referencia, cliente, ruta o contenedor"
+          query={search}
+        />
+
         <Card>
           <CardHeader
             description={closed ? "Solo consulta: ya no admiten cambios." : "Nuevas solicitudes del portal por convertir en viaje."}
@@ -73,9 +85,15 @@ export default async function TenantRequestsPage({
             ) : (
               <div className="col-span-full">
                 <EmptyState
-                  description={closed ? "No se ha rechazado ni cancelado ninguna solicitud." : "Las solicitudes creadas por sus clientes aparecerán aquí."}
+                  description={
+                    search
+                      ? "Revise lo escrito o quite la búsqueda."
+                      : closed
+                        ? "No se ha rechazado ni cancelado ninguna solicitud."
+                        : "Las solicitudes creadas por sus clientes aparecerán aquí."
+                  }
                   icon={<Inbox />}
-                  title={closed ? "Sin solicitudes cerradas" : "No hay solicitudes pendientes"}
+                  title={search ? "Sin resultados" : closed ? "Sin solicitudes cerradas" : "No hay solicitudes pendientes"}
                 />
               </div>
             )}
@@ -83,7 +101,7 @@ export default async function TenantRequestsPage({
           {closedPage ? (
             <div className="mt-4">
               <Pagination
-                buildUrl={(target) => `${basePath}?ver=cerradas&page=${target}`}
+                buildUrl={(target) => `${basePath}?ver=cerradas&${search ? `q=${encodeURIComponent(search)}&` : ""}page=${target}`}
                 hasNext={closedPage.page < closedPage.pageCount}
                 hasPrev={closedPage.page > 1}
                 page={closedPage.page}
