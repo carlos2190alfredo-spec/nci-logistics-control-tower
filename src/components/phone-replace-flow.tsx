@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState } from "react";
 import Link from "next/link";
 import { confirmPhoneReplacementAction, startPhoneReplacementAction } from "@/lib/server/mfa-actions";
 import { Alert } from "@/components/ui/alert";
@@ -8,26 +8,13 @@ import { SubmitButton } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
+import { TotpQr } from "@/components/mfa-setup-flow";
 
 export function PhoneReplaceFlow({ needsRecoveryCode }: { needsRecoveryCode: boolean }) {
   const [started, startAction] = useActionState(startPhoneReplacementAction, null);
   const [confirmed, confirmAction] = useActionState(confirmPhoneReplacementAction, null);
-  const [qrSvg, setQrSvg] = useState("");
   const setup = started && "ticket" in started ? started : null;
   const codes = confirmed && "recoveryCodes" in confirmed ? confirmed.recoveryCodes : null;
-
-  useEffect(() => {
-    if (!setup?.uri) return;
-    let cancelled = false;
-    import("qrcode").then((QRCode) => {
-      QRCode.toString(setup.uri, { type: "svg", margin: 2 }).then((svg) => {
-        if (!cancelled) setQrSvg(svg);
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [setup?.uri]);
 
   if (codes) {
     return (
@@ -68,13 +55,7 @@ export function PhoneReplaceFlow({ needsRecoveryCode }: { needsRecoveryCode: boo
         <p className="font-semibold text-foreground">Paso 1: escanee este código con el teléfono nuevo</p>
         <p className="mt-1 text-sm text-muted-foreground">Use su aplicación autenticadora (Google Authenticator, Authy, 1Password).</p>
       </div>
-      {qrSvg ? (
-        <div className="mx-auto w-48 rounded-xl border border-border bg-white p-3" dangerouslySetInnerHTML={{ __html: qrSvg }} data-testid="mfa-qr-code" />
-      ) : (
-        <div className="mx-auto flex size-48 items-center justify-center rounded-xl border border-border bg-muted">
-          <p className="text-xs text-muted-foreground">Generando QR...</p>
-        </div>
-      )}
+      {setup.uri ? <TotpQr uri={setup.uri} /> : null}
       <div>
         <p className="text-sm font-medium text-foreground">¿No puede escanear? Escriba este código a mano:</p>
         <code className="mt-2 block break-all rounded-lg border border-border bg-muted px-3 py-2 font-mono text-sm tracking-wider" data-testid="mfa-manual-secret">
