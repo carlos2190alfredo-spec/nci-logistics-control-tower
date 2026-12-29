@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
 import { moduleFeatureKey } from "@/lib/modules";
 import { idleActionResult } from "@/lib/server/action-result";
 import { checkDispatchGates } from "@/lib/server/dispatch-gates";
-import { approveHazmatDispatchAction, createHazmatShipmentAction, updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
+import { approveHazmatDispatchAction, createHazmatShipmentAction, transitionHazmatAction, updateHazmatShipmentAction } from "@/lib/server/hazmat-actions";
 
 const db = connectTestDb();
 let tenant: TestTenant;
@@ -114,5 +114,46 @@ describe("carga peligrosa y recursos asignados", () => {
       status: "error",
       message: expect.stringContaining("cisterna T-99"),
     });
+  });
+});
+
+describe("quitar la orden de un viaje asignado sin salir", () => {
+  const as = (role: "TENANT_OWNER" | "OPERATIONS_MANAGER" | "SAFETY_MANAGER") => {
+    session.current = { user: { id: userId, name: "Prueba" }, tenant: { id: tenant.id, slug: tenant.slug }, membership: { role } };
+  };
+  const unlink = (shipmentId: string) =>
+    updateHazmatShipmentAction(
+      tenant.slug,
+      idleActionResult,
+      form({ shipmentId, productName: "Diésel", hazardClass: "CLASE_3_LIQUIDOS_INFLAMABLES", ...crew }),
+    );
+  const cancel = (shipmentId: string) =>
+    transitionHazmatAction(tenant.slug, idleActionResult, form({ shipmentId, nextStatus: "CANCELADA" }));
+  const shipmentNow = (id: string) => db.hazmatShipment.findUniqueOrThrow({ where: { id } });
+
+  afterAll(() => as("TENANT_OWNER"));
+
+  it("quien no aprueba despachos no la desenlaza ni la cancela", async () => {
+    await order({ tripReference: "HZ-VIAJE", ...crew });
+    const { id } = await db.hazmatShipment.findFirstOrThrow({ where: { tenantId: tenant.id } });
+    as("OPERATIONS_MANAGER");
+    for (const result of [await unlink(id), await cancel(id)]) {
+      expect(result).toMatchObject({ status: "error", message: expect.stringContaining("HZ-VIAJE ya está asignado y no ha salido") });
+    }
+    expect(await shipmentNow(id)).toMatchObject({ tripId, status: "ORDEN_RECIBIDA" });
+
+    as("SAFETY_MANAGER");
+    expect(await unlink(id)).toMatchObject({ status: "success" });
+    expect(await shipmentNow(id)).toMatchObject({ tripId: null });
+  });
+
+  it("cuando el viaje ya salió, o sin viaje, sigue como antes", async () => {
+    as("TENANT_OWNER");
+    await order({ tripReference: "HZ-VIAJE", ...crew });
+    const { id } = await db.hazmatShipment.findFirstOrThrow({ where: { tenantId: tenant.id } });
+    await db.trip.update({ where: { id: tripId }, data: { status: "IN_TRANSIT" } });
+    as("OPERATIONS_MANAGER");
+    expect(await cancel(id)).toMatchObject({ status: "success" });
+    await db.trip.update({ where: { id: tripId }, data: { status: "ASSIGNED" } });
   });
 });

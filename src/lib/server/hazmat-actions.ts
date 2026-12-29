@@ -12,6 +12,7 @@ import { requireTenantPermission } from "@/lib/server/auth";
 import { requireModuleEnabled } from "@/lib/server/modules";
 import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
+import { BEFORE_DEPARTURE_STATUSES } from "@/lib/hazmat/departure";
 import { computeHazmatReadiness } from "@/lib/server/hazmat-data";
 import { resolveCustomerTripLink } from "@/lib/server/customer-trip-link";
 import { hazmatTripCrewProblem } from "@/lib/server/hazmat-trip-crew";
@@ -25,7 +26,7 @@ import {
 } from "@/lib/hazmat/lifecycle";
 import { actionError, actionOk, type ActionResult } from "@/lib/server/action-result";
 import { hazmatAllowsDispatch } from "@/lib/hazmat/readiness";
-import type { HazmatStatus } from "@/generated/prisma";
+import type { HazmatStatus, TenantRole } from "@/generated/prisma";
 
 const HAZARD_CLASSES = [
   "CLASE_1_EXPLOSIVOS", "CLASE_2_GASES", "CLASE_3_LIQUIDOS_INFLAMABLES",
@@ -58,6 +59,26 @@ const createSchema = z.object({
   customerAccountId: z.string().uuid("Seleccione un cliente de la lista.").optional(),
   tripReference: optionalText("la referencia del viaje", 40),
 });
+
+/**
+ * Quitar el enlace o cerrar una orden deja de frenar la salida de su viaje: con el viaje asignado y sin salir, solo
+ * quien puede aprobar despachos (ADR-087).
+ */
+async function releaseProblem(tenantId: string, tripId: string | null, role: TenantRole): Promise<string | null> {
+  if (!tripId || hasPermission(role, "tenant.hazmat.approve")) return null;
+  const trip = await getDb().trip.findFirst({
+    where: {
+      id: tripId,
+      tenantId,
+      status: { in: [...BEFORE_DEPARTURE_STATUSES] },
+      OR: [{ driverId: { not: null } }, { vehicleId: { not: null } }],
+    },
+    select: { reference: true },
+  });
+  return trip
+    ? `El viaje ${trip.reference} ya está asignado y no ha salido: quitarle esta orden o cancelarla le corresponde a quien aprueba despachos de carga peligrosa.`
+    : null;
+}
 
 function num(v?: string): number | null {
   if (!v) return null;
@@ -272,6 +293,10 @@ export async function transitionHazmatAction(
   if (!shipment) return actionError("La orden no existe.");
   if (!canTransitionHazmat(shipment.status, nextStatus)) return actionError("Ese cambio de estado no está permitido.");
 
+  if (nextStatus === "CANCELADA" || nextStatus === "EXPEDIENTE_CERRADO") {
+    const release = await releaseProblem(tenant.id, shipment.tripId, membership.role);
+    if (release) return actionError(release);
+  }
   // Guarda dura: no se avanza sin aprobación registrada.
   if (hazmatNeedsApproval(nextStatus) && !shipment.approvedAt) {
     return actionError("Falta la aprobación del despacho.");
@@ -403,6 +428,8 @@ export async function updateHazmatShipmentAction(
       : before[key] === data[key];
   const changed = (Object.keys(data) as (keyof typeof data)[]).filter((key) => !same(key));
   if (changed.length === 0) return actionOk("No había cambios.");
+  const release = changed.includes("tripId") ? await releaseProblem(tenant.id, shipment.tripId, membership.role) : null;
+  if (release) return actionError(release, { fieldErrors: { tripReference: release } });
 
   const crewChanged = changed.some((key) => key === "tripId" || key === "driverCode" || key === "vehicleCode" || key === "tankCode");
   const crewProblem = crewChanged && data.tripId ? await hazmatTripCrewProblem(tenant.id, data.tripId, data) : null;
