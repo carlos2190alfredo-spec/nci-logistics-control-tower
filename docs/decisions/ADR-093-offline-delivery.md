@@ -22,8 +22,8 @@ incidencias; la entrega (quién recibe, firma, observación y fotos) exigía se�
    reutiliza el ya subido. La misma clave con otros datos se rechaza y se audita (`offline.payload_tampered`).
 4. **Lo guardado no pisa lo que llegó antes.** Si el viaje ya tiene una entrega en revisión, la encolada se rechaza
    (`ALREADY_SUBMITTED`), aunque con señal se permite reenviar como hasta ahora.
-5. **El rechazo se ve y no borra lo capturado.** Viaje cancelado, reasignado, ya entregado o frenado por carga
-   peligrosa: queda en «Entregas en este teléfono», con el motivo, «Volver a intentar» y «Descartar». Los errores que
+5. **El rechazo se ve y no borra lo capturado.** Viaje cancelado, reasignado, ya entregado o con la salida frenada
+   (ADR-087): queda en «Entregas en este teléfono», con el motivo, «Volver a intentar» y «Descartar». Los errores que
    se corrigen en el formulario (nombre, firma, archivo) no dejan nada guardado. Si fallan fotos capturadas, el
    conductor decide reintentar o enviar sin ellas.
 6. **Hora de entrega.** Si pasó más de un minuto entre capturar y enviar (y menos de 7 días), `delivered_at` es la hora

@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import type { TripBlocker } from "@/lib/server/compliance-data";
 
-/** Los documentos que frenan el despacho de un viaje, debajo de su semáforo. */
+/** Lo que frena la salida de un viaje (documentos, taller y carga peligrosa), debajo de su semáforo. */
 export function TripDocumentBlockers({ tripId, blockers }: { tripId: string; blockers: TripBlocker[] }) {
   if (blockers.length === 0) return null;
   const blocked = blockers.some((row) => !row.exempt);
@@ -12,7 +12,7 @@ export function TripDocumentBlockers({ tripId, blockers }: { tripId: string; blo
     >
       <p className="flex items-center gap-1.5 font-semibold text-foreground">
         <TriangleAlert aria-hidden className="size-4 shrink-0" />
-        {blocked ? "Documentos que frenan el despacho" : "Documentos cubiertos por una excepción aprobada"}
+        {blocked ? "Frenan el despacho de este viaje" : "Cubierto por una excepción aprobada"}
       </p>
       <ul className="mt-1 grid gap-0.5">
         {blockers.map((row) => (

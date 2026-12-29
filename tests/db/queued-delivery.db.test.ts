@@ -255,7 +255,7 @@ describe("entrega guardada sin señal (ADR-093)", () => {
     });
     const result = await processQueuedDelivery(ctx, request(current.id));
     expect(result).toMatchObject({ status: "REJECTED", code: "TRIP_STATUS" });
-    expect(result.status === "REJECTED" && result.message).toContain("carga peligrosa");
+    expect(result.status === "REJECTED" && result.message).toContain("Carga peligrosa sin aprobar");
     expect(await counts(current.id)).toEqual(NOTHING);
   });
 

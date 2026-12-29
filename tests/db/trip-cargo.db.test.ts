@@ -66,11 +66,10 @@ describe("getTripCargo", () => {
       createElement(DriverCargoInfo, {
         containers: driverContainers(cargo.containers, null),
         hazmat: cargo.hazmat,
-        departureBlocked: true,
         testId: "carga",
       }),
     );
-    for (const text of ["MSCU1", "S-9", "BK-9", "UN1202", "Clase 3", "Cisproquim 800-0000", "Corredor Sur", "06:00 a 18:00", "no está aprobada"]) {
+    for (const text of ["MSCU1", "S-9", "BK-9", "UN1202", "Clase 3", "Cisproquim 800-0000", "Corredor Sur", "06:00 a 18:00"]) {
       expect(html).toContain(text);
     }
   });

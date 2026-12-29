@@ -13,8 +13,8 @@ describe("TripDocumentBlockers", () => {
 
   it("distingue lo que frena de lo cubierto por una excepción", () => {
     const mixed = html([{ text: "Licencia (C-1): vencido", exempt: false }, { text: "Seguro (V-1): vencido", exempt: true }]);
-    expect(mixed).toContain("Documentos que frenan el despacho");
+    expect(mixed).toContain("Frenan el despacho de este viaje");
     expect(mixed).toContain("Seguro (V-1): vencido (con excepción aprobada)");
-    expect(html([{ text: "Seguro (V-1): vencido", exempt: true }])).toContain("Documentos cubiertos por una excepción aprobada");
+    expect(html([{ text: "Seguro (V-1): vencido", exempt: true }])).toContain("Cubierto por una excepción aprobada");
   });
 });

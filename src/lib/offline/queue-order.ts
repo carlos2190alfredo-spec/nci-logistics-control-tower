@@ -65,7 +65,7 @@ export function followsBlockedDeparture(record: LocalCommandRecord, records: rea
   if (payload.actionType !== "trip.transition") return false;
   return records.some(
     (other) =>
-      other.lastErrorCode === "HAZMAT_BLOCKED" &&
+      other.lastErrorCode === "DEPARTURE_BLOCKED" &&
       other.localSequence < record.localSequence &&
       queuedPayload(other).tripId === payload.tripId,
   );

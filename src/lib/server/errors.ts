@@ -18,7 +18,7 @@ export const ErrorCodes = {
   ORIGIN_MISMATCH: "ORIGIN_MISMATCH",
   PAYLOAD_TAMPERED: "PAYLOAD_TAMPERED",
   PLAN_LIMIT: "PLAN_LIMIT",
-  HAZMAT_BLOCKED: "HAZMAT_BLOCKED",
+  DEPARTURE_BLOCKED: "DEPARTURE_BLOCKED",
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
@@ -38,5 +38,5 @@ export const errorMessages: Record<ErrorCode, string> = {
   ORIGIN_MISMATCH: "Origen no permitido.",
   PAYLOAD_TAMPERED: "El contenido de la solicitud fue alterado.",
   PLAN_LIMIT: "Su plan no admite más. Solicite ampliarlo a NCI Automation.",
-  HAZMAT_BLOCKED: "El viaje no puede salir: revise su carga peligrosa.",
+  DEPARTURE_BLOCKED: "El viaje no puede salir todavía: avise a operaciones.",
 };
