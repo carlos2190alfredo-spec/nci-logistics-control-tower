@@ -768,3 +768,10 @@
 - La sesión principal pidió por error confirmar identidad al suspender o archivar una empresa, contra la decisión del 2026-12-24; se revirtió antes de publicar.
 - Un recorrido arrancó por error contra otra aplicación local que ocupaba el puerto 3000; se cortó y se pasó a otro puerto.
 - Bases locales temporales borradas. La nube no se tocó.
+
+## 2026-12-29 — PR #67 en Production (sesión principal)
+
+- El dueño aprobó respaldar, migrar y fusionar con la CI en verde.
+- La comprobación previa de la rama falló en la nube sin modificar nada (buscaba columnas aún no creadas; en local siempre corría ya migrada). Se corrió la de `main`, se migró y se fusionó.
+- La primera CI falló porque el trabajo de pruebas de base de datos no tenía antivirus; se añadió.
+- Corregida la comprobación previa, con su prueba.
