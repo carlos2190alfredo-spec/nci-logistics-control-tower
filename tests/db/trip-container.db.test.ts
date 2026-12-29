@@ -11,7 +11,7 @@ import {
   type TestTenant,
 } from "./helpers/tenants";
 
-/** Al nacer un viaje se registra su contenedor con lo ya escrito (ADR-090), sin duplicar y sin estorbar al corregir. */
+/** Al nacer un viaje se registra su contenedor con lo ya escrito, sin duplicar y sin estorbar al corregir. */
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("@/lib/server/auth", () => ({ requireTenantPermission: async () => session.current, requireCustomerMembership: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
