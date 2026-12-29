@@ -7,7 +7,8 @@ import { inflateSync } from "node:zlib";
 export function pdfText(pdf: Buffer): string {
   const source = pdf.toString("latin1");
   const lines: string[] = [];
-  for (const match of source.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+  // pdfkit cierra cada flujo con «\n»: admitir «\r\n» se comía el último byte comprimido cuando era un 0x0D (1 de 256).
+  for (const match of source.matchAll(/stream\r?\n([\s\S]*?)\nendstream/g)) {
     let body: string;
     try {
       body = inflateSync(Buffer.from(match[1], "latin1")).toString("latin1");
