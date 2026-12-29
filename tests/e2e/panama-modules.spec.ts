@@ -81,7 +81,7 @@ test.describe("Panamá — mantenimiento", () => {
     await expect(page.getByRole("heading", { name: /Mantenimiento de flota/ }).locator("visible=true").first()).toBeVisible();
     // El seed inyecta VH-2 con orden EN_PROGRESO bloqueante.
     // `:visible` + `.first()`: Next deja una copia oculta del contenido en streaming y el modo estricto veía 2 elementos.
-    await expect(page.getByText(/Reparacion de frenos/).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByText(/Reparación de frenos/).locator("visible=true").first()).toBeVisible();
     await expect(page.getByText(/En progreso/).locator("visible=true").first()).toBeVisible();
     await expect(page.getByRole("heading", { name: /Equipos bloqueados/ }).locator("visible=true").first()).toBeVisible();
   });
