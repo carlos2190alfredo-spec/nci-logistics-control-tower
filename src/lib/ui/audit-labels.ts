@@ -73,6 +73,7 @@ const ACTIONS: Record<string, string> = {
   "evidence.view": "Evidencia consultada",
   "export.csv": "Archivo CSV descargado",
   "feedback.comment": "Comentario en un reporte",
+  "feedback.priority_change": "Prioridad de un reporte cambiada",
   "feedback.respond": "Respuesta a un reporte",
   "feedback.status_change": "Estado de un reporte cambiado",
   "feedback.submit": "Reporte enviado",

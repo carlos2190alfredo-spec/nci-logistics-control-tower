@@ -20,30 +20,11 @@ import {
   changeFeedbackStatusAction,
   addFeedbackCommentAction,
 } from "@/lib/server/feedback-actions";
-import type { StatusTone } from "@/lib/ui/status";
+import { FEEDBACK_STATUSES, feedbackPriorityBadge, feedbackStatusBadge, feedbackTypeBadge } from "@/lib/ui/feedback";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Comentario", robots: { index: false } };
-
-const feedbackTypeBadge: Record<string, { label: string; tone: StatusTone }> = {
-  BUG: { label: "Bug", tone: "danger" },
-  FEATURE_REQUEST: { label: "Feature", tone: "info" },
-  UX: { label: "UX", tone: "neutral" },
-  PERFORMANCE: { label: "Rendimiento", tone: "warning" },
-  INTEGRATION: { label: "Integración", tone: "neutral" },
-  OTHER: { label: "Otro", tone: "neutral" },
-};
-
-const feedbackStatusBadge: Record<string, { label: string; tone: StatusTone }> = {
-  SUBMITTED: { label: "Enviado", tone: "info" },
-  IN_REVIEW: { label: "En revisión", tone: "warning" },
-  ACKNOWLEDGED: { label: "Reconocido", tone: "neutral" },
-  IN_PROGRESS: { label: "En progreso", tone: "progress" },
-  RESOLVED: { label: "Resuelto", tone: "success" },
-  CLOSED: { label: "Cerrado", tone: "neutral" },
-  WONT_FIX: { label: "No se arreglara", tone: "danger" },
-};
 
 export default async function TenantFeedbackDetailPage({
   params,
@@ -68,8 +49,9 @@ export default async function TenantFeedbackDetailPage({
   });
   if (!feedback) notFound();
 
-  const typeBadge = feedbackTypeBadge[feedback.type] ?? { label: feedback.type, tone: "neutral" as const };
-  const statusBadge = feedbackStatusBadge[feedback.status] ?? { label: feedback.status, tone: "neutral" as const };
+  const typeBadge = feedbackTypeBadge(feedback.type);
+  const statusBadge = feedbackStatusBadge(feedback.status);
+  const priority = feedbackPriorityBadge(feedback.priority);
 
   return (
     <TenantShell role={membership.role} tenant={tenant} userName={user.name}>
@@ -92,7 +74,7 @@ export default async function TenantFeedbackDetailPage({
                 <div className="flex flex-wrap gap-2">
                   <StatusBadge label={typeBadge.label} tone={typeBadge.tone} />
                   <StatusBadge label={statusBadge.label} tone={statusBadge.tone} />
-                  <StatusBadge label={`Prioridad: ${feedback.priority}`} tone={feedback.priority === "HIGH" ? "danger" : feedback.priority === "LOW" ? "neutral" : "warning"} />
+                  <StatusBadge label={`Prioridad: ${priority.label}`} tone={priority.tone} />
                 </div>
                 <p className="text-sm text-foreground whitespace-pre-wrap">{feedback.description}</p>
                 <dl className="grid gap-1 text-sm mt-2">
@@ -156,13 +138,12 @@ export default async function TenantFeedbackDetailPage({
               <input type="hidden" name="feedbackId" value={feedbackId} />
               <input type="hidden" name="context" value="tenant" />
               <input type="hidden" name="tenantSlug" value={tenantSlug} />
-              <SelectField defaultValue={feedback.status} label="Estado" name="status">
-                <option value="SUBMITTED">Enviado</option>
-                <option value="IN_REVIEW">En revisión</option>
-                <option value="ACKNOWLEDGED">Reconocido</option>
-                <option value="IN_PROGRESS">En progreso</option>
-                <option value="RESOLVED">Resuelto</option>
-                <option value="CLOSED">Cerrado</option>
+              <SelectField defaultValue={feedback.status} key={feedback.status} label="Estado" name="status">
+                {FEEDBACK_STATUSES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
               </SelectField>
               <SubmitButton>Actualizar estado</SubmitButton>
             </ActionForm>

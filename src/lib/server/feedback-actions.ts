@@ -1,5 +1,7 @@
 "use server";
 
+import { z } from "zod";
+import { parseForm } from "@/lib/catalog/form";
 import { toRecordId } from "@/lib/ids";
 import { actionError, actionOk, idleActionResult, type ActionResult } from "@/lib/server/action-result";
 import { revalidatePath } from "next/cache";
@@ -8,16 +10,15 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { requiredText } from "@/lib/server/form-schemas";
+import { FEEDBACK_TYPES, feedbackPriorityBadge, isFeedbackPriority, isFeedbackStatus } from "@/lib/ui/feedback";
 
 export async function changeFeedbackStatusAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const feedbackId = toRecordId(formData.get("feedbackId"));
   const newStatus = String(formData.get("status") ?? "") as FeedbackStatus;
   const context = String(formData.get("context") ?? "platform");
 
-  const validStatuses: FeedbackStatus[] = [
-    "SUBMITTED", "IN_REVIEW", "ACKNOWLEDGED", "IN_PROGRESS", "RESOLVED", "CLOSED", "WONT_FIX",
-  ];
-  if (!validStatuses.includes(newStatus)) return idleActionResult;
+  if (!isFeedbackStatus(newStatus)) return idleActionResult;
 
   const db = getDb();
 
@@ -182,4 +183,66 @@ export async function addFeedbackCommentAction(_previous: ActionResult, formData
     revalidatePath(`/t/${tenantSlug}/admin/feedback/${feedbackId}`);
   }
   return actionOk("Comentario agregado.");
+}
+
+const submitSchema = z.object({
+  type: z.enum(FEEDBACK_TYPES.map((item) => item.value), { error: "Elija un tipo." }),
+  title: requiredText("un título", 3, 200),
+  description: requiredText("la descripción", 5, 2000),
+});
+
+/** Comentario nuevo de una empresa para la plataforma. La empresa sale de la ruta y la membresía. */
+export async function submitFeedbackAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.feedback.submit");
+  const parsed = parseForm(submitSchema, formData);
+  if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
+  const { type, title, description } = parsed.data;
+
+  await getDb().$transaction(async (tx) => {
+    const created = await tx.tenantFeedback.create({
+      data: { tenantId: tenant.id, userId: user.id, type, title, description },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "feedback.submit",
+      entity: "TenantFeedback",
+      entityId: created.id,
+      after: { title, type },
+    }, tx);
+  });
+
+  revalidatePath(`/t/${tenantSlug}/admin/feedback`);
+  return actionOk("Comentario enviado.");
+}
+
+/** La prioridad la fija la plataforma, que es quien atiende. */
+export async function changeFeedbackPriorityAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
+  const feedbackId = toRecordId(formData.get("feedbackId"));
+  const priority = String(formData.get("priority") ?? "");
+  if (!isFeedbackPriority(priority)) return actionError("Elija una prioridad.");
+
+  const db = getDb();
+  const feedback = await db.tenantFeedback.findUnique({ where: { id: feedbackId } });
+  if (!feedback) return actionError("El comentario no existe o no tiene acceso a él.");
+
+  await db.$transaction(async (tx) => {
+    await tx.tenantFeedback.update({ where: { id: feedbackId }, data: { priority } });
+    await audit({
+      tenantId: feedback.tenantId,
+      actorId: user.id,
+      actorRole: user.platformRole,
+      action: "feedback.priority_change",
+      entity: "TenantFeedback",
+      entityId: feedbackId,
+      before: { priority: feedback.priority },
+      after: { priority },
+    }, tx);
+  });
+
+  revalidatePath("/platform/feedback");
+  revalidatePath(`/platform/feedback/${feedbackId}`);
+  return actionOk(`Prioridad guardada: ${feedbackPriorityBadge(priority).label}.`);
 }

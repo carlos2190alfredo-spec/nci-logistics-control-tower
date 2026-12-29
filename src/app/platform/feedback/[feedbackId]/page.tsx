@@ -18,34 +18,16 @@ import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import {
+  changeFeedbackPriorityAction,
   changeFeedbackStatusAction,
   respondToFeedbackAction,
   addFeedbackCommentAction,
 } from "@/lib/server/feedback-actions";
-import type { StatusTone } from "@/lib/ui/status";
+import { FEEDBACK_PRIORITIES, FEEDBACK_STATUSES, feedbackPriorityBadge, feedbackStatusBadge, feedbackTypeBadge } from "@/lib/ui/feedback";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Comentario", robots: { index: false } };
-
-const feedbackTypeBadge: Record<string, { label: string; tone: StatusTone }> = {
-  BUG: { label: "Bug", tone: "danger" },
-  FEATURE_REQUEST: { label: "Feature", tone: "info" },
-  UX: { label: "UX", tone: "neutral" },
-  PERFORMANCE: { label: "Rendimiento", tone: "warning" },
-  INTEGRATION: { label: "Integración", tone: "neutral" },
-  OTHER: { label: "Otro", tone: "neutral" },
-};
-
-const feedbackStatusBadge: Record<string, { label: string; tone: StatusTone }> = {
-  SUBMITTED: { label: "Enviado", tone: "info" },
-  IN_REVIEW: { label: "En revisión", tone: "warning" },
-  ACKNOWLEDGED: { label: "Reconocido", tone: "neutral" },
-  IN_PROGRESS: { label: "En progreso", tone: "progress" },
-  RESOLVED: { label: "Resuelto", tone: "success" },
-  CLOSED: { label: "Cerrado", tone: "neutral" },
-  WONT_FIX: { label: "No se arreglara", tone: "danger" },
-};
 
 export default async function PlatformFeedbackDetailPage({
   params,
@@ -70,8 +52,9 @@ export default async function PlatformFeedbackDetailPage({
   });
   if (!feedback) notFound();
 
-  const typeBadge = feedbackTypeBadge[feedback.type] ?? { label: feedback.type, tone: "neutral" as const };
-  const statusBadge = feedbackStatusBadge[feedback.status] ?? { label: feedback.status, tone: "neutral" as const };
+  const typeBadge = feedbackTypeBadge(feedback.type);
+  const statusBadge = feedbackStatusBadge(feedback.status);
+  const priority = feedbackPriorityBadge(feedback.priority);
 
   return (
     <AppShell
@@ -99,7 +82,7 @@ export default async function PlatformFeedbackDetailPage({
                 <div className="flex flex-wrap gap-2">
                   <StatusBadge label={typeBadge.label} tone={typeBadge.tone} />
                   <StatusBadge label={statusBadge.label} tone={statusBadge.tone} />
-                  <StatusBadge label={`Prioridad: ${feedback.priority}`} tone={feedback.priority === "HIGH" ? "danger" : feedback.priority === "LOW" ? "neutral" : "warning"} />
+                  <StatusBadge label={`Prioridad: ${priority.label}`} tone={priority.tone} />
                 </div>
                 <p className="text-sm text-foreground whitespace-pre-wrap">{feedback.description}</p>
                 <dl className="grid gap-1 text-sm mt-2">
@@ -160,7 +143,7 @@ export default async function PlatformFeedbackDetailPage({
                       name="isInternal"
                       type="checkbox"
                     />
-                    Comentario interno (no visible para el tenant)
+                    Comentario interno (la empresa no lo ve)
                   </label>
                   <SubmitButton>Agregar comentario</SubmitButton>
                 </ServerForm>
@@ -174,16 +157,29 @@ export default async function PlatformFeedbackDetailPage({
               <ActionForm action={changeFeedbackStatusAction} className="mt-4 grid gap-3">
                 <input type="hidden" name="feedbackId" value={feedbackId} />
                 <input type="hidden" name="context" value="platform" />
-                <SelectField defaultValue={feedback.status} label="Estado" name="status">
-                  <option value="SUBMITTED">Enviado</option>
-                  <option value="IN_REVIEW">En revisión</option>
-                  <option value="ACKNOWLEDGED">Reconocido</option>
-                  <option value="IN_PROGRESS">En progreso</option>
-                  <option value="RESOLVED">Resuelto</option>
-                  <option value="CLOSED">Cerrado</option>
-                  <option value="WONT_FIX">No se arreglara</option>
+                <SelectField defaultValue={feedback.status} key={feedback.status} label="Estado" name="status">
+                  {FEEDBACK_STATUSES.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
                 </SelectField>
                 <SubmitButton>Actualizar estado</SubmitButton>
+              </ActionForm>
+            </Card>
+
+            <Card>
+              <CardHeader description="Orden de atención. La empresa la ve." icon={<MessageSquare />} title="Prioridad" />
+              <ActionForm action={changeFeedbackPriorityAction} className="mt-4 grid gap-3">
+                <input type="hidden" name="feedbackId" value={feedbackId} />
+                <SelectField defaultValue={feedback.priority} key={feedback.priority} label="Prioridad" name="priority">
+                  {FEEDBACK_PRIORITIES.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </SelectField>
+                <SubmitButton variant="outline">Guardar prioridad</SubmitButton>
               </ActionForm>
             </Card>
 

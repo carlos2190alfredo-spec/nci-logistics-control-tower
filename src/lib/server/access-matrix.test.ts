@@ -235,6 +235,7 @@ const ACTIONS: Entry[] = [
   ["getCopilotStatusAction", "OAM", load(copilot, "getCopilotStatusAction", "acme")],
   ["changeFeedbackStatusAction", "OAM", formed(feedback, "changeFeedbackStatusAction")],
   ["addFeedbackCommentAction", "OAM", formed(feedback, "addFeedbackCommentAction")],
+  ["submitFeedbackAction", "OAM", bound(feedback, "submitFeedbackAction")],
   ["saveRateCardAction", "OA", bound(billing, "saveRateCardAction")],
   ["setRateCardActiveAction", "OA", load(billing, "setRateCardActiveAction", "acme", ID, false)],
   ["markTripBilledAction", "OA", load(billing, "markTripBilledAction", "acme", ID, IDLE, form())],
@@ -417,6 +418,12 @@ describe("plataforma", () => {
     const run = formed(loader, name);
     await expect(run()).rejects.toThrow("GUARD");
     expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN"]]);
+  }, 30_000);
+
+  it("la prioridad de un comentario: solo el equipo de la plataforma", async () => {
+    const run = formed(() => import("@/lib/server/feedback-actions"), "changeFeedbackPriorityAction");
+    await expect(run()).rejects.toThrow("GUARD");
+    expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]]);
   }, 30_000);
 
   it("publicar textos legales: solo el super administrador", async () => {
