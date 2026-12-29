@@ -85,3 +85,7 @@ También piden confirmar identidad: reenviar una invitación (`resendInvitation`
 También piden confirmar identidad: publicar un texto legal (`publishLegalDocumentAction`), cambiar el estado de
 suscripción de una empresa y crear o reiniciar la demostración desde la plataforma (el reinicio estaba fuera por
 decisión del 2026-12-24; al darle botón se le puso el freno).
+
+## Adenda 2026-12-29 (revisión de seguridad)
+
+También piden confirmar identidad suspender, archivar y reactivar una empresa (`changeTenantStatusAction`) y cambiar su plan (`changeTenantPlanAction`), desde la plataforma. Para esas acciones sustituye a la decisión del 2026-12-24 anotada arriba. Cambiar los datos de la empresa sigue sin pedirlo.
