@@ -18,7 +18,7 @@ import {
   getTenantEquipment,
   getTenantVehicles,
 } from "@/lib/server/tenant-dashboard-data";
-import { getTripsEligibility } from "@/lib/server/compliance-data";
+import { getTripsBlockers, getTripsEligibility } from "@/lib/server/compliance-data";
 import { getDb } from "@/lib/server/db";
 import { getBlockedAssets } from "@/lib/server/maintenance-data";
 import { DispatchBoard } from "@/components/operations/dispatch-board";
@@ -83,6 +83,7 @@ export default async function TenantTripsPage({
       vehicle: t.vehicle ? { code: t.vehicle.code, plate: t.vehicle.plate } : null,
     })),
   );
+  const blockers = await getTripsBlockers(tenant.id, trips);
   const trackingLinks = trackingEnabled ? await getTripTrackingLinks(tenant.id, trips.map((t) => t.id)) : new Map();
   const tripPositions = positionsEnabled ? await getTripPositions(tenant.id, trips.map((t) => t.id)) : new Map();
 
@@ -161,6 +162,7 @@ export default async function TenantTripsPage({
               <div className="grid gap-2" key={trip.id}>
                 <TripOperationsCard
                   blockedAssets={blockedAssets}
+                  blockers={blockers.get(trip.id)}
                   canCalculateRoute={tenant.isDemo || getRouteMode() === "google"}
                   isDemo={tenant.isDemo}
                   complianceEnabled={enabledModules.includes("compliance")}

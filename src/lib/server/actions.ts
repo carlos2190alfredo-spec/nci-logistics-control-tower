@@ -35,6 +35,8 @@ import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
 import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
+import { isDepartureTransition } from "@/lib/hazmat/departure";
+import { hazmatDepartureProblem } from "@/lib/server/hazmat-departure";
 import { driverAvailabilityNotice } from "@/lib/server/driver-availability";
 import { pendingSuggestion } from "@/lib/domain/driver-suggestion";
 import { linkPreviousDriverEvidence } from "@/lib/server/late-evidence";
@@ -642,6 +644,24 @@ export async function transitionTripAction(
   if (nextStatus === "CANCELLED") {
     const identity = await requireRecentIdentity();
     if (identity) return identity;
+  }
+  // Salir exige la carga peligrosa en regla, aunque la asignación ya se hubiera hecho (ADR-087).
+  if (isDepartureTransition(trip.status, nextStatus)) {
+    const problem = await hazmatDepartureProblem(tenant.id, trip.id);
+    if (problem) {
+      await db.$transaction(async (tx) => {
+        await audit({
+          tenantId: tenant.id,
+          actorId: user.id,
+          actorRole: membership.role,
+          action: "trip.departure_blocked",
+          entity: "Trip",
+          entityId: trip.id,
+          after: { status: trip.status, attempted: nextStatus },
+        }, tx);
+      });
+      return actionError(problem);
+    }
   }
 
   const applied = await db.$transaction(async (tx) => {

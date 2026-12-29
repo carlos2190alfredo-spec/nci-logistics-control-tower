@@ -8,10 +8,16 @@ import {
   type ComplianceTotals,
 } from "@/lib/compliance/summary";
 import { PANAMA_TZ, tenantLocalDate } from "@/lib/datetime";
-import { filterDocsForRefs, tripEntityRefs } from "@/lib/compliance/eligibility";
+import { blockingDocumentsNow, filterDocsForRefs, tripEntityRefs, type EntityRef } from "@/lib/compliance/eligibility";
+import { hasActiveException } from "@/lib/compliance/exceptions";
+import { missingNames } from "@/lib/compliance/rules";
+import { cargoContainerNumber } from "@/lib/domain/cargo-summary";
+import { DELIVERED_TRIP_STATUSES } from "@/lib/domain/resource-conflict";
+import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
+import { findMissingForUnits, getRulesInForce } from "@/lib/server/compliance-rules-data";
 import { pageBounds } from "@/lib/pagination/parse";
 import type { ComplianceLight } from "@/lib/ui/compliance";
-import type { ComplianceDocument } from "@/generated/prisma";
+import type { ComplianceDocument, TripStatus } from "@/generated/prisma";
 
 export type ComplianceDocumentRow = ComplianceDocument;
 
@@ -54,6 +60,93 @@ export async function getTripsEligibility(
     result.set(trip.id, summarizeCompliance(relevant, now).light);
   }
 
+  return result;
+}
+
+/** Lo necesario de un viaje para saber qué documentos lo frenan. */
+export type BlockerTrip = {
+  id: string;
+  status: TripStatus;
+  driver: { code: string } | null;
+  vehicle: { code: string; plate: string } | null;
+  equipment: { code: string } | null;
+  customerAccount: { code: string; name: string };
+  serviceRequest: { cargoDetails: unknown } | null;
+};
+
+/** Un documento (o una falta exigida por una regla) que impide despachar; `exempt` si hay una excepción aprobada. */
+export type TripBlocker = { text: string; exempt: boolean };
+
+const BLOCKED_LABEL: Partial<Record<ComplianceDocument["status"], string>> = {
+  VENCIDO: "vencido",
+  SUSPENDIDO: "suspendido",
+  RECHAZADO: "rechazado",
+};
+
+/**
+ * Los documentos que frenan cada viaje sin entregar, con los criterios de `checkDispatchGates`: conductor, cabezal y
+ * equipo (excepción del viaje o del activo), empresa, cliente y contenedor (solo del viaje) y lo que una regla de la
+ * empresa exige. Consultas en bloque para toda la página de viajes.
+ */
+export async function getTripsBlockers(tenantId: string, trips: BlockerTrip[], now: Date = new Date()): Promise<Map<string, TripBlocker[]>> {
+  const open = trips.filter(
+    (trip) => !TERMINAL_TRIP_STATUSES.includes(trip.status) && !DELIVERED_TRIP_STATUSES.includes(trip.status),
+  );
+  const result = new Map<string, TripBlocker[]>();
+  if (open.length === 0) return result;
+
+  const db = getDb();
+  const [documents, exceptions, containers, rules] = await Promise.all([
+    db.complianceDocument.findMany({ where: { tenantId, blocksDispatch: true } }),
+    db.complianceException.findMany({
+      where: { tenantId, revokedAt: null },
+      select: { gate: true, scope: true, targetKey: true, expiresAt: true, revokedAt: true },
+    }),
+    db.container.findMany({
+      where: { tenantId, tripId: { in: open.map((trip) => trip.id) }, status: { not: "CANCELADO" } },
+      select: { tripId: true, reference: true, containerNumber: true },
+    }),
+    getRulesInForce(tenantId, now),
+  ]);
+  const blocking = blockingDocumentsNow(documents, now);
+  const units = (trip: BlockerTrip) => [
+    ...(trip.driver ? [{ entityType: "CONDUCTOR" as const, code: trip.driver.code }] : []),
+    ...(trip.vehicle ? [{ entityType: "VEHICULO" as const, code: trip.vehicle.code, plate: trip.vehicle.plate }] : []),
+    ...(trip.equipment ? [{ entityType: "EQUIPO" as const, code: trip.equipment.code }] : []),
+  ];
+  const missing = await findMissingForUnits(tenantId, rules.filter((rule) => rule.blocks), open.flatMap(units), now);
+
+  for (const trip of open) {
+    const assetKeys = units(trip).map((unit) => `${unit.entityType}:${unit.code}`);
+    const assetExempt = hasActiveException(exceptions, "COMPLIANCE", { tripId: trip.id, assetKeys }, now);
+    const tripExempt = hasActiveException(exceptions, "COMPLIANCE", { tripId: trip.id, assetKeys: [] }, now);
+    const unitRefs = tripEntityRefs({
+      driverCode: trip.driver?.code,
+      vehicleCode: trip.vehicle?.code,
+      vehiclePlate: trip.vehicle?.plate,
+      equipmentCode: trip.equipment?.code,
+    });
+    const tripRefs: EntityRef[] = [
+      ...[trip.customerAccount.code, trip.customerAccount.name].map((entityId) => ({ entityType: "CLIENTE" as const, entityId })),
+      ...[
+        ...containers.filter((row) => row.tripId === trip.id).flatMap((row) => [row.reference, row.containerNumber]),
+        cargoContainerNumber(trip.serviceRequest?.cargoDetails),
+      ].flatMap((entityId) => (entityId ? [{ entityType: "CONTENEDOR" as const, entityId }] : [])),
+    ];
+    const describe = (exempt: boolean) => (doc: (typeof blocking)[number]) => ({
+      text: `${doc.name} (${doc.entityId}): ${BLOCKED_LABEL[doc.effectiveStatus] ?? "no vigente"}`,
+      exempt,
+    });
+    const rows: TripBlocker[] = [
+      ...filterDocsForRefs(blocking, unitRefs).map(describe(assetExempt)),
+      ...[...blocking.filter((doc) => doc.entityType === "TENANT"), ...filterDocsForRefs(blocking, tripRefs)].map(describe(tripExempt)),
+      ...units(trip).flatMap((unit) => {
+        const rows = missing.filter((row) => row.unit.entityType === unit.entityType && row.unit.code === unit.code);
+        return rows.length ? [{ text: `Falta documento exigido: ${missingNames(rows)}`, exempt: assetExempt }] : [];
+      }),
+    ];
+    if (rows.length) result.set(trip.id, rows);
+  }
   return result;
 }
 

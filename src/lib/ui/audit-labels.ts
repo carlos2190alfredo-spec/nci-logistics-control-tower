@@ -192,6 +192,7 @@ const ACTIONS: Record<string, string> = {
   "trip.reschedule": "Viaje reprogramado",
   "trip.stops.saved": "Paradas guardadas",
   "trip.photo.upload": "Foto adjuntada a un viaje",
+  "trip.departure_blocked": "Salida frenada por carga peligrosa",
   "trip.transition": "Avance de un viaje",
   "user.activate": "Usuario activado",
   "user.change_denied": "Cambio de usuario rechazado",

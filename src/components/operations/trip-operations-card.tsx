@@ -50,6 +50,8 @@ import {
   tripComplianceLight,
   type ComplianceLight,
 } from "@/lib/ui/compliance";
+import { TripDocumentBlockers } from "@/components/operations/trip-document-blockers";
+import type { TripBlocker } from "@/lib/server/compliance-data";
 
 export type OperationsTrip = Prisma.TripGetPayload<{
   include: {
@@ -103,6 +105,7 @@ export function TripOperationsCard({
   serviceTypes,
   isDemo = false,
   canCalculateRoute = false,
+  blockers = [],
 }: {
   trip: OperationsTrip;
   tenantSlug: string;
@@ -129,6 +132,8 @@ export function TripOperationsCard({
   isDemo?: boolean;
   /** Hay un proveedor que puede estimar para esta empresa. */
   canCalculateRoute?: boolean;
+  /** Documentos que frenan el despacho de este viaje. */
+  blockers?: TripBlocker[];
 }) {
   const next = nextStatuses(trip.status, role);
   const exceptions = exceptionStatuses(trip.status, role);
@@ -184,7 +189,8 @@ export function TripOperationsCard({
   const approvalBlock =
     trip.proof?.status === "SUBMITTED" ? proofApprovalBlock(trip.proof.id, trip.documents, trip.fileAttachments) : null;
   const requiresEquipment = trip.serviceType?.requiresEquipment ?? true;
-  const complianceLight = tripComplianceLight(eligibilityLight, complianceEnabled);
+  // Un documento que frena el despacho manda sobre el semáforo de conductor y vehículo.
+  const complianceLight = tripComplianceLight(blockers.some((row) => !row.exempt) ? "ROJO" : eligibilityLight, complianceEnabled);
   const complianceBadge = complianceLight ? (
     <StatusBadge label={`Cumplimiento: ${complianceLightLabel[complianceLight]}`} tone={complianceLightTone[complianceLight]} />
   ) : null;
@@ -225,6 +231,7 @@ export function TripOperationsCard({
           <User aria-hidden className="size-3.5 shrink-0" />
           {trip.customerAccount.name}
         </p>
+        <TripDocumentBlockers blockers={blockers} tripId={trip.id} />
         <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-surface-sunken/70 px-3 py-2.5 text-sm font-medium text-foreground">
           <MapPin aria-hidden className="size-4 shrink-0 text-primary" />
           <span className="min-w-0 break-words">{trip.origin}</span>
