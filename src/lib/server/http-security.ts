@@ -64,6 +64,28 @@ export function requireJsonContentType(request: Request): OriginCheckResult {
   return { ok: true };
 }
 
+/**
+ * El cuerpo completo sin leer más de `maxBytes`, venga o no `Content-Length` (un envío por trozos no lo trae).
+ * `null` si se pasa del tope.
+ */
+export async function readCappedBody(request: Request, maxBytes: number): Promise<Blob | null> {
+  if (Number(request.headers.get("content-length") ?? "0") > maxBytes) return null;
+  const chunks: BlobPart[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value as BlobPart);
+  }
+  return new Blob(chunks);
+}
+
 export function clientIpFromHeaders(headers: { get(name: string): string | null }) {
   const xff = headers.get("x-forwarded-for");
   if (xff) return xff.split(",")[0]?.trim() || "unknown";

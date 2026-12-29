@@ -22,7 +22,7 @@ import { DriverCargoInfo } from "@/components/trips/driver-cargo-info";
 import { TripSiteInfo } from "@/components/trips/trip-site-info";
 import { driverContainers } from "@/lib/domain/driver-cargo";
 import { isDepartureTransition } from "@/lib/hazmat/departure";
-import { hazmatDepartureProblem } from "@/lib/server/hazmat-departure";
+import { departureProblems } from "@/lib/server/departure-problem";
 import { getTripCargo } from "@/lib/server/trip-cargo";
 import { tripSiteEntries } from "@/lib/domain/site-info";
 import { TRIP_STOP_TYPE_LABEL } from "@/lib/domain/trip-stops";
@@ -111,18 +111,10 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
 
   // Contenedor y carga peligrosa de cada viaje; los viajes ya vienen limitados a la empresa y al conductor.
   const tripCargo = await getTripCargo(tenant.id, trips.map((trip) => trip.id), { containers: enabledModules.includes("containers") });
-  const hazmatBlocked = new Set(
-    (
-      await Promise.all(
-        trips
-          .filter(
-            (trip) =>
-              tripCargo.get(trip.id)?.hazmat.length &&
-              nextStatuses(trip.status, membership.role).some((next) => isDepartureTransition(trip.status, next)),
-          )
-          .map(async (trip) => ((await hazmatDepartureProblem(tenant.id, trip.id)) ? trip.id : null)),
-      )
-    ).filter(Boolean),
+  // Por qué no puede salir cada viaje al que le toca salir (ADR-087).
+  const departureBlocked = await departureProblems(
+    tenant.id,
+    trips.filter((trip) => nextStatuses(trip.status, membership.role).some((next) => isDepartureTransition(trip.status, next))).map((trip) => trip.id),
   );
 
   // Enlaces a Google Maps / Waze (ADR-057): los lugares del catálogo de ESTE tenant solo afinan el destino.
@@ -175,7 +167,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
             unit: [trip.vehicle?.code ?? "Unidad pendiente", trip.equipment?.code].filter(Boolean).join(" · "),
             containers: driverContainers(tripCargo.get(trip.id)?.containers ?? [], trip.serviceRequest?.cargoDetails),
             hazmat: driverViewHazmat(tripCargo.get(trip.id)?.hazmat ?? []),
-            blocked: hazmatBlocked.has(trip.id),
+            blocked: departureBlocked.has(trip.id),
           })),
         }
       : null;
@@ -285,10 +277,15 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
 
                   <DriverCargoInfo
                     containers={driverContainers(tripCargo.get(trip.id)?.containers ?? [], trip.serviceRequest?.cargoDetails)}
-                    departureBlocked={hazmatBlocked.has(trip.id)}
                     hazmat={tripCargo.get(trip.id)?.hazmat ?? []}
                     testId={`driver-cargo-${trip.id}`}
                   />
+
+                  {departureBlocked.has(trip.id) ? (
+                    <Alert className="mt-3" title="Salida frenada" tone="danger">
+                      {departureBlocked.get(trip.id)}
+                    </Alert>
+                  ) : null}
 
                   <TripSiteInfo entries={tripSiteEntries(trip.serviceRequest, trip.stops)} testId={`driver-site-info-${trip.id}`} />
 

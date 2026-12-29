@@ -9,7 +9,7 @@ import { notifyTrackingMilestone } from "@/lib/server/tracking-notify";
 import { getDb } from "@/lib/server/db";
 import { ErrorCodes, type ErrorCode } from "@/lib/server/errors";
 import { isDepartureTransition } from "@/lib/hazmat/departure";
-import { hazmatDepartureProblem } from "@/lib/server/hazmat-departure";
+import { departureProblem } from "@/lib/server/departure-problem";
 import { authorizeLateUpload } from "@/lib/server/late-evidence";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
@@ -94,8 +94,8 @@ async function recordConflictReceipt(ctx: SyncContext, command: OfflineCommand, 
 }
 
 /**
- * Salida hecha sin señal que la carga peligrosa no permite (ADR-087): queda el recibo rechazado, para que un reenvío
- * reciba la misma respuesta, con su constancia. Operaciones recibe un aviso una sola vez.
+ * Salida hecha sin señal que no se permite (documentos, taller o carga peligrosa, ADR-087): queda el recibo rechazado,
+ * para que un reenvío reciba la misma respuesta, con su constancia. Operaciones recibe un aviso una sola vez.
  */
 async function rejectDeparture(
   ctx: SyncContext,
@@ -117,7 +117,7 @@ async function rejectDeparture(
           actionType: command.payload.actionType,
           payloadHash,
           status: "REJECTED",
-          errorCode: ErrorCodes.HAZMAT_BLOCKED,
+          errorCode: ErrorCodes.DEPARTURE_BLOCKED,
           clientQueuedAt: new Date(command.clientQueuedAt),
           expiresAt: new Date(Date.now() + RECEIPT_TTL_DAYS * 24 * 60 * 60 * 1000),
         },
@@ -230,10 +230,10 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
   }
 
   if (isDepartureTransition(trip.status, nextStatus)) {
-    const problem = await hazmatDepartureProblem(ctx.tenantId, trip.id);
+    const problem = await departureProblem(ctx.tenantId, trip.id);
     if (problem) {
       await rejectDeparture(ctx, command, trip, nextStatus, payloadHash, problem);
-      return reject(command, ErrorCodes.HAZMAT_BLOCKED, false, {
+      return reject(command, ErrorCodes.DEPARTURE_BLOCKED, false, {
         currentServerState: trip.status,
         nextAllowedActions: nextStatuses(trip.status, ctx.role),
       });

@@ -232,6 +232,14 @@ describe("enviar al volver la señal", () => {
     expect((await sendDelivery(await only(deps.backend), deps)).kind).toBe("sent");
   });
 
+  it("envía quién la capturó; si la sesión es de otra persona la conserva", async () => {
+    const { deps, state } = await saved();
+    state.responses = [json(409, { error: "SESSION_MISMATCH", message: "La entrega la guardó otra persona." })];
+    expect(await sendDelivery(await only(deps.backend), deps)).toMatchObject({ kind: "auth" });
+    expect(state.sent[0].fields.capturedBy).toBe("u1");
+    expect(await only(deps.backend)).toMatchObject({ status: "PENDING", errorCode: "SESSION_MISMATCH", data: { signatureData: SIGNATURE } });
+  });
+
   it("un corte a mitad del envío la conserva y la repite con la misma clave", async () => {
     const { deps, state } = await saved();
     state.responses = [new Error("Failed to fetch"), json(200, { status: "DUPLICATE" })];

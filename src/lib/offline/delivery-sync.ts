@@ -14,6 +14,7 @@ import {
   indexedDbBackend,
   listDeliveries,
   memoryBackend,
+  ownerUserId,
   saveDelivery,
   updateDelivery,
   type DeliveryBackend,
@@ -119,6 +120,8 @@ export async function sendDelivery(target: Pick<StoredDelivery, "id" | "idempote
   const body = new FormData();
   body.set("idempotencyKey", record.idempotencyKey);
   body.set("tripId", record.tripId);
+  // El servidor no la acepta con la sesión de otra persona (p. ej. otra pestaña que inició sesión).
+  body.set("capturedBy", ownerUserId(record.ownerKey));
   body.set("receiverName", receiverName);
   body.set("observation", observation);
   body.set("signatureData", signatureData);
@@ -146,6 +149,11 @@ export async function sendDelivery(target: Pick<StoredDelivery, "id" | "idempote
   if (response.status === 401) {
     const message = "Su sesión caducó. Inicie sesión para enviar la entrega.";
     await keep({ errorCode: "SESSION_EXPIRED", message, nextRetryAt: undefined });
+    return { kind: "auth", message };
+  }
+  if (response.status === 409 && answer?.error === "SESSION_MISMATCH") {
+    const message = answer.message ?? "La entrega la guardó otra persona: entre con su cuenta para enviarla.";
+    await keep({ errorCode: "SESSION_MISMATCH", message, nextRetryAt: undefined });
     return { kind: "auth", message };
   }
   if (response.status === 403 && answer?.error === "ACCESS_DENIED") {

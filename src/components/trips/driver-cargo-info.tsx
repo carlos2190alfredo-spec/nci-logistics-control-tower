@@ -1,5 +1,5 @@
 import { Container, TriangleAlert } from "lucide-react";
-import { Alert, DefinitionList } from "@/components/ui";
+import { DefinitionList } from "@/components/ui";
 import type { DriverContainer } from "@/lib/domain/driver-cargo";
 import type { TripCargo } from "@/lib/server/trip-cargo";
 import { hazmatClassLabel } from "@/lib/ui/hazmat";
@@ -10,17 +10,13 @@ const MISSING = "No registrado";
 export function DriverCargoInfo({
   containers,
   hazmat,
-  departureBlocked,
   testId,
 }: {
   containers: DriverContainer[];
   hazmat: TripCargo["hazmat"];
-  /** La salida del viaje está frenada por su carga peligrosa. */
-  departureBlocked: boolean;
   testId: string;
 }) {
   if (!containers.length && !hazmat.length) return null;
-  const unapproved = hazmat.some((order) => !order.approvedAt);
   return (
     <div className="mt-3 grid gap-3" data-testid={testId}>
       {containers.length ? (
@@ -48,13 +44,6 @@ export function DriverCargoInfo({
             <TriangleAlert aria-hidden className="size-5" />
             Carga peligrosa
           </p>
-          {departureBlocked ? (
-            <Alert tone="danger" title="Todavía no puede salir">
-              {unapproved
-                ? "La orden de carga peligrosa no está aprobada. Avise a operaciones."
-                : "La unidad o el conductor no son los aprobados para esta carga. Avise a operaciones."}
-            </Alert>
-          ) : null}
           {hazmat.map((order) => (
             <div className="grid gap-1.5" key={order.id}>
               <p className="break-words font-semibold text-foreground">

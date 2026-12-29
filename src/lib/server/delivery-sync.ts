@@ -4,11 +4,11 @@
  * «en curso» y otra petición del mismo viaje (otra pestaña, otro intento) espera. Sin "use server".
  */
 import { createHash } from "node:crypto";
-import type { TripStatus } from "@/generated/prisma";
+import { BEFORE_DEPARTURE_STATUSES } from "@/lib/hazmat/departure";
 import { canonicalizePayload } from "@/lib/offline/protocol";
 import { audit } from "@/lib/server/audit";
 import { getDb } from "@/lib/server/db";
-import { hazmatDepartureProblem } from "@/lib/server/hazmat-departure";
+import { departureProblem } from "@/lib/server/departure-problem";
 import { submitDelivery, type DeliveryContext, type DeliveryInput, type DeliveryOutcome } from "@/lib/server/proof-submission";
 
 export const DELIVERY_ACTION = "trip.delivery";
@@ -17,16 +17,6 @@ const RECEIPT_TTL_DAYS = 30;
 export const DELIVERY_CLAIM_STALE_MS = 5 * 60_000;
 const IN_PROGRESS = "DELIVERY_IN_PROGRESS";
 const RETRY = "DELIVERY_RETRY";
-/** Antes de salir cargado: solo aquí tiene sentido explicar que la carga peligrosa frenó el viaje. */
-const BEFORE_DEPARTURE: readonly TripStatus[] = [
-  "SCHEDULED",
-  "ASSIGNED",
-  "DRIVER_CONFIRMED",
-  "EN_ROUTE_TO_ORIGIN",
-  "ARRIVED_AT_ORIGIN",
-  "WAITING_AT_ORIGIN",
-  "LOADING_OR_PICKUP",
-];
 
 export type QueuedDeliveryRequest = DeliveryInput & {
   idempotencyKey: string;
@@ -102,13 +92,13 @@ async function release(receiptId: string, status: "FAILED" | "REJECTED", errorCo
   });
 }
 
-/** El conductor lo lee en carretera: si el viaje no llegó a salir por la carga peligrosa, se le dice. */
+/** El conductor lo lee en carretera: si el viaje no llegó a salir porque algo lo frena, se le dice. */
 async function explain(ctx: DeliveryContext, tripId: string, outcome: Extract<DeliveryOutcome, { ok: false }>) {
   if (outcome.code !== "TRIP_STATUS") return outcome.message;
   const trip = await getDb().trip.findFirst({ where: { id: tripId, tenantId: ctx.tenant.id }, select: { status: true } });
-  if (!trip || !BEFORE_DEPARTURE.includes(trip.status)) return outcome.message;
-  const problem = await hazmatDepartureProblem(ctx.tenant.id, tripId);
-  return problem ? `${outcome.message} La salida está frenada por la carga peligrosa. ${problem}` : outcome.message;
+  if (!trip || !BEFORE_DEPARTURE_STATUSES.includes(trip.status)) return outcome.message;
+  const problem = await departureProblem(ctx.tenant.id, tripId);
+  return problem ? `${outcome.message} ${problem}` : outcome.message;
 }
 
 export async function processQueuedDelivery(ctx: DeliveryContext, request: QueuedDeliveryRequest, receivedAt = new Date()): Promise<QueuedDeliveryResult> {

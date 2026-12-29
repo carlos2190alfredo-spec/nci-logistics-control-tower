@@ -79,7 +79,7 @@ describe("selectEligible", () => {
 });
 
 describe("followsBlockedDeparture", () => {
-  const blocked = record(1, "EN_ROUTE_TO_ORIGIN", { status: "REJECTED", lastErrorCode: "HAZMAT_BLOCKED" });
+  const blocked = record(1, "EN_ROUTE_TO_ORIGIN", { status: "REJECTED", lastErrorCode: "DEPARTURE_BLOCKED" });
 
   it("reconoce el paso que no se aplicó porque antes se frenó la salida", () => {
     const later = record(2, "ARRIVED_AT_ORIGIN", { status: "CONFLICT", lastErrorCode: "STATE_CONFLICT" });

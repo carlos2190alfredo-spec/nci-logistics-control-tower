@@ -22,8 +22,8 @@ incidencias; la entrega (quién recibe, firma, observación y fotos) exigía se�
    reutiliza el ya subido. La misma clave con otros datos se rechaza y se audita (`offline.payload_tampered`).
 4. **Lo guardado no pisa lo que llegó antes.** Si el viaje ya tiene una entrega en revisión, la encolada se rechaza
    (`ALREADY_SUBMITTED`), aunque con señal se permite reenviar como hasta ahora.
-5. **El rechazo se ve y no borra lo capturado.** Viaje cancelado, reasignado, ya entregado o frenado por carga
-   peligrosa: queda en «Entregas en este teléfono», con el motivo, «Volver a intentar» y «Descartar». Los errores que
+5. **El rechazo se ve y no borra lo capturado.** Viaje cancelado, reasignado, ya entregado o con la salida frenada
+   (ADR-087): queda en «Entregas en este teléfono», con el motivo, «Volver a intentar» y «Descartar». Los errores que
    se corrigen en el formulario (nombre, firma, archivo) no dejan nada guardado. Si fallan fotos capturadas, el
    conductor decide reintentar o enviar sin ellas.
 6. **Hora de entrega.** Si pasó más de un minuto entre capturar y enviar (y menos de 7 días), `delivered_at` es la hora
@@ -32,10 +32,14 @@ incidencias; la entrega (quién recibe, firma, observación y fotos) exigía se�
    fotos). Si entra **otra persona**, se borran las entregas y las fotos sin enviar de la anterior; queda solo un aviso
    con viaje y fecha. Esto cambia ADR-066, que dejaba las fotos ajenas en el teléfono hasta que caducaran.
 8. **Límites:** 10 entregas sin resolver por sesión, firma de 400 KB, archivo de 3 MB, 50 fotos (ADR-012). Sin espacio
-   en el teléfono se dice, y con señal se envía sin guardar.
+   en el teléfono se dice, y con señal se envía sin guardar. La ruta lee el cuerpo con tope, traiga o no
+   `Content-Length`.
 9. **Copia sin señal del viaje (amplía ADR-071):** añade contenedor, sello y booking y, en carga peligrosa, producto,
    número ONU, clase, contactos de emergencia, ruta y horario autorizados, y si la salida está frenada. Mismas reglas
    de borrado. La pantalla sin señal avisa también de entregas guardadas. `CACHE_VERSION` sube a `nci-lct-v7`.
+10. **Quién la capturó.** El envío lleva el usuario que la guardó; si la sesión es de otro (una pestaña abierta mientras
+    otra persona entró), se responde `409 SESSION_MISMATCH` y lo guardado no se toca. Es una comprobación: la
+    autorización sigue saliendo de la sesión.
 
 ## Límites
 

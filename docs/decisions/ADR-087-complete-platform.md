@@ -38,11 +38,29 @@ Antes de publicar hay que aplicarla en la base de la nube, con respaldo previo y
   no cancelados.
 - El contenedor se crea al aceptar la solicitud o crear el viaje, solo con el módulo Contenedores; si el mismo número del
   cliente ya estaba sin viaje, se enlaza. **Cancelar un viaje deja abierto su contenedor**, porque puede seguir en patio.
-- La salida del viaje se frena por carga peligrosa sin aprobar o con otros recursos (esto último, salvo excepción aprobada
-  del viaje), con señal y al sincronizar. El reintento de una entrega fallida (`DELIVERY_FAILED` → `IN_TRANSIT`) no se
-  vuelve a revisar, porque la carga ya salió.
 - Al rechazar una evidencia se crea un aviso al conductor. El correo solo sale si la empresa activó los correos a
   conductores, y no incluye el motivo.
+
+## La salida del viaje
+
+Lo revisado al asignar se repite al salir (hacia el origen y, ya cargado, hacia el destino), con señal y al sincronizar,
+porque después puede vencer o añadirse un documento, abrirse una orden de taller, cambiar el cliente o enlazarse carga
+peligrosa. Hay una sola regla (`departureProblem`, sobre las filas de `getTripsBlockers`), así que la tarjeta del viaje
+nombra lo mismo que frena.
+
+| Frena la salida | Lo levanta |
+| --- | --- |
+| Documento que bloquea, o exigido por una regla, del conductor, el cabezal o el equipo | Excepción de cumplimiento del viaje o del activo |
+| Documento que bloquea de la empresa, el cliente o el contenedor | Excepción de cumplimiento del viaje |
+| Orden de taller abierta que bloquea el cabezal o el equipo | Excepción de mantenimiento del viaje o del activo |
+| Carga peligrosa sin aprobar | Nada |
+| Carga peligrosa aprobada para otro conductor, cabezal o cisterna | Excepción de cumplimiento del viaje |
+| Carga peligrosa aprobada que dejó de cumplir (venció o se rechazó un documento de la orden) | Nada: como al despachar la orden |
+
+- La disponibilidad y la autorización por tipo de servicio se miran al asignar; al salir no.
+- El reintento de una entrega fallida (`DELIVERY_FAILED` → `IN_TRANSIT`) no se vuelve a revisar, porque la carga ya salió.
+- Con el viaje asignado y sin salir cargado, desenlazar la orden, pasarla a otro viaje, cancelarla o cerrarla exige poder
+  aprobar despachos (`tenant.hazmat.approve`): de otro modo, quien no aprueba quitaba el freno.
 
 ## Lo que no cambia
 

@@ -22,11 +22,11 @@ const errorMessage: Record<string, string> = {
   SYNC_REJECTED: "La acción fue rechazada por el servidor.",
   RESOURCE_NOT_FOUND: "El viaje no existe o ya no le pertenece.",
   INVALID_PAYLOAD: "Algún dato no es válido (vacío o demasiado largo). Descártela y regístrela de nuevo.",
-  HAZMAT_BLOCKED:
-    "No salió: la carga peligrosa del viaje está sin aprobar o se aprobó con otro conductor, cabezal o cisterna. Avise a operaciones y repita el paso cuando lo corrijan.",
+  DEPARTURE_BLOCKED:
+    "No salió: algo frena la salida (un documento vencido o suspendido, una orden de taller o la carga peligrosa). Avise a operaciones y repita el paso cuando lo corrijan.",
 };
 
-const AFTER_BLOCKED_DEPARTURE = "No se aplicó: antes se frenó la salida del viaje por la carga peligrosa.";
+const AFTER_BLOCKED_DEPARTURE = "No se aplicó: antes se frenó la salida del viaje.";
 
 function describe(record: LocalCommandRecord): string {
   const payload = (record.command as { payload: { actionType: string; nextStatus?: TripStatus } }).payload;

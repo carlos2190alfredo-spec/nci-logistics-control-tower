@@ -15,6 +15,10 @@ import { cargoContainerNumber } from "@/lib/domain/cargo-summary";
 import { DELIVERED_TRIP_STATUSES } from "@/lib/domain/resource-conflict";
 import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { findMissingForUnits, getRulesInForce } from "@/lib/server/compliance-rules-data";
+import { hazmatAllowsDispatch } from "@/lib/hazmat/readiness";
+import { hazmatCrewMismatches } from "@/lib/hazmat/resources";
+import { computeHazmatReadiness } from "@/lib/server/hazmat-data";
+import { blockingCodesFor, findBlockingOrders } from "@/lib/server/maintenance-data";
 import { pageBounds } from "@/lib/pagination/parse";
 import { complianceSearchWhere } from "@/lib/server/list-search";
 import type { ComplianceLight } from "@/lib/ui/compliance";
@@ -70,12 +74,12 @@ export type BlockerTrip = {
   status: TripStatus;
   driver: { code: string } | null;
   vehicle: { code: string; plate: string } | null;
-  equipment: { code: string } | null;
+  equipment: { code: string; plate?: string | null } | null;
   customerAccount: { code: string; name: string };
   serviceRequest: { cargoDetails: unknown } | null;
 };
 
-/** Un documento (o una falta exigida por una regla) que impide despachar; `exempt` si hay una excepción aprobada. */
+/** Algo que impide que el viaje salga o se despache; `exempt` si hay una excepción aprobada. */
 export type TripBlocker = { text: string; exempt: boolean };
 
 const BLOCKED_LABEL: Partial<Record<ComplianceDocument["status"], string>> = {
@@ -84,10 +88,18 @@ const BLOCKED_LABEL: Partial<Record<ComplianceDocument["status"], string>> = {
   RECHAZADO: "rechazado",
 };
 
+const CLOSED_HAZMAT = ["CANCELADA", "EXPEDIENTE_CERRADO"] as const;
+
 /**
- * Los documentos que frenan cada viaje sin entregar, con los criterios de `checkDispatchGates`: conductor, cabezal y
- * equipo (excepción del viaje o del activo), empresa, cliente y contenedor (solo del viaje) y lo que una regla de la
- * empresa exige. Consultas en bloque para toda la página de viajes.
+ * Lo que impide que cada viaje sin entregar salga (ADR-087). Es la única regla de la salida (`departureProblem`) y la
+ * que pinta la tarjeta, con los criterios de `checkDispatchGates`:
+ * - documentos que bloquean de conductor, cabezal y equipo, y lo que una regla de la empresa exige (excepción del viaje
+ *   o del activo);
+ * - documentos de la empresa, el cliente y el contenedor (solo excepción del viaje);
+ * - orden de mantenimiento que bloquea el cabezal o el equipo (excepción de mantenimiento);
+ * - carga peligrosa sin aprobar (sin excepción), aprobada con otros recursos (excepción del viaje) o que dejó de
+ *   cumplir desde que se aprobó (sin excepción, como al despachar la propia orden).
+ * Consultas en bloque para toda la página de viajes.
  */
 export async function getTripsBlockers(tenantId: string, trips: BlockerTrip[], now: Date = new Date()): Promise<Map<string, TripBlocker[]>> {
   const open = trips.filter(
@@ -97,17 +109,23 @@ export async function getTripsBlockers(tenantId: string, trips: BlockerTrip[], n
   if (open.length === 0) return result;
 
   const db = getDb();
-  const [documents, exceptions, containers, rules] = await Promise.all([
+  const tripIds = open.map((trip) => trip.id);
+  const [documents, exceptions, containers, rules, maintenance, hazmat] = await Promise.all([
     db.complianceDocument.findMany({ where: { tenantId, blocksDispatch: true } }),
     db.complianceException.findMany({
       where: { tenantId, revokedAt: null },
       select: { gate: true, scope: true, targetKey: true, expiresAt: true, revokedAt: true },
     }),
     db.container.findMany({
-      where: { tenantId, tripId: { in: open.map((trip) => trip.id) }, status: { not: "CANCELADO" } },
+      where: { tenantId, tripId: { in: tripIds }, status: { not: "CANCELADO" } },
       select: { tripId: true, reference: true, containerNumber: true },
     }),
     getRulesInForce(tenantId, now),
+    findBlockingOrders(tenantId),
+    db.hazmatShipment.findMany({
+      where: { tenantId, tripId: { in: tripIds }, status: { notIn: [...CLOSED_HAZMAT] } },
+      orderBy: { reference: "asc" },
+    }),
   ]);
   const blocking = blockingDocumentsNow(documents, now);
   const units = (trip: BlockerTrip) => [
@@ -116,6 +134,12 @@ export async function getTripsBlockers(tenantId: string, trips: BlockerTrip[], n
     ...(trip.equipment ? [{ entityType: "EQUIPO" as const, code: trip.equipment.code }] : []),
   ];
   const missing = await findMissingForUnits(tenantId, rules.filter((rule) => rule.blocks), open.flatMap(units), now);
+  // Un documento de la orden pudo vencer o rechazarse después de aprobarla.
+  const readiness = new Map(
+    await Promise.all(
+      hazmat.filter((order) => order.approvedAt).map(async (order) => [order.id, await computeHazmatReadiness(tenantId, order, now)] as const),
+    ),
+  );
 
   for (const trip of open) {
     const assetKeys = units(trip).map((unit) => `${unit.entityType}:${unit.code}`);
@@ -138,12 +162,35 @@ export async function getTripsBlockers(tenantId: string, trips: BlockerTrip[], n
       text: `${doc.name} (${doc.entityId}): ${BLOCKED_LABEL[doc.effectiveStatus] ?? "no vigente"}`,
       exempt,
     });
+    const workshop = blockingCodesFor(maintenance, trip.vehicle?.code ?? null, trip.equipment?.code);
+    const orders = hazmat.filter((order) => order.tripId === trip.id);
+    const unapproved = orders.filter((order) => !order.approvedAt).map((order) => order.reference);
     const rows: TripBlocker[] = [
       ...filterDocsForRefs(blocking, unitRefs).map(describe(assetExempt)),
       ...[...blocking.filter((doc) => doc.entityType === "TENANT"), ...filterDocsForRefs(blocking, tripRefs)].map(describe(tripExempt)),
       ...units(trip).flatMap((unit) => {
         const rows = missing.filter((row) => row.unit.entityType === unit.entityType && row.unit.code === unit.code);
         return rows.length ? [{ text: `Falta documento exigido: ${missingNames(rows)}`, exempt: assetExempt }] : [];
+      }),
+      ...(workshop.length
+        ? [{
+            text: `Mantenimiento bloqueante abierto para ${workshop.join(", ")}`,
+            exempt: hasActiveException(exceptions, "MAINTENANCE", { tripId: trip.id, assetKeys }, now),
+          }]
+        : []),
+      ...(unapproved.length ? [{ text: `Carga peligrosa sin aprobar en este viaje: ${unapproved.join(", ")}`, exempt: false }] : []),
+      ...orders.flatMap((order) => {
+        const check = readiness.get(order.id);
+        if (!check) return [];
+        const differences = trip.driver || trip.vehicle ? hazmatCrewMismatches(order, trip) : [];
+        return [
+          ...(differences.length
+            ? [{ text: `Orden ${order.reference} de carga peligrosa aprobada con otros recursos: ${differences.join(", ")}`, exempt: tripExempt }]
+            : []),
+          ...(hazmatAllowsDispatch(check.state)
+            ? []
+            : [{ text: `Orden ${order.reference} de carga peligrosa ya no cumple: ${check.blockingIssues.map((issue) => issue.label).join(", ")}`, exempt: false }]),
+        ];
       }),
     ];
     if (rows.length) result.set(trip.id, rows);

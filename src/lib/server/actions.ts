@@ -35,7 +35,7 @@ import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
 import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
 import { isDepartureTransition } from "@/lib/hazmat/departure";
-import { hazmatDepartureProblem } from "@/lib/server/hazmat-departure";
+import { departureProblem } from "@/lib/server/departure-problem";
 import { driverAvailabilityNotice } from "@/lib/server/driver-availability";
 import { pendingSuggestion } from "@/lib/domain/driver-suggestion";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
@@ -709,9 +709,9 @@ export async function transitionTripAction(
     const identity = await requireRecentIdentity();
     if (identity) return identity;
   }
-  // Salir exige la carga peligrosa en regla, aunque la asignación ya se hubiera hecho (ADR-087).
+  // Salir repite lo revisado al asignar: documentos, taller y carga peligrosa pueden haber cambiado (ADR-087).
   if (isDepartureTransition(trip.status, nextStatus)) {
-    const problem = await hazmatDepartureProblem(tenant.id, trip.id);
+    const problem = await departureProblem(tenant.id, trip.id);
     if (problem) {
       await db.$transaction(async (tx) => {
         await audit({
