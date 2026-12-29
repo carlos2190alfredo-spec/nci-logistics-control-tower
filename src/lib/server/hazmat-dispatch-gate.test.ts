@@ -33,6 +33,13 @@ describe("carga peligrosa enlazada a un viaje", () => {
     expect(db.hazmatShipment.findMany.mock.calls[0][0].where).toMatchObject({ tenantId: "tenant-1", tripId: "trip-1", approvedAt: null });
   });
 
+  it("aprobada con otra unidad, no se asigna", async () => {
+    db.hazmatShipment.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ reference: "HZ-8", driverCode: "DR-1", vehicleCode: "VH-9", tankCode: null }]);
+    await expect(gates()).resolves.toMatchObject({ ok: false, message: expect.stringContaining("HZ-8: cabezal VH-9 (asignado: VH-1)") });
+  });
+
   it("sin órdenes pendientes no estorba", async () => {
     db.hazmatShipment.findMany.mockResolvedValue([]);
     await expect(gates()).resolves.toMatchObject({ ok: true });

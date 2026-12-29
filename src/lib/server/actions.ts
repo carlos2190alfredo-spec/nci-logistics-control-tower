@@ -28,13 +28,14 @@ import {
   proofApprovalBlock,
   releasedProofPhotoIds,
 } from "@/lib/domain/proof-evidence";
-import { isCustomerMessagePending, publishesCustomerMessage } from "@/lib/domain/incident-followup";
+import { isCustomerMessagePending, publishesCustomerMessage, toIncidentCategory, toIncidentPriority } from "@/lib/domain/incident-followup";
 import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import { parseTenantLocal } from "@/lib/datetime";
 import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
 import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
+import { driverAvailabilityNotice } from "@/lib/server/driver-availability";
 import { pendingSuggestion } from "@/lib/domain/driver-suggestion";
 import { linkPreviousDriverEvidence } from "@/lib/server/late-evidence";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
@@ -431,6 +432,8 @@ export async function assignTripAction(
   const scheduledAt = parsed.scheduledAt ? parseTenantLocal(parsed.scheduledAt) : trip.scheduledAt;
   if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) return actionError("La fecha programada no es válida.");
   const requested = { start: scheduledAt, durationSeconds: trip.expectedDuration };
+  // Vacaciones, incapacidad u horario avisan; no impiden asignar.
+  const availabilityNotice = await driverAvailabilityNotice(tenant.id, driver.id, scheduledAt);
 
   // Seccion critica: se bloquean (FOR UPDATE) el viaje y los tres recursos en
   // orden fijo (viaje -> vehiculo -> equipo -> conductor) para que dos
@@ -578,7 +581,7 @@ export async function assignTripAction(
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk(
-    `Viaje ${trip.reference} asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.${unverifiedNotice}`,
+    `Viaje ${trip.reference} asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.${unverifiedNotice}${availabilityNotice}`,
   );
 }
 
@@ -719,7 +722,7 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.incidents.report");
   const tripId = toRecordId(formData.get("tripId"));
   const customerMessage = String(formData.get("customerMessage") ?? "").trim().slice(0, 500);
-  const internalDescription = String(formData.get("internalDescription") ?? "").slice(0, 500);
+  const internalDescription = String(formData.get("internalDescription") ?? "").trim().slice(0, 500);
   const db = getDb();
   // AUTZ-01: el conductor solo sobre un viaje suyo sin cerrar; la misma regla que la sincronización sin conexión.
   const trip = await db.trip.findFirst({
@@ -737,8 +740,8 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
         tenantId: tenant.id,
         customerAccountId: trip.customerAccountId,
         tripId: trip.id,
-        category: String(formData.get("category") ?? "Retraso").slice(0, 64),
-        priority: "MEDIUM",
+        category: toIncidentCategory(formData.get("category")),
+        priority: toIncidentPriority(formData.get("priority")),
         internalDescription: internalDescription || customerMessage || "Incidencia registrada.",
         customerMessage: customerMessage || null,
         // ADR-077: el mensaje del conductor no sale hasta que operaciones lo revise.
@@ -756,12 +759,16 @@ export async function reportIncidentAction(tenantSlug: string, _previous: Action
     }, tx);
     return created;
   });
-  if (isCustomerMessagePending(incident)) {
+  const pending = isCustomerMessagePending(incident);
+  if (pending) {
     await notifyCustomerMessageToReview({ tenantId: tenant.id, customerAccountId: trip.customerAccountId, tripReference: trip.reference });
   }
-  revalidatePath(`/t/${tenantSlug}`);
+  // Sin redirigir: quien registra sigue donde estaba (ADR-087).
+  revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/portal`);
-  redirect(`/t/${tenantSlug}`);
+  return actionOk(
+    pending ? `${trip.reference}: incidencia registrada. El mensaje al cliente espera revisión.` : `${trip.reference}: incidencia registrada.`,
+  );
 }
 
 /** Claves de las fotos capturadas que cumplen la regla de ADR-077: imagen de ESTE viaje, liberada y sin rechazo. */

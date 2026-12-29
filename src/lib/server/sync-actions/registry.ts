@@ -2,7 +2,13 @@ import { z } from "zod";
 import type { Prisma, TenantRole } from "@/generated/prisma";
 import { ErrorCodes } from "@/lib/server/errors";
 import { assertWithinPlanLimit, PlanLimitError } from "@/lib/server/plan-limits";
-import { isCustomerMessagePending, publishesCustomerMessage } from "@/lib/domain/incident-followup";
+import {
+  INCIDENT_PRIORITIES,
+  isCustomerMessagePending,
+  publishesCustomerMessage,
+  toIncidentCategory,
+  toIncidentPriority,
+} from "@/lib/domain/incident-followup";
 import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import { TERMINAL_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { getRolesForPermission } from "@/lib/domain/tenant-permissions";
@@ -43,6 +49,7 @@ export type SyncRegistryEntry = {
 const reportIncidentSchema = z.object({
   tripId: z.string().uuid(),
   category: z.string().min(1).max(64),
+  priority: z.enum(INCIDENT_PRIORITIES),
   internalDescription: z.string().min(1).max(500),
   customerMessage: z.string().max(500).optional(),
 });
@@ -50,9 +57,10 @@ const reportIncidentSchema = z.object({
 const reportIncidentHandler: SyncHandler = async (ctx, formData, tx) => {
   const parsed = reportIncidentSchema.parse({
     tripId: formData.get("tripId"),
-    category: formData.get("category"),
+    category: toIncidentCategory(formData.get("category")),
+    priority: toIncidentPriority(formData.get("priority")),
     internalDescription:
-      formData.get("internalDescription") ||
+      formData.get("internalDescription")?.toString().trim() ||
       formData.get("customerMessage") ||
       "Incidencia registrada.",
     customerMessage: formData.get("customerMessage")?.toString().trim() || undefined,
@@ -74,7 +82,7 @@ const reportIncidentHandler: SyncHandler = async (ctx, formData, tx) => {
       customerAccountId: trip.customerAccountId,
       tripId: trip.id,
       category: parsed.category,
-      priority: "MEDIUM",
+      priority: parsed.priority,
       internalDescription: parsed.internalDescription,
       customerMessage: parsed.customerMessage ?? null,
       // ADR-077: el mensaje del conductor no sale hasta que operaciones lo revise.

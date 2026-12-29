@@ -63,7 +63,7 @@ export type OperationsTrip = Prisma.TripGetPayload<{
     documents: true;
     fileAttachments: { select: { id: true; filename: true; status: true; proofId: true; objectKey: true; mimeType: true; rejectedAt: true } };
     events: true;
-    assignments: { select: { createdAt: true; driver: { select: { userId: true } } } };
+    assignments: { select: { createdAt: true; active: true; notes: true; driver: { select: { userId: true } } } };
     stops: true;
     routeEstimates: true;
     driverRecommendations: true;
@@ -73,7 +73,7 @@ export type OperationsTrip = Prisma.TripGetPayload<{
 type Resource = { id: string; code: string };
 type Vehicle = Resource & { type: string; plate: string };
 type Equipment = Resource & { type: string };
-type Driver = Resource & { name: string };
+type Driver = Resource & { name: string; status?: string };
 type CatalogOption = { id: string; name: string; active: boolean };
 
 /** Verbo de la accion de excepcion, en vez del nombre del estado destino. */
@@ -149,6 +149,13 @@ export function TripOperationsCard({
   const canReassignInRoute =
     IN_ROUTE_REASSIGNABLE_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.reassignInRoute");
   const assignmentSpans = trip.assignments.map((row) => ({ createdAt: row.createdAt, driverUserId: row.driver.userId }));
+  const assignmentNotes = trip.assignments.find((row) => row.active)?.notes?.trim() ?? "";
+  const activeDrivers = drivers.filter((driver) => driver.status !== "INACTIVE");
+  // Un conductor dado de baja no se ofrece; si era el elegido, se pide elegir en vez de marcar otro sin avisar.
+  const driverChoice = (wanted: string | null | undefined) =>
+    wanted && !activeDrivers.some((driver) => driver.id === wanted)
+      ? { defaultValue: "", placeholder: "Elija el conductor" }
+      : { defaultValue: wanted ?? "" };
   const canReschedule =
     RESCHEDULABLE_TRIP_STATUSES.includes(trip.status) && hasPermission(role, "tenant.trips.reschedule");
   const canSetEta =
@@ -229,6 +236,12 @@ export function TripOperationsCard({
           <p className="mt-3 whitespace-pre-line rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground" data-testid={`trip-customer-notes-${trip.id}`}>
             <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Instrucciones del cliente</span>
             {trip.serviceRequest.customerNotes}
+          </p>
+        ) : null}
+        {assignmentNotes ? (
+          <p className="mt-3 whitespace-pre-line rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground" data-testid={`trip-assignment-notes-${trip.id}`}>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notas de asignación</span>
+            {assignmentNotes}
           </p>
         ) : null}
         <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
@@ -320,8 +333,8 @@ export function TripOperationsCard({
                   );
                 })}
               </SelectField>
-              <SelectField defaultValue={trip.driverId ?? pending?.driverId ?? ""} label="Conductor" name="driverId">
-                {drivers.map((driver) => (
+              <SelectField {...driverChoice(trip.driverId ?? pending?.driverId)} label="Conductor" name="driverId">
+                {activeDrivers.map((driver) => (
                   <option key={driver.id} value={driver.id}>
                     {assetLabel(driver.code, driver.name)}
                     {pending?.driverId === driver.id ? " · recomendado" : ""}
@@ -338,7 +351,7 @@ export function TripOperationsCard({
                 required={false}
               />
             ) : null}
-            <TextArea label="Notas de asignación" name="notes" rows={1} />
+            <TextArea defaultValue={assignmentNotes} label="Notas de asignación" name="notes" rows={1} />
             <SubmitButton>Asignar</SubmitButton>
           </ActionForm>
         ) : null}
@@ -371,8 +384,8 @@ export function TripOperationsCard({
                     );
                   })}
                 </SelectField>
-                <SelectField defaultValue={trip.driverId ?? ""} label="Conductor" name="driverId">
-                  {drivers.map((driver) => (
+                <SelectField {...driverChoice(trip.driverId)} label="Conductor" name="driverId">
+                  {activeDrivers.map((driver) => (
                     <option key={driver.id} value={driver.id}>
                       {assetLabel(driver.code, driver.name)}
                     </option>

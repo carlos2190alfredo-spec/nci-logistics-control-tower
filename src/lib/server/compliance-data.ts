@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/server/db";
-import { computeExpiry } from "@/lib/compliance/expiry";
+import { computeExpiry, DISPATCH_BLOCKING_TYPES } from "@/lib/compliance/expiry";
 import {
   summarizeCompliance,
   summarizeTallies,
@@ -88,7 +88,8 @@ export async function getComplianceTotals(tenantId: string, now: Date = new Date
     WITH dated AS (
       SELECT
         status::text AS status,
-        blocks_dispatch,
+        -- Solo cuentan como bloqueo los tipos que el despacho comprueba (canBlockDispatch).
+        blocks_dispatch AND entity_type::text = ANY (${[...DISPATCH_BLOCKING_TYPES]}::text[]) AS blocks_dispatch,
         alert_days_before,
         -- Como eventDay(): una fecha sin hora (medianoche UTC) es ese día; un instante, su día en Panamá.
         CASE

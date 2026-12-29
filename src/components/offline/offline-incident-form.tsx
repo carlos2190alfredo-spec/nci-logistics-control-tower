@@ -4,8 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useOfflineContext } from "@/components/offline/offline-provider";
+import { IncidentTypeFields } from "@/components/tenant/incident-type-fields";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { TextArea } from "@/components/ui/field";
+import { toIncidentCategory, toIncidentPriority } from "@/lib/domain/incident-followup";
 
 export function OfflineIncidentFormClient({
   tripId,
@@ -30,6 +32,8 @@ export function OfflineIncidentFormClient({
         const formData = new FormData(event.currentTarget);
         const internalDescription = String(formData.get("internalDescription") ?? "").trim();
         const customerMessage = String(formData.get("customerMessage") ?? "").trim();
+        const category = toIncidentCategory(formData.get("category"));
+        const priority = toIncidentPriority(formData.get("priority"));
         if (!internalDescription) {
           setFeedback("Describa la incidencia.");
           return;
@@ -41,7 +45,8 @@ export function OfflineIncidentFormClient({
                 {
                   actionType: "trip.incident",
                   tripId,
-                  category: "Retraso",
+                  category,
+                  priority,
                   internalDescription,
                   customerMessage: customerMessage || undefined,
                 },
@@ -68,6 +73,7 @@ export function OfflineIncidentFormClient({
         });
       }}
     >
+      <IncidentTypeFields />
       <TextArea label="Descripción interna de incidencia" maxLength={500} name="internalDescription" required />
       <TextArea
         help={requiresReview ? "Operaciones lo revisa antes de que el cliente lo vea en su portal." : "El cliente verá este mensaje en su portal."}

@@ -9,6 +9,8 @@ const { tx, audit, notify, mailCustomer, mailDriver, requireTenantPermission } =
     trip: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     tripAssignment: { updateMany: vi.fn() },
     tripEvent: { create: vi.fn() },
+    driverWorkSchedule: { findMany: vi.fn(async () => []) },
+    driverAvailabilityException: { findMany: vi.fn(async (): Promise<unknown[]> => []) },
   },
   audit: vi.fn(),
   notify: vi.fn(),

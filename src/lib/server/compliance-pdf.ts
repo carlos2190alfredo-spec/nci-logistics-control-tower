@@ -2,6 +2,7 @@ import PDFDocument from "pdfkit/js/pdfkit.standalone";
 import type { Tenant, TenantBranding } from "@/generated/prisma";
 import type { ComplianceDocumentRow } from "@/lib/server/compliance-data";
 import type { EvaluatedDocument } from "@/lib/compliance/summary";
+import { canBlockDispatch } from "@/lib/compliance/expiry";
 import { pdfDate } from "@/lib/server/pdf-date";
 import {
   complianceEntityLabel,
@@ -141,7 +142,7 @@ export async function generateCompliancePdf(input: CompliancePdfInput): Promise<
     doc.text(d.name, cols[2].x, rowY, { width: cols[2].w });
     doc.text(complianceStatusLabel[d.effectiveStatus] ?? d.effectiveStatus, cols[3].x, rowY, { width: cols[3].w });
     doc.text(fmtDate(d.expiresAt) + daysNote, cols[4].x, rowY, { width: cols[4].w });
-    doc.text(d.blocksDispatch ? (d.blocksNow ? "Sí (ahora)" : "Sí") : "—", cols[5].x, rowY, { width: cols[5].w });
+    doc.text(d.blocksDispatch && canBlockDispatch(d.entityType) ? (d.blocksNow ? "Sí (ahora)" : "Sí") : "—", cols[5].x, rowY, { width: cols[5].w });
     doc.moveDown(0.4);
     if (doc.y > 720) {
       doc.addPage();

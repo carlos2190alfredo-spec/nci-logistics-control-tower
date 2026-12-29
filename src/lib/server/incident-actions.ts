@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseForm } from "@/lib/catalog/form";
 import {
+  INCIDENT_PRIORITIES,
+  toIncidentCategory,
   incidentFollowUpLabel,
   incidentDueAt,
   incidentFollowUps,
@@ -74,12 +76,17 @@ export async function followUpIncidentAction(
 const messageSchema = z.object({ incidentId: z.string({ error: "Recargue la página." }).uuid("Recargue la página.") });
 
 const detailsSchema = messageSchema.extend({
+  category: z.string().max(64).optional(),
+  priority: z.enum(INCIDENT_PRIORITIES, { error: "Seleccione la gravedad." }).optional(),
   rootCause: optionalText("la causa raíz", 1000),
   correctiveAction: optionalText("las medidas correctivas", 1000),
   dueAt: z.string().optional(),
 });
 
-/** Causa raíz, medidas correctivas y fecha límite. Todo es interno: el portal del cliente no lo muestra. */
+/**
+ * Corrige tipo y gravedad (ADR-087) y guarda causa raíz, medidas correctivas y fecha límite. Lo demás es interno; el
+ * tipo sí lo ve el cliente cuando la incidencia es visible en su portal.
+ */
 export async function updateIncidentDetailsAction(
   tenantSlug: string,
   _previous: ActionResult,
@@ -93,13 +100,23 @@ export async function updateIncidentDetailsAction(
   const db = getDb();
   const incident = await db.incident.findFirst({
     where: { id: parsed.incidentId, tenantId: tenant.id },
-    select: { id: true, status: true, priority: true, createdAt: true, dueAt: true, rootCause: true, correctiveAction: true },
+    select: { id: true, status: true, category: true, priority: true, createdAt: true, dueAt: true, rootCause: true, correctiveAction: true },
   });
   if (!incident) return actionError("La incidencia no existe o no pertenece a esta empresa.");
 
-  // La fecha límite de una incidencia terminada ya no se toca: cambiaría si se cumplió el plazo.
+  // Un tipo anterior a la lista se conserva mientras no se cambie.
+  const category = parsed.category && parsed.category !== incident.category ? parsed.category : undefined;
+  if (category && toIncidentCategory(category) !== category) {
+    return actionError("Ese tipo no está en la lista.", { fieldErrors: { category: "Elija un tipo de la lista." } });
+  }
+  const priority = parsed.priority && parsed.priority !== incident.priority ? parsed.priority : undefined;
+
+  // La fecha límite de una incidencia terminada ya no se toca: cambiaría si se cumplió el plazo. Por lo mismo, si se
+  // corrige su gravedad se deja escrita la que tenía.
   let dueAt = incident.dueAt;
-  if (!isIncidentFinished(incident.status)) {
+  if (isIncidentFinished(incident.status)) {
+    if (priority) dueAt = incidentDueAt(incident);
+  } else {
     if (!parsed.dueAt) {
       dueAt = null;
     } else if (parsed.dueAt !== toTenantLocalInput(incidentDueAt(incident))) {
@@ -111,9 +128,22 @@ export async function updateIncidentDetailsAction(
     }
   }
 
-  const before = { rootCause: incident.rootCause, correctiveAction: incident.correctiveAction, dueAt: incident.dueAt };
-  const data = { rootCause: parsed.rootCause ?? null, correctiveAction: parsed.correctiveAction ?? null, dueAt };
-  if (data.rootCause === before.rootCause && data.correctiveAction === before.correctiveAction && data.dueAt?.getTime() === before.dueAt?.getTime()) {
+  const before = {
+    rootCause: incident.rootCause,
+    correctiveAction: incident.correctiveAction,
+    dueAt: incident.dueAt,
+    ...(category ? { category: incident.category } : {}),
+    ...(priority ? { priority: incident.priority } : {}),
+  };
+  const data = {
+    rootCause: parsed.rootCause ?? null,
+    correctiveAction: parsed.correctiveAction ?? null,
+    dueAt,
+    ...(category ? { category } : {}),
+    ...(priority ? { priority } : {}),
+  };
+  const sameText = data.rootCause === before.rootCause && data.correctiveAction === before.correctiveAction;
+  if (!category && !priority && sameText && data.dueAt?.getTime() === before.dueAt?.getTime()) {
     return actionOk("No había cambios.");
   }
 

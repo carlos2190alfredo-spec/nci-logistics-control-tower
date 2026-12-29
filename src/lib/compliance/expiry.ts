@@ -119,11 +119,23 @@ export function reconcileStatus(
   }
 }
 
+/**
+ * Tipos de documento que el despacho puede comprobar (ADR-087): la empresa, el cliente y el contenedor del viaje, y el
+ * conductor, el vehículo y el equipo asignados. En los demás «Bloquea el despacho» no tendría efecto y no se ofrece.
+ */
+export const DISPATCH_BLOCKING_TYPES = ["TENANT", "CLIENTE", "CONTENEDOR", "CONDUCTOR", "VEHICULO", "EQUIPO"] as const;
+
+export function canBlockDispatch(entityType: string): boolean {
+  return (DISPATCH_BLOCKING_TYPES as readonly string[]).includes(entityType);
+}
+
 /** ¿Este documento debe bloquear el despacho ahora mismo? */
 export function documentBlocksNow(input: {
   blocksDispatch: boolean;
   status: ComplianceDocStatus;
+  entityType?: string;
 }): boolean {
   if (!input.blocksDispatch) return false;
+  if (input.entityType !== undefined && !canBlockDispatch(input.entityType)) return false;
   return input.status === "VENCIDO" || input.status === "SUSPENDIDO" || input.status === "RECHAZADO";
 }

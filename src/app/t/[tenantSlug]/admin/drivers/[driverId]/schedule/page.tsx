@@ -31,16 +31,10 @@ import {
 } from "@/lib/server/driver-schedule-actions";
 import { Collapsible } from "@/components/ui/collapsible";
 import { DAY_LABELS, WEEK_DAYS } from "@/lib/drivers/schedule";
+import { AVAILABILITY_TYPE_LABELS } from "@/lib/drivers/availability";
+import { tenantDayBounds } from "@/lib/datetime";
 
 export const metadata = { title: "Horario del conductor" };
-
-const EXCEPTION_TYPE_LABELS: Record<string, string> = {
-  DAY_OFF: "Día libre",
-  VACATION: "Vacaciones",
-  SICK_LEAVE: "Incapacidad",
-  EXTRA_SHIFT: "Turno extra",
-  CUSTOM_UNAVAILABLE: "No disponible",
-};
 
 export default async function DriverSchedulePage({
   params,
@@ -66,14 +60,17 @@ export default async function DriverSchedulePage({
   const exceptions = await db.driverAvailabilityException.findMany({
     where: { tenantId: tenant.id, driverId: driver.id },
     orderBy: { date: "desc" },
-    take: 20,
+    take: 100,
   });
 
+  // «Hoy» es el día de la empresa, no el del servidor.
+  const today = tenantDayBounds(new Date());
   const todayTrips = await db.trip.count({
     where: {
       tenantId: tenant.id,
       driverId: driver.id,
       status: { notIn: ["CANCELLED", "CLOSED"] },
+      scheduledAt: { gte: today?.start, lt: today?.end },
     },
   });
 
@@ -196,7 +193,8 @@ export default async function DriverSchedulePage({
           <Collapsible icon={<Plus />} summary="Agregar excepción">
             <ServerForm action={addAvailabilityExceptionAction.bind(null, tenantSlug)} className="grid gap-3 sm:grid-cols-2">
               <input name="driverId" type="hidden" value={driver.id} />
-              <Field label="Fecha" name="date" type="date" />
+              <Field label="Desde" name="date" type="date" />
+              <Field help="Déjela vacía si es un solo día." label="Hasta" name="dateTo" required={false} type="date" />
               <SelectField label="Tipo" name="type">
                 <option value="DAY_OFF">Día libre</option>
                 <option value="VACATION">Vacaciones</option>
@@ -235,7 +233,7 @@ export default async function DriverSchedulePage({
                       </TableCell>
                       <TableCell>
                         <StatusBadge
-                          label={EXCEPTION_TYPE_LABELS[exc.type] ?? exc.type}
+                          label={AVAILABILITY_TYPE_LABELS[exc.type] ?? exc.type}
                           tone={exc.type === "EXTRA_SHIFT" ? "success" : "warning"}
                         />
                       </TableCell>

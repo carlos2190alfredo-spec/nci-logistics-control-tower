@@ -12,6 +12,7 @@ import { actionError, actionOk, type ActionResult } from "@/lib/server/action-re
 import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
+import { driverAvailabilityNotice } from "@/lib/server/driver-availability";
 import { requiredText } from "@/lib/server/form-schemas";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
 import { tripStatusLabel } from "@/lib/ui/status";
@@ -112,7 +113,8 @@ export async function rescheduleTripAction(
       before: { scheduledAt: trip.scheduledAt.toISOString() },
       after: { scheduledAt: scheduledAt.toISOString(), reason },
     }, tx);
-    return { kind: "ok" as const, trip };
+    const notice = driver ? await driverAvailabilityNotice(tenant.id, driver.id, scheduledAt, tx) : "";
+    return { kind: "ok" as const, trip, notice };
   });
 
   if (outcome.kind === "missing") return actionError("El viaje no existe o no pertenece a esta empresa.");
@@ -143,5 +145,5 @@ export async function rescheduleTripAction(
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   revalidatePath(`/t/${tenantSlug}/portal`);
-  return actionOk(`${trip.reference} reprogramado para el ${formatDate(scheduledAt)}.`);
+  return actionOk(`${trip.reference} reprogramado para el ${formatDate(scheduledAt)}.${outcome.notice}`);
 }

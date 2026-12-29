@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { OfflineForm } from "@/components/offline/offline-form";
+import { IncidentTypeFields } from "@/components/tenant/incident-type-fields";
 import { Alert } from "@/components/ui/alert";
 import { SubmitButton } from "@/components/ui/button";
 import { TextArea } from "@/components/ui/field";
@@ -33,7 +34,8 @@ export function OperationsIncidentForm({
       offlineToast="Incidencia guardada localmente. Se enviará al recuperar conexión."
     >
       <input name="tripId" type="hidden" value={tripId} />
-      <input name="category" type="hidden" value="Retraso" />
+      <IncidentTypeFields />
+      <TextArea help="Solo la ve su equipo." label="Descripción interna" maxLength={500} name="internalDescription" />
       <TextArea
         help={requiresReview ? "Operaciones lo revisa antes de que el cliente lo vea en su portal." : "El cliente verá este mensaje en su portal."}
         label={requiresReview ? "Mensaje para el cliente" : "Incidencia visible al cliente"}
@@ -42,6 +44,7 @@ export function OperationsIncidentForm({
       />
       <SubmitButton variant="accent">Registrar incidencia</SubmitButton>
       {result.status === "error" ? <Alert tone="danger">{result.message}</Alert> : null}
+      {result.status === "success" ? <Alert tone="success">{result.message}</Alert> : null}
     </OfflineForm>
   );
 }

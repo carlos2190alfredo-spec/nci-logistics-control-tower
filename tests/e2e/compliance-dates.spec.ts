@@ -303,7 +303,7 @@ test("CUMPL-003 la expiración de una excepción se guarda en hora de Panamá", 
   await openOwner(page, "/compliance");
   await page.locator("summary:visible", { hasText: "Aprobar excepción" }).click();
   const control = (name: string) => page.locator(`[name="${name}"]:visible`);
-  await control("targetKey").fill("VEHICULO:ZZ-VH-2");
+  await control("targetKey").selectOption("VEHICULO:ZZ-VH-2");
   await control("expiresAt").fill("2031-05-10T15:30");
   await control("justification").fill("Permiso en trámite ante la autoridad");
   await page.getByRole("button", { name: "Aprobar excepción" }).click();

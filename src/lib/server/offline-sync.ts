@@ -11,7 +11,7 @@ import { ErrorCodes, type ErrorCode } from "@/lib/server/errors";
 import { authorizeLateUpload } from "@/lib/server/late-evidence";
 import { logger } from "@/lib/server/logger";
 import { sendLocalNotification } from "@/lib/providers/notifications";
-import { publishesCustomerMessage } from "@/lib/domain/incident-followup";
+import { publishesCustomerMessage, toIncidentCategory, toIncidentPriority } from "@/lib/domain/incident-followup";
 import { notifyCustomerMessageToReview } from "@/lib/server/incident-message-notice";
 import {
   canonicalizePayload,
@@ -315,7 +315,9 @@ async function processTransition(ctx: SyncContext, command: OfflineCommand): Pro
 
 async function processIncident(ctx: SyncContext, command: OfflineCommand): Promise<OfflineCommandResult> {
   if (command.payload.actionType !== "trip.incident") throw new Error("wrong action");
-  const { tripId, category, internalDescription } = command.payload;
+  const { tripId, internalDescription } = command.payload;
+  const category = toIncidentCategory(command.payload.category);
+  const priority = toIncidentPriority(command.payload.priority);
   const customerMessage = command.payload.customerMessage?.trim() || null;
   const payloadHash = hashPayload(command.payload);
 
@@ -371,7 +373,7 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
           customerAccountId: trip.customerAccountId,
           tripId: trip.id,
           category,
-          priority: "MEDIUM",
+          priority,
           internalDescription: late ? `${LATE_INCIDENT_PREFIX}${internalDescription}` : internalDescription,
           customerMessage,
           // ADR-077: el del conductor espera revisión; el tardío tampoco se publica solo, sea quien sea (ADR-072).
@@ -389,7 +391,7 @@ async function processIncident(ctx: SyncContext, command: OfflineCommand): Promi
         action: "offline.trip.incident",
         entity: "Incident",
         entityId: incident.id,
-        after: { idempotencyKey: command.idempotencyKey, category, ...(late ? { late: true } : {}) },
+        after: { idempotencyKey: command.idempotencyKey, category, priority, ...(late ? { late: true } : {}) },
       }, tx);
       return incident.id;
     });
