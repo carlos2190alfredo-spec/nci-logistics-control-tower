@@ -14,6 +14,7 @@ import { getDb } from "@/lib/server/db";
 import { hasPermission } from "@/lib/domain/tenant-permissions";
 import { computeHazmatReadiness } from "@/lib/server/hazmat-data";
 import { resolveCustomerTripLink } from "@/lib/server/customer-trip-link";
+import { hazmatTripCrewProblem } from "@/lib/server/hazmat-trip-crew";
 import {
   HAZMAT_DISPATCH_STATUS,
   canApproveHazmat,
@@ -80,6 +81,9 @@ export async function createHazmatShipmentAction(
   const parsed = form.data;
   const links = await resolveCustomerTripLink(tenant.id, parsed.customerAccountId, parsed.tripReference);
   if (!links.ok) return actionError(links.error, { fieldErrors: { [links.field]: links.error } });
+  // Enlazar después de asignar no puede saltarse la comprobación de recursos (ADR-087).
+  const crewProblem = links.data.tripId ? await hazmatTripCrewProblem(tenant.id, links.data.tripId, parsed) : null;
+  if (crewProblem) return actionError(crewProblem, { fieldErrors: { tripReference: crewProblem } });
 
   try {
     await getDb().$transaction(async (tx) => {
@@ -189,6 +193,8 @@ export async function approveHazmatDispatchAction(
   if (!canApproveHazmat(shipment.status, shipment.approvedAt)) {
     return actionError("La orden no está en un estado que admita aprobación: termine antes las validaciones.");
   }
+  const crewProblem = shipment.tripId ? await hazmatTripCrewProblem(tenant.id, shipment.tripId, shipment) : null;
+  if (crewProblem) return actionError(crewProblem);
 
   const readiness = await computeHazmatReadiness(tenant.id, shipment);
 
@@ -272,6 +278,8 @@ export async function transitionHazmatAction(
   }
   // Al despachar se vuelve a comprobar: un documento pudo vencer desde la aprobación.
   if (nextStatus === HAZMAT_DISPATCH_STATUS) {
+    const crewProblem = shipment.tripId ? await hazmatTripCrewProblem(tenant.id, shipment.tripId, shipment) : null;
+    if (crewProblem) return actionError(crewProblem);
     const readiness = await computeHazmatReadiness(tenant.id, shipment);
     if (!hazmatAllowsDispatch(readiness.state)) {
       await db.$transaction(async (tx) => {
@@ -395,6 +403,10 @@ export async function updateHazmatShipmentAction(
       : before[key] === data[key];
   const changed = (Object.keys(data) as (keyof typeof data)[]).filter((key) => !same(key));
   if (changed.length === 0) return actionOk("No había cambios.");
+
+  const crewChanged = changed.some((key) => key === "tripId" || key === "driverCode" || key === "vehicleCode" || key === "tankCode");
+  const crewProblem = crewChanged && data.tripId ? await hazmatTripCrewProblem(tenant.id, data.tripId, data) : null;
+  if (crewProblem) return actionError(crewProblem);
 
   const readiness = await computeHazmatReadiness(tenant.id, { ...shipment, ...data, quantity: shipment.quantity });
   const withdraw = Boolean(shipment.approvedAt);

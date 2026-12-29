@@ -4,6 +4,7 @@ import { missingNames } from "@/lib/compliance/rules";
 import { hasActiveException } from "@/lib/compliance/exceptions";
 import { cargoContainerNumber } from "@/lib/domain/cargo-summary";
 import { isDriverAuthorized } from "@/lib/domain/driver-authorizations";
+import { hazmatCrewMismatches } from "@/lib/hazmat/resources";
 import { fleetWarnings, knownCargoKg } from "@/lib/fleet/load";
 import { findMissingForUnits, getRulesInForce } from "@/lib/server/compliance-rules-data";
 import { getDb } from "@/lib/server/db";
@@ -184,6 +185,22 @@ export async function checkDispatchGates(
   if (pendingHazmat.length > 0) {
     const references = pendingHazmat.map((order) => order.reference).join(", ");
     return blocked(`Carga peligrosa sin aprobar en este viaje: ${references}. Apruebe la orden antes de asignar.`);
+  }
+
+  // La aprobación vale para un conductor, un cabezal y una cisterna concretos; otros solo con excepción del viaje.
+  if (!tripComplianceExempt) {
+    const approved = await db.hazmatShipment.findMany({
+      where: { tenantId, tripId, approvedAt: { not: null }, status: { notIn: ["CANCELADA", "EXPEDIENTE_CERRADO"] } },
+      select: { reference: true, driverCode: true, vehicleCode: true, tankCode: true },
+    });
+    const differences = approved.flatMap((order) =>
+      hazmatCrewMismatches(order, { driver, vehicle, equipment }).map((difference) => `${order.reference}: ${difference}`),
+    );
+    if (differences.length > 0) {
+      return blocked(
+        `La carga peligrosa de este viaje se aprobó con otros recursos (${differences.join("; ")}). Use los aprobados, corrija la orden y apruébela de nuevo, o registre una excepción aprobada del viaje.`,
+      );
+    }
   }
 
   // Capacidad y compatibilidad (ADR-086): solo avisan. El peso se consulta únicamente si alguna unidad declara capacidad.
