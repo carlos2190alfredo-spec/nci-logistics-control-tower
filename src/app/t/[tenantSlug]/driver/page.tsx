@@ -2,12 +2,14 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarClock, CircleAlert, MapPin, Truck, TriangleAlert } from "lucide-react";
 import { DriverShell } from "@/components/shell/driver-shell";
 import { OfflineProvider } from "@/components/offline/offline-provider";
-import { EvidenceForm } from "@/components/offline/evidence-form";
+import { DeliverySection } from "@/components/offline/delivery-section";
+import { PendingDeliveriesPanel } from "@/components/offline/pending-deliveries-panel";
 import { SyncStatus } from "@/components/offline/sync-status";
 import { PendingActionsPanel } from "@/components/offline/pending-actions-panel";
 import { OfflineTransitionButton } from "@/components/offline/offline-transition-button";
 import { LogoutGuard } from "@/components/offline/logout-guard";
 import { DriverViewSnapshot } from "@/components/offline/driver-view-snapshot";
+import { driverViewHazmat } from "@/lib/offline/driver-view";
 import { OfflineIncidentFormClient } from "@/components/offline/offline-incident-form";
 import { LocationConsentCard } from "@/components/offline/location-consent-card";
 import { LiveLocationConsentCard } from "@/components/offline/live-location-consent-card";
@@ -39,7 +41,7 @@ import {
 } from "@/components/ui";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
-import { EVIDENCE_SUBMITTABLE_STATUSES, nextStatuses } from "@/lib/domain/state-machine";
+import { nextStatuses } from "@/lib/domain/state-machine";
 import { isInRouteReassignEvent } from "@/lib/domain/reassign";
 import { isRescheduleEvent } from "@/lib/domain/reschedule";
 import { isCorrectionEvent } from "@/lib/domain/trip-correction";
@@ -47,8 +49,6 @@ import { tripStatusLabel, tripStatusTone } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
 export const metadata = { title: "Mis viajes" };
-
-const evidenceStatuses: readonly string[] = EVIDENCE_SUBMITTABLE_STATUSES;
 
 export default async function DriverPage({ params }: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await params;
@@ -73,6 +73,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
           <div className="anim-page grid gap-4">
             <SyncStatus />
             <PendingActionsPanel />
+            <PendingDeliveriesPanel />
             <PlanNotIncludedNotice title="App del conductor" />
           </div>
         </DriverShell>
@@ -172,6 +173,9 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
             destination: trip.destination,
             scheduled: formatDate(trip.scheduledAt),
             unit: [trip.vehicle?.code ?? "Unidad pendiente", trip.equipment?.code].filter(Boolean).join(" · "),
+            containers: driverContainers(tripCargo.get(trip.id)?.containers ?? [], trip.serviceRequest?.cargoDetails),
+            hazmat: driverViewHazmat(tripCargo.get(trip.id)?.hazmat ?? []),
+            blocked: hazmatBlocked.has(trip.id),
           })),
         }
       : null;
@@ -202,6 +206,7 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
           <DriverViewSnapshot view={offlineView} />
           <SyncStatus />
           <PendingActionsPanel />
+          <PendingDeliveriesPanel />
           <RejectedEvidenceNotice
             trips={trips.flatMap((trip) =>
               trip.proof?.status === "REJECTED" ? [{ id: trip.id, reference: trip.reference, reason: trip.proof.rejectionReason }] : [],
@@ -227,8 +232,6 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
               const next = nextStatuses(trip.status, membership.role);
               const proofRejected = trip.proof?.status === "REJECTED";
               const proofWaiting = trip.proof?.status === "SUBMITTED" && trip.status === "EVIDENCE_SUBMITTED";
-              // Enviada y en revisión: el formulario se oculta. Si operaciones la rechaza, vuelve.
-              const showEvidence = evidenceStatuses.includes(trip.status) && !proofWaiting;
 
               return (
                 <Card
@@ -317,16 +320,19 @@ export default async function DriverPage({ params }: { params: Promise<{ tenantS
                     <OfflineIncidentFormClient requiresReview={membership.role === "DRIVER"} tripId={trip.id} tripReference={trip.reference} />
                   </Collapsible>
 
-                  {showEvidence ? (
-                    <EvidenceForm
-                      tenantSlug={tenantSlug}
-                      tripId={trip.id}
-                      ownerKey={ownerKey}
-                      proofRejected={proofRejected ?? false}
-                      rejectionReason={trip.proof?.rejectionReason}
-                      rejectedFileIds={trip.fileAttachments.map((file) => file.id)}
-                    />
-                  ) : null}
+                  {/* Enviada y en revisión: el formulario se oculta. Si operaciones la rechaza, vuelve. */}
+                  <DeliverySection
+                    ownerKey={ownerKey}
+                    proofRejected={proofRejected ?? false}
+                    proofWaiting={proofWaiting}
+                    rejectedFileIds={trip.fileAttachments.map((file) => file.id)}
+                    rejectionReason={trip.proof?.rejectionReason}
+                    renderedAt={renderedAt}
+                    role={membership.role}
+                    serverStatus={trip.status}
+                    tripId={trip.id}
+                    tripReference={trip.reference}
+                  />
 
                   {trip.events.length ? (
                     <details className="group mt-4">

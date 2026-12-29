@@ -4,21 +4,9 @@
  * PNG y se cuentan los píxeles oscuros; un recuadro en blanco (o con solo texto tenue) no pasa.
  */
 
-export const SIGNATURE_MAX_BYTES = 400_000;
-export const SIGNATURE_MAX_PIXELS = 1_000_000;
-/** Píxeles claramente oscuros (trazo del lápiz #10233b) a partir de los cuales hay firma. Un toque corto ya los supera. */
-export const SIGNATURE_MIN_INK_PIXELS = 40;
-const DARK_THRESHOLD = 110;
+import { SIGNATURE_MAX_BYTES, SIGNATURE_MAX_PIXELS, SIGNATURE_MIN_INK_PIXELS, countInkPixels } from "@/lib/domain/signature-ink";
 
-/** Cuenta píxeles oscuros de un buffer en escala de grises (1 canal). Pura, para probarla sin sharp. */
-export function countInkPixels(
-  gray: Uint8Array,
-  threshold = DARK_THRESHOLD,
-): number {
-  let count = 0;
-  for (let i = 0; i < gray.length; i++) if (gray[i] < threshold) count++;
-  return count;
-}
+export { SIGNATURE_MAX_BYTES, SIGNATURE_MAX_PIXELS, SIGNATURE_MIN_INK_PIXELS, countInkPixels };
 
 type SharpModule = typeof import("sharp").default;
 let sharpModule: Promise<SharpModule> | null = null;

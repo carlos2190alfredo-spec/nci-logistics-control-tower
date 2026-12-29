@@ -9,9 +9,11 @@ import {
   type PhotoStatus,
 } from "@/lib/offline/photo-store";
 import type { QueueOwner } from "@/lib/offline/queue";
+import { holdsData, listDeliveries } from "@/lib/offline/delivery-store";
 
 const MAX_CONCURRENT = 2;
-const MAX_ATTEMPTS = 5;
+export const MAX_PHOTO_ATTEMPTS = 5;
+const MAX_ATTEMPTS = MAX_PHOTO_ATTEMPTS;
 const BASE_BACKOFF_MS = 1_000;
 const MAX_BACKOFF_MS = 16_000;
 const QUARANTINE_POLL_MS = 10_000;
@@ -217,6 +219,13 @@ async function uploadSinglePhoto(
       return false;
     }
 
+    if (body.receipt === "PROCESSING" && !body.fileAttachmentId) {
+      // Otra petición (otra pestaña o un intento cortado) la está procesando: sin adjunto no hay qué consultar.
+      await updatePhoto(photo.localPhotoId, { status: "READY_TO_UPLOAD", attempts: photo.attempts, errorDetail: undefined });
+      listener?.({ type: "upload_progress", localPhotoId: photo.localPhotoId, status: "READY_TO_UPLOAD" });
+      return false;
+    }
+
     if (body.receipt === "PENDING" || body.receipt === "PROCESSING") {
       await updatePhoto(photo.localPhotoId, {
         status: "UPLOADED_QUARANTINE",
@@ -322,8 +331,14 @@ async function cleanupAvailablePhotos(
   listener?: PhotoSyncListener,
 ): Promise<void> {
   const allPhotos = await listPhotosForOwner(key);
+  // Las fotos de una entrega que aún no ha salido se quedan: el envío necesita sus identificadores (ADR-093).
+  const waiting = new Set(
+    await listDeliveries(key)
+      .then((rows) => rows.filter(holdsData).map((row) => row.tripId))
+      .catch(() => [] as string[]),
+  );
   const availableOld = allPhotos.filter(
-    (p) => p.status === "AVAILABLE" && Date.now() - p.createdAt > AVAILABLE_CLEANUP_MS,
+    (p) => p.status === "AVAILABLE" && Date.now() - p.createdAt > AVAILABLE_CLEANUP_MS && !waiting.has(p.tripId),
   );
 
   for (const photo of availableOld) {

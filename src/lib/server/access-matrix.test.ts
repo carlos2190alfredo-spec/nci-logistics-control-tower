@@ -180,6 +180,7 @@ const APIS: Entry[] = [
   ["driver/attachment POST", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/attachment/route"), "POST")],
   ["driver/attachment GET", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/attachment/route"), "GET")],
   ["driver/sync", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/sync/route"), "POST")],
+  ["driver/delivery", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/delivery/route"), "POST")],
   ["driver/live-location", "R", request(() => import("@/app/api/t/[tenantSlug]/driver/live-location/route"), "POST")],
   ["driver/pwa-telemetry", "R", request(() => import("@/app/api/t/[tenantSlug]/driver/pwa-telemetry/route"), "POST")],
   ["branding/logo", "OAMDSR", request(() => import("@/app/api/t/[tenantSlug]/branding/logo/route"), "GET")],

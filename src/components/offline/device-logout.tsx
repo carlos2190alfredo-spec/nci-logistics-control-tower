@@ -3,15 +3,16 @@
 import { useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { LogOut } from "lucide-react";
+import { countUnsentDeliveries } from "@/lib/offline/delivery-store";
 import { countOutstandingActions, purgeDeviceData } from "@/lib/offline/device-data";
 import { countUnsentPhotos } from "@/lib/offline/photo-store";
 import { logoutAction } from "@/lib/server/actions";
 
-type Unsent = { actions: number; photos: number };
+type Unsent = { actions: number; photos: number; deliveries: number };
 
 /**
  * «Salir» que no deja rastro en el teléfono (ADR-066, SEG-09): antes de cerrar la sesión borra las colas y las
- * fotos de esta persona. Si hay algo sin enviar pregunta primero. Sin JavaScript sigue siendo un formulario normal.
+ * fotos y entregas de esta persona. Si hay algo sin enviar pregunta primero. Sin JavaScript sigue siendo un formulario normal.
  */
 export function DeviceLogout({
   ownerPrefix,
@@ -31,6 +32,7 @@ export function DeviceLogout({
     return {
       actions: await countOutstandingActions(ownerPrefix),
       photos: await countUnsentPhotos(ownerPrefix),
+      deliveries: await countUnsentDeliveries(ownerPrefix).catch(() => 0),
     };
   }
 
@@ -51,8 +53,8 @@ export function DeviceLogout({
     setBusy(true);
     void (async () => {
       try {
-        const found = await readUnsent().catch(() => ({ actions: 0, photos: 0 }));
-        if (found.actions + found.photos > 0) setUnsent(found);
+        const found = await readUnsent().catch(() => ({ actions: 0, photos: 0, deliveries: 0 }));
+        if (found.actions + found.photos + found.deliveries > 0) setUnsent(found);
         else await finish();
       } finally {
         setBusy(false);
@@ -67,7 +69,7 @@ export function DeviceLogout({
       try {
         await onSync();
         const found = await readUnsent();
-        setUnsent(found.actions + found.photos > 0 ? found : null);
+        setUnsent(found.actions + found.photos + found.deliveries > 0 ? found : null);
       } finally {
         setBusy(false);
       }
@@ -92,7 +94,13 @@ export function DeviceLogout({
                 <p className="mt-2 text-sm text-muted-foreground">
                   En este dispositivo quedan{" "}
                   <span className="font-semibold tabular-nums">{unsent.actions}</span> acción(es) pendientes y{" "}
-                  <span className="font-semibold tabular-nums">{unsent.photos}</span> foto(s) sin enviar. Si cierra sesión ahora, se perderán.
+                  <span className="font-semibold tabular-nums">{unsent.photos}</span> foto(s) sin enviar
+                  {unsent.deliveries ? (
+                    <>
+                      , además de <span className="font-semibold tabular-nums">{unsent.deliveries}</span> entrega(s) con su firma
+                    </>
+                  ) : null}
+                  . Si cierra sesión ahora, se perderán.
                 </p>
                 <div className="mt-4 grid gap-2 sm:flex sm:justify-end">
                   <button

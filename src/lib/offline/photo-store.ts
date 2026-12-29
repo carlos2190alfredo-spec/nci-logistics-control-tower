@@ -90,15 +90,20 @@ function req<T>(r: IDBRequest<T>): Promise<T> {
 
 export async function storePhoto(photo: OfflinePhoto): Promise<void> {
   if (photo.sizeBytes > MAX_PHOTO_BYTES) {
-    throw new Error(`Photo exceeds ${MAX_PHOTO_BYTES / 1024 / 1024} MB limit`);
+    throw new Error(`La foto pesa más de ${MAX_PHOTO_BYTES / 1024 / 1024} MB.`);
   }
 
   const existing = await listPhotosForOwner(photo.ownerKey);
   if (existing.length >= MAX_PHOTOS_PER_OWNER) {
-    throw new Error(`Photo quota exceeded (max ${MAX_PHOTOS_PER_OWNER})`);
+    throw new Error(`Ya hay ${MAX_PHOTOS_PER_OWNER} fotos en este teléfono. Envíe las pendientes antes de tomar otra.`);
   }
 
-  await withPhotoStore("readwrite", (store) => req(store.put(photo)));
+  try {
+    await withPhotoStore("readwrite", (store) => req(store.put(photo)));
+  } catch (error) {
+    if ((error as { name?: string } | null)?.name !== "QuotaExceededError") throw error;
+    throw new Error("El teléfono no tiene espacio para guardar la foto. Libere espacio e intente de nuevo.");
+  }
 }
 
 export async function getPhoto(localPhotoId: string): Promise<OfflinePhoto | undefined> {

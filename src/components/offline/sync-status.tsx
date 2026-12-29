@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Camera, CheckCircle2, RefreshCcw, TriangleAlert, Wifi, WifiOff } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, PackageCheck, RefreshCcw, TriangleAlert, Wifi, WifiOff } from "lucide-react";
 import { useOfflineContext } from "@/components/offline/offline-provider";
 import { useOnline } from "@/components/offline/use-online";
 import { cn } from "@/lib/utils";
@@ -8,8 +8,10 @@ import { cn } from "@/lib/utils";
 /** Barra fija con estado de conectividad y acciones pendientes/conflictos. */
 export function SyncStatus({ className }: { className?: string }) {
   const online = useOnline();
-  const { pending, retryable, conflicts, rejected, sync, syncPhotos, photoSync, records } = useOfflineContext();
-  const hasWork = pending.length + retryable.length + conflicts.length + rejected.length > 0;
+  const { pending, retryable, conflicts, rejected, sync, syncPhotos, photoSync, records, deliveries, syncDeliveries } = useOfflineContext();
+  const unsentDeliveries = deliveries.filter((delivery) => delivery.status === "PENDING").length;
+  const refusedDeliveries = deliveries.filter((delivery) => delivery.status === "REJECTED").length;
+  const hasWork = pending.length + retryable.length + conflicts.length + rejected.length + unsentDeliveries > 0;
   const lastSynced = records
     .filter((record) => record.serverTimestamp)
     .map((record) => record.serverTimestamp as string)
@@ -21,6 +23,9 @@ export function SyncStatus({ className }: { className?: string }) {
   if (retryable.length) items.push({ label: "Reintentando", count: retryable.length, tone: "text-warning-strong bg-warning-soft", icon: <RefreshCcw className="size-3.5" /> });
   if (conflicts.length) items.push({ label: "Conflictos", count: conflicts.length, tone: "text-danger-strong bg-danger-soft", icon: <TriangleAlert className="size-3.5" /> });
   if (rejected.length) items.push({ label: "Rechazados", count: rejected.length, tone: "text-danger-strong bg-danger-soft", icon: <AlertTriangle className="size-3.5" /> });
+
+  if (unsentDeliveries) items.push({ label: "Entregas pendientes", count: unsentDeliveries, tone: "text-info-strong bg-info-soft", icon: <PackageCheck className="size-3.5" /> });
+  if (refusedDeliveries) items.push({ label: "Entregas sin aceptar", count: refusedDeliveries, tone: "text-danger-strong bg-danger-soft", icon: <AlertTriangle className="size-3.5" /> });
 
   const photoPending = photoSync.lastResult?.pending ?? 0;
   const photoFailed = photoSync.lastResult?.failed ?? 0;
@@ -73,8 +78,7 @@ export function SyncStatus({ className }: { className?: string }) {
         <button
           className="ml-auto inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
           onClick={() => {
-            void sync();
-            void syncPhotos();
+            void Promise.allSettled([sync(), syncPhotos()]).then(() => syncDeliveries({ force: true }));
           }}
           type="button"
         >

@@ -9,21 +9,22 @@ import {
   formatMegabytes,
   prepareEvidenceFile,
 } from "@/components/offline/photo-compress";
+import { useOfflineContext } from "@/components/offline/offline-provider";
 import { SignaturePad } from "@/components/signature-pad";
 import { Alert, Field, ServerForm, SubmitButton, TextArea } from "@/components/ui";
-import { submitProofAction } from "@/lib/server/actions";
 import type { OfflinePhoto } from "@/lib/offline/photo-store";
+import type { ActionResult } from "@/lib/server/action-result";
 
 export function EvidenceForm({
-  tenantSlug,
   tripId,
+  tripReference,
   ownerKey,
   proofRejected,
   rejectionReason,
   rejectedFileIds,
 }: {
-  tenantSlug: string;
   tripId: string;
+  tripReference: string;
   ownerKey: string;
   proofRejected: boolean;
   rejectionReason?: string | null;
@@ -34,9 +35,15 @@ export function EvidenceForm({
   const [fileError, setFileError] = useState<string | null>(null);
   const [preparingFile, setPreparingFile] = useState(false);
   const fileRequest = useRef(0);
+  const { submitDelivery } = useOfflineContext();
+
+  /** Con o sin señal, la entrega se guarda primero en el teléfono y de ahí se envía (ADR-093). */
+  function handleDelivery(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
+    return submitDelivery({ tripId, tripReference, formData, rejectedFileIds });
+  }
 
   /**
-   * El archivo del formulario viaja en la Server Action, que Vercel limita a ~4,5 MB:
+   * El archivo del formulario viaja en el envío de la entrega, que Vercel limita a ~4,5 MB:
    * las fotos se reducen en el navegador y lo que no cabe se rechaza aqui, con un mensaje,
    * en lugar de fallar en el servidor con una pagina de error.
    */
@@ -74,9 +81,6 @@ export function EvidenceForm({
     }
   }
 
-  const availableIds = photos
-    .filter((p) => p.status === "AVAILABLE" && p.fileAttachmentId)
-    .map((p) => p.fileAttachmentId!);
   const pendingSync = photos.filter(
     (p) => !["AVAILABLE", "CONFLICT", "FAILED"].includes(p.status),
   );
@@ -107,9 +111,7 @@ export function EvidenceForm({
         </div>
       )}
       {/* ServerForm y no ActionForm: si el envío se rechaza (p. ej. falta la firma) NO se vacían el nombre, la nota ni la foto. */}
-      <ServerForm action={submitProofAction.bind(null, tenantSlug)} className="grid gap-3">
-        <input name="tripId" type="hidden" value={tripId} />
-        <input name="availablePhotoIds" type="hidden" value={availableIds.join(",")} />
+      <ServerForm action={handleDelivery} className="grid gap-3">
         <Field label="Nombre del receptor" name="receiverName" required />
         <TextArea label="Observación de entrega" name="observation" />
         <EvidencePhotoCapture
