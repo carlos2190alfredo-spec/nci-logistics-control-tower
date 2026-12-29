@@ -207,6 +207,75 @@ const containerRequestSchema = requestSchema.extend({
   bookingReference: requiredText("el booking", 2, 120),
 });
 
+/** Lee y valida el formulario de una solicitud del portal (alta y borrador). El tenant llega de la sesión. */
+async function readRequestForm(tenantId: string, formData: FormData) {
+  // El FK de ServiceRequest solo apunta a service_types.id: un UUID ajeno pasaria.
+  // El tipo de servicio debe ser un tipo activo de ESTE tenant. Se lee antes de validar porque
+  // decide si los datos del contenedor son obligatorios.
+  const chosen = requestSchema.shape.serviceTypeId.safeParse(formData.get("serviceTypeId"));
+  const serviceType = chosen.success
+    ? await getDb().serviceType.findFirst({
+        where: { id: chosen.data, tenantId, active: true },
+        select: { id: true, requiresContainerData: true },
+      })
+    : null;
+  const withContainer = serviceType?.requiresContainerData === true;
+  const form = parseForm(withContainer ? containerRequestSchema : requestSchema, formData);
+  if (!form.ok) return { ok: false as const, error: actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values }) };
+  if (!serviceType) {
+    const message = "Ese tipo de servicio no está disponible. Elija otro.";
+    return { ok: false as const, error: actionError(message, { fieldErrors: { serviceTypeId: message } }) };
+  }
+  const parsed = form.data;
+  const container = withContainer ? (parsed as z.output<typeof containerRequestSchema>) : null;
+  const cargoDetails = {
+    contact: {
+      name: parsed.contactName,
+      phone: parsed.contactPhone,
+    },
+    ...(container
+      ? {
+          container: {
+            number: container.containerNumber,
+            size: container.containerSize,
+            type: container.containerType,
+            shippingLine: container.shippingLine,
+            terminal: container.terminal,
+            sealNumber: container.sealNumber,
+            loadStatus: container.loadStatus,
+            emptyReturnRequired: container.emptyReturnRequired === "YES",
+            bookingReference: container.bookingReference,
+          },
+        }
+      : {}),
+  };
+  return { ok: true as const, parsed, serviceType, cargoDetails };
+}
+
+/** Avisos a operaciones de una solicitud recién enviada; un borrador no avisa a nadie. */
+async function notifyNewRequest(
+  tenant: { id: string; branding: { supportMail?: string | null } | null },
+  customer: { id: string; name: string },
+  request: { reference: string; origin: string; destination: string; priority: string },
+) {
+  await sendLocalNotification({
+    tenantId: tenant.id,
+    customerAccountId: customer.id,
+    channel: "PORTAL",
+    recipient: "operations",
+    subject: `Nueva solicitud ${request.reference}`,
+    body: `${customer.name} solicitó transporte de ${request.origin} a ${request.destination}.`,
+  });
+  await sendLocalNotification({
+    tenantId: tenant.id,
+    customerAccountId: customer.id,
+    channel: "EMAIL",
+    recipient: tenant.branding?.supportMail ?? "",
+    subject: `Solicitud ${request.reference} enviada`,
+    body: `${customer.name} envió una solicitud ${request.priority} para ${request.origin} -> ${request.destination}.`,
+  });
+}
+
 export async function createServiceRequestAction(
   tenantSlug: string,
   _previous: ActionResult,
@@ -215,27 +284,10 @@ export async function createServiceRequestAction(
   const { user, tenant, customerAccount } = await requireCustomerMembership(tenantSlug, ["CUSTOMER_ADMIN"]);
   if (!(await hasPlanFeature(tenant.id, "portal"))) return actionError(planFeatureMessage("portal"));
   const db = getDb();
-  // El FK de ServiceRequest solo apunta a service_types.id: un UUID ajeno pasaria.
-  // El tipo de servicio debe ser un tipo activo de ESTE tenant. Se lee antes de validar porque
-  // decide si los datos del contenedor son obligatorios.
-  const chosen = requestSchema.shape.serviceTypeId.safeParse(formData.get("serviceTypeId"));
-  const serviceType = chosen.success
-    ? await db.serviceType.findFirst({
-        where: { id: chosen.data, tenantId: tenant.id, active: true },
-        select: { id: true, requiresContainerData: true },
-      })
-    : null;
-  const withContainer = serviceType?.requiresContainerData === true;
-  const form = parseForm(withContainer ? containerRequestSchema : requestSchema, formData);
-  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
-  const parsed = form.data;
-  const container = withContainer ? (parsed as z.output<typeof containerRequestSchema>) : null;
+  const form = await readRequestForm(tenant.id, formData);
+  if (!form.ok) return form.error;
+  const { parsed, serviceType, cargoDetails } = form;
   const clientRequestKey = parsed.idempotencyKey ?? randomUUID();
-
-  if (!serviceType) {
-    const message = "Ese tipo de servicio no está disponible. Elija otro.";
-    return actionError(message, { fieldErrors: { serviceTypeId: message } });
-  }
 
   const existing = await db.serviceRequest.findFirst({
     where: {
@@ -269,27 +321,7 @@ export async function createServiceRequestAction(
             requestedDate: parsed.requestedDate,
             priority: parsed.priority,
             clientRequestKey,
-            cargoDetails: {
-              contact: {
-                name: parsed.contactName,
-                phone: parsed.contactPhone,
-              },
-              ...(container
-                ? {
-                    container: {
-                      number: container.containerNumber,
-                      size: container.containerSize,
-                      type: container.containerType,
-                      shippingLine: container.shippingLine,
-                      terminal: container.terminal,
-                      sealNumber: container.sealNumber,
-                      loadStatus: container.loadStatus,
-                      emptyReturnRequired: container.emptyReturnRequired === "YES",
-                      bookingReference: container.bookingReference,
-                    },
-                  }
-                : {}),
-            },
+            cargoDetails,
             customerNotes: parsed.customerNotes,
             createdById: user.id,
           },
@@ -333,27 +365,64 @@ export async function createServiceRequestAction(
     }
   }
 
-  await sendLocalNotification({
-    tenantId: tenant.id,
-    customerAccountId: customerAccount.id,
-    channel: "PORTAL",
-    recipient: "operations",
-    subject: `Nueva solicitud ${request.reference}`,
-    body: `${customerAccount.name} solicitó transporte de ${request.origin} a ${request.destination}.`,
-  });
-  await sendLocalNotification({
-    tenantId: tenant.id,
-    customerAccountId: customerAccount.id,
-    channel: "EMAIL",
-    recipient: tenant.branding?.supportMail ?? "",
-    subject: `Solicitud ${request.reference} enviada`,
-    body: `${customerAccount.name} envió una solicitud ${request.priority} para ${request.origin} -> ${request.destination}.`,
-  });
+  if (parsed.intent === "REQUESTED") await notifyNewRequest(tenant, customerAccount, request);
 
   revalidatePath(`/t/${tenantSlug}/portal`);
   return actionOk(
     parsed.intent === "DRAFT" ? `Borrador ${request.reference} guardado.` : `Solicitud ${request.reference} enviada.`,
   );
+}
+
+/** Seguir un borrador: cambiar sus datos y, si se quiere, enviarlo. Solo borradores de la cuenta de quien lo pide. */
+export async function updateDraftRequestAction(
+  tenantSlug: string,
+  requestId: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, customerAccount } = await requireCustomerMembership(tenantSlug, ["CUSTOMER_ADMIN"]);
+  if (!(await hasPlanFeature(tenant.id, "portal"))) return actionError(planFeatureMessage("portal"));
+  const db = getDb();
+  const form = await readRequestForm(tenant.id, formData);
+  if (!form.ok) return form.error;
+  const { parsed, serviceType, cargoDetails } = form;
+
+  const own = { tenantId: tenant.id, customerAccountId: customerAccount.id };
+  const draft = await db.serviceRequest.findFirst({ where: { id: toRecordId(requestId), ...own } });
+  if (!draft) return actionError("La solicitud no existe o no tiene acceso a ella.");
+
+  const send = parsed.intent === "REQUESTED";
+  const data = {
+    serviceTypeId: serviceType.id,
+    status: parsed.intent,
+    origin: parsed.origin,
+    destination: parsed.destination,
+    requestedDate: parsed.requestedDate,
+    priority: parsed.priority,
+    cargoDetails,
+    customerNotes: parsed.customerNotes ?? null,
+  };
+  const saved = await db.$transaction(async (tx) => {
+    const result = await tx.serviceRequest.updateMany({ where: { id: draft.id, ...own, status: "DRAFT" }, data });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: "CUSTOMER_ADMIN",
+      action: send ? "service_request.customer_submit_draft" : "service_request.customer_update_draft",
+      entity: "ServiceRequest",
+      entityId: draft.id,
+      before: draft,
+      after: data,
+    }, tx);
+    return true;
+  });
+  if (!saved) return actionError("Esta solicitud ya no es un borrador. Recargue la página.");
+
+  if (send) await notifyNewRequest(tenant, customerAccount, { reference: draft.reference, ...data });
+  revalidatePath(`/t/${tenantSlug}/portal`);
+  revalidatePath(`/t/${tenantSlug}/portal/requests/${draft.id}`);
+  return actionOk(send ? `Solicitud ${draft.reference} enviada.` : `Borrador ${draft.reference} guardado.`);
 }
 
 const assignmentSchema = z.object({

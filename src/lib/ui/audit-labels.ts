@@ -157,6 +157,7 @@ const ACTIONS: Record<string, string> = {
   "service_request.customer_cancel": "El cliente canceló la solicitud",
   "service_request.customer_provide_info": "El cliente respondió",
   "service_request.customer_submit_draft": "El cliente envió la solicitud",
+  "service_request.customer_update_draft": "El cliente editó un borrador",
   "service_request.reject": "Solicitud rechazada",
   "service_request.request_info": "Se pidió información al cliente",
   "service_type.create": "Tipo de servicio creado",

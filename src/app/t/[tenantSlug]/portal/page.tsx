@@ -2,13 +2,10 @@ import {
   Bell,
   CalendarClock,
   CheckCircle2,
-  Container,
   FileText,
-  Home,
   Inbox,
   MapPin,
   PackageOpen,
-  Phone,
   PlusCircle,
   Route,
   Search,
@@ -19,35 +16,32 @@ import Link from "next/link";
 import { isUnconfiguredSupportMail } from "@/lib/server/support-mail-rules";
 import { ManifestProgress } from "@/components/brand/manifest-progress";
 import { AppShell } from "@/components/shell/app-shell";
-import type { ShellNavGroup } from "@/components/shell/shell-chrome";
+import { CustomerRequestActions } from "@/components/portal/customer-request-actions";
+import { PortalCargoLine } from "@/components/portal/portal-cargo-line";
+import { PortalContacts } from "@/components/portal/portal-contacts";
+import { portalNavGroups } from "@/components/portal/portal-nav";
+import { PortalRequestForm, type PortalRequestValues } from "@/components/portal/portal-request-form";
+import { PortalTripCrew } from "@/components/portal/portal-trip-crew";
 import { TripMap } from "@/components/trip-map";
 import {
-  ActionForm,
   Card,
   CardHeader,
-  Collapsible,
-  ConfirmSubmit,
   DocumentCard,
   EmptyState,
-  Field,
   MetricCard,
   PageHeader,
   Pagination,
-  SelectField,
+  SegmentedLinks,
   StatusBadge,
-  SubmitButton,
   TenantBrandingProvider,
-  TextArea,
   Timeline,
   TimelineItem,
-  ServerForm,
 } from "@/components/ui";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { isLocalEnv } from "@/lib/app-env";
 import { createServiceRequestAction } from "@/lib/server/actions";
-import { customerRequestAction } from "@/lib/server/request-actions";
-import { availableRequestActions } from "@/lib/domain/request-state-machine";
-import type { ServiceRequest } from "@/generated/prisma";
+import type { ServiceRequestStatus } from "@/generated/prisma";
+import { portalTimeline } from "@/lib/domain/portal-timeline";
 import { customerNextStep, ETA_EDITABLE_TRIP_STATUSES } from "@/lib/domain/state-machine";
 import { parsePagination } from "@/lib/pagination/parse";
 import { requireCustomerMembership } from "@/lib/server/auth";
@@ -84,86 +78,20 @@ const PORTAL_PAGE_SIZE = { solicitudes: 10, servicios: 10, incidencias: 8, docum
 type PortalList = keyof typeof PORTAL_PAGE_SIZE;
 const NO_MATCH_HINT = "Pruebe con otra referencia o quite la búsqueda.";
 
-/** Acciones del cliente sobre su solicitud segun el estado (ADR-035). */
-function CustomerRequestActions({
-  request,
-  tenantSlug,
-  canAct,
-}: {
-  request: ServiceRequest;
-  tenantSlug: string;
-  canAct: boolean;
-}) {
-  // Solo CUSTOMER_ADMIN modifica solicitudes; el servidor lo vuelve a exigir.
-  const actions = canAct
-    ? availableRequestActions(request.status, "CUSTOMER")
-    : [];
-  const showReason =
-    (request.status === "REJECTED" ||
-      request.status === "INFORMATION_REQUIRED") &&
-    request.statusReason;
-  if (!actions.length && !showReason) return null;
-  return (
-    <div className="grid w-full gap-2">
-      {showReason ? (
-        <p
-          className={
-            request.status === "REJECTED"
-              ? "text-sm text-danger-strong"
-              : "text-sm text-warning-strong"
-          }
-        >
-          {request.status === "REJECTED"
-            ? "Motivo del rechazo: "
-            : "Operaciones necesita: "}
-          {request.statusReason}
-        </p>
-      ) : null}
-      {actions.includes("provide_info") ? (
-        <ActionForm
-          action={customerRequestAction.bind(null, tenantSlug)}
-          className="grid gap-2"
-        >
-          <input name="requestId" type="hidden" value={request.id} />
-          <input name="decision" type="hidden" value="provide_info" />
-          <TextArea label="Su respuesta" name="reason" required rows={2} />
-          <SubmitButton variant="secondary">Enviar respuesta</SubmitButton>
-        </ActionForm>
-      ) : null}
-      {actions.includes("submit_draft") ? (
-        <ActionForm
-          action={customerRequestAction.bind(null, tenantSlug)}
-          className="grid gap-2"
-        >
-          <input name="requestId" type="hidden" value={request.id} />
-          <input name="decision" type="hidden" value="submit_draft" />
-          <SubmitButton variant="secondary">
-            Enviar borrador a operaciones
-          </SubmitButton>
-        </ActionForm>
-      ) : null}
-      {actions.includes("cancel") ? (
-        <Collapsible summary="Cancelar solicitud">
-          <ActionForm
-            action={customerRequestAction.bind(null, tenantSlug)}
-            className="grid gap-2"
-          >
-            <input name="requestId" type="hidden" value={request.id} />
-            <input name="decision" type="hidden" value="cancel" />
-            <TextArea label="Motivo (opcional)" name="reason" rows={2} />
-            <ConfirmSubmit
-              cancelLabel="Volver"
-              confirmLabel="Sí, cancelar la solicitud"
-              label="Cancelar solicitud"
-              message={`¿Cancelar la solicitud ${request.reference}? No se puede deshacer; para pedir el servicio tendrá que crear otra.`}
-              triggerVariant="danger"
-            />
-          </ActionForm>
-        </Collapsible>
-      ) : null}
-    </div>
-  );
-}
+/** En local el formulario trae datos de ejemplo (las pruebas E2E dependen de ellos); fuera de local arranca vacío. */
+const DEMO_REQUEST_VALUES: PortalRequestValues = {
+  origin: "Manzanillo International Terminal",
+  destination: "Puerto de Balboa",
+  containerNumber: "NCIU7654321",
+  containerSize: "40HC",
+  containerType: "Dry",
+  shippingLine: "Naviera Demo",
+  terminal: "MIT",
+  sealNumber: "SELLO-123",
+  bookingReference: "BOOK-DEMO-001",
+  contactName: "Coordinador Demo",
+  contactPhone: "+50760000000",
+};
 
 export default async function CustomerPortalPage({
   params,
@@ -224,6 +152,10 @@ export default async function CustomerPortalPage({
   const query = normalizeSearchQuery(rawQuery);
   const everything = portalListFilters(own, null);
   const matching = portalListFilters(own, query);
+  // Filtro por estado de «Solicitudes»: solo cambia esa lista.
+  const rawStatus = typeof sp.estado === "string" ? sp.estado : "";
+  const requestStatus = Object.hasOwn(requestStatusLabel, rawStatus) ? (rawStatus as ServiceRequestStatus) : null;
+  const requestWhere = requestStatus ? { AND: [matching.requests, { status: requestStatus }] } : matching.requests;
   // Los avisos no entran en la búsqueda.
   const notices = portalNoticeFilter(own, customerAccount.name);
   const tripInclude = {
@@ -233,11 +165,15 @@ export default async function CustomerPortalPage({
       take: 8,
     },
     proof: true,
+    // Hacia el cliente solo salen el nombre del conductor, el código y la placa de la unidad.
+    driver: { select: { name: true } },
+    vehicle: { select: { code: true, plate: true } },
+    serviceRequest: { select: { cargoDetails: true } },
   };
-  const [serviceTypes, requestCount, tripCount, incidentMatches, documentMatches, incidentCount, documentCount, activeCount, completedCount, noticeCount] =
+  const [serviceTypes, requestCount, tripCount, incidentMatches, documentMatches, incidentCount, documentCount, activeCount, completedCount, noticeCount, statusCounts, contacts] =
     await Promise.all([
       db.serviceType.findMany({ where: { tenantId: tenant.id, active: true }, orderBy: { name: "asc" } }),
-      db.serviceRequest.count({ where: matching.requests }),
+      db.serviceRequest.count({ where: requestWhere }),
       db.trip.count({ where: matching.trips }),
       db.incident.count({ where: matching.incidents }),
       db.document.count({ where: matching.documents }),
@@ -246,7 +182,10 @@ export default async function CustomerPortalPage({
       db.trip.count({ where: { ...own, status: { notIn: ["CLOSED", "CANCELLED"] } } }),
       db.trip.count({ where: { ...own, status: "CLOSED" } }),
       db.notificationDelivery.count({ where: notices }),
+      db.serviceRequest.groupBy({ by: ["status"], where: matching.requests, orderBy: { status: "asc" }, _count: { _all: true } }),
+      db.customerContact.findMany({ where: own, orderBy: [{ name: "asc" }, { id: "asc" }], take: 50 }),
     ]);
+  const matchingRequests = statusCounts.reduce((sum, row) => sum + row._count._all, 0);
 
   const totals: Record<PortalList, number> = {
     solicitudes: requestCount,
@@ -271,7 +210,7 @@ export default async function CustomerPortalPage({
 
   const [requests, trips, incidents, documents, activeTrip, noticeRows] = await Promise.all([
     db.serviceRequest.findMany({
-      where: matching.requests,
+      where: requestWhere,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: pages.solicitudes.skip,
       take: pages.solicitudes.take,
@@ -316,6 +255,7 @@ export default async function CustomerPortalPage({
         <Pagination
           buildUrl={(target) => {
             const params = new URLSearchParams(query ? { q: query } : undefined);
+            if (requestStatus) params.set("estado", requestStatus);
             for (const key of Object.keys(PORTAL_PAGE_SIZE) as PortalList[]) {
               const value = key === list ? target : pages[key].page;
               if (value > 1) params.set(key, String(value));
@@ -333,39 +273,26 @@ export default async function CustomerPortalPage({
       </div>
     );
   };
-  // Los datos de ejemplo del formulario (contenedor, booking, sello...) solo se
-  // precargan en local: las pruebas E2E dependen de ellos. En staging y produccion
-  // el formulario arranca vacio para no enviar datos ficticios a operaciones reales;
-  // los ejemplos van como placeholder.
-  const demoValue = (value: string) => (isLocalEnv() ? value : undefined);
-
-  // Cada sección es un ancla de esta página. `tabLabel` la pone en la barra inferior del teléfono (ADR-080), donde
-  // caben cuatro: quien puede pedir servicios ve «Solicitar»; quien solo consulta, «Incidencias».
+  // Cada sección es un ancla de esta página (ADR-080).
   const canRequest = membership.role === "CUSTOMER_ADMIN";
-  const navGroups: ShellNavGroup[] = [
-    {
-      items: [{ label: "Inicio", href: basePath, icon: <Home />, exact: true, tabLabel: "Inicio" }],
-    },
-    {
-      title: "Servicios",
-      items: [
-        ...(canRequest
-          ? [{ label: "Solicitar servicio", href: `${basePath}#solicitar`, icon: <PlusCircle />, tabLabel: "Solicitar" }]
-          : []),
-        { label: "Mis servicios", href: `${basePath}#servicios`, icon: <Route />, tabLabel: "Servicios" },
-        {
-          label: "Incidencias",
-          href: `${basePath}#incidencias`,
-          icon: <TriangleAlert />,
-          tabLabel: canRequest ? undefined : "Incidencias",
-        },
-        { label: "Documentos", href: `${basePath}#documentos`, icon: <FileText />, tabLabel: "Documentos" },
-        { label: "Avisos", href: `${basePath}#avisos`, icon: <Bell /> },
-      ],
-    },
+  const navGroups = portalNavGroups(tenantSlug, canRequest);
+  const statusHref = (status: ServiceRequestStatus | null) => {
+    const params = new URLSearchParams(query ? { q: query } : undefined);
+    if (status) params.set("estado", status);
+    const search = params.toString();
+    return `${basePath}${search ? `?${search}` : ""}#solicitudes`;
+  };
+  const statusFilters = [
+    { label: "Todas", href: statusHref(null), active: !requestStatus, count: matchingRequests },
+    ...statusCounts.map((row) => ({
+      label: requestStatusLabel[row.status],
+      href: statusHref(row.status),
+      active: requestStatus === row.status,
+      count: row._count._all,
+    })),
   ];
   const searchResults = [
-    { id: "solicitudes", label: "Solicitudes", total: totals.solicitudes },
+    { id: "solicitudes", label: "Solicitudes", total: matchingRequests },
     { id: "servicios", label: "Servicios", total: totals.servicios },
     { id: "incidencias", label: "Incidencias", total: totals.incidencias },
     { id: "documentos", label: "Documentos", total: totals.documentos },
@@ -487,143 +414,13 @@ export default async function CustomerPortalPage({
                 icon={<PlusCircle />}
                 title="Nueva solicitud de transporte"
               />
-              <ServerForm
+              <PortalRequestForm
                 action={createServiceRequestAction.bind(null, tenantSlug)}
-                className="mt-4 grid gap-5"
-              >
-                <input name="intent" type="hidden" value="REQUESTED" />
-
-                <fieldset className="grid gap-3.5 rounded-lg border border-border p-4">
-                  <legend className="flex items-center gap-1.5 px-1 text-sm font-bold text-foreground">
-                    <MapPin aria-hidden className="size-4 text-primary" />
-                    Ruta y programación
-                  </legend>
-                  <SelectField label="Tipo de servicio" name="serviceTypeId">
-                    {serviceTypes.map((type) => (
-                      <option data-container={type.requiresContainerData || undefined} key={type.id} value={type.id}>
-                        {type.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <Field
-                    defaultValue={demoValue(
-                      "Manzanillo International Terminal",
-                    )}
-                    label="Origen"
-                    name="origin"
-                    placeholder="Terminal, puerto o dirección de recogida"
-                  />
-                  <Field
-                    defaultValue={demoValue("Puerto de Balboa")}
-                    label="Destino"
-                    name="destination"
-                    placeholder="Terminal, puerto o dirección de entrega"
-                  />
-                  <div className="grid gap-3.5 sm:grid-cols-2">
-                    <Field
-                      label="Fecha requerida"
-                      name="requestedDate"
-                      type="datetime-local"
-                    />
-                    <SelectField label="Prioridad" name="priority">
-                      <option value="NORMAL">Normal</option>
-                      <option value="URGENT">Urgente</option>
-                    </SelectField>
-                  </div>
-                </fieldset>
-
-                {/* Se oculta (globals.css) si el tipo elegido no pide contenedor; el servidor lo decide igual. */}
-                <fieldset className="grid gap-3.5 rounded-lg border border-border p-4" data-container-fields>
-                  <legend className="flex items-center gap-1.5 px-1 text-sm font-bold text-foreground">
-                    <Container aria-hidden className="size-4 text-primary" />
-                    Datos del contenedor
-                  </legend>
-                  <div className="grid gap-3.5 sm:grid-cols-2">
-                    <Field
-                      defaultValue={demoValue("NCIU7654321")}
-                      label="Número de contenedor"
-                      name="containerNumber"
-                      placeholder="Ej.: MSCU1234567"
-                    />
-                    <Field
-                      defaultValue={demoValue("40HC")}
-                      label="Tamaño"
-                      name="containerSize"
-                      placeholder="Ej.: 40HC"
-                    />
-                    <Field
-                      defaultValue={demoValue("Dry")}
-                      label="Tipo de contenedor"
-                      name="containerType"
-                      placeholder="Ej.: Dry"
-                    />
-                    <Field
-                      defaultValue={demoValue("Naviera Demo")}
-                      label="Naviera"
-                      name="shippingLine"
-                      placeholder="Nombre de la naviera"
-                    />
-                    <Field
-                      defaultValue={demoValue("MIT")}
-                      label="Terminal"
-                      name="terminal"
-                      placeholder="Ej.: MIT"
-                    />
-                    <Field
-                      defaultValue={demoValue("SELLO-123")}
-                      label="Número de sello"
-                      name="sealNumber"
-                      placeholder="Número del sello"
-                    />
-                    <SelectField label="Estado de carga" name="loadStatus">
-                      <option value="LOADED">Cargado</option>
-                      <option value="EMPTY">Vacío</option>
-                    </SelectField>
-                    <SelectField
-                      label="Retorno de vacío"
-                      name="emptyReturnRequired"
-                    >
-                      <option value="YES">Sí</option>
-                      <option value="NO">No</option>
-                    </SelectField>
-                  </div>
-                  <Field
-                    defaultValue={demoValue("BOOK-DEMO-001")}
-                    help="Referencia de booking de su naviera o interna."
-                    label="Booking o referencia"
-                    name="bookingReference"
-                    placeholder="Ej.: BKG123456"
-                  />
-                </fieldset>
-
-                <fieldset className="grid gap-3.5 rounded-lg border border-border p-4">
-                  <legend className="flex items-center gap-1.5 px-1 text-sm font-bold text-foreground">
-                    <Phone aria-hidden className="size-4 text-primary" />
-                    Contacto e instrucciones
-                  </legend>
-                  <div className="grid gap-3.5 sm:grid-cols-2">
-                    <Field
-                      defaultValue={demoValue("Coordinador Demo")}
-                      label="Contacto"
-                      name="contactName"
-                      placeholder="Nombre de quien coordina"
-                    />
-                    <Field
-                      defaultValue={demoValue("+50760000000")}
-                      label="Teléfono de contacto"
-                      name="contactPhone"
-                      placeholder="Ej.: +507 6000 0000"
-                    />
-                  </div>
-                  <TextArea
-                    help="Estas instrucciones serán visibles para el equipo operativo."
-                    label="Instrucciones visibles"
-                    name="customerNotes"
-                  />
-                </fieldset>
-
-                <SubmitButton size="lg">Crear solicitud</SubmitButton>
-              </ServerForm>
+                draftLabel="Guardar borrador"
+                serviceTypes={serviceTypes}
+                submitLabel="Crear solicitud"
+                values={isLocalEnv() ? DEMO_REQUEST_VALUES : undefined}
+              />
             </Card>
             ) : null}
 
@@ -700,39 +497,44 @@ export default async function CustomerPortalPage({
                   icon={<Inbox />}
                   title="Solicitudes"
                 />
+                {statusCounts.length > 1 || requestStatus ? (
+                  <SegmentedLinks className="mt-4" items={statusFilters} label="Filtrar solicitudes por estado" />
+                ) : null}
                 <div className="mt-4 grid gap-2.5">
                   {requests.length ? (
                     requests.map((request, index) => (
-                      <div
-                        className="anim-item flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
-                        key={request.id}
-                        style={{ "--stagger": index } as React.CSSProperties}
-                      >
-                        <div className="min-w-0">
-                          <p className="font-mono text-sm font-bold text-foreground">
-                            {request.reference}
-                          </p>
-                          <p className="mt-0.5 break-words text-sm text-muted-foreground">
-                            {request.origin} → {request.destination}
-                          </p>
+                        <div
+                          className="anim-item flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
+                          key={request.id}
+                          style={{ "--stagger": index } as React.CSSProperties}
+                        >
+                          <div className="min-w-0">
+                            <Link className="group inline-flex min-h-8 flex-wrap items-center gap-x-2" href={`${basePath}/requests/${request.id}`}>
+                              <span className="font-mono text-sm font-bold text-foreground group-hover:underline">{request.reference}</span>
+                              <span className="text-xs font-semibold text-primary">Ver detalle</span>
+                            </Link>
+                            <p className="mt-0.5 break-words text-sm text-muted-foreground">
+                              {request.origin} → {request.destination}
+                            </p>
+                            <PortalCargoLine cargoDetails={request.cargoDetails} />
+                          </div>
+                          <StatusBadge
+                            label={requestStatusLabel[request.status]}
+                            tone={requestStatusTone[request.status]}
+                          />
+                          <CustomerRequestActions
+                            canAct={canRequest}
+                            request={request}
+                            tenantSlug={tenantSlug}
+                          />
                         </div>
-                        <StatusBadge
-                          label={requestStatusLabel[request.status]}
-                          tone={requestStatusTone[request.status]}
-                        />
-                        <CustomerRequestActions
-                          canAct={membership.role === "CUSTOMER_ADMIN"}
-                          request={request}
-                          tenantSlug={tenantSlug}
-                        />
-                      </div>
                     ))
                   ) : (
                     <EmptyState
                       compact
-                      description={query ? NO_MATCH_HINT : "Cree su primera solicitud desde este portal."}
+                      description={requestStatus ? "Elija «Todas» para ver las demás." : query ? NO_MATCH_HINT : "Cree su primera solicitud desde este portal."}
                       icon={<Inbox />}
-                      title={query ? "Ninguna solicitud coincide" : "Sin solicitudes"}
+                      title={requestStatus ? "Ninguna solicitud en ese estado" : query ? "Ninguna solicitud coincide" : "Sin solicitudes"}
                     />
                   )}
                 </div>
@@ -777,6 +579,10 @@ export default async function CustomerPortalPage({
                         {trip.origin} → {trip.destination}
                       </p>
                       {trip.status !== "CANCELLED" ? (
+                        <PortalTripCrew driver={trip.driver} testId={`portal-crew-${trip.id}`} vehicle={trip.vehicle} />
+                      ) : null}
+                      <PortalCargoLine cargoDetails={trip.serviceRequest?.cargoDetails} />
+                      {trip.status !== "CANCELLED" ? (
                         <p className="mt-2 font-mono text-[11px] tracking-[0.14em] text-faint-foreground">
                           HITO {manifestStageIndex(trip.status) + 1} DE{" "}
                           {MANIFEST_STAGES.length} ·{" "}
@@ -788,13 +594,13 @@ export default async function CustomerPortalPage({
                       {trip.events.length ? (
                         <div className="mt-3.5 border-t border-border pt-3.5">
                           <Timeline>
-                            {trip.events.map((event, eventIndex) => (
+                            {portalTimeline(trip.events).map((step, stepIndex, steps) => (
                               <TimelineItem
-                                isLast={eventIndex === trip.events.length - 1}
-                                key={event.id}
-                                meta={formatDateShort(event.createdAt)}
-                                title={event.note ?? event.toStatus}
-                                tone={tripStatusTone[event.toStatus]}
+                                isLast={stepIndex === steps.length - 1}
+                                key={step.id}
+                                meta={formatDateShort(step.createdAt)}
+                                title={step.title}
+                                tone={tripStatusTone[step.toStatus]}
                               />
                             ))}
                           </Timeline>
@@ -907,6 +713,8 @@ export default async function CustomerPortalPage({
                 </div>
                 {listPagination("documentos")}
               </Card>
+
+              <PortalContacts canManage={canRequest} contacts={contacts} tenantSlug={tenantSlug} />
             </div>
           </div>
 

@@ -29,19 +29,24 @@ export function SubmitButton({
   variant = "primary",
   size = "md",
   disabled = false,
+  name,
+  value,
 }: {
   children: ReactNode;
   className?: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
   disabled?: boolean;
+  /** Para formularios con dos envíos («Crear» y «Guardar borrador»): el servidor recibe el del botón pulsado. */
+  name?: string;
+  value?: string;
 }) {
   const status = useFormStatus();
   const form = useFormContext();
   const pending = status.pending || form.pending;
 
   return (
-    <button aria-busy={pending} className={buttonStyles({ variant, size, className })} disabled={pending || !form.ready || disabled} type="submit">
+    <button aria-busy={pending} className={buttonStyles({ variant, size, className })} disabled={pending || !form.ready || disabled} name={name} type="submit" value={value}>
       {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
       {children}
     </button>
