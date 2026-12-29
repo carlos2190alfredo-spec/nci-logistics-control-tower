@@ -163,6 +163,11 @@ model User {
   liveLocationConsents      DriverLiveLocationConsent[]
   locationDevices           DriverLocationDevice[]
   tripLivePositions         TripLivePosition[]
+  /// Cambio de correo pendiente de confirmar desde la dirección nueva. Solo se guarda el hash del enlace.
+  pendingEmail              String?                     @map("pending_email")
+  pendingEmailTokenHash     String?                     @unique @map("pending_email_token_hash")
+  pendingEmailExpiresAt     DateTime?                   @map("pending_email_expires_at")
+  notices                   UserNotice[]
 
   @@map("users")
 }
@@ -296,6 +301,8 @@ model Tenant {
   liveLocationConsents DriverLiveLocationConsent[]
   locationDevices      DriverLocationDevice[]
   livePositions        TripLivePosition[]
+  userNotices                  UserNotice[]
+  expiryReminders              ExpiryReminder[]
 
   @@map("tenants")
 }
@@ -332,6 +339,7 @@ model TenantBranding {
   logoKey       String?   @map("logo_key")
   logoMime      String?   @map("logo_mime")
   logoUpdatedAt DateTime? @map("logo_updated_at")
+
   @@map("tenant_branding")
 }
 
@@ -448,6 +456,7 @@ model Vehicle {
   assignments TripAssignment[]
 
   capacityKg Int? @map("capacity_kg")
+
   @@unique([tenantId, code])
   @@unique([tenantId, plate])
   @@map("vehicles")
@@ -465,6 +474,9 @@ model Equipment {
 
   capacityKg             Int?     @map("capacity_kg")
   compatibleVehicleTypes String[] @default([]) @map("compatible_vehicle_types")
+  plate                  String?
+
+  @@unique([tenantId, plate])
   @@unique([tenantId, code])
   @@map("equipment")
 }
@@ -686,6 +698,7 @@ model Incident {
   correctiveAction String?   @map("corrective_action")
   dueAt            DateTime? @map("due_at")
   resolvedAt       DateTime? @map("resolved_at")
+
   @@index([tenantId, status])
   @@index([tripId])
   @@map("incidents")
@@ -966,6 +979,7 @@ model ComplianceRule {
 
   entityType        String?            @map("entity_type")
   documentType      String?            @map("document_type")
+
   @@index([tenantId, active])
   @@index([tenantId, operationType])
   @@map("compliance_rules")
@@ -1117,6 +1131,7 @@ model Container {
   updatedAt          DateTime                @updatedAt @map("updated_at")
   tenant             Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   charges            ContainerCharge[]
+  fileAttachments   FileAttachment[]
 
   @@unique([tenantId, reference])
   @@index([tenantId, status])
@@ -1249,6 +1264,7 @@ model HazmatShipment {
   createdAt          DateTime              @default(now()) @map("created_at")
   updatedAt          DateTime              @updatedAt @map("updated_at")
   tenant             Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  fileAttachments    FileAttachment[]
 
   @@unique([tenantId, reference])
   @@index([tenantId, status])
@@ -1664,7 +1680,13 @@ model FileAttachment {
   trip            Trip?           @relation(fields: [tripId], references: [id])
   proof           ProofOfDelivery? @relation(fields: [proofId], references: [id])
   scanEvents      FileScanEvent[]
+  containerId      String?          @map("container_id") @db.Uuid
+  hazmatShipmentId String?          @map("hazmat_shipment_id") @db.Uuid
+  container        Container?       @relation(fields: [containerId], references: [id])
+  hazmatShipment   HazmatShipment?  @relation(fields: [hazmatShipmentId], references: [id])
 
+  @@index([containerId])
+  @@index([hazmatShipmentId])
   @@index([tenantId, tripId])
   @@index([tenantId, status])
   @@index([tripId])
@@ -2426,4 +2448,43 @@ model LegalDocument {
 
   @@unique([kind, version])
   @@map("legal_documents")
+}
+
+/// Aviso dentro de la aplicación para una persona concreta. `readAt` nulo = sin leer.
+model UserNotice {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  kind      String
+  title     String
+  body      String?
+  /// Ruta interna a la que lleva el aviso (empieza por /t/).
+  href      String?
+  /// Evita repetir el mismo aviso a la misma persona.
+  dedupeKey String?   @map("dedupe_key")
+  createdAt DateTime  @default(now()) @map("created_at")
+  readAt    DateTime? @map("read_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([tenantId, userId, readAt, createdAt])
+  @@map("user_notices")
+}
+
+/// Recordatorio de vencimiento ya enviado, para no repetirlo.
+model ExpiryReminder {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  subjectType String   @map("subject_type")
+  subjectId   String   @map("subject_id") @db.Uuid
+  dueOn       DateTime @map("due_on") @db.Date
+  stage       String
+  sentAt      DateTime @default(now()) @map("sent_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, subjectType, subjectId, dueOn, stage])
+  @@map("expiry_reminders")
 }
