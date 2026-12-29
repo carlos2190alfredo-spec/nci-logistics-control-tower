@@ -59,6 +59,9 @@ peligrosa, cambio de correo, `user_notices`, `expiry_reminders`). **Nadie más c
 5. Al aceptar una solicitud o crear el viaje se crea el contenedor con los datos ya escritos; la tarjeta del viaje
    muestra sus plazos y la carga peligrosa enlazada.
 6. Si se rechaza la evidencia, el conductor se entera.
+7. Pendiente de la tanda 1: la **salida** del viaje también revisa carga peligrosa (con señal y sin señal), porque hoy
+   enlazar una orden sin aprobar a un viaje ya asignado no lo frena; y el semáforo de la tarjeta del viaje muestra los
+   documentos que bloquean.
 
 ## Tanda 3
 
