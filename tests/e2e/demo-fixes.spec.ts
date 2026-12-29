@@ -122,16 +122,16 @@ test("FIX-001 sin foto no se entrega; la foto tomada sin conexión basta al volv
   await driverPage.context().setOffline(true);
   const jpeg = await sharp({ create: { width: 320, height: 240, channels: 3, background: "#336699" } }).jpeg().toBuffer();
   await card.locator("input[type='file'][capture='environment']").setInputFiles({ name: "captura.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  await expect(card.getByText("Pendiente", { exact: true })).toBeVisible();
   await submit.click();
-  // Sin conexión no se guarda nada y lo escrito sigue en el formulario.
-  await expect(card.getByText("Revise su conexión", { exact: false })).toBeVisible({ timeout: 30_000 });
-  await expect(card.getByLabel("Nombre del receptor")).toHaveValue("Receptora de arreglos");
+  // Sin conexión la entrega queda en el teléfono (ADR-093) y no se ofrece registrarla otra vez.
+  await expect(card.getByText("Entrega guardada en este teléfono")).toBeVisible({ timeout: 30_000 });
+  await expect(submit).toHaveCount(0);
+  await expect(driverPage.getByRole("region", { name: "Entregas en este teléfono" })).toContainText("Receptora de arreglos");
   expect(await proofs()).toBe(0);
 
+  // Vuelve la señal: la foto sube y la entrega sale sola.
   await driverPage.context().setOffline(false);
-  await expect(card.getByText("Listo", { exact: true })).toBeVisible({ timeout: 90_000 });
-  await expect(card.getByText("Opcional: ya hay 1 foto capturada lista", { exact: false })).toBeVisible();
-  await submit.click();
   await expect
     .poll(async () => (await db.trip.findUniqueOrThrow({ where: { id: deliveryTripId } })).status, { timeout: 60_000 })
     .toBe("EVIDENCE_SUBMITTED");
