@@ -233,6 +233,7 @@ const ACTIONS: Record<string, string> = {
   "compliance.rule.reactivate": "Regla de documentos reactivada",
   "maintenance.update": "Orden de mantenimiento editada",
   "platform.plan.limits_update": "Límites de un plan cambiados",
+  "tenant.expiry_reminders.update": "Recordatorios de vencimientos cambiados",
   "tenant.email_prefs.update": "Correos a clientes y conductores cambiados",
   "platform.legal.publish": "Texto legal publicado",
 };

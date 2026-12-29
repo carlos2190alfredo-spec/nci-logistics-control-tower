@@ -320,6 +320,7 @@ const ACTIONS: Entry[] = [
   ["setTenantModuleAction", "OA", load(() => import("@/lib/server/module-actions"), "setTenantModuleAction", "acme", "finance", true)],
   ["updateSupportMailAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateSupportMailAction")],
   ["updateEmailPrefsAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateEmailPrefsAction")],
+  ["updateExpiryRemindersAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateExpiryRemindersAction")],
   // Administración y módulos.
   ["resendInvitation", "OA", load(invitations, "resendInvitation", "acme", ID)],
   ["updateBrandingAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateBrandingAction")],

@@ -4,6 +4,7 @@ import type { HealthSummary, ServiceStatus } from "@/lib/observability/health";
 import { runHealthChecks } from "@/lib/observability/health";
 import { raiseAlert, resolveAlert, type AlertInput } from "@/lib/observability/alerts";
 import { alertIfBackupStale } from "@/lib/server/backup-freshness";
+import { sendExpiryReminders, type ReminderSummary } from "@/lib/server/expiry-reminders";
 import { getDb } from "@/lib/server/db";
 import { retryFailedEmails, type MailRetrySummary } from "@/lib/server/mail-retry";
 import { getAntivirusProvider, type AntivirusProvider } from "@/lib/server/antivirus";
@@ -24,6 +25,7 @@ import { pruneExpiredRateLimits } from "@/lib/server/rate-limit";
  *  3. Ejecutar los health checks y levantar/resolver la alerta operativa.
  *  4. Reintentar los correos que no salieron.
  *  5. Avisar si el último respaldo programado correcto es demasiado viejo.
+ *  6. Enviar los recordatorios de vencimientos a las empresas que los encendieron.
  *
  * Cada tarea es independiente: una falla se registra, se reporta en el resumen y no impide
  * que corran las demas. El resumen solo contiene conteos y estados (nunca datos de negocio).
@@ -92,6 +94,8 @@ export type MaintenanceSummary = {
   health: HealthTaskSummary | null;
   /** Reintento de correos fallidos (INT-12). */
   mail: MailRetrySummary | null;
+  /** Recordatorios de vencimientos; `null` si la tarea falló. */
+  reminders?: ReminderSummary | null;
 };
 
 /** Ventana de antiguedad de los archivos a reescanear respecto a `now`. */
@@ -444,8 +448,10 @@ export async function runMaintenance(now: Date = new Date()): Promise<Maintenanc
   const health = await guarded("health", failedTasks, () => checkHealthAndAlert());
   const mail = await guarded("mail", failedTasks, () => retryFailedEmails(now));
   await guarded("backup", failedTasks, () => alertIfBackupStale(now));
+  const reminders = await guarded("reminders", failedTasks, () => sendExpiryReminders(now));
+  if (reminders?.failedTenants) failedTasks.push("reminders");
 
   if (Object.values(prune).some((value) => value === null)) failedTasks.push("prune");
 
-  return { ok: failedTasks.length === 0, failedTasks, rescan, prune, health, mail };
+  return { ok: failedTasks.length === 0, failedTasks, rescan, prune, health, mail, reminders };
 }

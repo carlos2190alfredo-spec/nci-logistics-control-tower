@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseForm } from "@/lib/catalog/form";
 import { readEmailPrefs } from "@/lib/domain/party-mail";
+import { readExpiryReminderPref } from "@/lib/domain/expiry-reminders";
 import {
   actionError,
   actionOk,
@@ -106,6 +107,43 @@ export async function updateEmailPrefsAction(
 
   revalidatePath(`/t/${tenantSlug}/settings`);
   return actionOk("Preferencias de correo guardadas.");
+}
+
+/** Recordatorios por correo de vencimientos al equipo de la empresa. Apagados hasta que ella los encienda. */
+export async function updateExpiryRemindersAction(
+  tenantSlug: string,
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.settings.edit");
+  if (!(await hasPlanFeature(tenant.id, "notifications"))) return actionError(planFeatureMessage("notifications"));
+  const enabled = formData.get("emailExpiryReminders") === "on";
+
+  await getDb().$transaction(async (tx) => {
+    const current = await tx.tenantSettings.findUnique({ where: { tenantId: tenant.id }, select: { notificationPrefs: true } });
+    const stored = current?.notificationPrefs;
+    const notificationPrefs = {
+      ...(stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {}),
+      emailExpiryReminders: enabled,
+    };
+    await tx.tenantSettings.upsert({
+      where: { tenantId: tenant.id },
+      update: { notificationPrefs },
+      create: { tenantId: tenant.id, notificationPrefs },
+    });
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "tenant.expiry_reminders.update",
+      entity: "TenantSettings",
+      before: { emailExpiryReminders: readExpiryReminderPref(stored) },
+      after: { emailExpiryReminders: enabled },
+    }, tx);
+  });
+
+  revalidatePath(`/t/${tenantSlug}/settings`);
+  return actionOk(enabled ? "Recordatorios de vencimientos encendidos." : "Recordatorios de vencimientos apagados.");
 }
 
 function hexColor(label: string) {
