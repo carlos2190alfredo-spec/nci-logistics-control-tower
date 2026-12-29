@@ -1,9 +1,11 @@
 /**
- * Qué contenedor, sello y booking ve el conductor. PURO.
+ * Qué contenedor, sello, booking y carga peligrosa ve el conductor. PURO, y sin «use client»: lo llama el servidor.
  * Manda el expediente del contenedor enlazado al viaje; lo que la solicitud trae escrito se usa si no hay expediente,
  * o para rellenar lo que le falte cuando solo hay uno.
  */
+import type { HazmatClass } from "@/generated/prisma";
 import { summarizeCargo } from "@/lib/domain/cargo-summary";
+import { hazmatClassLabel } from "@/lib/ui/hazmat";
 
 export type ContainerData = { containerNumber: string | null; sealNumber: string | null; booking: string | null };
 export type DriverContainer = { number: string | null; seal: string | null; booking: string | null };
@@ -28,4 +30,38 @@ export function driverContainers(records: ContainerData[], cargoDetails: unknown
   const same = !only.number || !written.number || only.number.toUpperCase() === written.number.toUpperCase();
   if (!same) return own;
   return [{ number: only.number ?? written.number, seal: only.seal ?? written.seal, booking: only.booking ?? written.booking }];
+}
+
+/** Lo de la carga peligrosa que el conductor necesita en carretera aunque no haya señal. */
+export type DriverViewHazmat = {
+  reference: string;
+  product: string;
+  unNumber: string | null;
+  hazardClass: string;
+  contacts: string | null;
+  route: string | null;
+  schedule: string | null;
+};
+
+/** Las órdenes de carga peligrosa tal como se guardan para verlas sin señal (mismos campos que la tarjeta). */
+export function driverViewHazmat(
+  orders: ReadonlyArray<{
+    reference: string;
+    productName: string;
+    unNumber: string | null;
+    hazardClass: HazmatClass;
+    emergencyContacts: string | null;
+    authorizedRoute: string | null;
+    authorizedSchedule: string | null;
+  }>,
+): DriverViewHazmat[] {
+  return orders.map((order) => ({
+    reference: order.reference,
+    product: order.productName,
+    unNumber: order.unNumber,
+    hazardClass: hazmatClassLabel[order.hazardClass],
+    contacts: order.emergencyContacts,
+    route: order.authorizedRoute,
+    schedule: order.authorizedSchedule,
+  }));
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { createCoalescer } from "@/lib/offline/coalesce";
 import { useOfflineQueue } from "@/lib/offline/hooks";
 import { computeOwnerKey } from "@/lib/offline/db";
 import { listDeliveries, updateDelivery, type StoredDelivery } from "@/lib/offline/delivery-store";
@@ -53,22 +54,21 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
   const sync = queue.sync;
 
   const [photoSync, setPhotoSync] = useState<PhotoSyncState>({ syncing: false, lastResult: null });
-  const photoSyncRunning = useRef(false);
+  const [runPhotoSync] = useState(createCoalescer);
 
-  const syncPhotos = useCallback(async () => {
-    if (photoSyncRunning.current) return;
-    photoSyncRunning.current = true;
-    setPhotoSync((prev) => ({ ...prev, syncing: true }));
-
-    try {
-      const result = await runPhotoSyncCycle(owner);
-      setPhotoSync({ syncing: false, lastResult: result });
-    } catch {
-      setPhotoSync((prev) => ({ ...prev, syncing: false }));
-    } finally {
-      photoSyncRunning.current = false;
-    }
-  }, [owner]);
+  const syncPhotos = useCallback(
+    () =>
+      runPhotoSync(async () => {
+        setPhotoSync((prev) => ({ ...prev, syncing: true }));
+        try {
+          const result = await runPhotoSyncCycle(owner);
+          setPhotoSync({ syncing: false, lastResult: result });
+        } catch {
+          setPhotoSync((prev) => ({ ...prev, syncing: false }));
+        }
+      }),
+    [owner, runPhotoSync],
+  );
 
   const router = useRouter();
 
@@ -82,7 +82,8 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
     async (options: { force?: boolean } = {}) => {
       try {
         const outcome = await withDeliveryLock(() => syncDeliveries(ownerKey, browserDeliveryDeps, options));
-        if (outcome?.sent) router.refresh();
+        // Con un rechazo también: el viaje cambió en el servidor (cancelado o reasignado) y la lista quedó vieja.
+        if (outcome?.sent || outcome?.rejected) router.refresh();
       } catch {
         // Sin IndexedDB no hay entregas guardadas que enviar.
       }
@@ -149,6 +150,11 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
     };
     const onOnline = () => trigger(true);
     window.addEventListener("online", onOnline);
+    // Otra pestaña pudo guardar o enviar algo: al volver a esta se relee, no se espera al próximo reintento.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") trigger();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     trigger();
     const interval = window.setInterval(() => trigger(), 45_000);
     const photoInterval = window.setInterval(() => { void syncPhotos().then(() => sendDeliveries()); }, 30_000);
@@ -158,6 +164,7 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
     }, 5 * 60_000);
     return () => {
       window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(interval);
       window.clearInterval(photoInterval);
       window.clearInterval(cleanupInterval);

@@ -29,11 +29,11 @@ export default async function AccountPage() {
         <Card className="grid gap-3">
           <div>
             <h2 className="font-semibold text-foreground">Correo de acceso</h2>
-            <p className="break-all text-sm text-muted-foreground">Hoy entra con {user.email}.</p>
+            <p className="break-words text-sm text-muted-foreground">Hoy entra con {user.email}.</p>
           </div>
           {pending ? (
             <Alert tone="info" title="Cambio pendiente">
-              <span className="break-all">
+              <span className="break-words">
                 Falta confirmar desde {pending}. Hasta entonces sigue entrando con su correo de siempre.
               </span>
             </Alert>

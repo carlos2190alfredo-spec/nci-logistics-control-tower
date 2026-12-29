@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { driverViewHazmat } from "@/lib/domain/driver-cargo";
 import { DELIVERY_DB_NAME, DELIVERY_STORE } from "./delivery-store";
-import { clearDriverViewUnlessOwner, DRIVER_VIEW_KEY, DRIVER_VIEW_TTL_MS, driverViewHazmat, saveDriverView } from "./driver-view";
+import { clearDriverViewUnlessOwner, DRIVER_VIEW_KEY, DRIVER_VIEW_TTL_MS, saveDriverView } from "./driver-view";
 
 const store = new Map<string, string>();
 

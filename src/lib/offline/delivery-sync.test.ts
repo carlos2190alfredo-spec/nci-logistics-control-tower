@@ -203,10 +203,10 @@ describe("enviar al volver la señal", () => {
   it("espera a que salgan los pasos del viaje", async () => {
     const { deps, state } = await saved();
     state.unsentSteps = true;
-    expect(await syncDeliveries(OWNER, deps)).toEqual({ sent: 0 });
+    expect(await syncDeliveries(OWNER, deps)).toEqual({ sent: 0, rejected: 0 });
     expect(state.sent).toHaveLength(0);
     state.unsentSteps = false;
-    expect(await syncDeliveries(OWNER, deps)).toEqual({ sent: 1 });
+    expect(await syncDeliveries(OWNER, deps)).toEqual({ sent: 1, rejected: 0 });
   });
 
   it("espera las fotos que se están subiendo y pregunta por las que fallaron", async () => {
@@ -220,7 +220,7 @@ describe("enviar al volver la señal", () => {
     expect(state.sent).toHaveLength(0);
 
     await requeueDelivery(await only(deps.backend), { skipFailedPhotos: true }, deps.backend);
-    expect(await syncDeliveries(OWNER, deps)).toEqual({ sent: 1 });
+    expect(await syncDeliveries(OWNER, deps)).toEqual({ sent: 1, rejected: 0 });
     expect(state.sent[0].fields.availablePhotoIds).toBe("file-2");
     expect(removed).toEqual(["p1", "p2"]);
   });
@@ -248,7 +248,7 @@ describe("enviar al volver la señal", () => {
     // Antes de la hora no insiste; al volver la señal sí.
     await syncDeliveries(OWNER, deps);
     expect(state.sent).toHaveLength(1);
-    expect(await syncDeliveries(OWNER, deps, { force: true })).toEqual({ sent: 1 });
+    expect(await syncDeliveries(OWNER, deps, { force: true })).toEqual({ sent: 1, rejected: 0 });
     expect(state.sent[1].fields.idempotencyKey).toBe(state.sent[0].fields.idempotencyKey);
     expect(await listDeliveries(OWNER, deps.backend)).toEqual([]);
   });
@@ -269,12 +269,13 @@ describe("enviar al volver la señal", () => {
   it("rechazada no se reintenta sola, no pierde lo capturado y se puede pedir otra vez", async () => {
     const { deps, state } = await saved();
     state.responses = [json(200, { status: "REJECTED", code: "TRIP_STATUS", message: "El viaje está cancelado." })];
-    await syncDeliveries(OWNER, deps);
+    // La pasada lo cuenta: con un rechazo la pantalla también vuelve a pedir los viajes.
+    expect(await syncDeliveries(OWNER, deps)).toEqual({ sent: 0, rejected: 1 });
     await syncDeliveries(OWNER, deps, { force: true });
     expect(state.sent).toHaveLength(1);
     expect(await only(deps.backend)).toMatchObject({ status: "REJECTED", message: "El viaje está cancelado.", data: { signatureData: SIGNATURE } });
     await requeueDelivery(await only(deps.backend), {}, deps.backend);
-    expect(await syncDeliveries(OWNER, deps)).toEqual({ sent: 1 });
+    expect(await syncDeliveries(OWNER, deps)).toEqual({ sent: 1, rejected: 0 });
   });
 });
 

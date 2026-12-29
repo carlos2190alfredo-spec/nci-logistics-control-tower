@@ -9,7 +9,6 @@ import { PendingActionsPanel } from "@/components/offline/pending-actions-panel"
 import { OfflineTransitionButton } from "@/components/offline/offline-transition-button";
 import { LogoutGuard } from "@/components/offline/logout-guard";
 import { DriverViewSnapshot } from "@/components/offline/driver-view-snapshot";
-import { driverViewHazmat } from "@/lib/offline/driver-view";
 import { OfflineIncidentFormClient } from "@/components/offline/offline-incident-form";
 import { LocationConsentCard } from "@/components/offline/location-consent-card";
 import { LiveLocationConsentCard } from "@/components/offline/live-location-consent-card";
@@ -20,7 +19,7 @@ import { stopPlaces } from "@/lib/domain/navigation-links";
 import { RejectedEvidenceNotice } from "@/components/offline/rejected-evidence-notice";
 import { DriverCargoInfo } from "@/components/trips/driver-cargo-info";
 import { TripSiteInfo } from "@/components/trips/trip-site-info";
-import { driverContainers } from "@/lib/domain/driver-cargo";
+import { driverContainers, driverViewHazmat } from "@/lib/domain/driver-cargo";
 import { isDepartureTransition } from "@/lib/hazmat/departure";
 import { departureProblems } from "@/lib/server/departure-problem";
 import { getTripCargo } from "@/lib/server/trip-cargo";

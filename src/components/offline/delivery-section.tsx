@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { TenantRole, TripStatus } from "@/generated/prisma";
 import { EvidenceForm } from "@/components/offline/evidence-form";
 import { useOfflineContext } from "@/components/offline/offline-provider";
@@ -39,6 +40,10 @@ export function DeliverySection({
   const { records, deliveries } = useOfflineContext();
   const queued = deliveries.find((delivery) => delivery.tripId === tripId && delivery.status === "PENDING");
   const needsAction = queued?.errorCode === "PHOTOS_FAILED" || queued?.errorCode === "SESSION_EXPIRED";
+  const [waited, setWaited] = useState<string | null>(null);
+  if (queued && queued.idempotencyKey !== waited) setWaited(queued.idempotencyKey);
+  // La que esperaba fue rechazada: el formulario empieza de cero, sin el aviso de que «se enviará sola».
+  const refused = deliveries.some((delivery) => delivery.idempotencyKey === waited && delivery.status === "REJECTED");
   const status = projectTripStatus(serverStatus, tripId, records, role, renderedAt);
   const offered = EVIDENCE_SUBMITTABLE_STATUSES.includes(status) && !proofWaiting;
 
@@ -54,6 +59,7 @@ export function DeliverySection({
       {offered ? (
         <div hidden={Boolean(queued)}>
           <EvidenceForm
+            key={refused ? waited : "capture"}
             ownerKey={ownerKey}
             proofRejected={proofRejected}
             rejectedFileIds={rejectedFileIds}

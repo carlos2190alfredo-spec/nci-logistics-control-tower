@@ -19,16 +19,11 @@ import { acknowledgeAlertAction, closeAlertAction } from "@/lib/server/alert-act
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
+import { alertSeverityLabel, alertSeverityTone, alertSourceLabel, jobLabel } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Errores", robots: { index: false } };
-
-const severityTone: Record<string, "danger" | "warning" | "neutral"> = {
-  P0: "danger",
-  P1: "warning",
-  P2: "neutral",
-};
 
 export default async function PlatformErrorsPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
@@ -98,10 +93,10 @@ export default async function PlatformErrorsPage() {
                   alerts.map((a) => (
                     <TableRow key={a.id}>
                       <TableCell>
-                        <StatusBadge label={a.severity} tone={severityTone[a.severity] ?? "neutral"} />
+                        <StatusBadge label={alertSeverityLabel[a.severity] ?? a.severity} tone={alertSeverityTone[a.severity] ?? "neutral"} />
                       </TableCell>
-                      <TableCell>{a.source}</TableCell>
-                      <TableCell><span className="line-clamp-1">{a.title}</span></TableCell>
+                      <TableCell>{alertSourceLabel(a.source)}</TableCell>
+                      <TableCell>{a.title}</TableCell>
                       <TableCell>
                         <StatusBadge
                           label={a.status === "ACTIVE" ? "Activa" : a.status === "RESOLVED" ? "Resuelta" : "Reconocida"}
@@ -144,12 +139,12 @@ export default async function PlatformErrorsPage() {
 
         {failedJobs.length > 0 && (
           <Card>
-            <CardHeader description="Jobs que fallaron recientemente." icon={<AlertTriangle />} title="Jobs fallidos" />
+            <CardHeader description="Tareas programadas que fallaron o quedaron a medias." icon={<AlertTriangle />} title="Tareas con fallos" />
             <div className="mt-4">
-              <DataTable caption="Jobs con errores">
+              <DataTable caption="Tareas con fallos">
                 <TableHead>
                   <tr>
-                    <TableHeaderCell>Job</TableHeaderCell>
+                    <TableHeaderCell>Tarea</TableHeaderCell>
                     <TableHeaderCell>Estado</TableHeaderCell>
                     <TableHeaderCell>Error</TableHeaderCell>
                     <TableHeaderCell>Duración</TableHeaderCell>
@@ -159,9 +154,9 @@ export default async function PlatformErrorsPage() {
                 <TableBody>
                   {failedJobs.map((j) => (
                     <TableRow key={j.id}>
-                      <TableCell className="font-semibold">{j.jobName}</TableCell>
+                      <TableCell className="font-semibold">{jobLabel(j.jobName)}</TableCell>
                       <TableCell>
-                        <StatusBadge label={j.status} tone={j.status === "FAILED" ? "danger" : "warning"} />
+                        <StatusBadge label={j.status === "FAILED" ? "Falló" : "Incompleta"} tone={j.status === "FAILED" ? "danger" : "warning"} />
                       </TableCell>
                       <TableCell><span className="line-clamp-1 text-xs">{j.safeErrorMessage ?? "—"}</span></TableCell>
                       <TableCell>{j.durationMs ? `${j.durationMs}ms` : "—"}</TableCell>

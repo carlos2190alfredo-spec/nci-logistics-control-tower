@@ -16,7 +16,7 @@ import {
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
-import type { StatusTone } from "@/lib/ui/status";
+import { incidentPriorityLabel, type StatusTone } from "@/lib/ui/status";
 import { formatDay } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -102,10 +102,10 @@ export default async function PlatformRecommendationsPage() {
                         <TableCell className="font-semibold">{r.tenant.name}</TableCell>
                         <TableCell><StatusBadge label={tb.label} tone={tb.tone} /></TableCell>
                         <TableCell>
-                          <StatusBadge label={r.priority} tone={priorityTone[r.priority] ?? "neutral"} />
+                          <StatusBadge label={incidentPriorityLabel[r.priority]} tone={priorityTone[r.priority] ?? "neutral"} />
                         </TableCell>
                         <TableCell><span className="line-clamp-1">{r.title}</span></TableCell>
-                        <TableCell>{r.status}</TableCell>
+                        <TableCell>{{ PENDING: "Pendiente", VIEWED: "Visto", ACTED: "Atendido", DISMISSED: "Descartado" }[r.status]}</TableCell>
                         <TableCell><code className="text-xs">{r.ruleId}</code></TableCell>
                         <TableCell className="text-xs text-faint-foreground">{formatDay(r.createdAt)}</TableCell>
                       </TableRow>

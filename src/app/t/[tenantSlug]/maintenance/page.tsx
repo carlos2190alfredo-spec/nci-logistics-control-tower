@@ -174,13 +174,13 @@ export default async function MaintenancePage({
 
         <Card data-testid="odometers">
           <CardHeader
-            description="Última lectura del odómetro de cada vehículo. Con ella, «Servicios por vencer» avisa cuando faltan 1 000 km o menos para el próximo servicio. Al completar una orden con odómetro, la lectura se actualiza sola."
+            description="Última lectura del odómetro de cada vehículo. Con ella, «Servicios por vencer» avisa cuando faltan 1 000 km o menos para el próximo servicio. Al completar una orden con odómetro, la lectura se actualiza sola. Escriba el código o la placa del vehículo."
             icon={<Gauge />}
             title="Odómetro de vehículos"
           />
           {canManage ? (
             <ServerForm action={recordOdometerAction.bind(null, tenantSlug)} className="mt-4 flex flex-wrap items-end gap-2" testId="odometer-form">
-              <Field help="Código o placa del vehículo." label="Vehículo" list="maintenance-vehicle-codes" name="assetCode" placeholder="VH-1" required />
+              <Field label="Vehículo" list="maintenance-vehicle-codes" name="assetCode" placeholder="VH-1" required />
               <datalist id="maintenance-vehicle-codes">
                 {fleetCodes.vehicles.map((code) => (
                   <option key={code} value={code} />
@@ -369,14 +369,11 @@ export default async function MaintenancePage({
               <DataTable caption="Órdenes de mantenimiento">
                 <TableHead>
                   <tr>
+                    {/* Datos afines en una misma columna: con una por dato, las acciones quedaban fuera de la vista. */}
                     <TableHeaderCell>Activo</TableHeaderCell>
-                    <TableHeaderCell>Tipo</TableHeaderCell>
                     <TableHeaderCell>Descripción</TableHeaderCell>
-                    <TableHeaderCell>Proveedor</TableHeaderCell>
                     <TableHeaderCell>Estado</TableHeaderCell>
-                    <TableHeaderCell>Bloquea</TableHeaderCell>
-                    <TableHeaderCell>Programada</TableHeaderCell>
-                    <TableHeaderCell>Cierre</TableHeaderCell>
+                    <TableHeaderCell>Fechas</TableHeaderCell>
                     <TableHeaderCell>Costo</TableHeaderCell>
                     <TableHeaderCell>Próximo servicio</TableHeaderCell>
                     {canManage ? <TableHeaderCell><span className="sr-only">Acciones</span></TableHeaderCell> : null}
@@ -388,17 +385,21 @@ export default async function MaintenancePage({
                     return (
                       <TableRow key={o.id}>
                         <TableCell>
-                          <span className="font-medium text-foreground">{maintenanceAssetLabel[o.assetType]} {o.assetCode}</span>
+                          <span className="block font-medium text-foreground">{maintenanceAssetLabel[o.assetType]} {o.assetCode}</span>
+                          <span className="block text-xs text-muted-foreground">{maintenanceTypeLabel[o.type]}</span>
                         </TableCell>
-                        <TableCell>{maintenanceTypeLabel[o.type]}</TableCell>
-                        <TableCell><span className="line-clamp-2">{o.description}</span></TableCell>
-                        <TableCell>{o.provider ?? "—"}</TableCell>
+                        <TableCell>
+                          <span className="line-clamp-2">{o.description}</span>
+                          {o.provider ? <span className="block text-xs text-muted-foreground">Proveedor: {o.provider}</span> : null}
+                        </TableCell>
                         <TableCell>
                           <StatusBadge label={maintenanceStatusLabel[o.status]} tone={maintenanceStatusTone[o.status]} />
+                          {isOpen && o.blocksAsset ? <span className="mt-1 block text-xs text-muted-foreground">Bloquea el activo</span> : null}
                         </TableCell>
-                        <TableCell>{o.blocksAsset ? "Sí" : "No"}</TableCell>
-                        <TableCell numeric>{o.scheduledAt ? formatCalendarDate(o.scheduledAt) : "—"}</TableCell>
-                        <TableCell numeric>{o.completedAt ? formatDay(o.completedAt) : "—"}</TableCell>
+                        <TableCell numeric>
+                          <span className="block">{o.scheduledAt ? `Programada: ${formatCalendarDate(o.scheduledAt)}` : "Sin programar"}</span>
+                          {o.completedAt ? <span className="block">Cierre: {formatDay(o.completedAt)}</span> : null}
+                        </TableCell>
                         <TableCell numeric>
                           <span className="block whitespace-nowrap">{o.cost === null ? "—" : usd(o.cost)}</span>
                           {canManage && o.status !== "CANCELADO" ? (

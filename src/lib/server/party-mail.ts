@@ -13,7 +13,7 @@ import { getDb } from "@/lib/server/db";
 import { noticeCustomerAboutRequest, noticeCustomerAboutTrip, noticeDriverAboutTrip } from "@/lib/server/event-notices";
 import { partyNoticeEmail } from "@/lib/server/email-templates";
 import { logger } from "@/lib/server/logger";
-import { formatDate } from "@/lib/utils";
+import { formatDate, sentence } from "@/lib/utils";
 
 export type CustomerTripEvent = "confirmed" | "rescheduled" | "cancelled" | "delivered";
 export type CustomerRequestEvent = "rejected" | "info_requested";
@@ -27,11 +27,11 @@ const route = (trip: TripFacts) => `${trip.origin} → ${trip.destination}`;
 const CUSTOMER_TRIP: Record<CustomerTripEvent, (trip: TripFacts) => Notice> = {
   confirmed: (trip) => ({
     headline: `Servicio confirmado ${trip.reference}`,
-    paragraphs: [`Su solicitud fue confirmada: ${route(trip)}.`, `Fecha programada: ${formatDate(trip.scheduledAt)}.`],
+    paragraphs: [`Su solicitud fue confirmada: ${route(trip)}.`, sentence(`Fecha programada: ${formatDate(trip.scheduledAt)}`)],
   }),
   rescheduled: (trip) => ({
     headline: `${trip.reference}: servicio reprogramado`,
-    paragraphs: [`Su servicio ${route(trip)} fue reprogramado para el ${formatDate(trip.scheduledAt)}.`],
+    paragraphs: [sentence(`Su servicio ${route(trip)} fue reprogramado para el ${formatDate(trip.scheduledAt)}`)],
   }),
   cancelled: (trip) => ({
     headline: `${trip.reference}: servicio cancelado`,
@@ -51,13 +51,13 @@ const DRIVER_TRIP: Record<DriverTripEvent, (trip: TripFacts) => Notice> = {
     headline: `Viaje asignado ${trip.reference}`,
     paragraphs: [
       `Se le asignó el viaje ${route(trip)}.`,
-      `Fecha programada: ${formatDate(trip.scheduledAt)}.`,
+      sentence(`Fecha programada: ${formatDate(trip.scheduledAt)}`),
       "Revise los detalles en la aplicación del conductor.",
     ],
   }),
   rescheduled: (trip) => ({
     headline: `${trip.reference}: viaje reprogramado`,
-    paragraphs: [`El viaje ${route(trip)} se reprogramó para el ${formatDate(trip.scheduledAt)}.`],
+    paragraphs: [sentence(`El viaje ${route(trip)} se reprogramó para el ${formatDate(trip.scheduledAt)}`)],
   }),
   removed: (trip) => ({
     headline: `${trip.reference}: ya no tiene este viaje`,

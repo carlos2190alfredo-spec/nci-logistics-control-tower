@@ -68,6 +68,7 @@ import {
   uploadBuffer,
 } from "@/lib/server/storage";
 import { readDeliveryForm, submitDelivery } from "@/lib/server/proof-submission";
+import { sentence } from "@/lib/utils";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -1112,7 +1113,7 @@ export async function rejectProofAction(
           userId: trip.driver.userId,
           kind: "evidence_rejected",
           title: `${trip.reference}: evidencia rechazada`,
-          body: `Motivo: ${reason}. Vuelva a capturar la evidencia.`,
+          body: `${sentence(`Motivo: ${reason}`)} Vuelva a capturar la evidencia.`,
           href: `/t/${tenant.slug}/driver#viaje-${trip.id}`,
           dedupeKey: `evidence-rejected:${trip.proof!.id}`,
         }, tx);

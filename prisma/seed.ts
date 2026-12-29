@@ -247,7 +247,7 @@ async function main() {
       await prisma.vehicle.upsert({
         where: { tenantId_code: { tenantId: tenant.id, code: `VH-${index}` } },
         update: {},
-        create: { tenantId: tenant.id, code: `VH-${index}`, plate: `${tenantInput.slug.slice(0, 3).toUpperCase()}-${100 + index}`, type: index % 2 ? "Tracto camion" : "Camion rigido" },
+        create: { tenantId: tenant.id, code: `VH-${index}`, plate: `${tenantInput.slug.slice(0, 3).toUpperCase()}-${100 + index}`, type: index % 2 ? "Tracto camión" : "Camión rígido" },
       });
       await prisma.equipment.upsert({
         where: { tenantId_code: { tenantId: tenant.id, code: `EQ-${index}` } },
@@ -387,7 +387,7 @@ async function main() {
           category: "Retraso",
           priority: "MEDIUM",
           internalDescription: "Demora demo por espera operativa.",
-          customerMessage: "El servicio presenta una demora controlada. Operaciones esta dando seguimiento.",
+          customerMessage: "El servicio presenta una demora controlada. Operaciones está dando seguimiento.",
           visibleToCustomer: true,
         },
       });
@@ -424,12 +424,12 @@ async function main() {
     const DAY = 24 * 60 * 60 * 1000;
     const day = (n: number) => new Date(Date.now() + n * DAY);
     const complianceDemo = [
-      { hx: "31", entityType: "CONDUCTOR", entityId: "DR-1", documentType: "Licencia", name: "Licencia categoria C", status: "VIGENTE", crit: "CRITICA", blocks: true, exp: day(250) },
-      { hx: "32", entityType: "CONDUCTOR", entityId: "DR-1", documentType: "Capacitacion", name: "Capacitacion mercancias peligrosas", status: "VIGENTE", crit: "ALTA", blocks: true, exp: day(150) },
-      { hx: "33", entityType: "VEHICULO", entityId: "VH-1", documentType: "Seguro", name: "Poliza de seguro", status: "VIGENTE", crit: "ALTA", blocks: true, exp: day(80) },
+      { hx: "31", entityType: "CONDUCTOR", entityId: "DR-1", documentType: "Licencia", name: "Licencia categoría C", status: "VIGENTE", crit: "CRITICA", blocks: true, exp: day(250) },
+      { hx: "32", entityType: "CONDUCTOR", entityId: "DR-1", documentType: "Capacitacion", name: "Capacitación mercancías peligrosas", status: "VIGENTE", crit: "ALTA", blocks: true, exp: day(150) },
+      { hx: "33", entityType: "VEHICULO", entityId: "VH-1", documentType: "Seguro", name: "Póliza de seguro", status: "VIGENTE", crit: "ALTA", blocks: true, exp: day(80) },
       { hx: "34", entityType: "VEHICULO", entityId: "VH-1", documentType: "Revisado", name: "Revisado vehicular", status: "VIGENTE", crit: "MEDIA", blocks: false, exp: day(18) },
-      { hx: "35", entityType: "EQUIPO", entityId: "EQ-1", documentType: "PPC", name: "PPC / Registro tecnico", status: "VIGENTE", crit: "CRITICA", blocks: true, exp: day(120) },
-      { hx: "36", entityType: "VEHICULO", entityId: "VH-2", documentType: "Seguro", name: "Poliza de seguro", status: "VIGENTE", crit: "ALTA", blocks: true, exp: day(-3) },
+      { hx: "35", entityType: "EQUIPO", entityId: "EQ-1", documentType: "PPC", name: "PPC / Registro técnico", status: "VIGENTE", crit: "CRITICA", blocks: true, exp: day(120) },
+      { hx: "36", entityType: "VEHICULO", entityId: "VH-2", documentType: "Seguro", name: "Póliza de seguro", status: "VIGENTE", crit: "ALTA", blocks: true, exp: day(-3) },
     ] as const;
     for (const c of complianceDemo) {
       await prisma.complianceDocument.upsert({
@@ -554,7 +554,7 @@ async function main() {
         type: "CORRECTIVO",
         status: "EN_PROGRESO",
         blocksAsset: true,
-        description: "Reparacion de frenos",
+        description: "Reparación de frenos",
         provider: "Taller Central",
       },
     });
