@@ -13,6 +13,7 @@
 | Pantallas en el navegador | 39 de administrador, 14 de plataforma, conductor y portal vistas; despacho y operaciones solo con control automático |
 | `pnpm build` y E2E completa sobre todo unido | Las corre la CI del PR |
 | Nube, teléfono real y correo saliente | No probados |
+| Primera CI del PR #67 | Fallaron 10 pruebas de base de datos: ese trabajo no tenía antivirus. Reproducido en local sin él (10 fallos) y con él (25/25 de esos dos archivos); se añadió ClamAV al trabajo |
 
 ## 2026-12-28 — PR #65 en Production
 
