@@ -981,7 +981,7 @@ describe("esquemas de edición: el código es inmutable", () => {
     expect(errorsOf(equipmentUpdateSchema, { type: "Cama baja", code: "EQ-9" })[""]).toBe(
       "El formulario incluye campos que no se permiten.",
     );
-    expect(sortedPaths(equipmentUpdateSchema)).toEqual(["type", "capacityKg", "compatibleVehicleTypes"]);
+    expect(sortedPaths(equipmentUpdateSchema)).toEqual(["type", "capacityKg", "compatibleVehicleTypes", "plate"]);
   });
 });
 

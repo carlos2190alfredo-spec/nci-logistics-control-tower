@@ -420,22 +420,39 @@ export type CustomerUpdateInput = z.output<typeof customerUpdateSchema>;
 
 const PLATE_PATTERN = /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
 
+function checkPlate(plate: string, s: Subject, ctx: IssueSink): void {
+  const range = FIELD_LIMITS.vehicle.plate;
+  if (plate.length > range.max) ctx.addIssue({ code: "custom", message: msg.tooLong(s, range.max) });
+  else if (!PLATE_PATTERN.test(plate)) {
+    ctx.addIssue({
+      code: "custom",
+      message: `${capitalize(s.label)} solo puede tener letras, números y guiones (por ejemplo, ABC-123).`,
+    });
+  } else if (plate.length < range.min) ctx.addIssue({ code: "custom", message: msg.tooShort(s, range.min) });
+}
+
 function plateField() {
   const s = subject("la placa del vehículo");
-  const range = FIELD_LIMITS.vehicle.plate;
   return z
     .string({ error: missingOrWrongType(s) })
     .transform((value) => normalizePlate(value))
     .superRefine((plate, ctx) => {
       if (plate === "") ctx.addIssue({ code: "custom", message: msg.ask(s) });
-      else if (plate.length > range.max) ctx.addIssue({ code: "custom", message: msg.tooLong(s, range.max) });
-      else if (!PLATE_PATTERN.test(plate)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `${capitalize(s.label)} solo puede tener letras, números y guiones (por ejemplo, ABC-123).`,
-        });
-      } else if (plate.length < range.min) ctx.addIssue({ code: "custom", message: msg.tooShort(s, range.min) });
+      else checkPlate(plate, s, ctx);
     });
+}
+
+/** Placa de un remolque o chasis: opcional, con las reglas de la de un vehículo. Vacía → sin clave. */
+function optionalPlateField() {
+  const s = subject("la placa del equipo");
+  return z
+    .string({ error: () => msg.review(s) })
+    .nullish()
+    .transform((value) => normalizePlate(value ?? ""))
+    .superRefine((plate, ctx) => {
+      if (plate !== "") checkPlate(plate, s, ctx);
+    })
+    .transform((plate): string | undefined => plate || undefined);
 }
 
 const vehicleTypeField = () =>
@@ -496,14 +513,16 @@ export const equipmentInputSchema = strictShape({
   type: equipmentTypeField(),
   capacityKg: capacityField(),
   compatibleVehicleTypes: compatibleTypesField(),
-}).transform((value) => ({ code: value.code, type: value.type, ...equipmentExtras(value) }));
+  plate: optionalPlateField(),
+}).transform((value) => ({ code: value.code, type: value.type, ...equipmentExtras(value), ...(value.plate ? { plate: value.plate } : {}) }));
 export type EquipmentInput = z.output<typeof equipmentInputSchema>;
 
-/** Edición de un equipo: tipo, capacidad y compatibilidad (el código es inmutable). */
+/** Edición de un equipo: tipo, capacidad, compatibilidad y placa (el código es inmutable). */
 export const equipmentUpdateSchema = strictShape({
   type: equipmentTypeField(),
   capacityKg: capacityField(),
   compatibleVehicleTypes: compatibleTypesField(),
+  plate: optionalPlateField(),
 });
 export type EquipmentUpdateInput = z.output<typeof equipmentUpdateSchema>;
 
