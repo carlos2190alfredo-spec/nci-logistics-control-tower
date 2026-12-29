@@ -1,9 +1,10 @@
 # HANDOFF LATEST
 
-## 2026-12-29 — Plataforma completa (rama `feat/plataforma-completa`, en PR)
+## 2026-12-29 — Plataforma completa, en Production (PR #67, `577fe9e`)
 
-- Antes de fusionar, con aprobación del dueño: respaldo de Neon, `pnpm db:precheck`, `pnpm db:deploy --status`, `pnpm db:deploy` (una migración, solo añade) y después fusionar.
-- Sin probar: en la nube, en un teléfono real (entrega sin señal y cámara) ni el correo saliente.
+- Con aprobación del dueño: respaldo de Neon verificado, migración aplicada y fusión con la CI en verde. No quedan migraciones pendientes.
+- Sin probar: ningún recorrido con sesión en Production, un teléfono real (entrega sin señal y cámara) ni el correo saliente.
+- `pnpm db:precheck` fallaba antes de migrar porque buscaba las columnas nuevas; se corrigió después (rama `fix/precheck-columnas-nuevas`).
 - Entrega sin señal: «Mis viajes» debe estar abierta cuando se pierde la señal; envía solo con la aplicación abierta; la firma queda sin cifrar en el teléfono hasta enviarse; entrar como otra persona borra las fotos sin enviar.
 - Otros límites: cancelar un viaje deja abierto su contenedor; el reintento de una entrega fallida no se vuelve a revisar; las fotos de contenedor y carga peligrosa (máximo 12 por registro) no se borran y el cliente no las ve; si el mantenimiento diario deja de ejecutarse no se levanta ninguna alerta; corregir el correo de un propietario no borra lo que esa persona creó.
 - Sin decidir: cuentas por cobrar; si la ficha de un vehículo debe decir «Bloqueado» cuando mantenimiento lo frena (hoy dice «Disponible»); nombres para «Slug», «Feedback», «Tax ID», los plurales «(s)» y los códigos de Tipos de servicio.

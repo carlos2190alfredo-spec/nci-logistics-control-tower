@@ -1,5 +1,19 @@
 # VERIFICATION LATEST
 
+## 2026-12-29 — PR #67 en Production
+
+| Verificación | Resultado |
+|---|---|
+| CI del PR en `b4274ac` (lint, tipos, pruebas, build, auditoría, E2E completa) | En verde |
+| Respaldo de Neon | Verificado (`scheduled-2026-12-29_19-27-55`) |
+| `pnpm db:precheck` de la rama en Neon | Falló antes de tocar nada: `column c.container_id does not exist` |
+| `pnpm db:precheck` con la versión de `main` | «Se puede migrar», todo en 0 |
+| `pnpm db:deploy` | 1 migración aplicada; tablas sin RLS: 0 |
+| `/login`, liveness, `health?scope=core`, `/privacidad`, `/terminos` | 200 |
+| Errores de ejecución en Vercel (20 min) | Ninguno |
+| Uso con sesión en Production | No probado |
+| Corrección de `db:precheck` | La prueba nueva reprodujo el error; con el arreglo, 15/15 de ese archivo, tipos y lint correctos |
+
 ## 2026-12-29 — Plataforma completa (rama `feat/plataforma-completa`)
 
 | Verificación | Resultado |

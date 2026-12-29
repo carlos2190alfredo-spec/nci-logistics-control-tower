@@ -9,6 +9,7 @@ export type Finding = { check: string; rows: number };
 
 const crossTenant = (child: string, column: string, parent: string) => ({
   check: `${child}.${column} de otra empresa`,
+  column: `${child}.${column}`,
   sql: `SELECT count(*)::int AS rows FROM "${child}" c JOIN "${parent}" p ON p.id = c."${column}" WHERE p.tenant_id <> c.tenant_id`,
 });
 
@@ -76,7 +77,8 @@ const unknownStatus = (table: string, known = UNIT_STATUSES) => ({
   sql: `SELECT count(*)::int AS rows FROM "${table}" WHERE status NOT IN (${known.map((status) => `'${status}'`).join(", ")})`,
 });
 
-export const DATA_CHECKS = [
+/** `column`: la comprobación solo tiene sentido si esa columna ya existe. */
+export const DATA_CHECKS: { check: string; sql: string; column?: string }[] = [
   {
     check: "conductores: cuenta repetida en la empresa (grupos)",
     sql: `SELECT count(*)::int AS rows FROM (SELECT 1 FROM drivers WHERE user_id IS NOT NULL GROUP BY tenant_id, user_id HAVING count(*) > 1) d`,
@@ -98,8 +100,14 @@ export const DATA_CHECKS = [
 ];
 
 export async function precheckData(db: Queryable): Promise<Finding[]> {
+  // Antes de migrar, una columna que la migración pendiente va a crear todavía no existe: no tiene filas que revisar.
+  const columns = await db.$queryRawUnsafe<{ link: string }[]>(
+    "SELECT table_name || '.' || column_name AS link FROM information_schema.columns WHERE table_schema = 'public'",
+  );
+  const present = new Set(columns.map((row) => row.link));
   const findings: Finding[] = [];
-  for (const { check, sql } of DATA_CHECKS) {
+  for (const { check, sql, column } of DATA_CHECKS) {
+    if (column && !present.has(column)) continue;
     const [result] = await db.$queryRawUnsafe<{ rows: number }[]>(sql);
     findings.push({ check, rows: result.rows });
   }

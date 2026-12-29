@@ -138,6 +138,22 @@ describe("chequeo previo y posterior de la migración (solo lectura)", () => {
     expect(rows(during)).toBe(rows(before) + 1);
     expect((await checkExposure(db)).tablesWithoutRls).toEqual([]);
   });
+
+  it("corre antes de migrar: salta las columnas que la migración pendiente todavía no creó", async () => {
+    const rolledBack = new Error("deshacer");
+    let during: Finding[] = [];
+    await expect(
+      db.$transaction(async (tx) => {
+        // Simula la base anterior: sin una columna que ya figura en TENANT_LINKS. El ROLLBACK la devuelve.
+        await tx.$executeRawUnsafe("ALTER TABLE file_attachments DROP COLUMN container_id CASCADE");
+        during = await precheckData(tx);
+        throw rolledBack;
+      }),
+    ).rejects.toBe(rolledBack);
+    const checks = during.map((finding) => finding.check);
+    expect(checks).not.toContain("file_attachments.container_id de otra empresa");
+    expect(checks).toContain("file_attachments.trip_id de otra empresa");
+  });
 });
 
 describe("ninguna referencia entre empresas queda sin vigilar (DB-08)", () => {

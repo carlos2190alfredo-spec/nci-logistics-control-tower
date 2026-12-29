@@ -37,7 +37,7 @@ Revisado contra `git log` y el código el 2026-12-24. Lo tachado ya está hecho 
 - ~~Unificar el menú de administración con el operativo; barra inferior y búsqueda en el portal del cliente.~~ (ADR-080).
 - Integraciones reales y WhatsApp.
 - Cuentas por cobrar (marcar facturas como cobradas y ver las vencidas): sin decidir.
-- Plataforma completa (2026-12-29, en PR; `PLAN_PLATAFORMA_COMPLETA.md`). Lo que quedó por decidir o pulir está en `HANDOFF_LATEST.md`.
+- ~~Plataforma completa~~ (2026-12-29, PR #67, en Production; `PLAN_PLATAFORMA_COMPLETA.md`). Lo que quedó por decidir o pulir está en `HANDOFF_LATEST.md`.
 - ~~WebAuthn/FIDO2 como segundo factor adicional (MFA-VULN-008)~~ (ADR-074).
 - Revisión legal de la IA externa (D7) y de los consentimientos.
 
