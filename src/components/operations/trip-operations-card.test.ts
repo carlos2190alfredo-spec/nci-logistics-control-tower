@@ -71,6 +71,38 @@ function offered(status: TripStatus, text: string) {
     .join("");
 }
 
+describe("asignación", () => {
+  const drivers = [
+    { id: "d-activo", code: "C-1", name: "Activo", status: "AVAILABLE" },
+    { id: "d-baja", code: "C-2", name: "Dado de baja", status: "INACTIVE" },
+  ];
+  const html = (value: OperationsTrip) =>
+    renderToStaticMarkup(
+      createElement(
+        GenericOfflineProvider,
+        { owner: { userId: "u1", tenantId: "t1" } } as never,
+        createElement(TripOperationsCard, { trip: value, tenantSlug: "acme", role: "TENANT_ADMIN", vehicles: [], equipment: [], drivers }),
+      ),
+    );
+
+  it("un conductor inactivo no se ofrece; si era el del viaje, se pide elegir", () => {
+    const offeredToNewTrip = html(trip("SCHEDULED"));
+    expect(offeredToNewTrip).toContain("Activo");
+    expect(offeredToNewTrip).not.toContain("Dado de baja");
+    expect(html({ ...trip("ASSIGNED"), driverId: "d-baja" })).toContain("Elija el conductor");
+  });
+
+  it("muestra las notas de la asignación vigente", () => {
+    const assignments = [
+      { createdAt: new Date(), active: false, notes: "Nota vieja", driver: { userId: null } },
+      { createdAt: new Date(), active: true, notes: "Entregar llaves en garita", driver: { userId: null } },
+    ];
+    const rendered = html({ ...trip("ASSIGNED"), assignments });
+    expect(rendered).toContain("Entregar llaves en garita");
+    expect(rendered).not.toContain("Nota vieja");
+  });
+});
+
 describe("fotos que adjunta operaciones", () => {
   it("adjuntar y ver solo para quien puede abrir evidencia; no para un viaje cancelado", () => {
     expect(offered("SCHEDULED", "Adjuntar foto")).toBe("OAM");

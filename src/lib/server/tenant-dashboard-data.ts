@@ -75,7 +75,7 @@ const activeTripInclude = {
   // La tarjeta toma el último como «el más reciente»: sin orden era cualquiera (COD-22).
   events: { orderBy: { createdAt: "asc" } },
   // Quién llevaba el viaje y desde cuándo: marca las fotos subidas tras un cambio en ruta (ADR-072).
-  assignments: { select: { createdAt: true, driver: { select: { userId: true } } }, orderBy: { createdAt: "asc" } },
+  assignments: { select: { createdAt: true, active: true, notes: true, driver: { select: { userId: true } } }, orderBy: { createdAt: "asc" } },
   stops: { orderBy: { sequence: "asc" } },
   routeEstimates: { orderBy: { createdAt: "asc" } },
   driverRecommendations: true,
