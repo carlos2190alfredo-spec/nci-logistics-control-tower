@@ -4,8 +4,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { DriverShell } from "@/components/shell/driver-shell";
 import { ActionForm, Card, EmptyState, PageHeader, SubmitButton } from "@/components/ui";
 import { isTenantPath } from "@/lib/domain/notice-links";
-import { requireTenantAccess, requireTenantRole } from "@/lib/server/auth";
-import { getDb } from "@/lib/server/db";
+import { requireTenantPerson } from "@/lib/server/auth";
 import { markAllNoticesReadAction, openNoticeAction } from "@/lib/server/notice-actions";
 import { countUnreadNotices, listUserNotices, NOTICES_LIMIT } from "@/lib/server/user-notices";
 import { tenantRoleLabel } from "@/lib/ui/status";
@@ -19,16 +18,10 @@ export const dynamic = "force-dynamic";
 /** Bandeja de avisos de cada persona: solo los suyos y solo de la empresa de la ruta. */
 export default async function NoticesPage({ params }: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await params;
-  const { user, tenant } = await requireTenantAccess(tenantSlug);
-  const membership = await getDb().tenantMembership.findFirst({
-    where: { tenantId: tenant.id, userId: user.id, active: true },
-    select: { role: true },
-  });
-  // Al equipo se le exige lo mismo que en sus demás pantallas (p. ej. el segundo factor).
-  if (membership) await requireTenantRole(tenantSlug, [membership.role]);
+  const { user, tenant, role } = await requireTenantPerson(tenantSlug);
 
   const [notices, unread] = await Promise.all([listUserNotices(tenant.id, user.id), countUnreadNotices(tenant.id, user.id)]);
-  const home = !membership ? `/t/${tenantSlug}/portal` : membership.role === "DRIVER" ? `/t/${tenantSlug}/driver` : `/t/${tenantSlug}`;
+  const home = !role ? `/t/${tenantSlug}/portal` : role === "DRIVER" ? `/t/${tenantSlug}/driver` : `/t/${tenantSlug}`;
 
   const content = (
     <div className="anim-page grid gap-6">
@@ -94,7 +87,7 @@ export default async function NoticesPage({ params }: { params: Promise<{ tenant
     </div>
   );
 
-  if (membership?.role === "DRIVER") {
+  if (role === "DRIVER") {
     return (
       <DriverShell tenantName={tenant.name} title="Avisos" user={{ name: user.name }}>
         {content}
@@ -103,10 +96,10 @@ export default async function NoticesPage({ params }: { params: Promise<{ tenant
   }
   return (
     <AppShell
-      brandContext={membership ? "Centro de control" : "Portal del cliente"}
+      brandContext={role ? "Centro de control" : "Portal del cliente"}
       brandName={tenant.name}
-      navGroups={membership ? getTenantNavGroups(tenantSlug, membership.role) : []}
-      user={{ name: user.name, role: membership ? tenantRoleLabel[membership.role] : "Cliente" }}
+      navGroups={role ? getTenantNavGroups(tenantSlug, role) : []}
+      user={{ name: user.name, role: role ? tenantRoleLabel[role] : "Cliente" }}
     >
       {content}
     </AppShell>

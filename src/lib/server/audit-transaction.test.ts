@@ -41,6 +41,7 @@ const OUTSIDE_TRANSACTION: Record<string, string> = {
   'app/api/t/[tenantSlug]/export/[kind]/route.ts · "export.csv"': "descarga",
   'app/api/t/[tenantSlug]/finance/report.pdf/route.ts · "finance.report.pdf"': "descarga",
   'app/api/t/[tenantSlug]/proof/[tripId]/route.ts · "proof.download"': "descarga",
+  'lib/server/record-photo-response.ts · container ? "container.photo.view" : "hazmat.photo.view"': "descarga",
   // La propia envoltura de los cortes de acceso (abajo).
   "lib/server/audit.ts · (entrada de auditAccessCut)": "envoltura",
 };

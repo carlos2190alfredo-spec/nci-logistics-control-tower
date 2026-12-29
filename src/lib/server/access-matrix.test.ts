@@ -32,6 +32,7 @@ vi.mock("@/lib/server/auth", async () => {
   return {
     // Cualquier miembro de la empresa (o usuario de su portal, que no tiene rol del equipo).
     requireTenantAccess: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
+    requireTenantPerson: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
     requirePlatformRole: (roles: string[]) => guard(roles),
     requireTenantRole: (_slug: string, roles: string[]) => guard(roles),
     requireTenantPermission: (_slug: string, permission: Parameters<typeof getRolesForPermission>[0]) =>

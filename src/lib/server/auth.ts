@@ -347,6 +347,21 @@ export async function requireTenantAccess(tenantSlug: string) {
   return { user, tenant, hasPortalAccess: customerMembership !== null };
 }
 
+/**
+ * Como `requireTenantAccess`, para lo personal de cada quien (p. ej. su bandeja de avisos): vale cualquier persona
+ * vinculada a la empresa, y al equipo se le exige además lo mismo que en sus otras pantallas (segundo factor).
+ * `role` es `null` para quien solo es usuario del portal.
+ */
+export async function requireTenantPerson(tenantSlug: string) {
+  const access = await requireTenantAccess(tenantSlug);
+  const membership = await getDb().tenantMembership.findFirst({
+    where: { tenantId: access.tenant.id, userId: access.user.id, active: true },
+    select: { role: true },
+  });
+  if (membership) await requireTenantRole(tenantSlug, [membership.role]);
+  return { ...access, role: membership?.role ?? null };
+}
+
 export type TenantAccessResult =
   | {
       ok: true;

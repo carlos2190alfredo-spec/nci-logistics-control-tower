@@ -23,7 +23,7 @@ export function getApiTenantPermission(tenantSlug: string, permission: TenantPer
   return getApiTenantAccess(tenantSlug, getRolesForPermission(permission));
 }
 
-/** Como `requireTenantAccess`, para endpoints: cualquier persona vinculada a la empresa (equipo o portal). */
+/** Como `requireTenantPerson`, para endpoints: cualquier persona vinculada a la empresa (equipo o portal). */
 export async function getApiTenantUser(tenantSlug: string) {
   const user = await getApiSessionUser();
   if (!user) return { ok: false as const, response: denied("AUTH_REQUIRED", 401) };
@@ -31,10 +31,12 @@ export async function getApiTenantUser(tenantSlug: string) {
   const tenant = await db.tenant.findFirst({ where: { slug: tenantSlug, status: "ACTIVE" }, select: { id: true } });
   if (!tenant) return { ok: false as const, response: denied("ACCESS_DENIED", 403) };
   const own = { tenantId: tenant.id, userId: user.id, active: true };
-  const linked =
-    (await db.tenantMembership.findFirst({ where: own, select: { id: true } })) ??
-    (await db.customerMembership.findFirst({ where: own, select: { id: true } }));
-  if (!linked) return { ok: false as const, response: denied("ACCESS_DENIED", 403) };
+  const membership = await db.tenantMembership.findFirst({ where: own, select: { role: true } });
+  // Al equipo se le exige lo mismo que en sus pantallas (segundo factor).
+  const allowed = membership
+    ? (await resolveTenantAccess(user.id, tenantSlug, [membership.role])).ok
+    : Boolean(await db.customerMembership.findFirst({ where: own, select: { id: true } }));
+  if (!allowed) return { ok: false as const, response: denied("ACCESS_DENIED", 403) };
   return { ok: true as const, user, tenant };
 }
 

@@ -129,6 +129,11 @@ describe("cada quien ve y marca lo suyo", () => {
     expect((await unread(tenant.slug)).status).toBe(401);
   });
 
+  it("a quien debe usar segundo factor y no lo tiene, tampoco se le contesta", async () => {
+    actAs(finance);
+    expect((await unread(tenant.slug)).status).toBe(403);
+  });
+
   it("no se puede abrir ni leer el aviso de otra persona o de otra empresa", async () => {
     const [mine] = await listUserNotices(tenant.id, driver.userId);
     actAs(dispatcher);
