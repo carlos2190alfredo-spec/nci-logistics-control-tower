@@ -10,7 +10,7 @@ El mantenimiento guardaba costo, proveedor y próximo servicio sin mostrarlos; u
 
 ### Mantenimiento y ficha
 
-- Completar una orden permite fijar el próximo servicio (fecha, km). Cambiar un costo ya anotado pide motivo y queda auditado; sobre una orden completada pide además confirmar identidad (ADR-078).
+- Completar una orden permite fijar el próximo servicio (fecha, km). Anotar el costo después, o cambiar uno ya anotado, pide motivo y queda auditado; cambiar el de una orden completada pide además confirmar identidad (ADR-078).
 - La ficha de vehículo y equipo muestra documentos, órdenes y viajes, cada bloque según el permiso y el módulo de su pantalla. El equipo tiene placa, única dentro de la empresa.
 
 ### Fotos
