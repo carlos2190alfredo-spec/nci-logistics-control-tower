@@ -1,7 +1,7 @@
 "use server";
 
 import { toRecordId } from "@/lib/ids";
-import { eventDay } from "@/lib/datetime";
+import { eventDay, tenantLocalDate } from "@/lib/datetime";
 import { optionalText, requiredText } from "@/lib/server/form-schemas";
 import { AMOUNT_MESSAGE, parseAmount } from "@/lib/finance/amount";
 import { revalidatePath } from "next/cache";
@@ -197,6 +197,9 @@ const transitionSchema = z.object({
   action: z.enum(["start", "complete", "cancel"]),
 });
 
+/** Motivo mínimo para cambiar un costo ya anotado. */
+const COST_REASON_MIN = 3;
+
 const STATUS_MAP = { start: "EN_PROGRESO", complete: "COMPLETADO", cancel: "CANCELADO" } as const;
 const ALLOWED_FROM = {
   start: ["PROGRAMADO"],
@@ -225,7 +228,7 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, _prev
   const db = getDb();
   const order = await db.maintenanceOrder.findFirst({
     where: { id: parsed.orderId, tenantId: tenant.id },
-    select: { id: true, status: true, assetType: true, assetCode: true, odometerKm: true, createdAt: true },
+    select: { id: true, status: true, assetType: true, assetCode: true, odometerKm: true, createdAt: true, cost: true },
   });
   if (!order) return actionError("La orden no existe en su empresa.");
 
@@ -237,6 +240,26 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, _prev
     revalidatePath(`/t/${tenantSlug}/maintenance`);
     redirect(`/t/${tenantSlug}/maintenance`);
   }
+
+  // Al completar se puede fijar cuándo toca el siguiente servicio (vacío conserva lo ya anotado) y, si el costo final
+  // difiere del que ya tenía la orden, decir por qué: ese cambio queda auditado.
+  const completing = parsed.action === "complete";
+  const typed = (name: string) => (completing ? String(formData.get(name) ?? "").trim() : "");
+  const rawNextAt = typed("nextServiceAt");
+  const rawNextKm = typed("nextServiceKm");
+  const costReason = typed("costReason").slice(0, 200);
+  const nextServiceAt = /^\d{4}-\d{2}-\d{2}$/.test(rawNextAt) ? parseDate(rawNextAt) : null;
+  const nextServiceKm = parseKm(rawNextKm);
+  const costChanged = cost !== null && order.cost !== null && Number(order.cost) !== Number(cost);
+  const errors: Record<string, string> = {};
+  if (rawNextAt && !nextServiceAt) errors.nextServiceAt = "Revise la fecha del próximo servicio.";
+  else if (nextServiceAt && rawNextAt < tenantLocalDate(new Date())) errors.nextServiceAt = "La fecha del próximo servicio no puede haber pasado.";
+  if (rawNextKm && nextServiceKm === null) errors.nextServiceKm = KM_MESSAGE;
+  else if (nextServiceKm !== null && order.odometerKm !== null && nextServiceKm <= order.odometerKm) {
+    errors.nextServiceKm = `El próximo servicio debe pasar de los ${order.odometerKm.toLocaleString("es-PA")} km de esta orden.`;
+  }
+  if (costChanged && costReason.length < COST_REASON_MIN) errors.costReason = "Escriba por qué cambia el costo ya anotado.";
+  if (Object.keys(errors).length) return actionError(Object.values(errors)[0]!, { fieldErrors: errors });
 
   // Cancelar anula la orden y libera el equipo que bloqueaba (SEG-08).
   if (parsed.action === "cancel") {
@@ -256,6 +279,8 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, _prev
         ...(parsed.action === "start" ? { startedAt: new Date() } : {}),
         ...(parsed.action === "complete" ? { completedAt: new Date() } : {}),
         ...(cost !== null ? { cost } : {}),
+        ...(nextServiceAt ? { nextServiceAt } : {}),
+        ...(nextServiceKm !== null ? { nextServiceKm } : {}),
       },
     });
     if (moved.count === 0) return;
@@ -266,8 +291,14 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, _prev
       action: "maintenance.transition",
       entity: "MaintenanceOrder",
       entityId: order.id,
-      before: { status: order.status },
-      after: { status: nextStatus },
+      before: { status: order.status, ...(costChanged ? { cost: order.cost?.toString() } : {}) },
+      after: {
+        status: nextStatus,
+        ...(cost !== null ? { cost } : {}),
+        ...(costChanged ? { reason: costReason } : {}),
+        ...(nextServiceAt ? { nextServiceAt: rawNextAt } : {}),
+        ...(nextServiceKm !== null ? { nextServiceKm } : {}),
+      },
     }, tx);
     if (parsed.action === "complete" && order.assetType === "VEHICULO" && order.odometerKm !== null) {
       const vehicle = await findVehicleByCode(tenant.id, order.assetCode, tx);
@@ -289,6 +320,68 @@ export async function transitionMaintenanceOrderAction(tenantSlug: string, _prev
 
   revalidatePath(`/t/${tenantSlug}`, "layout");
   redirect(`/t/${tenantSlug}/maintenance`);
+}
+
+const costSchema = z.object({
+  orderId: z.string().uuid("Orden no válida."),
+  cost: requiredText("el costo", 1, 20),
+  reason: requiredText("el motivo", COST_REASON_MIN, 200),
+});
+
+/**
+ * Anota o corrige el costo de una orden ya registrada o completada, siempre con motivo y auditado. Cambiar el costo de
+ * una orden completada (ya cuenta en la rentabilidad del activo) pide además confirmar la identidad (ADR-078).
+ */
+export async function correctMaintenanceCostAction(tenantSlug: string, _previous: ActionResult, formData: FormData): Promise<ActionResult> {
+  const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.manage");
+  await requireModuleEnabled(tenant.id, "maintenance");
+  if (!hasPermission(membership.role, "tenant.maintenance.manage")) {
+    return actionError("Su rol no puede corregir el costo de una orden.");
+  }
+  formData.set("orderId", toRecordId(formData.get("orderId")));
+  const form = parseForm(costSchema, formData);
+  if (!form.ok) return actionError(form.message, { fieldErrors: form.fieldErrors, values: form.values });
+  const cost = parseAmount(form.data.cost);
+  if (cost === null) return actionError("Revise el costo.", { fieldErrors: { cost: AMOUNT_MESSAGE }, values: form.data });
+
+  const db = getDb();
+  const order = await db.maintenanceOrder.findFirst({
+    where: { id: form.data.orderId, tenantId: tenant.id },
+    select: { id: true, status: true, cost: true },
+  });
+  if (!order) return actionError("La orden no existe en su empresa.");
+  if (order.status === "CANCELADO") return actionError("La orden está cancelada: no admite costo.");
+  if (order.cost !== null && Number(order.cost) === Number(cost)) return actionOk("Ese ya es el costo anotado: no había cambios.");
+
+  if (order.cost !== null && order.status === "COMPLETADO") {
+    const identity = await requireRecentIdentity();
+    if (identity) return identity;
+  }
+
+  // Condicionada al estado y al costo leídos: dos correcciones a la vez no se pisan en silencio.
+  const saved = await db.$transaction(async (tx) => {
+    const result = await tx.maintenanceOrder.updateMany({
+      where: { id: order.id, tenantId: tenant.id, status: order.status, cost: order.cost },
+      data: { cost },
+    });
+    if (result.count === 0) return false;
+    await audit({
+      tenantId: tenant.id,
+      actorId: user.id,
+      actorRole: membership.role,
+      action: "maintenance.cost",
+      entity: "MaintenanceOrder",
+      entityId: order.id,
+      before: { cost: order.cost?.toString() ?? null },
+      after: { cost, reason: form.data.reason },
+    }, tx);
+    return true;
+  });
+  if (!saved) return actionError("La orden cambió mientras la editaba. Recargue la página.");
+
+  revalidatePath(`/t/${tenantSlug}/maintenance`);
+  revalidatePath(`/t/${tenantSlug}/finance`);
+  return actionOk("Costo guardado.");
 }
 
 /** Vehículo del tenant por código (sin distinguir mayúsculas ni espacios). Nunca de otra empresa. */

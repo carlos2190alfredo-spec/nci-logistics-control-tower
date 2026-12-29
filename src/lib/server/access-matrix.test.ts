@@ -289,6 +289,7 @@ const ACTIONS: Entry[] = [
   ["transitionMaintenanceOrderAction", "OAM", bound(maintenance, "transitionMaintenanceOrderAction")],
   ["recordOdometerAction", "OAM", bound(maintenance, "recordOdometerAction")],
   ["fixMaintenanceOrderCodeAction", "OAM", bound(maintenance, "fixMaintenanceOrderCodeAction")],
+  ["correctMaintenanceCostAction", "OAM", bound(maintenance, "correctMaintenanceCostAction")],
   ["saveIntegrationConfigAction", "O", formed(integrations, "saveIntegrationConfigAction")],
   ["toggleIntegrationAction", "O", formed(integrations, "toggleIntegrationAction")],
   ["testIntegrationAction", "O", load(integrations, "testIntegrationAction", form())],
@@ -387,7 +388,7 @@ describe("roles por área: qué acciones aceptan", () => {
       "verifyComplianceDocumentAction",
     ]],
     ["MAINTENANCE", [
-      "createEquipmentAction", "createMaintenanceOrderAction", "createVehicleAction", "fixMaintenanceOrderCodeAction",
+      "correctMaintenanceCostAction", "createEquipmentAction", "createMaintenanceOrderAction", "createVehicleAction", "fixMaintenanceOrderCodeAction",
       "recordOdometerAction", "setAssetActiveAction", "transitionMaintenanceOrderAction", "updateEquipmentAction",
       "updateMaintenanceOrderAction", "updateVehicleAction",
     ]],

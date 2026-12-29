@@ -26,6 +26,7 @@ import { requireModuleEnabled } from "@/lib/server/modules";
 import { parsePagination } from "@/lib/pagination/parse";
 import { getFleetAssetCodes, getMaintenanceOrders, getOrphanOrders, getServicesDue, getVehicleOdometers, summarizeMaintenance } from "@/lib/server/maintenance-data";
 import {
+  correctMaintenanceCostAction,
   createMaintenanceOrderAction,
   fixMaintenanceOrderCodeAction,
   recordOdometerAction,
@@ -46,8 +47,9 @@ import {
   maintenanceTypeLabel,
 } from "@/lib/ui/maintenance";
 import { serviceDueSummary } from "@/lib/fleet/service-due";
+import { formatMinor } from "@/lib/finance/billing";
 import { SearchForm } from "@/components/tenant/search-form";
-import { formatCalendarDate, formatDateShort } from "@/lib/utils";
+import { formatCalendarDate, formatDateShort, formatDay } from "@/lib/utils";
 
 export const metadata = { title: "Mantenimiento" };
 
@@ -57,6 +59,9 @@ const NOTICES = {
 
 export const dynamic = "force-dynamic";
 
+/** Las órdenes se registran en USD. */
+const usd = (amount: { toString(): string }) => `${formatMinor(Math.round(Number(amount.toString()) * 100))} USD`;
+
 export default async function MaintenancePage({
   params,
   searchParams,
@@ -65,7 +70,7 @@ export default async function MaintenancePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { tenantSlug } = await params;
-  const { aviso, editar, q } = await searchParams;
+  const { aviso, editar, costo, q } = await searchParams;
   const search = parsePagination({ q }).search;
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.maintenance.view");
   await requireModuleEnabled(tenant.id, "maintenance");
@@ -88,6 +93,14 @@ export default async function MaintenancePage({
           where: { id: editar, tenantId: tenant.id, status: { in: ["PROGRAMADO", "EN_PROGRESO"] } },
         })
       : null;
+  const costing =
+    canManage && typeof costo === "string" && isUuid(costo)
+      ? await getDb().maintenanceOrder.findFirst({
+          where: { id: costo, tenantId: tenant.id, status: { not: "CANCELADO" } },
+        })
+      : null;
+  const orderLink = (param: "editar" | "costo", id: string) =>
+    `/t/${tenantSlug}/maintenance?${search ? `q=${encodeURIComponent(search)}&` : ""}${param}=${id}`;
 
   return (
     <AppShell
@@ -310,8 +323,39 @@ export default async function MaintenancePage({
           </Card>
         ) : null}
 
+        {costing ? (
+          <Card>
+            <CardHeader
+              description={
+                costing.cost === null
+                  ? "La orden no tiene costo anotado. Escriba el costo y de dónde sale (factura, cotización…)."
+                  : `Costo anotado: ${usd(costing.cost)}. El cambio queda registrado con su motivo.`
+              }
+              icon={<Pencil />}
+              title={`Costo de la orden de ${maintenanceAssetLabel[costing.assetType]} ${costing.assetCode}`}
+            />
+            <ServerForm
+              action={correctMaintenanceCostAction.bind(null, tenantSlug)}
+              className="mt-4 grid gap-3 sm:grid-cols-2"
+              key={costing.id}
+              resetOnSuccess={false}
+              testId="maintenance-cost"
+            >
+              <input name="orderId" type="hidden" value={costing.id} />
+              <Field defaultValue={costing.cost?.toFixed(2) ?? ""} inputMode="decimal" label="Costo (USD)" name="cost" required />
+              <Field label="Motivo" maxLength={200} name="reason" placeholder="Factura del taller" required />
+              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                <SubmitButton>Guardar costo</SubmitButton>
+                <Link className="text-sm font-semibold text-primary hover:underline" href={`/t/${tenantSlug}/maintenance`}>
+                  Cerrar
+                </Link>
+              </div>
+            </ServerForm>
+          </Card>
+        ) : null}
+
         <Card>
-          <CardHeader description="Órdenes registradas." icon={<Wrench />} title="Órdenes" />
+          <CardHeader description="Órdenes registradas, con su proveedor, costo, cierre y próximo servicio." icon={<Wrench />} title="Órdenes" />
           <div className="mt-4">
             <SearchForm
               action={`/t/${tenantSlug}/maintenance`}
@@ -328,9 +372,13 @@ export default async function MaintenancePage({
                     <TableHeaderCell>Activo</TableHeaderCell>
                     <TableHeaderCell>Tipo</TableHeaderCell>
                     <TableHeaderCell>Descripción</TableHeaderCell>
+                    <TableHeaderCell>Proveedor</TableHeaderCell>
                     <TableHeaderCell>Estado</TableHeaderCell>
                     <TableHeaderCell>Bloquea</TableHeaderCell>
                     <TableHeaderCell>Programada</TableHeaderCell>
+                    <TableHeaderCell>Cierre</TableHeaderCell>
+                    <TableHeaderCell>Costo</TableHeaderCell>
+                    <TableHeaderCell>Próximo servicio</TableHeaderCell>
                     {canManage ? <TableHeaderCell><span className="sr-only">Acciones</span></TableHeaderCell> : null}
                   </tr>
                 </TableHead>
@@ -344,11 +392,35 @@ export default async function MaintenancePage({
                         </TableCell>
                         <TableCell>{maintenanceTypeLabel[o.type]}</TableCell>
                         <TableCell><span className="line-clamp-2">{o.description}</span></TableCell>
+                        <TableCell>{o.provider ?? "—"}</TableCell>
                         <TableCell>
                           <StatusBadge label={maintenanceStatusLabel[o.status]} tone={maintenanceStatusTone[o.status]} />
                         </TableCell>
                         <TableCell>{o.blocksAsset ? "Sí" : "No"}</TableCell>
                         <TableCell numeric>{o.scheduledAt ? formatCalendarDate(o.scheduledAt) : "—"}</TableCell>
+                        <TableCell numeric>{o.completedAt ? formatDay(o.completedAt) : "—"}</TableCell>
+                        <TableCell numeric>
+                          <span className="block whitespace-nowrap">{o.cost === null ? "—" : usd(o.cost)}</span>
+                          {canManage && o.status !== "CANCELADO" ? (
+                            <Link
+                              aria-label={`${o.cost === null ? "Añadir" : "Corregir"} el costo de la orden de ${o.assetCode}`}
+                              className="text-xs font-semibold text-primary hover:underline"
+                              href={orderLink("costo", o.id)}
+                            >
+                              {o.cost === null ? "Añadir" : "Corregir"}
+                            </Link>
+                          ) : null}
+                        </TableCell>
+                        <TableCell numeric>
+                          {o.nextServiceAt || o.nextServiceKm !== null ? (
+                            <>
+                              {o.nextServiceAt ? <span className="block whitespace-nowrap">{formatCalendarDate(o.nextServiceAt)}</span> : null}
+                              {o.nextServiceKm !== null ? <span className="block whitespace-nowrap">{o.nextServiceKm.toLocaleString("es-PA")} km</span> : null}
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </TableCell>
                         {canManage ? (
                           <TableCell>
                             {isOpen ? (
@@ -356,7 +428,7 @@ export default async function MaintenancePage({
                                 <Link
                                   aria-label={`Editar la orden de ${o.assetCode}`}
                                   className="px-1 text-xs font-semibold text-primary hover:underline"
-                                  href={`/t/${tenantSlug}/maintenance?${search ? `q=${encodeURIComponent(search)}&` : ""}editar=${o.id}`}
+                                  href={orderLink("editar", o.id)}
                                 >
                                   Editar
                                 </Link>
@@ -372,6 +444,16 @@ export default async function MaintenancePage({
                                   <input name="action" type="hidden" value="complete" />
                                   <input aria-label={`Costo final de ${o.assetCode} en USD (opcional)`} className="min-h-10 w-28 rounded-md border border-border bg-surface px-2 text-xs" inputMode="decimal" name="cost" placeholder="Costo (USD)" />
                                   <SubmitButton className="min-h-10 rounded-md border border-success/40 bg-success/10 px-3 py-1.5 font-medium text-success hover:bg-success/20" size="sm" variant="ghost">Completar</SubmitButton>
+                                  <details className="mt-1 w-full text-xs">
+                                    <summary className="min-h-8 cursor-pointer py-1 font-semibold text-primary">
+                                      {o.cost === null ? "Próximo servicio" : "Próximo servicio y motivo del costo"}
+                                    </summary>
+                                    <div className="grid w-56 gap-2 pt-1">
+                                      <Field label="Próximo servicio (fecha)" name="nextServiceAt" required={false} type="date" />
+                                      {o.assetType === "VEHICULO" ? <Field label="Próximo servicio (km)" name="nextServiceKm" required={false} type="number" /> : null}
+                                      {o.cost === null ? null : <Field help="Solo si el costo final es distinto." label="Motivo del cambio de costo" maxLength={200} name="costReason" required={false} />}
+                                    </div>
+                                  </details>
                                 </ActionForm>
                               </div>
                             ) : (

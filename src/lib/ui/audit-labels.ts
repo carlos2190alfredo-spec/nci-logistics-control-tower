@@ -112,6 +112,7 @@ const ACTIONS: Record<string, string> = {
   "location.deactivate": "Lugar desactivado",
   "location.reactivate": "Lugar reactivado",
   "location.update": "Lugar editado",
+  "maintenance.cost": "Costo de una orden anotado o corregido",
   "maintenance.create": "Orden de mantenimiento creada",
   "maintenance.fix_code": "Código de una orden corregido",
   "maintenance.transition": "Orden de mantenimiento actualizada",
