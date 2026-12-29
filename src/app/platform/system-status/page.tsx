@@ -29,7 +29,7 @@ import { collectMetrics } from "@/lib/observability/metrics";
 import { getActiveAlerts } from "@/lib/observability/alerts";
 import { MAINTENANCE_JOB_NAME, maintenanceState } from "@/lib/domain/maintenance-run";
 import { getDb } from "@/lib/server/db";
-import { alertSeverityLabel, alertSeverityTone } from "@/lib/ui/status";
+import { alertSeverityLabel, alertSeverityTone, alertSourceLabel } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 import type { ServiceStatus } from "@/lib/observability/health";
 
@@ -238,10 +238,10 @@ export default async function SystemStatusPage() {
                         <StatusBadge label={alertSeverityLabel[alert.severity] ?? alert.severity} tone={alertSeverityTone[alert.severity] ?? "neutral"} />
                       </TableCell>
                       <TableCell className="font-semibold">{alert.title}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{alert.source}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{alertSourceLabel(alert.source)}</TableCell>
                       <TableCell className="text-right" numeric>{alert.occurrenceCount}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {alert.lastSeenAt.toISOString().replace("T", " ").slice(0, 19)}
+                        {formatDate(alert.lastSeenAt)}
                       </TableCell>
                     </TableRow>
                   ))}

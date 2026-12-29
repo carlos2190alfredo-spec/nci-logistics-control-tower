@@ -529,7 +529,7 @@ export default async function CompliancePage({
 
         <Card>
           <CardHeader
-            description="Excepciones aprobadas que permiten un despacho pese a un bloqueo. Requieren justificación, alcance y expiración."
+            description="Excepciones aprobadas que permiten un despacho pese a un bloqueo. Requieren justificación y alcance; sin fecha de vencimiento valen hasta que se revoquen."
             icon={<ShieldCheck />}
             title="Excepciones vigentes"
           />

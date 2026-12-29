@@ -19,7 +19,7 @@ import { acknowledgeAlertAction, closeAlertAction } from "@/lib/server/alert-act
 import { requirePlatformRole } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
-import { alertSeverityLabel, alertSeverityTone, jobLabel } from "@/lib/ui/status";
+import { alertSeverityLabel, alertSeverityTone, alertSourceLabel, jobLabel } from "@/lib/ui/status";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -95,8 +95,8 @@ export default async function PlatformErrorsPage() {
                       <TableCell>
                         <StatusBadge label={alertSeverityLabel[a.severity] ?? a.severity} tone={alertSeverityTone[a.severity] ?? "neutral"} />
                       </TableCell>
-                      <TableCell>{a.source}</TableCell>
-                      <TableCell><span className="line-clamp-1">{a.title}</span></TableCell>
+                      <TableCell>{alertSourceLabel(a.source)}</TableCell>
+                      <TableCell>{a.title}</TableCell>
                       <TableCell>
                         <StatusBadge
                           label={a.status === "ACTIVE" ? "Activa" : a.status === "RESOLVED" ? "Resuelta" : "Reconocida"}

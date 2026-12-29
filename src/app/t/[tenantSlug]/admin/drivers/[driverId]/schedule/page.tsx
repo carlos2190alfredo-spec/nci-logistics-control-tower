@@ -34,6 +34,7 @@ import { driverStatusBadge } from "@/lib/ui/status";
 import { DAY_LABELS, WEEK_DAYS } from "@/lib/drivers/schedule";
 import { AVAILABILITY_TYPE_LABELS } from "@/lib/drivers/availability";
 import { tenantDayBounds } from "@/lib/datetime";
+import { formatEventDay } from "@/lib/utils";
 
 export const metadata = { title: "Horario del conductor" };
 
@@ -225,7 +226,7 @@ export default async function DriverSchedulePage({
                   {exceptions.map((exc) => (
                     <TableRow key={exc.id}>
                       <TableCell className="tabular-nums">
-                        {exc.date.toISOString().slice(0, 10)}
+                        {formatEventDay(exc.date)}
                       </TableCell>
                       <TableCell>
                         <StatusBadge

@@ -220,6 +220,17 @@ export function driverStatusBadge(status: string): { label: string; tone: Status
 export const alertSeverityLabel: Record<string, string> = { P0: "Crítica", P1: "Alta", P2: "Media" };
 export const alertSeverityTone: Record<string, StatusTone> = { P0: "danger", P1: "warning", P2: "neutral" };
 
+const ALERT_SOURCE_LABELS: Record<string, string> = {
+  maintenance: "Mantenimiento",
+  health: "Salud del sistema",
+  backup: "Respaldos",
+  "mail:password-reset": "Correo",
+};
+
+export function alertSourceLabel(source: string): string {
+  return ALERT_SOURCE_LABELS[source] ?? source;
+}
+
 const JOB_LABELS: Record<string, string> = {
   "maintenance.daily": "Mantenimiento diario",
   "backup:scheduled": "Respaldo programado",
