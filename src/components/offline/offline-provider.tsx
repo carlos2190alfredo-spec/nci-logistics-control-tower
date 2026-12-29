@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { createCoalescer } from "@/lib/offline/coalesce";
 import { useOfflineQueue } from "@/lib/offline/hooks";
 import { computeOwnerKey } from "@/lib/offline/db";
 import { listDeliveries, updateDelivery, type StoredDelivery } from "@/lib/offline/delivery-store";
@@ -53,22 +54,21 @@ export function OfflineProvider({ owner, children }: { owner: QueueOwner; childr
   const sync = queue.sync;
 
   const [photoSync, setPhotoSync] = useState<PhotoSyncState>({ syncing: false, lastResult: null });
-  const photoSyncRunning = useRef(false);
+  const [runPhotoSync] = useState(createCoalescer);
 
-  const syncPhotos = useCallback(async () => {
-    if (photoSyncRunning.current) return;
-    photoSyncRunning.current = true;
-    setPhotoSync((prev) => ({ ...prev, syncing: true }));
-
-    try {
-      const result = await runPhotoSyncCycle(owner);
-      setPhotoSync({ syncing: false, lastResult: result });
-    } catch {
-      setPhotoSync((prev) => ({ ...prev, syncing: false }));
-    } finally {
-      photoSyncRunning.current = false;
-    }
-  }, [owner]);
+  const syncPhotos = useCallback(
+    () =>
+      runPhotoSync(async () => {
+        setPhotoSync((prev) => ({ ...prev, syncing: true }));
+        try {
+          const result = await runPhotoSyncCycle(owner);
+          setPhotoSync({ syncing: false, lastResult: result });
+        } catch {
+          setPhotoSync((prev) => ({ ...prev, syncing: false }));
+        }
+      }),
+    [owner, runPhotoSync],
+  );
 
   const router = useRouter();
 
