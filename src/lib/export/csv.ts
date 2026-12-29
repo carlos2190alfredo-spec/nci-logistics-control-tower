@@ -8,7 +8,9 @@
  *
  * Mitigacion de inyeccion de formulas (CSV injection): valores que empiezan
  * con = + - @ se prefijan con una comilla simple, evitando que Excel/Sheets
- * ejecute el contenido como formula.
+ * ejecute el contenido como formula. Tambien se prefija el que siga a `;`,
+ * tabulacion o salto de linea: con el Excel en espanol (separador `;`) ahi
+ * empieza otra celda, aunque el campo vaya entre comillas.
  */
 
 import { eventDay, toTenantLocalInput } from "@/lib/datetime";
@@ -22,12 +24,14 @@ function formatInstant(value: Date) {
 
 const UTF8_BOM = "﻿";
 const FORMULA_TRIGGERS = ["=", "+", "-", "@", "\t", "\r"];
+const TRIGGER_AFTER_SEPARATOR = /([;\t\r\n][" ]*)(?=[=+\-@])/g;
 
 function sanitizeCell(value: unknown): string {
   if (value === null || value === undefined) return "";
   let str = value instanceof Date ? formatInstant(value) : String(value);
 
   // Neutraliza inyeccion de formulas.
+  str = str.replace(TRIGGER_AFTER_SEPARATOR, "$1'");
   if (str.length > 0 && FORMULA_TRIGGERS.includes(str[0])) {
     str = `'${str}`;
   }
