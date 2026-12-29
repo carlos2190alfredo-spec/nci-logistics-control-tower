@@ -122,7 +122,9 @@ afterAll(async () => {
 describe("cambio en ruta", () => {
   it("cambia el conductor sin mover el estado; el anterior deja de ver el viaje; queda motivo interno y auditoría", async () => {
     const trip = await tripInRoute();
+    await db.tripAssignment.updateMany({ where: { tripId: trip.id, active: true }, data: { notes: "Llamar antes de llegar" } });
     expect(await change(trip.id)).toMatchObject({ status: "success" });
+    expect(await db.tripAssignment.findFirstOrThrow({ where: { tripId: trip.id, active: true } })).toMatchObject({ notes: "Llamar antes de llegar" });
 
     expect(await db.trip.findUniqueOrThrow({ where: { id: trip.id } })).toMatchObject({ status: "IN_TRANSIT", driverId: who.beto.driverId, vehicleId: vehicle.v1 });
     expect(await db.trip.count({ where: { tenantId: tenant.id, id: trip.id, driverId: who.ana.driverId } })).toBe(0);

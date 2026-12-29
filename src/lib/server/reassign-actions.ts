@@ -102,6 +102,8 @@ export async function reassignInRouteAction(
 
     // El historial de asignaciones dice quién llevaba el viaje y hasta cuándo (lo usan las fotos tardías). Un viaje sin
     // fila previa (datos antiguos) la recibe ahora, fechada en su creación.
+    // Las notas de asignación son del viaje, no del conductor que sale: pasan a la asignación nueva.
+    const previous = await tx.tripAssignment.findFirst({ where: { tenantId: tenant.id, tripId: trip.id, active: true }, select: { notes: true } });
     const active = await tx.tripAssignment.updateMany({ where: { tenantId: tenant.id, tripId: trip.id, active: true }, data: { active: false } });
     if (active.count === 0 && trip.driverId && trip.vehicleId) {
       await tx.tripAssignment.create({
@@ -114,7 +116,7 @@ export async function reassignInRouteAction(
     await tx.tripAssignment.create({
       data: {
         tenantId: tenant.id, tripId: trip.id, vehicleId: vehicle.id, equipmentId: equipment?.id ?? null, driverId: driver.id,
-        assignedById: user.id, scheduledAt: trip.scheduledAt, createdAt: now,
+        assignedById: user.id, scheduledAt: trip.scheduledAt, createdAt: now, notes: previous?.notes ?? null,
       },
     });
     await tx.trip.update({ where: { id: trip.id }, data: { vehicleId: vehicle.id, equipmentId: equipment?.id ?? null, driverId: driver.id } });

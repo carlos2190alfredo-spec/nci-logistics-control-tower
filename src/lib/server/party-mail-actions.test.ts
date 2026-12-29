@@ -11,7 +11,7 @@ const { tx, db, mailDriver, mailCustomer, conflict } = vi.hoisted(() => ({
   tx: {
     $queryRaw: vi.fn(),
     trip: { update: vi.fn() },
-    tripAssignment: { updateMany: vi.fn(async () => ({ count: 1 })), create: vi.fn() },
+    tripAssignment: { findFirst: vi.fn(async () => null), updateMany: vi.fn(async () => ({ count: 1 })), create: vi.fn() },
     tripEvent: { create: vi.fn() },
   },
   db: {
