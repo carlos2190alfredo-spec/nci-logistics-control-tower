@@ -40,7 +40,8 @@ export function decryptSecret(encrypted: string, ivB64: string, authTagB64: stri
   const key = getEncryptionKey();
   const iv = Buffer.from(ivB64, "base64");
   const authTag = Buffer.from(authTagB64, "base64");
-  const decipher = createDecipheriv(ALGORITHM, key, iv);
+  // Sin longitud fija, GCM admite una etiqueta recortada y comprueba solo esos bytes.
+  const decipher = createDecipheriv(ALGORITHM, key, iv, { authTagLength: 16 });
   decipher.setAuthTag(authTag);
   let decrypted = decipher.update(encrypted, "base64", "utf8");
   decrypted += decipher.final("utf8");

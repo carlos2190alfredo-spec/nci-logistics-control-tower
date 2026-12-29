@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { TOTP } from "otpauth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TenantRole } from "../../src/generated/prisma";
+import { isValidElement, type ReactNode } from "react";
+import type { Prisma, TenantRole } from "../../src/generated/prisma";
 import { connectTestDb } from "./helpers/db";
 import { actAs, createMember, currentSession, type Member } from "./helpers/session";
 import { createTestTenant, createTestUser, destroyTestTenant, destroyTestUsers, sweepStaleTestTenants, type TestTenant } from "./helpers/tenants";
@@ -24,6 +25,16 @@ vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NOT_FOUND"); },
 }));
 
+const deferred = vi.hoisted(() => [] as (() => unknown)[]);
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => unknown) => void deferred.push(task),
+}));
+/** Ejecuta lo que la acción dejó para después de responder. */
+const flush = async () => {
+  for (const task of deferred.splice(0)) await task();
+};
+
 const outbox = vi.hoisted(() => ({ sent: [] as { to: string; subject: string; text: string }[] }));
 vi.mock("@/lib/server/mail", async (original) => ({
   ...(await original<typeof import("@/lib/server/mail")>()),
@@ -31,14 +42,22 @@ vi.mock("@/lib/server/mail", async (original) => ({
   trySendMail: vi.fn(async (message: { to: string; subject: string; text: string }) => { outbox.sent.push(message); return { ok: true }; }),
 }));
 
-import { cancelEmailChangeAction, confirmEmailChangeAction, requestEmailChangeAction } from "@/lib/server/account-actions";
+import TenantActivityPage from "@/app/t/[tenantSlug]/admin/activity/page";
+import { cancelEmailChangeAction, changeNameAction, confirmEmailChangeAction, requestEmailChangeAction } from "@/lib/server/account-actions";
 import { idleActionResult } from "@/lib/server/action-result";
+import { resetUnclaimedAccount } from "@/lib/server/account-claim";
+import { requireCustomerMembership, requireTenantAccess, requireTenantPermission, signIn } from "@/lib/server/auth";
 import { hashPassword, hashToken } from "@/lib/server/crypto";
 import { resolveHomePath } from "@/lib/server/home-path";
+import { createInvitation } from "@/lib/server/invitation-actions";
 import { confirmPhoneReplacementAction, startPhoneReplacementAction } from "@/lib/server/mfa-actions";
 import { decryptSecret, hashRecoveryCode } from "@/lib/server/mfa-crypto";
+import { sendMail, trySendMail } from "@/lib/server/mail";
 import { resetMfaByPlatformAction, resetTeamMemberMfaAction } from "@/lib/server/mfa-reset-actions";
 import { changeOwnerEmailAction, resendOwnerAccessAction } from "@/lib/server/owner-access-actions";
+import { listOwnerAccountActivity } from "@/lib/server/owner-access-review";
+import { requestPasswordReset } from "@/lib/server/password-reset";
+import { lockTenantForCreate } from "@/lib/server/trip-creation";
 
 const db = connectTestDb();
 const correct = randomBytes(18).toString("base64url");
@@ -82,6 +101,29 @@ const openSessions = (userId: string) => db.session.count({ where: { userId, rev
 const userById = (id: string) => db.user.findUniqueOrThrow({ where: { id } });
 const audits = (action: string, entityId: string) => db.auditLog.findMany({ where: { action, entityId } });
 
+/**
+ * Deja un cambio escrito pero sin confirmar, arranca `meanwhile` y después confirma: reproduce sin azar lo que pasa
+ * cuando dos peticiones se cruzan.
+ */
+async function whileUncommitted<T>(change: (tx: Prisma.TransactionClient) => Promise<unknown>, meanwhile: () => Promise<T>): Promise<T> {
+  let commit!: () => void;
+  let written!: () => void;
+  const ready = new Promise<void>((resolve) => (written = resolve));
+  const gate = new Promise<void>((resolve) => (commit = resolve));
+  const held = db.$transaction(async (tx) => {
+    await change(tx);
+    written();
+    await gate;
+  }, { timeout: 20_000 });
+  await ready;
+  const running = meanwhile();
+  running.catch(() => undefined);
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  commit();
+  await held;
+  return running;
+}
+
 beforeAll(async () => {
   await sweepStaleTestTenants(db);
   correctHash = await hashPassword(correct);
@@ -91,6 +133,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   outbox.sent.length = 0;
+  deferred.length = 0;
   currentSession.token = "";
   await db.rateLimitBucket.deleteMany({ where: { OR: [{ scope: { startsWith: "auth." } }, { scope: "tenant.onboarding_mail" }] } });
 });
@@ -132,7 +175,8 @@ describe("reiniciar la verificación en dos pasos desde la empresa", () => {
     await db.user.update({ where: { id: staff.userId }, data: { platformRole: "PLATFORM_SUPPORT" } });
 
     for (const [target, code] of [[shared, "SHARED_ACCOUNT"], [staff, "PLATFORM_ACCOUNT"]] as const) {
-      expect(await reset(admin, target.membershipId)).toMatchObject({ status: "error" });
+      // El mismo aviso en los dos casos: la empresa no sabe cuál es.
+      expect(await reset(admin, target.membershipId)).toEqual({ status: "error", message: "Pida el reinicio al soporte de NCI." });
       expect(await hasMfa(target.userId)).toBe(true);
       expect(await openSessions(target.userId)).toBe(1);
       expect(await audits("mfa.reset_denied", target.userId)).toEqual([expect.objectContaining({ tenantId: companyA.id, after: { code } })]);
@@ -263,10 +307,149 @@ describe("corregir el correo del propietario", () => {
   });
 });
 
-describe("cambiar el propio correo", () => {
-  const request = (actor: Member, email: string) => {
+describe("lo que hizo quien tuvo la cuenta de propietario", () => {
+  const change = (actor: Member, membershipId: string, email: string) => {
     actAs(actor);
-    return requestEmailChangeAction(idleActionResult, form({ email }));
+    return changeOwnerEmailAction(idleActionResult, form({ tenantId: companyA.id, membershipId, email }));
+  };
+  const freshEmail = () => `corregido-${randomBytes(4).toString("hex")}@zz-db.local`;
+  const invite = (invitedById: string, label: string, usedAt: Date | null = null) =>
+    db.userInvitation.create({
+      data: {
+        tenantId: companyA.id,
+        email: `${label}-${randomBytes(4).toString("hex")}@zz-db.local`,
+        role: "TENANT_ADMIN",
+        tokenHash: hashToken(randomBytes(24).toString("base64url")),
+        expiresAt: new Date(Date.now() + 3_600_000),
+        invitedById,
+        usedAt,
+      },
+    });
+
+  it("se le muestra al soporte, sus invitaciones sin usar se anulan y después se puede reenviar el acceso", async () => {
+    const boss = await platformPerson("PLATFORM_SUPER_ADMIN");
+    const owner = await person(companyA, "TENANT_OWNER");
+    const colleague = await person(companyA, "TENANT_ADMIN");
+    await db.user.update({ where: { id: owner.userId }, data: { lastLoginAt: new Date() } });
+    const pending = await invite(owner.userId, "pendiente");
+    const used = await invite(owner.userId, "usada", new Date());
+    const legitimate = await invite(colleague.userId, "de-otra-persona");
+    await db.auditLog.create({
+      data: { tenantId: companyA.id, actorId: owner.userId, action: "user.create", entity: "User", after: { email: "creado@zz-db.local", role: "DISPATCHER" } },
+    });
+    // Lo que hiciera en otra empresa no sale en la revisión de esta.
+    await db.auditLog.create({
+      data: { tenantId: companyB.id, actorId: owner.userId, action: "user.create", entity: "User", after: { email: "ajeno@zz-db.local" } },
+    });
+
+    const review = JSON.stringify(await listOwnerAccountActivity(companyA.id, owner.userId));
+    expect(review).toContain("creado@zz-db.local");
+    expect(review).toContain(used.email);
+    expect(review).not.toContain("ajeno@zz-db.local");
+    expect(review).not.toContain(legitimate.email);
+
+    expect(await change(boss, owner.membershipId, freshEmail())).toMatchObject({ status: "success", message: expect.stringContaining("anuladas: 1") });
+    const left = await db.userInvitation.findMany({ where: { id: { in: [pending.id, used.id, legitimate.id] } }, select: { id: true } });
+    expect(left.map((row) => row.id).sort()).toEqual([used.id, legitimate.id].sort());
+    expect(await audits("invitation.revoke", pending.id)).toEqual([
+      expect.objectContaining({ tenantId: companyA.id, actorId: boss.userId, after: expect.objectContaining({ reason: "owner_email_change" }) }),
+    ]);
+    expect((await userById(owner.userId)).lastLoginAt).toBeNull();
+    actAs(boss);
+    expect(await resendOwnerAccessAction(idleActionResult, form({ tenantId: companyA.id, membershipId: owner.membershipId }))).toMatchObject({ status: "success" });
+  });
+
+  it("una invitación que se está enviando mientras se corrige el correo no llega a guardarse", async () => {
+    const company = await createTestTenant(db);
+    const owner = await person(company, "TENANT_OWNER");
+    const invited = `tarde-${randomBytes(4).toString("hex")}@zz-db.local`;
+    actAs(owner);
+    await expect(
+      whileUncommitted(
+        async (tx) => {
+          await lockTenantForCreate(tx, company.id);
+          await resetUnclaimedAccount(tx, owner.userId, "!");
+          await tx.user.update({ where: { id: owner.userId }, data: { email: freshEmail() } });
+        },
+        () => createInvitation(company.slug, invited, "TENANT_ADMIN"),
+      ),
+    ).rejects.toThrow("REDIRECT:/login");
+    expect(await db.userInvitation.count({ where: { tenantId: company.id } })).toBe(0);
+    await destroyTestTenant(db, company.id);
+  });
+
+  it("un enlace de contraseña pedido al correo anterior durante la corrección no queda vivo", async () => {
+    const owner = await person(companyA, "TENANT_OWNER");
+    const delivery = await whileUncommitted(
+      async (tx) => {
+        await resetUnclaimedAccount(tx, owner.userId, "!");
+        await tx.user.update({ where: { id: owner.userId }, data: { email: freshEmail() } });
+      },
+      () => requestPasswordReset(owner.email, "203.0.113.7"),
+    );
+    expect(delivery).toBeNull();
+    expect(await db.passwordResetToken.count({ where: { userId: owner.userId, usedAt: null, revokedAt: null } })).toBe(0);
+  });
+});
+
+describe("entrar mientras cambia la contraseña", () => {
+  it("con la contraseña anterior no nace ninguna sesión que sobreviva", async () => {
+    const actor = await person(companyA, "DISPATCHER", { mfa: false });
+    await db.session.deleteMany({ where: { userId: actor.userId } });
+    const result = await whileUncommitted(
+      async (tx) => {
+        await tx.user.update({ where: { id: actor.userId }, data: { passwordHash: "!" } });
+        await tx.session.updateMany({ where: { userId: actor.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      },
+      () => signIn(actor.email, correct),
+    );
+    expect(result).toEqual({ ok: false, message: "Credenciales inválidas." });
+    expect(await openSessions(actor.userId)).toBe(0);
+  });
+
+  it("sin cruce, la contraseña correcta entra", async () => {
+    const actor = await person(companyA, "DISPATCHER", { mfa: false });
+    expect(await signIn(actor.email, correct)).toEqual({ ok: true, mfaRequired: false });
+  });
+});
+
+describe("cambiar el propio nombre", () => {
+  const rename = (actor: Member, name: string) => {
+    actAs(actor);
+    return changeNameAction(idleActionResult, form({ name }));
+  };
+  /** Todos los textos que pinta una página, sin montarla. */
+  const texts = (node: ReactNode): string => {
+    if (Array.isArray(node)) return node.map(texts).join(" ");
+    if (typeof node === "string" || typeof node === "number") return String(node);
+    return isValidElement<{ children?: ReactNode }>(node) ? texts(node.props.children) : "";
+  };
+
+  it("queda en la auditoría de cada empresa, con un tope diario, y la actividad muestra el correo del autor", async () => {
+    const actor = await person(companyA, "DISPATCHER");
+    const admin = await person(companyA, "TENANT_ADMIN");
+    await db.tenantMembership.create({ data: { tenantId: companyB.id, userId: actor.userId, role: "DISPATCHER" } });
+
+    expect(await rename(actor, "Nombre Uno")).toMatchObject({ status: "success" });
+    expect((await audits("user.name_changed", actor.userId)).map((row) => row.tenantId).sort()).toEqual([companyA.id, companyB.id].sort());
+    expect(await rename(actor, "Nombre Dos")).toMatchObject({ status: "success" });
+    expect(await rename(actor, "Nombre Tres")).toMatchObject({ status: "success" });
+    expect(await rename(actor, "Nombre Cuatro")).toMatchObject({ status: "error" });
+    expect((await userById(actor.userId)).name).toBe("Nombre Tres");
+
+    actAs(admin);
+    const page = texts(await TenantActivityPage({ params: Promise.resolve({ tenantSlug: companyA.slug }) }));
+    expect(page).toContain("Nombre Tres");
+    expect(page).toContain(actor.email);
+  });
+});
+
+describe("cambiar el propio correo", () => {
+  const request = async (actor: Member, email: string) => {
+    actAs(actor);
+    const result = await requestEmailChangeAction(idleActionResult, form({ email }));
+    await flush();
+    return result;
   };
   const confirm = (actor: Member, link: string) => {
     actAs(actor);
@@ -336,6 +519,24 @@ describe("cambiar el propio correo", () => {
     expect(outbox.sent.map((mail) => mail.to)).toEqual([actor.email]);
     expect(sentLink()).toBe("");
   });
+
+  it("responde antes de enviar nada, y un correo que falla no cambia la respuesta ni lo pendiente", async () => {
+    const actor = await person(companyA, "DISPATCHER");
+    const other = await person(companyB, "DISPATCHER");
+    const answers = [];
+    for (const email of [freshEmail(), other.email]) {
+      actAs(actor);
+      answers.push(await requestEmailChangeAction(idleActionResult, form({ email })));
+      // La respuesta ya está y todavía no salió ningún correo: el tiempo no depende de la dirección.
+      expect(outbox.sent).toEqual([]);
+      vi.mocked(trySendMail).mockResolvedValueOnce({ ok: false, code: "EFALLA", message: "sin servidor" });
+      await flush();
+      expect((await userById(actor.userId)).pendingEmail).toBe(email);
+      outbox.sent.length = 0;
+    }
+    expect(answers[1]).toEqual(answers[0]);
+    expect(sendMail).not.toHaveBeenCalledWith(expect.objectContaining({ subject: "Confirme su correo nuevo" }));
+  });
 });
 
 describe("registrar un teléfono nuevo", () => {
@@ -360,6 +561,7 @@ describe("registrar un teléfono nuevo", () => {
     const actor = await person(companyA, "DISPATCHER");
     const intruder = await person(companyB, "DISPATCHER");
     for (const who of [actor, intruder]) await db.mfaRecoveryCode.create({ data: { userId: who.userId, codeHash: hashRecoveryCode("uno") } });
+    await db.tenantMembership.create({ data: { tenantId: companyB.id, userId: actor.userId, role: "DISPATCHER" } });
     await db.session.create({ data: { userId: actor.userId, tokenHash: hashToken(wrong), expiresAt: new Date(Date.now() + 3_600_000) } });
 
     const mine = await start(actor, { password: correct, recoveryCode: "uno" });
@@ -374,13 +576,34 @@ describe("registrar un teléfono nuevo", () => {
     const stored = await db.userMfaSecret.findUniqueOrThrow({ where: { userId: actor.userId } });
     expect(decryptSecret(stored.encryptedSecret, stored.iv, stored.authTag)).toBe(mine.secret);
     expect(await openSessions(actor.userId)).toBe(1);
-    expect(await audits("mfa.phone_replaced", actor.userId)).toHaveLength(1);
+    // Una constancia en cada empresa de la persona.
+    expect((await audits("mfa.phone_replaced", actor.userId)).map((row) => row.tenantId).sort()).toEqual([companyA.id, companyB.id].sort());
     // El mismo comprobante no se vuelve a usar.
     expect(await confirm(actor, { ticket: mine.ticket!, code: totpNow(mine.secret!) })).toHaveProperty("error");
   });
 });
 
 describe("empresa suspendida", () => {
+  it("solo quien es de ella va a /inicio; a otros les responde igual que una que no existe", async () => {
+    const suspended = await createTestTenant(db);
+    const member = await person(suspended, "DISPATCHER", { mfa: false });
+    const outsider = await person(companyA, "DISPATCHER", { mfa: false });
+    await db.tenant.update({ where: { id: suspended.id }, data: { status: "SUSPENDED" } });
+    const guards = (slug: string) => [
+      () => requireTenantAccess(slug),
+      () => requireCustomerMembership(slug),
+      () => requireTenantPermission(slug, "tenant.activity.view"),
+    ];
+
+    actAs(member);
+    for (const guard of guards(suspended.slug)) await expect(guard()).rejects.toThrow("REDIRECT:/inicio");
+    actAs(outsider);
+    for (const slug of [suspended.slug, companyB.slug, "zz-db-no-existe"]) {
+      for (const guard of guards(slug)) await expect(guard()).rejects.toThrow("REDIRECT:/login");
+    }
+    await destroyTestTenant(db, suspended.id);
+  });
+
   it("quien tiene otra empresa activa cae en la activa; si no tiene ninguna, en el aviso", async () => {
     const suspended = await createTestTenant(db);
     const member = await person(suspended, "DISPATCHER", { mfa: false });

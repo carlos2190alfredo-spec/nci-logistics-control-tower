@@ -16,7 +16,7 @@ vi.mock("@/lib/server/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/server/recent-identity", () => ({ requireRecentIdentity: mocks.requireRecentIdentity }));
 vi.mock("@/lib/server/auth", () => ({ requirePlatformRole: mocks.requirePlatformRole }));
 
-import { changeSubscriptionStatusAction } from "@/lib/server/tenant-actions";
+import { changeSubscriptionStatusAction, changeTenantPlanAction, changeTenantStatusAction } from "@/lib/server/tenant-actions";
 
 const idle = { status: "idle" } as const;
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -52,5 +52,20 @@ describe("estado de la suscripción", () => {
     requireRecentIdentity.mockResolvedValue({ status: "error", message: "confirme que es usted" });
     await expect(change("ACTIVE")).resolves.toMatchObject({ status: "error" });
     expect(db.tenant.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("suspender, archivar, reactivar y cambiar el plan", () => {
+  it.each([
+    ["suspender", () => changeTenantStatusAction(idle, form({ tenantId: ID, action: "suspend" }))],
+    ["archivar", () => changeTenantStatusAction(idle, form({ tenantId: ID, action: "archive" }))],
+    ["reactivar", () => changeTenantStatusAction(idle, form({ tenantId: ID, action: "reactivate" }))],
+    ["cambiar el plan", () => changeTenantPlanAction(idle, form({ tenantId: ID, planCode: "STARTER" }))],
+  ])("%s pide confirmar la identidad antes de leer o escribir", async (_name, run) => {
+    requireRecentIdentity.mockResolvedValue({ status: "error", message: "confirme que es usted", reauth: { mfa: true, passkey: false } });
+    await expect(run()).resolves.toMatchObject({ status: "error", reauth: { mfa: true, passkey: false } });
+    expect(db.tenant.findUnique).not.toHaveBeenCalled();
+    expect(db.tenant.update).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
   });
 });

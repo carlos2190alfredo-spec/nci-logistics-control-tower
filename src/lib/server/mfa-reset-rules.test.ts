@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TenantRole } from "@/generated/prisma";
-import { evaluateCompanyMfaReset, type MfaResetTarget } from "@/lib/server/mfa-reset-rules";
+import { evaluateCompanyMfaReset, MFA_RESET_MESSAGES, type MfaResetTarget } from "@/lib/server/mfa-reset-rules";
 
 const actor: { userId: string; role: TenantRole } = { userId: "admin", role: "TENANT_ADMIN" };
 const member = (over: Partial<MfaResetTarget> = {}): MfaResetTarget => ({
@@ -37,5 +37,25 @@ describe("reiniciar la verificación en dos pasos desde una empresa", () => {
     const owner = member({ teamMemberships: [{ tenantId: "acme", role: "TENANT_OWNER" }] });
     expect(evaluate(owner)).toBe("OWNER_PROTECTED");
     expect(evaluate(owner, { userId: "dueno", role: "TENANT_OWNER" })).toBeNull();
+  });
+});
+
+describe("el aviso no revela por qué se niega", () => {
+  it("una sola frase para la cuenta de la plataforma y la compartida", () => {
+    expect(MFA_RESET_MESSAGES.PLATFORM_ACCOUNT).toBe("Pida el reinicio al soporte de NCI.");
+    expect(MFA_RESET_MESSAGES.SHARED_ACCOUNT).toBe(MFA_RESET_MESSAGES.PLATFORM_ACCOUNT);
+  });
+
+  it("sobre un propietario, el administrador recibe lo mismo esté o no en otra empresa o en la plataforma", () => {
+    const owner: MfaResetTarget["teamMemberships"] = [{ tenantId: "acme", role: "TENANT_OWNER" }];
+    for (const target of [
+      member({ teamMemberships: owner }),
+      member({ teamMemberships: [...owner, { tenantId: "otra", role: "DRIVER" }] }),
+      member({ teamMemberships: owner, platformRole: "PLATFORM_SUPPORT" }),
+    ]) {
+      expect(evaluate(target)).toBe("OWNER_PROTECTED");
+    }
+    // Ser propietario de OTRA empresa no se delata: es una cuenta compartida más.
+    expect(evaluate(member({ teamMemberships: [{ tenantId: "acme", role: "DISPATCHER" }, { tenantId: "otra", role: "TENANT_OWNER" }] }))).toBe("SHARED_ACCOUNT");
   });
 });

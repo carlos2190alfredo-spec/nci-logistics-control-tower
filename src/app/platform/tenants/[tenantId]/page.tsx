@@ -41,6 +41,7 @@ import { getDb } from "@/lib/server/db";
 import { OPTIONAL_MODULES, resolveEnabledModules } from "@/lib/modules";
 import { resetMfaByPlatformAction } from "@/lib/server/mfa-reset-actions";
 import { changeOwnerEmailAction, resendOwnerAccessAction } from "@/lib/server/owner-access-actions";
+import { listOwnerAccountActivity } from "@/lib/server/owner-access-review";
 import { PLAN_FEATURE_LABEL, PLAN_FEATURES, resolvePlanAccess } from "@/lib/server/plan-features";
 import { getPlatformNavGroups, platformRoleLabel } from "@/lib/ui/platform-nav";
 import { auditActionLabel, auditEntityLabel } from "@/lib/ui/audit-labels";
@@ -118,12 +119,16 @@ export default async function TenantDetailPage({
     getTenantSupportHistory(tenantId, 8),
     db.tenantMembership.findMany({
       where: { tenantId, role: "TENANT_OWNER", active: true },
-      select: { id: true, user: { select: { name: true, email: true, lastLoginAt: true } } },
+      select: { id: true, user: { select: { id: true, name: true, email: true, lastLoginAt: true } } },
       orderBy: { createdAt: "asc" },
     }),
   ]);
 
   const isSuperAdmin = user.platformRole === "PLATFORM_SUPER_ADMIN";
+  // Lo creado desde cada cuenta de propietario, para revisarlo antes de corregir su correo.
+  const ownerActivity = new Map(
+    isSuperAdmin ? await Promise.all(owners.map(async (owner) => [owner.id, await listOwnerAccountActivity(tenantId, owner.user.id)] as const)) : [],
+  );
   const access = resolvePlanAccess(tenant);
   const enabledModules = new Set(resolveEnabledModules(tenant.features));
 
@@ -392,9 +397,24 @@ export default async function TenantDetailPage({
                         <ConfirmSubmit
                           confirmLabel="Sí, cambiar el correo"
                           label="Corregir correo"
-                          message="La contraseña, la verificación en dos pasos y las sesiones de esta cuenta quedan anuladas, y se envía el acceso a la dirección nueva."
+                          message="La contraseña, la verificación en dos pasos, las sesiones y las invitaciones sin usar de esta cuenta quedan anuladas, y se envía el acceso a la dirección nueva."
                           size="sm"
                         >
+                          {ownerActivity.get(owner.id)?.length ? (
+                            <div className="grid gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs" data-testid="owner-activity">
+                              <p className="font-semibold text-warning-foreground">
+                                Desde esta cuenta se creó lo siguiente. Cambiar el correo no lo borra: revíselo.
+                              </p>
+                              <ul className="grid max-h-48 gap-1 overflow-y-auto">
+                                {ownerActivity.get(owner.id)!.map((item) => (
+                                  <li className="break-words text-foreground" key={item.id}>
+                                    <span className="font-semibold">{item.label}</span>
+                                    {item.detail ? `: ${item.detail}` : ""} <span className="text-muted-foreground">· {formatDate(item.at)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
                           <Field autoComplete="off" label="Correo nuevo" name="email" required type="email" />
                         </ConfirmSubmit>
                       </ActionForm>

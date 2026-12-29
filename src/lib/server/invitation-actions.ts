@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { appUrl } from "@/lib/server/app-url";
 import { getDb } from "@/lib/server/db";
@@ -17,7 +18,7 @@ import { canGrantRole } from "@/lib/server/membership-rules";
 import { INVITATION_TTL_HOURS, isInvitableRole } from "@/lib/server/invitation-rules";
 import { consumeOnboardingMailQuota } from "@/lib/server/welcome-mail";
 import { tenantRoleLabel } from "@/lib/ui/status";
-import type { TenantRole } from "@/generated/prisma";
+import type { Prisma, TenantRole } from "@/generated/prisma";
 
 
 const NOT_FOUND_MESSAGE = "Invitación no encontrada, vencida o ya utilizada.";
@@ -71,6 +72,14 @@ export type InvitationErrorCode =
   | "REAUTH_REQUIRED"
   | "PLAN_LIMIT"
   | "NOT_FOUND";
+
+/**
+ * Va dentro de la transacción, después de `assertSeat` (que bloquea la empresa). Si mientras tanto el soporte corrigió
+ * el correo de quien invita porque otra persona tenía esa cuenta, la invitación no se guarda.
+ */
+async function stopIfAccountChanged(tx: Prisma.TransactionClient, user: { id: string; email: string }) {
+  if (!(await tx.user.findFirst({ where: { id: user.id, email: user.email }, select: { id: true } }))) redirect("/login");
+}
 
 export async function createInvitation(
   tenantSlug: string,
@@ -139,6 +148,7 @@ export async function createInvitation(
   // La invitación y su constancia se confirman juntas, ANTES del correo.
   const save = () => db.$transaction(async (tx) => {
     await assertSeat(tx);
+    await stopIfAccountChanged(tx, user);
     await tx.userInvitation.upsert({
       where: { tenantId_email: { tenantId: tenant.id, email: normalizedEmail } },
       update: { tokenHash, expiresAt, role, usedAt: null, invitedById: user.id },
@@ -295,6 +305,7 @@ export async function resendInvitation(
   try {
     replaced = await db.$transaction(async (tx) => {
       await assertSeat(tx);
+      await stopIfAccountChanged(tx, user);
       // Condicionado al enlace que se leyó: dos reenvíos a la vez, o una aceptación en medio, no se pisan.
       const { count } = await tx.userInvitation.updateMany({
         where: { id: invitation.id, tenantId: tenant.id, usedAt: null, tokenHash: invitation.tokenHash },

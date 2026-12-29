@@ -21,6 +21,7 @@ import { isUniqueViolation } from "@/lib/server/db-errors";
 import { requiredEmail } from "@/lib/server/form-schemas";
 import { trySendMail } from "@/lib/server/mail";
 import { generateUnusablePassword } from "@/lib/server/password-reset";
+import { lockTenantForCreate } from "@/lib/server/trip-creation";
 import { requireRecentIdentity } from "@/lib/server/recent-identity";
 import { consumeOnboardingMailQuota, sendOwnerWelcomeMail } from "@/lib/server/welcome-mail";
 
@@ -80,14 +81,45 @@ export async function changeOwnerEmailAction(_previous: ActionResult, formData: 
   if (!(await consumeOnboardingMailQuota(tenant.id))) return actionError(QUOTA);
 
   const unusableHash = await hashPassword(generateUnusablePassword());
+  let revokedInvitations = 0;
   try {
     await db.$transaction(async (tx) => {
+      // El mismo bloqueo que toma quien invita: una invitación que se esté guardando ahora entra antes (y se anula
+      // aquí abajo) o espera a que esto termine (y entonces ya no puede guardarse).
+      await lockTenantForCreate(tx, tenant.id);
       // El enlace del alta pudo llegar a un desconocido: quien tuviera contraseña, sesiones o segundo factor los pierde.
       await resetUnclaimedAccount(tx, target.id, unusableHash);
       await tx.user.update({
         where: { id: target.id },
-        data: { email, emailVerified: false, emailVerifyToken: null, emailVerifyTokenExpiresAt: null, ...NO_PENDING_EMAIL },
+        data: {
+          email,
+          emailVerified: false,
+          emailVerifyToken: null,
+          emailVerifyTokenExpiresAt: null,
+          // La persona correcta nunca ha entrado: así se le puede reenviar el acceso.
+          lastLoginAt: null,
+          ...NO_PENDING_EMAIL,
+        },
       });
+      // Quien tuvo la cuenta pudo invitar a otra dirección suya: lo que no se haya usado deja de servir.
+      const invitations = await tx.userInvitation.findMany({
+        where: { tenantId: tenant.id, invitedById: target.id, usedAt: null },
+        select: { id: true, email: true, role: true },
+      });
+      for (const invitation of invitations) {
+        const { count } = await tx.userInvitation.deleteMany({ where: { id: invitation.id, tenantId: tenant.id, usedAt: null } });
+        if (count !== 1) continue;
+        revokedInvitations += 1;
+        await audit({
+          tenantId: tenant.id,
+          actorId: user.id,
+          actorRole: user.platformRole,
+          action: "invitation.revoke",
+          entity: "UserInvitation",
+          entityId: invitation.id,
+          after: { email: invitation.email, role: invitation.role, reason: "owner_email_change" },
+        }, tx);
+      }
       // Los contactos que se llenaron solos con el correo equivocado también se corrigen.
       if (tenant.contactEmail?.toLowerCase() === target.email.toLowerCase()) {
         await tx.tenant.update({ where: { id: tenant.id }, data: { contactEmail: email } });
@@ -145,7 +177,8 @@ export async function changeOwnerEmailAction(_previous: ActionResult, formData: 
     });
     return actionError("El correo se cambió, pero no salió el mensaje de acceso. Use «Reenviar acceso».");
   }
-  return actionOk("Correo cambiado. Se envió a la dirección nueva el enlace para crear la contraseña.");
+  const revoked = revokedInvitations ? ` Invitaciones sin usar anuladas: ${revokedInvitations}.` : "";
+  return actionOk(`Correo cambiado. Se envió a la dirección nueva el enlace para crear la contraseña.${revoked}`);
 }
 
 export async function resendOwnerAccessAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {

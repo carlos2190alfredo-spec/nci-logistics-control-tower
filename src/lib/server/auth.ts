@@ -94,7 +94,14 @@ export async function signIn(email: string, password: string): Promise<{ ok: tru
     : new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
   const { userAgent, ipHash } = await collectRequestMetadata();
 
-  await db.$transaction(async (tx) => {
+  const signedIn = await db.$transaction(async (tx) => {
+    // La contraseña se comprobó fuera de aquí (argon2 es lento). Se bloquea la cuenta y se repite la condición: si
+    // entretanto cambiaron la contraseña o el correo, la sesión no nace. Va primero para no cruzarse con quien los
+    // cambia, que escribe la cuenta y después cierra las sesiones.
+    const current = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM users WHERE id = ${user.id}::uuid AND password_hash = ${user.passwordHash} AND email = ${user.email} AND active = true
+      FOR NO KEY UPDATE`;
+    if (current.length === 0) return false;
     if (previousToken) {
       await tx.session.updateMany({
         where: { tokenHash: hashToken(previousToken), revokedAt: null },
@@ -126,7 +133,9 @@ export async function signIn(email: string, password: string): Promise<{ ok: tru
       entityId: session.id,
       after: mfaActive ? { mfaRequired: true } : undefined,
     }, tx);
+    return true;
   });
+  if (!signedIn) return { ok: false, message: "Credenciales inválidas." };
 
   cookieStore.set(sessionCookieName, token, {
     httpOnly: true,
@@ -279,11 +288,28 @@ export async function resolveActiveTenant(tenantSlug: string) {
   return tenant;
 }
 
+/** La persona tiene un vínculo activo (equipo o portal) con la empresa de esa dirección, esté como esté la empresa. */
+async function isLinkedToTenant(userId: string, tenantSlug: string): Promise<boolean> {
+  const db = getDb();
+  const [team, portal] = await Promise.all([
+    db.tenantMembership.findFirst({ where: { userId, active: true, tenant: { slug: tenantSlug } }, select: { id: true } }),
+    db.customerMembership.findFirst({ where: { userId, active: true, customerAccount: { tenant: { slug: tenantSlug } } }, select: { id: true } }),
+  ]);
+  return team !== null || portal !== null;
+}
+
+/**
+ * Empresa suspendida o inexistente. Solo quien pertenece a ella va a `/inicio` (que lleva a otra activa o lo explica); a
+ * cualquier otro se le responde como al pedir una empresa ajena, para no revelar cuáles existen.
+ */
+async function unavailableTenantPath(userId: string, tenantSlug: string): Promise<"/inicio" | "/login"> {
+  return (await isLinkedToTenant(userId, tenantSlug)) ? "/inicio" : "/login";
+}
+
 export async function requireTenantMembership(tenantSlug: string) {
   const user = await requireAuthenticatedUser();
   const tenant = await resolveActiveTenant(tenantSlug);
-  // Empresa suspendida o inexistente: `/inicio` lleva a otra empresa activa o explica por qué no hay ninguna.
-  if (!tenant) redirect("/inicio");
+  if (!tenant) redirect(await unavailableTenantPath(user.id, tenantSlug));
 
   const membership = await getDb().tenantMembership.findFirst({
     where: { tenantId: tenant.id, userId: user.id, active: true },
@@ -304,8 +330,7 @@ export async function requireTenantMembership(tenantSlug: string) {
 export async function requireTenantAccess(tenantSlug: string) {
   const user = await requireAuthenticatedUser();
   const tenant = await resolveActiveTenant(tenantSlug);
-  // Empresa suspendida o inexistente: `/inicio` lleva a otra empresa activa o explica por qué no hay ninguna.
-  if (!tenant) redirect("/inicio");
+  if (!tenant) redirect(await unavailableTenantPath(user.id, tenantSlug));
 
   const db = getDb();
   const [tenantMembership, customerMembership] = await Promise.all([
@@ -380,7 +405,10 @@ export async function resolveTenantAccess(
 export async function requireTenantRole(tenantSlug: string, roles: TenantRole[]) {
   const user = await requireAuthenticatedUser();
   const access = await resolveTenantAccess(user.id, tenantSlug, roles);
-  if (!access.ok) redirect(tenantAccessRedirect(access.reason, tenantSlug, access.role));
+  if (!access.ok) {
+    if (access.reason === "TENANT_INACTIVE") redirect(await unavailableTenantPath(user.id, tenantSlug));
+    redirect(tenantAccessRedirect(access.reason, tenantSlug, access.role));
+  }
   return { user, tenant: access.tenant, membership: access.membership };
 }
 
@@ -396,8 +424,7 @@ export async function requireTenantPermission(tenantSlug: string, permission: Te
 export async function requireCustomerMembership(tenantSlug: string, roles?: CustomerRole[]) {
   const user = await requireAuthenticatedUser();
   const tenant = await resolveActiveTenant(tenantSlug);
-  // Empresa suspendida o inexistente: `/inicio` lleva a otra empresa activa o explica por qué no hay ninguna.
-  if (!tenant) redirect("/inicio");
+  if (!tenant) redirect(await unavailableTenantPath(user.id, tenantSlug));
 
   const membership = await getDb().customerMembership.findFirst({
     where: {
@@ -409,7 +436,8 @@ export async function requireCustomerMembership(tenantSlug: string, roles?: Cust
     include: { customerAccount: true },
   });
 
-  if (!membership) redirect(`/t/${tenantSlug}`);
+  // Quien es de la empresa vuelve a su inicio; a un extraño se le responde igual que si no existiera.
+  if (!membership) redirect((await isLinkedToTenant(user.id, tenantSlug)) ? `/t/${tenantSlug}` : "/login");
 
   return { user, tenant, membership, customerAccount: membership.customerAccount };
 }

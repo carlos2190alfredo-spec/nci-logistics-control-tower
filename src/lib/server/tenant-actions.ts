@@ -238,6 +238,9 @@ export async function updateTenantAction(
 
 export async function changeTenantStatusAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
+  // Deja sin acceso (o se lo devuelve) a toda una empresa: se confirma la identidad (ADR-078).
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
   const tenantId = toRecordId(formData.get("tenantId"));
   const action = String(formData.get("action") ?? "") as "suspend" | "reactivate" | "archive";
 
@@ -316,6 +319,8 @@ export async function changeSubscriptionStatusAction(_previous: ActionResult, fo
 
 export async function changeTenantPlanAction(_previous: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN"]);
+  const identity = await requireRecentIdentity();
+  if (identity) return identity;
   const tenantId = toRecordId(formData.get("tenantId"));
   const planCode = String(formData.get("planCode") ?? "") as TenantPlanCode;
 
