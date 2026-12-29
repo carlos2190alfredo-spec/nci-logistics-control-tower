@@ -35,6 +35,7 @@ import { tripStatusLabel } from "@/lib/ui/status";
 import { actionError, actionOk, StaleStateError, type ActionResult } from "@/lib/server/action-result";
 import { ASSIGNMENT_CONFLICT_WINDOW_MS } from "@/lib/domain/resource-conflict";
 import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
+import { driverAvailabilityNotice } from "@/lib/server/driver-availability";
 import { pendingSuggestion } from "@/lib/domain/driver-suggestion";
 import { linkPreviousDriverEvidence } from "@/lib/server/late-evidence";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
@@ -431,6 +432,8 @@ export async function assignTripAction(
   const scheduledAt = parsed.scheduledAt ? parseTenantLocal(parsed.scheduledAt) : trip.scheduledAt;
   if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) return actionError("La fecha programada no es válida.");
   const requested = { start: scheduledAt, durationSeconds: trip.expectedDuration };
+  // Vacaciones, incapacidad u horario avisan; no impiden asignar.
+  const availabilityNotice = await driverAvailabilityNotice(tenant.id, driver.id, scheduledAt);
 
   // Seccion critica: se bloquean (FOR UPDATE) el viaje y los tres recursos en
   // orden fijo (viaje -> vehiculo -> equipo -> conductor) para que dos
@@ -578,7 +581,7 @@ export async function assignTripAction(
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
   return actionOk(
-    `Viaje ${trip.reference} asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.${unverifiedNotice}`,
+    `Viaje ${trip.reference} asignado a ${driver.name} con ${vehicle.code}${equipment ? ` y ${equipment.code}` : ""}.${unverifiedNotice}${availabilityNotice}`,
   );
 }
 

@@ -1,4 +1,5 @@
-import { PANAMA_TZ, tenantLocalDate, tenantLocalTime, tenantLocalWeekday } from "@/lib/datetime";
+import { PANAMA_TZ } from "@/lib/datetime";
+import { AVAILABILITY_TYPE_LABELS, driverAvailability } from "@/lib/drivers/availability";
 import { resourceConflict } from "@/lib/domain/resource-conflict";
 import type { DayOfWeek, TripStatus } from "@/generated/prisma";
 
@@ -86,16 +87,6 @@ export interface RecommendationResult {
   generatedBy: "RULES_ENGINE";
 }
 
-const DAY_MAP: Record<number, DayOfWeek> = {
-  0: "SUNDAY",
-  1: "MONDAY",
-  2: "TUESDAY",
-  3: "WEDNESDAY",
-  4: "THURSDAY",
-  5: "FRIDAY",
-  6: "SATURDAY",
-};
-
 export function recommendDriverForTrip(input: RecommendationInput): RecommendationResult {
   const {
     tenantId,
@@ -122,17 +113,9 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
     };
   }
 
-  // Día, hora y fecha en la zona de la EMPRESA, no la del servidor: un horario "lunes 06:00-20:00" se compara con la
-  // hora de pared de Panamá aunque el proceso corra en UTC.
   const tz = input.timeZone ?? PANAMA_TZ;
-  const weekday = tenantLocalWeekday(plannedStartAt, tz);
-  const dayOfWeek = weekday === null ? undefined : DAY_MAP[weekday];
-  const timeLocal = tenantLocalTime(plannedStartAt, tz);
-  const dateStr = tenantLocalDate(plannedStartAt, tz);
   const durationSeconds = estimatedDurationSeconds || 3600;
   const now = input.now ?? new Date();
-  // Un turno nocturno empieza el día anterior: la madrugada del martes pertenece al horario del lunes.
-  const previousDay = weekday === null ? undefined : DAY_MAP[(weekday + 6) % 7];
 
   const statsMap = new Map(driverStats.map((s) => [s.driverId, s]));
 
@@ -148,52 +131,34 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
     }
     if (driver.blockReason) disqualificationReason = driver.blockReason;
 
-    const scheduleOf = (day: DayOfWeek | undefined) =>
-      workSchedules.find((ws) => ws.driverId === driver.id && ws.dayOfWeek === day && ws.isActive);
-    const overnight = scheduleOf(previousDay);
-    const fromYesterday =
-      overnight && overnight.endTimeLocal < overnight.startTimeLocal && timeLocal <= overnight.endTimeLocal
-        ? overnight
-        : undefined;
-    const schedule = fromYesterday ?? scheduleOf(dayOfWeek);
-
-    if (schedule) {
-      const onShift = fromYesterday
-        ? true
-        : schedule.endTimeLocal < schedule.startTimeLocal
-          ? timeLocal >= schedule.startTimeLocal
-          : isTimeInRange(timeLocal, schedule.startTimeLocal, schedule.endTimeLocal);
-      if (onShift) {
-        score += 30;
-        reasons.push("Dentro de horario laboral");
-      } else {
+    const availability = driverAvailability(
+      plannedStartAt,
+      workSchedules.filter((ws) => ws.driverId === driver.id),
+      availabilityExceptions.filter((e) => e.driverId === driver.id),
+      tz,
+    );
+    if (availability.schedule === "on") {
+      score += 30;
+      reasons.push("Dentro de horario laboral");
+    } else if (!availability.extraShift) {
+      // El turno extra anula la penalización del horario semanal.
+      if (availability.schedule === "off") {
         score -= 30;
         warnings.push("Fuera de horario laboral");
+      } else {
+        score -= 10;
+        warnings.push("Sin horario configurado para este día");
       }
-
-      if (schedule.breakStartLocal && schedule.breakEndLocal) {
-        if (isTimeInWindow(timeLocal, schedule.breakStartLocal, schedule.breakEndLocal)) {
-          score -= 10;
-          warnings.push("En horario de descanso");
-        }
-      }
-    } else {
+    }
+    if (availability.onBreak && !availability.extraShift) {
       score -= 10;
-      warnings.push("Sin horario configurado para este día");
+      warnings.push("En horario de descanso");
     }
 
-    // Todas las del día; las que traen horas solo cuentan dentro de ellas.
-    const exceptions = availabilityExceptions.filter(
-      (e) =>
-        e.driverId === driver.id &&
-        e.date.toISOString().slice(0, 10) === dateStr &&
-        (!e.startTimeLocal || !e.endTimeLocal || isTimeInWindow(timeLocal, e.startTimeLocal, e.endTimeLocal)),
-    );
-    const absence = exceptions.find((e) => e.type !== "EXTRA_SHIFT");
-    if (absence) {
-      disqualificationReason = `No disponible: ${exceptionTypeLabel(absence.type)}`;
+    if (availability.absence) {
+      disqualificationReason = `No disponible: ${AVAILABILITY_TYPE_LABELS[availability.absence] ?? availability.absence}`;
       score -= 40;
-    } else if (exceptions.length > 0) {
+    } else if (availability.extraShift) {
       score += 5;
       reasons.push("Turno extra registrado");
     }
@@ -298,24 +263,4 @@ export function recommendDriverForTrip(input: RecommendationInput): Recommendati
 function driverRisk(score: number, warningCount: number, isEligible: boolean): RiskLevel {
   if (!isEligible) return "HIGH";
   return warningCount > 2 || score < 30 ? "MEDIUM" : "LOW";
-}
-
-function isTimeInRange(time: string, start: string, end: string): boolean {
-  return time >= start && time <= end;
-}
-
-/** Ventana horaria que puede cruzar medianoche. */
-function isTimeInWindow(time: string, start: string, end: string): boolean {
-  return end < start ? time >= start || time <= end : isTimeInRange(time, start, end);
-}
-
-function exceptionTypeLabel(type: string): string {
-  const labels: Record<string, string> = {
-    DAY_OFF: "Día libre",
-    VACATION: "Vacaciones",
-    SICK_LEAVE: "Incapacidad",
-    EXTRA_SHIFT: "Turno extra",
-    CUSTOM_UNAVAILABLE: "No disponible",
-  };
-  return labels[type] ?? type;
 }

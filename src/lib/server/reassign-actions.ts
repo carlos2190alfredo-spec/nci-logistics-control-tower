@@ -12,6 +12,7 @@ import { audit } from "@/lib/server/audit";
 import { requireTenantPermission } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { checkDispatchGates, lockAndRecheckResources } from "@/lib/server/dispatch-gates";
+import { driverAvailabilityNotice } from "@/lib/server/driver-availability";
 import { requiredText } from "@/lib/server/form-schemas";
 import { mailDriverAboutTrip } from "@/lib/server/party-mail";
 import { findResourceConflict } from "@/lib/server/resource-conflicts";
@@ -69,6 +70,9 @@ export async function reassignInRouteAction(
     tenantId: tenant.id, tripId: trip.id, serviceType: trip.serviceType, vehicle, equipment, driver, now,
   });
   if (!gates.ok) return fail(gates.message);
+
+  // El relevo empieza ya: la ausencia o el horario se miran en este momento, y solo avisan.
+  const availabilityNotice = trip.driverId !== driver.id ? await driverAvailabilityNotice(tenant.id, driver.id, now) : "";
 
   // Los choques se miran desde ahora (no desde la hora programada, que ya pasó) y por lo que queda del servicio.
   const elapsedSeconds = Math.max(0, Math.round((now.getTime() - trip.scheduledAt.getTime()) / 1000));
@@ -160,5 +164,5 @@ export async function reassignInRouteAction(
   }
   revalidatePath(`/t/${tenantSlug}`, "layout");
   revalidatePath(`/t/${tenantSlug}/driver`);
-  return actionOk(`Cambio guardado: ${trip.reference} sigue en "${tripStatusLabel[trip.status]}".${gates.unverifiedNotice}`);
+  return actionOk(`Cambio guardado: ${trip.reference} sigue en "${tripStatusLabel[trip.status]}".${gates.unverifiedNotice}${availabilityNotice}`);
 }

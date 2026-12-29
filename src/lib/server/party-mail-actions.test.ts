@@ -19,6 +19,8 @@ const { tx, db, mailDriver, mailCustomer, conflict } = vi.hoisted(() => ({
     vehicle: { findFirst: vi.fn() },
     equipment: { findFirst: vi.fn() },
     driver: { findFirst: vi.fn() },
+    driverWorkSchedule: { findMany: vi.fn(async () => []) },
+    driverAvailabilityException: { findMany: vi.fn(async () => []) },
     $transaction: vi.fn(),
   },
   mailDriver: vi.fn(),
