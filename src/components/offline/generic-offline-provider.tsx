@@ -20,6 +20,7 @@ import {
 } from "@/lib/offline/generic-queue";
 import type { SyncLocalRecord } from "@/lib/offline/generic-db";
 import { synchronizeGenericQueue, type GenericSyncOutcome } from "@/lib/offline/generic-sync-client";
+import { forgetOtherPeople } from "@/lib/offline/device-data";
 import { clearDriverViewUnlessOwner } from "@/lib/offline/driver-view";
 
 type GenericOfflineContextValue = {
@@ -106,9 +107,11 @@ export function GenericOfflineProvider({
     [refresh],
   );
 
-  // Otra persona u otra empresa en este teléfono: la copia de viajes del conductor no se queda (ADR-071).
+  // Otra persona u otra empresa en este teléfono: la copia de viajes del conductor no se queda (ADR-071). Si es otra
+  // persona, tampoco las firmas ni las fotos de entregas que dejó la anterior (ADR-093).
   useEffect(() => {
     clearDriverViewUnlessOwner(owner);
+    void forgetOtherPeople(owner.userId).catch(() => undefined);
   }, [owner]);
 
   useEffect(() => {

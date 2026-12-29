@@ -91,6 +91,13 @@ describe("runPhotoSyncCycle — reintentos de la foto (COD-05)", () => {
     expect(updatePhoto).toHaveBeenCalledWith("p1", expect.objectContaining({ status: "READY_TO_UPLOAD", attempts: 0 }));
   });
 
+  it("«en proceso» sin adjunto (otra pestaña la está subiendo) se reintenta: no queda atascada en revisión", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(200, { receipt: "PROCESSING", fileAttachmentId: null })));
+    await runPhotoSyncCycle(owner as never);
+    expect(updatePhoto).toHaveBeenCalledWith("p1", expect.objectContaining({ status: "READY_TO_UPLOAD", attempts: 0 }));
+    expect(updatePhoto).not.toHaveBeenCalledWith("p1", expect.objectContaining({ status: "UPLOADED_QUARANTINE" }));
+  });
+
   it("con adjunto confirmado y disponible sí queda lista", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(200, { receipt: "ACCEPTED", fileAttachmentId: "f1", fileStatus: "AVAILABLE" })));
     await runPhotoSyncCycle(owner as never);
