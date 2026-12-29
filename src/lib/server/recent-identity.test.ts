@@ -62,7 +62,7 @@ const GATED: Record<string, string[]> = {
   "tenant-user-actions": ["createTenantUserAction", "updateTenantUserAction", "toggleMembershipAction"],
   "invitation-actions": ["createInvitation", "resendInvitation"],
   "customer-user-actions": ["createCustomerUserAction", "setCustomerAccessActiveAction"],
-  "tenant-actions": ["createTenantFullAction"],
+  "tenant-actions": ["createTenantFullAction", "changeTenantStatusAction", "changeTenantPlanAction", "changeSubscriptionStatusAction"],
   "integration-actions": ["saveIntegrationConfigAction", "toggleIntegrationAction"],
   "ai-actions": ["setExternalAiConsentAction", "toggleAiSettingAction"],
   "finance-actions": ["voidFinancialEntryAction"],
