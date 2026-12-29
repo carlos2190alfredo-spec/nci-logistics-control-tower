@@ -15,6 +15,7 @@ const OUTSIDE_TRANSACTION: Record<string, string> = {
   // Intentos rechazados: no hay cambio que revertir y la constancia debe quedar aunque todo lo demás falle.
   'lib/server/account-actions.ts · "auth.password_change_failed"': "intento fallido",
   'lib/server/customer-user-actions.ts · "customer_user.grant_rejected"': "intento rechazado",
+  'lib/server/delivery-sync.ts · "offline.payload_tampered"': "intento rechazado",
   'lib/server/mfa-actions.ts · "mfa.recovery_code_failed"': "intento fallido",
   'lib/server/mfa-reset-actions.ts · "mfa.reset_denied"': "intento rechazado",
   'lib/server/mfa-actions.ts · "mfa.login_code_failed"': "intento fallido",

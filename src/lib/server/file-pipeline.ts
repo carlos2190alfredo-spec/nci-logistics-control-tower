@@ -10,6 +10,11 @@ import { isCdrImageMime, isCdrReleaseEnabled, reencodeImage } from "@/lib/server
 
 const QUARANTINE_PREFIX = "quarantine/";
 
+/** Dónde queda en cuarentena lo que se publicará en `targetKey`: sirve para no subir dos veces el mismo archivo. */
+export function quarantineKeyFor(targetKey: string) {
+  return `${QUARANTINE_PREFIX}${targetKey}`;
+}
+
 /** Dependencias inyectables (pruebas). En producción se usa el antivirus configurado y `process.env`. */
 export type PipelineDeps = { antivirus?: AntivirusProvider; env?: Record<string, string | undefined> };
 
@@ -35,7 +40,7 @@ export async function quarantineUpload(input: {
   targetKey: string;
 }): Promise<{ fileAttachmentId: string; sizeBytes: number }> {
   const id = randomUUID();
-  const quarantineKey = `${QUARANTINE_PREFIX}${input.targetKey}`;
+  const quarantineKey = quarantineKeyFor(input.targetKey);
 
   const cleanBuffer = input.mimeType === "image/jpeg" ? stripExif(input.buffer) : input.buffer;
 
