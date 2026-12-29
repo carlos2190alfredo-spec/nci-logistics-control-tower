@@ -51,7 +51,8 @@ export async function raiseAlert(input: AlertInput): Promise<{ created: boolean;
       data: {
         lastSeenAt: now,
         occurrenceCount: { increment: 1 },
-        status: "ACTIVE",
+        // Una alerta reconocida que se repite sigue reconocida: alguien ya se está ocupando.
+        status: existing.status === "ACKNOWLEDGED" ? "ACKNOWLEDGED" : "ACTIVE",
         resolvedAt: null,
         description: input.description,
       },

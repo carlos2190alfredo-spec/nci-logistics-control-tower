@@ -443,6 +443,12 @@ describe("plataforma", () => {
     expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]]);
   }, 30_000);
 
+  it.each(["acknowledgeAlertAction", "closeAlertAction"])("%s: solo el equipo de la plataforma", async (name) => {
+    const run = formed(() => import("@/lib/server/alert-actions"), name);
+    await expect(run()).rejects.toThrow("GUARD");
+    expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]]);
+  }, 30_000);
+
   it("publicar textos legales: solo el super administrador", async () => {
     const run = formed(() => import("@/lib/server/legal-actions"), "publishLegalDocumentAction");
     await expect(run()).rejects.toThrow("GUARD");
