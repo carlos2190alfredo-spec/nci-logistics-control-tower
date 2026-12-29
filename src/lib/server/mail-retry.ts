@@ -3,6 +3,7 @@ import { getDb } from "@/lib/server/db";
 import { logger } from "@/lib/server/logger";
 import { trySendMail } from "@/lib/server/mail";
 import { readEmailPrefs, type EmailPrefs } from "@/lib/domain/party-mail";
+import { readExpiryReminderPref } from "@/lib/domain/expiry-reminders";
 
 /**
  * Reintento de correos que no salieron (INT-12). Lo llama el mantenimiento diario. Los datos viven en la propia fila
@@ -18,11 +19,14 @@ const TIME_BUDGET_MS = 10_000;
 
 export type MailRetrySummary = { attempted: number; sent: number; failed: number };
 
+/** Interruptores de la empresa que autorizan un correo y que el reintento vuelve a mirar. */
+type RetryPref = keyof EmailPrefs | "emailExpiryReminders";
+
 type DeliveryMetadata = {
   attempts?: number;
   deliveryError?: { code?: string; message?: string };
   trackingLinkId?: string;
-  emailPref?: keyof EmailPrefs;
+  emailPref?: RetryPref;
   [key: string]: unknown;
 };
 
@@ -42,10 +46,11 @@ async function trackingLinkGone(linkId: string | undefined, now: Date): Promise<
   return !link;
 }
 
-/** La empresa apagó después los correos a clientes o conductores: lo pendiente ya no se manda. */
-async function emailsTurnedOff(tenantId: string, pref: keyof EmailPrefs | undefined): Promise<boolean> {
+/** La empresa apagó después esos correos: lo pendiente ya no se manda. */
+async function emailsTurnedOff(tenantId: string, pref: RetryPref | undefined): Promise<boolean> {
   if (!pref) return false;
   const settings = await getDb().tenantSettings.findUnique({ where: { tenantId }, select: { notificationPrefs: true } });
+  if (pref === "emailExpiryReminders") return !readExpiryReminderPref(settings?.notificationPrefs);
   return !readEmailPrefs(settings?.notificationPrefs)[pref];
 }
 

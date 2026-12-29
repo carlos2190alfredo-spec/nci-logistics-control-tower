@@ -4,6 +4,7 @@ import type { HealthSummary, ServiceStatus } from "@/lib/observability/health";
 import { runHealthChecks } from "@/lib/observability/health";
 import { raiseAlert, resolveAlert, type AlertInput } from "@/lib/observability/alerts";
 import { alertIfBackupStale } from "@/lib/server/backup-freshness";
+import { sendExpiryReminders, type ReminderSummary } from "@/lib/server/expiry-reminders";
 import { getDb } from "@/lib/server/db";
 import { retryFailedEmails, type MailRetrySummary } from "@/lib/server/mail-retry";
 import { getAntivirusProvider, type AntivirusProvider } from "@/lib/server/antivirus";
@@ -24,6 +25,9 @@ import { pruneExpiredRateLimits } from "@/lib/server/rate-limit";
  *  3. Ejecutar los health checks y levantar/resolver la alerta operativa.
  *  4. Reintentar los correos que no salieron.
  *  5. Avisar si el último respaldo programado correcto es demasiado viejo.
+ *  6. Enviar los recordatorios de vencimientos a las empresas que los encendieron.
+ *
+ * Si alguna tarea falla se levanta una alerta; la siguiente corrida sin fallos la cierra.
  *
  * Cada tarea es independiente: una falla se registra, se reporta en el resumen y no impide
  * que corran las demas. El resumen solo contiene conteos y estados (nunca datos de negocio).
@@ -39,6 +43,7 @@ export const RESCAN_BATCH_SIZE = 25;
 export const RESCAN_TIME_BUDGET_MS = 15_000;
 
 export const HEALTH_ALERT_DEDUPE_KEY = "health.unhealthy";
+export const MAINTENANCE_ALERT_DEDUPE_KEY = "maintenance.failed";
 
 /**
  * Margen antes de borrar una fila de `mfa_challenges` (ADR-078). La constancia de identidad vale
@@ -92,7 +97,35 @@ export type MaintenanceSummary = {
   health: HealthTaskSummary | null;
   /** Reintento de correos fallidos (INT-12). */
   mail: MailRetrySummary | null;
+  /** Recordatorios de vencimientos; `null` si la tarea falló. */
+  reminders?: ReminderSummary | null;
 };
+
+const TASK_LABEL: Record<string, string> = {
+  rescan: "revisión de archivos pendientes",
+  prune: "limpieza de registros vencidos",
+  health: "chequeo de salud",
+  mail: "reintento de correos",
+  backup: "control de respaldos",
+  reminders: "recordatorios de vencimientos",
+};
+
+/** Levanta la alerta si alguna tarea falló y la cierra cuando todas vuelven a salir bien. */
+export async function alertMaintenance(failedTasks: readonly string[]): Promise<void> {
+  if (failedTasks.length === 0) {
+    await resolveAlert(MAINTENANCE_ALERT_DEDUPE_KEY);
+    return;
+  }
+  const names = failedTasks.map((task) => TASK_LABEL[task] ?? task).join(", ");
+  await raiseAlert({
+    severity: "P1",
+    source: "maintenance",
+    title: `El mantenimiento diario falló: ${names}`,
+    description: `Tareas con falla: ${names}. El detalle está en los registros del servidor (maintenance.task.failed).`,
+    dedupeKey: MAINTENANCE_ALERT_DEDUPE_KEY,
+    metadata: { failedTasks },
+  });
+}
 
 /** Ventana de antiguedad de los archivos a reescanear respecto a `now`. */
 export function rescanWindow(now: Date) {
@@ -444,8 +477,13 @@ export async function runMaintenance(now: Date = new Date()): Promise<Maintenanc
   const health = await guarded("health", failedTasks, () => checkHealthAndAlert());
   const mail = await guarded("mail", failedTasks, () => retryFailedEmails(now));
   await guarded("backup", failedTasks, () => alertIfBackupStale(now));
+  const reminders = await guarded("reminders", failedTasks, () => sendExpiryReminders(now));
+  if (reminders?.failedTenants) failedTasks.push("reminders");
 
   if (Object.values(prune).some((value) => value === null)) failedTasks.push("prune");
 
-  return { ok: failedTasks.length === 0, failedTasks, rescan, prune, health, mail };
+  // Si ni la alerta se puede guardar, queda en los registros: la corrida ya sale como fallida.
+  await guarded("alert", [], () => alertMaintenance(failedTasks));
+
+  return { ok: failedTasks.length === 0, failedTasks, rescan, prune, health, mail, reminders };
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { FileStatus, ScanVerdict as PrismaScanVerdict } from "@/generated/prisma";
+import type { FileStatus, Prisma, ScanVerdict as PrismaScanVerdict } from "@/generated/prisma";
 import { getDb } from "@/lib/server/db";
 import { getAntivirusProvider, type AntivirusProvider, type ScanResult } from "@/lib/server/antivirus";
 import { getStorageBucket, uploadBuffer, getStorageClient } from "@/lib/server/storage";
@@ -24,16 +24,25 @@ export class FilePipelineError extends Error {
   }
 }
 
-export async function quarantineUpload(input: {
+export type UploadInput = {
   tenantId: string;
   tripId?: string;
   proofId?: string;
+  containerId?: string;
+  hazmatShipmentId?: string;
   uploadedById?: string;
   filename: string;
   mimeType: string;
   buffer: Buffer;
   targetKey: string;
-}): Promise<{ fileAttachmentId: string; sizeBytes: number }> {
+  /**
+   * Comprobación que corre en la MISMA transacción que registra el archivo (p. ej. un tope de fotos con la fila
+   * bloqueada). Si falla, no queda nada guardado.
+   */
+  guard?: (tx: Prisma.TransactionClient) => Promise<void>;
+};
+
+export async function quarantineUpload(input: UploadInput): Promise<{ fileAttachmentId: string; sizeBytes: number }> {
   const id = randomUUID();
   const quarantineKey = `${QUARANTINE_PREFIX}${input.targetKey}`;
 
@@ -47,21 +56,38 @@ export async function quarantineUpload(input: {
   });
 
   const db = getDb();
-  const attachment = await db.fileAttachment.create({
-    data: {
-      id,
-      tenantId: input.tenantId,
-      tripId: input.tripId,
-      proofId: input.proofId,
-      uploadedById: input.uploadedById,
-      filename: input.filename,
-      mimeType: input.mimeType,
-      sizeBytes: cleanBuffer.length,
-      status: "QUARANTINE",
-      bucket: getStorageBucket(),
-      quarantineKey,
-    },
-  });
+  const data = {
+    id,
+    tenantId: input.tenantId,
+    tripId: input.tripId,
+    proofId: input.proofId,
+    containerId: input.containerId,
+    hazmatShipmentId: input.hazmatShipmentId,
+    uploadedById: input.uploadedById,
+    filename: input.filename,
+    mimeType: input.mimeType,
+    sizeBytes: cleanBuffer.length,
+    status: "QUARANTINE" as const,
+    bucket: getStorageBucket(),
+    quarantineKey,
+  };
+  const { guard } = input;
+  let attachment: { id: string };
+  if (!guard) {
+    attachment = await db.fileAttachment.create({ data, select: { id: true } });
+  } else {
+    try {
+      attachment = await db.$transaction(async (tx) => {
+        await guard(tx);
+        return tx.fileAttachment.create({ data, select: { id: true } });
+      });
+    } catch (error) {
+      await getStorageClient()
+        .send(new DeleteObjectCommand({ Bucket: getStorageBucket(), Key: quarantineKey }))
+        .catch(() => undefined);
+      throw error;
+    }
+  }
 
   logger.info("file quarantined", {
     fileAttachmentId: attachment.id,
@@ -343,16 +369,7 @@ export async function rejectFile(fileAttachmentId: string): Promise<void> {
   logger.info("file rejected", { fileAttachmentId });
 }
 
-export async function processUploadThroughPipeline(input: {
-  tenantId: string;
-  tripId?: string;
-  proofId?: string;
-  uploadedById?: string;
-  filename: string;
-  mimeType: string;
-  buffer: Buffer;
-  targetKey: string;
-}, deps: PipelineDeps = {}): Promise<{ fileAttachmentId: string; objectKey: string | null; verdict: string; sizeBytes: number }> {
+export async function processUploadThroughPipeline(input: UploadInput, deps: PipelineDeps = {}): Promise<{ fileAttachmentId: string; objectKey: string | null; verdict: string; sizeBytes: number }> {
   const { fileAttachmentId, sizeBytes } = await quarantineUpload(input);
 
   let scanResult: ScanResult;

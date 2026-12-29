@@ -38,6 +38,7 @@ export async function listEquipment(tenantId: string, pg: PaginationParams, stat
     where.OR = [
       { code: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
       { type: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
+      { plate: { contains: escapeLikePattern(pg.search), mode: "insensitive" } },
     ];
   }
   const db = getDb();

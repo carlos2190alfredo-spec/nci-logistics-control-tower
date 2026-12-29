@@ -32,6 +32,7 @@ vi.mock("@/lib/server/auth", async () => {
   return {
     // Cualquier miembro de la empresa (o usuario de su portal, que no tiene rol del equipo).
     requireTenantAccess: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
+    requireTenantPerson: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
     requirePlatformRole: (roles: string[]) => guard(roles),
     requireTenantRole: (_slug: string, roles: string[]) => guard(roles),
     requireTenantPermission: (_slug: string, permission: Parameters<typeof getRolesForPermission>[0]) =>
@@ -50,6 +51,8 @@ vi.mock("@/lib/server/api-tenant", async () => {
     return Promise.reject(new Error("GUARD"));
   };
   return {
+    // Cualquier persona vinculada a la empresa, como `requireTenantAccess`.
+    getApiTenantUser: () => guard(["TENANT_OWNER", "TENANT_ADMIN", "OPERATIONS_MANAGER", "DISPATCHER", "SAFETY_MANAGER", "DRIVER"]),
     getApiTenantAccess: (_slug: string, roles: string[]) => guard(roles),
     getApiTenantPermission: (_slug: string, permission: Parameters<typeof getRolesForPermission>[0]) =>
       guard(getRolesForPermission(permission)),
@@ -161,13 +164,17 @@ const PAGES: Entry[] = [
   ["/admin/users", "OA", page(() => import("@/app/t/[tenantSlug]/admin/users/page"))],
   ["/admin/users/new", "OA", page(() => import("@/app/t/[tenantSlug]/admin/users/new/page"))],
   ["/admin/users/[id]/edit", "OA", page(() => import("@/app/t/[tenantSlug]/admin/users/[membershipId]/edit/page"), { membershipId: ID })],
+  ["/notices", "OAMDSR", page(() => import("@/app/t/[tenantSlug]/notices/page"))],
 ];
 
 const APIS: Entry[] = [
+  ["notices/unread", "OAMDSR", request(() => import("@/app/api/t/[tenantSlug]/notices/unread/route"), "GET")],
   ["search", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/search/route"), "GET")],
   ["export/trips", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/export/[kind]/route"), "GET", { kind: "trips" })],
   ["compliance/report.pdf", "OAMS", request(() => import("@/app/api/t/[tenantSlug]/compliance/report.pdf/route"), "GET")],
   ["compliance/[id]/photo", "OAMS", request(() => import("@/app/api/t/[tenantSlug]/compliance/[documentId]/photo/route"), "GET", { documentId: ID })],
+  ["containers/[id]/photos/[fileId]", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/containers/[containerId]/photos/[fileId]/route"), "GET", { containerId: ID, fileId: ID })],
+  ["hazmat/[id]/photos/[fileId]", "OAMDS", request(() => import("@/app/api/t/[tenantSlug]/hazmat/[shipmentId]/photos/[fileId]/route"), "GET", { shipmentId: ID, fileId: ID })],
   ["finance/report.pdf", "OA", request(() => import("@/app/api/t/[tenantSlug]/finance/report.pdf/route"), "GET")],
   ["evidence/[id]", "OAM", request(() => import("@/app/api/t/[tenantSlug]/evidence/[documentId]/route"), "GET", { documentId: ID })],
   ["driver/attachment POST", "ODR", request(() => import("@/app/api/t/[tenantSlug]/driver/attachment/route"), "POST")],
@@ -291,6 +298,11 @@ const ACTIONS: Entry[] = [
   ["transitionMaintenanceOrderAction", "OAM", bound(maintenance, "transitionMaintenanceOrderAction")],
   ["recordOdometerAction", "OAM", bound(maintenance, "recordOdometerAction")],
   ["fixMaintenanceOrderCodeAction", "OAM", bound(maintenance, "fixMaintenanceOrderCodeAction")],
+  ["correctMaintenanceCostAction", "OAM", bound(maintenance, "correctMaintenanceCostAction")],
+  ["openNoticeAction", "OAMDSR", bound(() => import("@/lib/server/notice-actions"), "openNoticeAction")],
+  ["markAllNoticesReadAction", "OAMDSR", bound(() => import("@/lib/server/notice-actions"), "markAllNoticesReadAction")],
+  ["uploadContainerPhotoAction", "OAMD", bound(() => import("@/lib/server/record-photo-actions"), "uploadContainerPhotoAction")],
+  ["uploadHazmatPhotoAction", "OAMS", bound(() => import("@/lib/server/record-photo-actions"), "uploadHazmatPhotoAction")],
   ["saveIntegrationConfigAction", "O", formed(integrations, "saveIntegrationConfigAction")],
   ["toggleIntegrationAction", "O", formed(integrations, "toggleIntegrationAction")],
   ["testIntegrationAction", "O", load(integrations, "testIntegrationAction", form())],
@@ -311,6 +323,7 @@ const ACTIONS: Entry[] = [
   ["setTenantModuleAction", "OA", load(() => import("@/lib/server/module-actions"), "setTenantModuleAction", "acme", "finance", true)],
   ["updateSupportMailAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateSupportMailAction")],
   ["updateEmailPrefsAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateEmailPrefsAction")],
+  ["updateExpiryRemindersAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateExpiryRemindersAction")],
   // Administración y módulos.
   ["resendInvitation", "OA", load(invitations, "resendInvitation", "acme", ID)],
   ["updateBrandingAction", "OA", bound(() => import("@/lib/server/settings-actions"), "updateBrandingAction")],
@@ -391,10 +404,11 @@ describe("roles por área: qué acciones aceptan", () => {
       "updateComplianceRuleAction",
       "updateHazmatShipmentAction",
       "uploadCompliancePhotoAction",
+      "uploadHazmatPhotoAction",
       "verifyComplianceDocumentAction",
     ]],
     ["MAINTENANCE", [
-      "createEquipmentAction", "createMaintenanceOrderAction", "createVehicleAction", "fixMaintenanceOrderCodeAction",
+      "correctMaintenanceCostAction", "createEquipmentAction", "createMaintenanceOrderAction", "createVehicleAction", "fixMaintenanceOrderCodeAction",
       "recordOdometerAction", "setAssetActiveAction", "transitionMaintenanceOrderAction", "updateEquipmentAction",
       "updateMaintenanceOrderAction", "updateVehicleAction",
     ]],
@@ -433,6 +447,12 @@ describe("plataforma", () => {
 
   it("la prioridad de un comentario: solo el equipo de la plataforma", async () => {
     const run = formed(() => import("@/lib/server/feedback-actions"), "changeFeedbackPriorityAction");
+    await expect(run()).rejects.toThrow("GUARD");
+    expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]]);
+  }, 30_000);
+
+  it.each(["acknowledgeAlertAction", "closeAlertAction"])("%s: solo el equipo de la plataforma", async (name) => {
+    const run = formed(() => import("@/lib/server/alert-actions"), name);
     await expect(run()).rejects.toThrow("GUARD");
     expect(state.seen).toEqual([["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]]);
   }, 30_000);

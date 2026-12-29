@@ -88,7 +88,7 @@ const HOUR = 3_600_000;
 const MINUTE = 60_000;
 
 /** El límite que sigue pendiente y vence antes: el de retiro si aún no salió, el de devolución si no ha vuelto. */
-function nextContainerDeadline(container: AttentionContainer): { what: "Retiro" | "Devolución"; date: Date } | null {
+export function nextContainerDeadline(container: AttentionContainer): { what: "Retiro" | "Devolución"; date: Date } | null {
   if (container.status === "CANCELADO" || container.status === "EXPEDIENTE_CERRADO") return null;
   const reached = (status: ContainerStatus) => CONTAINER_SEQUENCE.indexOf(container.status) >= CONTAINER_SEQUENCE.indexOf(status);
   const pending: { what: "Retiro" | "Devolución"; date: Date }[] = [];

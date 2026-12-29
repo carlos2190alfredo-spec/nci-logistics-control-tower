@@ -38,3 +38,34 @@ export async function createUserNotice(input: UserNoticeInput, client: Pick<Pris
     update: { ...content, kind, readAt: null, createdAt: new Date() },
   });
 }
+
+/** Cuántos avisos se muestran en la bandeja. */
+export const NOTICES_LIMIT = 60;
+
+/** Los avisos de ESTA persona en ESTA empresa: primero los sin leer, después los más recientes. */
+export function listUserNotices(tenantId: string, userId: string, take = NOTICES_LIMIT) {
+  return getDb().userNotice.findMany({
+    where: { tenantId, userId },
+    orderBy: [{ readAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
+    select: { id: true, kind: true, title: true, body: true, href: true, createdAt: true, readAt: true },
+    take,
+  });
+}
+
+export function countUnreadNotices(tenantId: string, userId: string) {
+  return getDb().userNotice.count({ where: { tenantId, userId, readAt: null } });
+}
+
+/** Marca leído un aviso propio y devuelve su enlace; un aviso ajeno no existe (`null`). */
+export async function markNoticeRead(tenantId: string, userId: string, id: string) {
+  const db = getDb();
+  const notice = await db.userNotice.findFirst({ where: { id, tenantId, userId }, select: { href: true, readAt: true } });
+  if (!notice) return null;
+  if (!notice.readAt) await db.userNotice.updateMany({ where: { id, tenantId, userId, readAt: null }, data: { readAt: new Date() } });
+  return { href: notice.href };
+}
+
+export async function markAllNoticesRead(tenantId: string, userId: string) {
+  const { count } = await getDb().userNotice.updateMany({ where: { tenantId, userId, readAt: null }, data: { readAt: new Date() } });
+  return count;
+}

@@ -9,6 +9,7 @@ import { BrandMark } from "@/components/ui/brand";
 import { GlobalSearch } from "@/components/shell/global-search";
 import { OfflineQueueBadge } from "@/components/offline/offline-queue-badge";
 import { ShellLogout } from "@/components/offline/shell-logout";
+import { NoticesLink } from "@/components/shell/notices-link";
 import { useTenantModules } from "@/components/shell/tenant-modules";
 import type { OptionalModuleKey } from "@/lib/modules";
 
@@ -431,6 +432,7 @@ export function ShellChrome({
               {screenSearch ? <GlobalSearch endpoint={searchEndpoint} groups={visibleGroups} /> : null}
               <OfflineQueueBadge />
               {topExtra}
+              <NoticesLink className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-surface text-foreground shadow-xs transition-colors hover:bg-muted" />
               <div className="hidden text-right sm:block">
                 <p className="max-w-[180px] truncate text-sm font-semibold text-foreground">{user.name}</p>
                 <p className="text-[11px] text-muted-foreground">{user.role}</p>

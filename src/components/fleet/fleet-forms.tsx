@@ -63,7 +63,7 @@ export function EquipmentForm({
 }: {
   action: Action;
   mode: "create" | "edit";
-  initial?: { type: string; capacityKg: number | null; compatibleVehicleTypes: string[] };
+  initial?: { type: string; capacityKg: number | null; compatibleVehicleTypes: string[]; plate?: string | null };
   /** Tipos de vehículo que la empresa ya usa, para escribirlos igual. */
   vehicleTypes?: string[];
 }) {
@@ -79,6 +79,7 @@ export function EquipmentForm({
         ))}
       </datalist>
       <CapacityField initial={initial?.capacityKg} />
+      <Field defaultValue={initial?.plate ?? ""} help="Opcional. La del remolque o chasis, si tiene." label="Placa" name="plate" required={false} />
       <Field
         className="sm:col-span-2"
         defaultValue={initial?.compatibleVehicleTypes.join(", ") ?? ""}

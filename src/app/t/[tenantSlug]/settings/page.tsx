@@ -3,11 +3,13 @@ import { Building2, Gauge, Mail, Palette, ToggleRight } from "lucide-react";
 import { TenantShell } from "@/components/shell/tenant-shell";
 import { Badge, BrandMark, Card, CardHeader, CheckboxField, Field, PageHeader, ServerForm, SubmitButton } from "@/components/ui";
 import { readEmailPrefs } from "@/lib/domain/party-mail";
+import { readExpiryReminderPref } from "@/lib/domain/expiry-reminders";
 import {
   removeTenantLogoAction,
   updateBrandingAction,
   updateCompanyDataAction,
   updateEmailPrefsAction,
+  updateExpiryRemindersAction,
   updateSupportMailAction,
   uploadTenantLogoAction,
 } from "@/lib/server/settings-actions";
@@ -203,6 +205,30 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
                 )}
               </div>
             </Card>
+
+            {access.has("notifications") ? (
+              <Card>
+                <CardHeader
+                  description="Para su equipo, una vez al día. Apagados mientras no los encienda."
+                  icon={<Mail />}
+                  title="Recordatorios de vencimientos"
+                />
+                <ServerForm
+                  action={updateExpiryRemindersAction.bind(null, tenantSlug)}
+                  className="mt-4 grid gap-2"
+                  resetOnSuccess={false}
+                  testId="expiry-reminders-form"
+                >
+                  <CheckboxField
+                    defaultChecked={readExpiryReminderPref(fullTenant.settings?.notificationPrefs)}
+                    help="Documentos de cumplimiento, servicios de la flota y límites de contenedores. Cada persona recibe solo lo que le toca resolver, y cada vencimiento se avisa una vez por plazo."
+                    label="Enviar recordatorios de vencimientos"
+                    name="emailExpiryReminders"
+                  />
+                  <SubmitButton>Guardar recordatorios</SubmitButton>
+                </ServerForm>
+              </Card>
+            ) : null}
           </div>
 
           <div className="grid gap-6">

@@ -130,7 +130,7 @@ export async function createEquipmentAction(tenantSlug: string, _previous: Actio
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const parsed = parseForm(equipmentInputSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
-  const { code, type, capacityKg = null, compatibleVehicleTypes = [] } = parsed.data;
+  const { code, type, capacityKg = null, compatibleVehicleTypes = [], plate = null } = parsed.data;
 
   try {
     const created = await getDb().$transaction(async (tx) => {
@@ -146,7 +146,10 @@ export async function createEquipmentAction(tenantSlug: string, _previous: Actio
             : "Ya existe un equipo con ese código.",
         );
       }
-      const equipment = await tx.equipment.create({ data: { tenantId: tenant.id, code, type, capacityKg, compatibleVehicleTypes } });
+      if (plate && (await tx.equipment.findFirst({ where: { tenantId: tenant.id, plate: insensitive(plate) }, select: { id: true } }))) {
+        throw new RangeError("Ya existe un equipo con esa placa.");
+      }
+      const equipment = await tx.equipment.create({ data: { tenantId: tenant.id, code, type, capacityKg, compatibleVehicleTypes, plate } });
       await audit({
         tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
         action: "equipment.create", entity: "Equipment", entityId: equipment.id, after: { code: equipment.code },
@@ -173,17 +176,32 @@ export async function updateEquipmentAction(
   const { user, tenant, membership } = await requireTenantPermission(tenantSlug, "tenant.fleet.manage");
   const parsed = parseForm(equipmentUpdateSchema, formData);
   if (!parsed.ok) return actionError(parsed.message, { fieldErrors: parsed.fieldErrors, values: parsed.values });
-  const { type, capacityKg = null, compatibleVehicleTypes = [] } = parsed.data;
-  const data = { type, capacityKg, compatibleVehicleTypes };
-  const updated = await getDb().$transaction(async (tx) => {
-    const result = await tx.equipment.updateMany({ where: { id: equipmentId, tenantId: tenant.id }, data });
-    if (result.count === 0) return false;
-    await audit({
-      tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
-      action: "equipment.update", entity: "Equipment", entityId: equipmentId, after: data,
-    }, tx);
-    return true;
-  });
+  const { type, capacityKg = null, compatibleVehicleTypes = [], plate = null } = parsed.data;
+  // La placa solo se toca si el formulario la mandó: un envío antiguo sin el campo no la borra.
+  const data = { type, capacityKg, compatibleVehicleTypes, ...(formData.has("plate") ? { plate } : {}) };
+  const taken = "Ya existe otro equipo con esa placa.";
+  if (plate) {
+    const clash = await getDb().equipment.findFirst({
+      where: { tenantId: tenant.id, id: { not: equipmentId }, plate: insensitive(plate) },
+      select: { id: true },
+    });
+    if (clash) return actionError(taken, { fieldErrors: { plate: taken } });
+  }
+  let updated = false;
+  try {
+    updated = await getDb().$transaction(async (tx) => {
+      const result = await tx.equipment.updateMany({ where: { id: equipmentId, tenantId: tenant.id }, data });
+      if (result.count === 0) return false;
+      await audit({
+        tenantId: tenant.id, actorId: user.id, actorRole: membership.role,
+        action: "equipment.update", entity: "Equipment", entityId: equipmentId, after: data,
+      }, tx);
+      return true;
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) return actionError(taken, { fieldErrors: { plate: taken } });
+    throw error;
+  }
   if (!updated) return actionError("El equipo no existe en su empresa.");
   revalidatePath(`/t/${tenantSlug}`, "layout");
   return actionOk("Cambios guardados.");

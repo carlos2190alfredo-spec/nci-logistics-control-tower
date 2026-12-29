@@ -87,8 +87,8 @@ export async function searchTenantRecords(viewer: SearchViewer, rawQuery: string
       : [],
     can("tenant.catalogs.view")
       ? db.equipment.findMany({
-          where: { tenantId, code: contains },
-          select: { id: true, code: true, type: true },
+          where: { tenantId, OR: [{ code: contains }, { plate: contains }] },
+          select: { id: true, code: true, type: true, plate: true },
           orderBy: { code: "asc" },
           take,
         })
@@ -122,7 +122,7 @@ export async function searchTenantRecords(viewer: SearchViewer, rawQuery: string
     })),
     ...customers.map((c): SearchHit => ({ kind: "customer", id: c.id, title: c.name, subtitle: `Cliente · ${c.code}`, href: `${base}/customers?q=${query}` })),
     ...vehicles.map((v): SearchHit => ({ kind: "vehicle", id: v.id, title: `${v.code} · ${v.plate}`, subtitle: `Vehículo · ${v.type}`, href: `${base}/fleet?vista=vehiculos&q=${query}` })),
-    ...equipment.map((e): SearchHit => ({ kind: "equipment", id: e.id, title: e.code, subtitle: `Equipo · ${e.type}`, href: `${base}/fleet?vista=equipos&q=${query}` })),
+    ...equipment.map((e): SearchHit => ({ kind: "equipment", id: e.id, title: e.plate ? `${e.code} · ${e.plate}` : e.code, subtitle: `Equipo · ${e.type}`, href: `${base}/fleet?vista=equipos&q=${query}` })),
     ...drivers.map((d): SearchHit => ({ kind: "driver", id: d.id, title: d.name, subtitle: `Conductor · ${d.code}`, href: `${base}/admin/drivers?q=${query}` })),
   ];
 }

@@ -5,6 +5,7 @@ import { LegalLinks } from "@/components/legal/legal-links";
 import { logoutAction } from "@/lib/server/actions";
 import { BrandMark } from "@/components/ui/brand";
 import { ConnectivityIndicator } from "@/components/shell/connectivity-indicator";
+import { NoticesLink } from "@/components/shell/notices-link";
 
 /**
  * Shell del conductor: móvil primero, sin sidebar, alto contraste,
@@ -44,6 +45,7 @@ export function DriverShell({
             <p className="truncate text-xs text-nav-muted">{user.name}</p>
           </div>
           <ConnectivityIndicator />
+          <NoticesLink className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-nav-border px-3 text-nav-foreground transition-colors hover:bg-nav-surface" />
           <Link
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-nav-border px-3 text-sm font-semibold text-nav-foreground transition-colors hover:bg-nav-surface"
             aria-label="Seguridad de la cuenta"

@@ -10,6 +10,7 @@
 import { readEmailPrefs, type EmailPrefs } from "@/lib/domain/party-mail";
 import { sendLocalNotification } from "@/lib/providers/notifications";
 import { getDb } from "@/lib/server/db";
+import { noticeCustomerAboutRequest, noticeCustomerAboutTrip, noticeDriverAboutTrip } from "@/lib/server/event-notices";
 import { partyNoticeEmail } from "@/lib/server/email-templates";
 import { logger } from "@/lib/server/logger";
 import { formatDate } from "@/lib/utils";
@@ -155,6 +156,8 @@ const NO_CUSTOMER_ADDRESS = "El cliente no tiene correo de contacto ni un usuari
 
 export async function mailCustomerAboutTrip(input: { tenantId: string; tripId: string; event: CustomerTripEvent }) {
   const { tenantId, tripId, event } = input;
+  // El aviso dentro de la plataforma no depende del interruptor del correo (aquí y en las dos funciones siguientes).
+  await noticeCustomerAboutTrip(input);
   await safely(tenantId, "emailCustomers", async () => {
     const trip = await getDb().trip.findFirst({ where: { id: tripId, tenantId }, select: TRIP_SELECT });
     if (!trip) return;
@@ -178,6 +181,7 @@ export async function mailCustomerAboutRequest(input: {
   reason: string;
 }) {
   const { tenantId, requestId, event, reason } = input;
+  await noticeCustomerAboutRequest(input);
   await safely(tenantId, "emailCustomers", async () => {
     const request = await getDb().serviceRequest.findFirst({
       where: { id: requestId, tenantId },
@@ -205,6 +209,7 @@ export async function mailCustomerAboutRequest(input: {
 /** Sin `driverId` se avisa al conductor que tiene el viaje. Solo a un usuario activo y con acceso a esta empresa. */
 export async function mailDriverAboutTrip(input: { tenantId: string; tripId: string; driverId?: string; event: DriverTripEvent }) {
   const { tenantId, tripId, event } = input;
+  await noticeDriverAboutTrip(input);
   await safely(tenantId, "emailDrivers", async () => {
     const db = getDb();
     const trip = await db.trip.findFirst({ where: { id: tripId, tenantId }, select: TRIP_SELECT });

@@ -27,6 +27,9 @@ import { requirePlatformRole } from "@/lib/server/auth";
 import { runHealthChecks } from "@/lib/observability/health";
 import { collectMetrics } from "@/lib/observability/metrics";
 import { getActiveAlerts } from "@/lib/observability/alerts";
+import { MAINTENANCE_JOB_NAME, maintenanceState } from "@/lib/domain/maintenance-run";
+import { getDb } from "@/lib/server/db";
+import { formatDate } from "@/lib/utils";
 import type { ServiceStatus } from "@/lib/observability/health";
 
 const statusTone: Record<ServiceStatus, "success" | "warning" | "danger" | "neutral"> = {
@@ -58,11 +61,17 @@ const componentLabel: Record<string, string> = {
 
 export default async function SystemStatusPage() {
   const user = await requirePlatformRole(["PLATFORM_SUPER_ADMIN", "PLATFORM_SUPPORT"]);
-  const [health, metrics, alerts] = await Promise.all([
+  const [health, metrics, alerts, lastMaintenance] = await Promise.all([
     runHealthChecks(),
     collectMetrics(),
     getActiveAlerts(),
+    getDb().jobRun.findFirst({
+      where: { jobName: MAINTENANCE_JOB_NAME },
+      orderBy: { startedAt: "desc" },
+      select: { status: true, startedAt: true, safeErrorMessage: true },
+    }),
   ]);
+  const maintenance = maintenanceState(lastMaintenance, new Date());
 
   return (
     <AppShell
@@ -103,6 +112,21 @@ export default async function SystemStatusPage() {
             value={metrics.alerts.totalActive}
           />
         </div>
+
+        <Card data-testid="maintenance-status">
+          <CardHeader
+            description="Archivos pendientes, limpieza, salud, correos, respaldos y recordatorios. Corre una vez al día."
+            icon={<CheckCircle2 />}
+            title="Mantenimiento diario"
+          />
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <StatusBadge label={maintenance.label} tone={maintenance.tone} />
+            <p className="text-sm text-muted-foreground">
+              {lastMaintenance ? `Última corrida: ${formatDate(lastMaintenance.startedAt)}. ` : null}
+              {maintenance.detail}
+            </p>
+          </div>
+        </Card>
 
         {/* Health checks */}
         <Card>
